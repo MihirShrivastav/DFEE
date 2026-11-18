@@ -53,6 +53,7 @@ public:
                                                           DensityDiagnosticView view) const;
     [[nodiscard]] float density_at(int record, float log_h) const;
     [[nodiscard]] float density_slope_at(int record, float log_h) const;
+    [[nodiscard]] double image_density_at(int record, float log_h) const;
     // Inverts only supported, uniquely identifiable densities. No tail inference.
     [[nodiscard]] float log_h_at_density(int record, float density) const;
 private:
@@ -61,6 +62,5 @@ private:
     std::array<std::vector<float>, 3> slopes_;
     std::array<float, 3> reference_density_{};
     std::array<double, 3> base_density_{};
-    [[nodiscard]] double image_density_at(int record, float log_h) const;
 };
 }

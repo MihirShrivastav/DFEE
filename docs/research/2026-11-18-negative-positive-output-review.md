@@ -1,8 +1,9 @@
 # Negative-To-Positive Output Review
 
 Date: 2026-11-18. Branch: `scene-analysis-v2`.
-Status: researched proposal for OUT-01; pending review of the normalization choice.
-No rendering behavior changes in this document.
+Status: OUT-01A normalization approved; implementation and fixed validation complete.
+This review records the decision; the [output contract](density-reference-output-v1-contract.md)
+describes implementation and usage.
 
 ## Goal And Boundary
 
@@ -140,11 +141,11 @@ global caches, profile migration and new desktop controls in this slice.
 
 | Step | Status | Gate |
 | --- | --- | --- |
-| OUT-01.1 Review system/evidence/target | Complete; normalization choice pending review | This document and updated worklog |
-| OUT-01.2 Characterization harness | Planned | Dense neutral/exposure wedges, colored ramps and diagnostic exposure-round-trip control; no scene fitting |
-| OUT-01.3 One output implementation | Planned | Separate immutable output module; versioned CLI/report option; explicit output exposure/balance |
-| OUT-01.4 Tests and fixed RAW comparison | Planned | Gates below; identical material outputs under both views |
-| OUT-01.5 Decision/handoff | Planned | Accept/reject reference view; record limits; move to COL-01 rather than repeated output tuning |
+| OUT-01.1 Review system/evidence/target | Complete; approved | This document and updated worklog |
+| OUT-01.2 Characterization harness | Complete; Debug/Release passed | Dense neutral/exposure wedges, colored ramps and diagnostic exposure-round-trip control; no scene fitting |
+| OUT-01.3 One output implementation | Complete | Separate immutable output module; versioned CLI/report option; explicit output exposure/balance |
+| OUT-01.4 Tests and fixed RAW comparison | Complete | Gates below; identical material outputs under both views |
+| OUT-01.5 Decision/handoff | Accepted as authored reference only | Limits/results in worklog; next is COL-01/CAL-02, not further output tuning |
 
 Agree the following engineering targets BEFORE fitting or visual tuning:
 
@@ -182,5 +183,5 @@ Exit means a reproducible, explicitly authored neutral reference output, not a
 calibrated scanner or finished stock. Actual scanner/film color measurements,
 spectral absorption, print behavior and production rollout remain open.
 
-Next action: review the OUT-01A normalization tradeoff, then implement the harness
-and the single candidate. No production rendering changes before that review.
+Next action: COL-01/CAL-02 review using both diagnostic and neutral outputs.
+Do not reinterpret acceptance as measured scanner or film calibration.

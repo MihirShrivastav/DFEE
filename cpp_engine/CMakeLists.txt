@@ -28,6 +28,7 @@ add_library(dfee_core STATIC
     src/cuda_runtime.cpp
     src/dcp_developer.cpp
     src/film_density.cpp
+    src/film_density_output.cpp
     src/image.cpp
     src/profile.cpp
     src/raw_decode.cpp
@@ -171,6 +172,10 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_density_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_density_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_density_tests COMMAND dfee_density_tests)
+    add_executable(dfee_density_output_tests tests/test_density_output.cpp)
+    target_link_libraries(dfee_density_output_tests PRIVATE dfee_core)
+    target_compile_definitions(dfee_density_output_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME dfee_density_output_tests COMMAND dfee_density_output_tests)
     if(DFEE_ENABLE_LIBRAW AND DFEE_LIBRAW_LIBRARY AND DFEE_ENABLE_OPENCV AND OpenCV_FOUND)
         add_executable(dfee_scene_linear_tests tests/test_scene_linear.cpp)
         target_link_libraries(dfee_scene_linear_tests PRIVATE dfee_core)
@@ -184,7 +189,7 @@ if(DFEE_BUILD_TESTS)
     # applocal-deployed next to the exe, so ctest cannot find them. Prepend the vcpkg
     # bin directories to PATH for the test run.
     if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-        set_tests_properties(dfee_tests dfee_analysis_tests dfee_density_tests PROPERTIES ENVIRONMENT_MODIFICATION
+        set_tests_properties(dfee_tests dfee_analysis_tests dfee_density_tests dfee_density_output_tests PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
     endif()
     # Session-level tests: golden preview references, profile cache, look proxies.

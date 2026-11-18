@@ -121,6 +121,8 @@ float FilmDensityPrototype::density_at(int record, float log_h) const {
 }
 
 double FilmDensityPrototype::image_density_at(int record, float log_h) const {
+    if (record < 0 || record > 2 || !std::isfinite(log_h) || std::abs(log_h) > 100)
+        throw std::invalid_argument("Invalid image-density record or exposure");
     const auto& first = profile_.curves[record].front();
     if (log_h <= first[0])
         return (static_cast<double>(first[1]) - base_density_[record])

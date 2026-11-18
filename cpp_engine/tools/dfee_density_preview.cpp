@@ -1,12 +1,14 @@
 #include "dfee/analyzer.hpp"
 #include "dfee/dcp_developer.hpp"
 #include "dfee/film_density.hpp"
+#include "dfee/film_density_output.hpp"
 
 #include <nlohmann/json.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -33,6 +35,14 @@ float encode_srgb(float value) {
     value = std::clamp(value, 0.0F, 1.0F);
     return value <= 0.0031308F ? 12.92F * value : 1.055F * std::pow(value, 1 / 2.4F) - 0.055F;
 }
+std::uint64_t append_material_word(std::uint64_t state, std::uint64_t word) {
+    for (int byte = 0; byte < 8; ++byte) {
+        state ^= word & 0xffU;
+        state *= 1099511628211ULL;
+        word >>= 8;
+    }
+    return state;
+}
 }
 
 int main(int argc, char** argv) {
@@ -41,7 +51,9 @@ int main(int argc, char** argv) {
     if (argc < 3) {
         std::cerr << "Usage: dfee_density_preview <input.raw> <new-output.png> [exposure_ev] [coupling_0_to_0.25]"
                      " [--view-ev value] [--view-exponent value] [--reference-red-density value]"
-                     " [--tail-policy constant_low|authored_asymptotic_toe_v1]\n";
+                     " [--tail-policy constant_low|authored_asymptotic_toe_v1]"
+                     " [--output-view diagnostic|neutral_density_reference_v1]"
+                     " [--output-red-ev value] [--output-green-ev value] [--output-blue-ev value]\n";
         return 2;
     }
     fs::path output, report_path;
@@ -57,9 +69,19 @@ int main(int argc, char** argv) {
         std::optional<float> red_reference;
         bool seen_view_ev = false, seen_exponent = false;
         std::optional<DensityTailPolicy> requested_tail;
+        std::optional<std::string> requested_output;
+        std::array<float, 3> output_balance{};
+        std::array<bool, 3> seen_balance{};
         while (argument < argc) {
             const std::string option = argv[argument++];
             if (argument == argc) throw std::invalid_argument("Missing value for " + option);
+            if (option == "--output-view") {
+                if (requested_output) throw std::invalid_argument("Duplicate output view");
+                requested_output = argv[argument++];
+                if (*requested_output != "diagnostic" && *requested_output != "neutral_density_reference_v1")
+                    throw std::invalid_argument("Unknown output view: " + *requested_output);
+                continue;
+            }
             if (option == "--tail-policy") {
                 if (requested_tail) throw std::invalid_argument("Duplicate tail policy");
                 const std::string value = argv[argument++];
@@ -69,7 +91,13 @@ int main(int argc, char** argv) {
                 continue;
             }
             const float value = number(argv[argument++]);
-            if (option == "--view-ev" && !seen_view_ev) { view.exposure_ev = value; seen_view_ev = true; }
+            const std::array<std::string, 3> balance_options{"--output-red-ev", "--output-green-ev", "--output-blue-ev"};
+            const auto balance_option = std::find(balance_options.begin(), balance_options.end(), option);
+            if (balance_option != balance_options.end()) {
+                const auto c = static_cast<std::size_t>(balance_option - balance_options.begin());
+                if (seen_balance[c]) throw std::invalid_argument("Duplicate output balance");
+                output_balance[c] = value; seen_balance[c] = true;
+            } else if (option == "--view-ev" && !seen_view_ev) { view.exposure_ev = value; seen_view_ev = true; }
             else if (option == "--view-exponent" && !seen_exponent) { view.exponent = value; seen_exponent = true; }
             else if (option == "--reference-red-density" && !red_reference) {
                 if (value < 0.77F || value > 0.87F)
@@ -86,11 +114,21 @@ int main(int argc, char** argv) {
             profile.reference_log_h = source_film.log_h_at_density(0, *red_reference);
         }
         const FilmDensityPrototype film(profile, tail_policy);
+        const auto output_name = requested_output.value_or("diagnostic");
+        const bool neutral_output = output_name == "neutral_density_reference_v1";
+        if (!neutral_output && std::any_of(seen_balance.begin(), seen_balance.end(), [](bool seen) { return seen; }))
+            throw std::invalid_argument("Output balance requires neutral_density_reference_v1");
+        std::optional<DensityReferenceOutput> reference_output;
+        if (neutral_output) reference_output.emplace(film);
+        const auto output_positive = [&](const DensitySample& sample) {
+            return reference_output ? reference_output->positive(sample, {view, output_balance}) : film.diagnostic_positive(sample, view);
+        };
         const auto reference_sample = film.evaluate_material({0.18F, 0.18F, 0.18F}, exposure, coupling);
-        (void)film.diagnostic_positive(reference_sample, view); // Validate controls before decode.
+        (void)output_positive(reference_sample); // Validate controls before decode.
         std::clog << "density_preview:controls reference_log_h=" << profile.reference_log_h
                   << " material_ev=" << exposure << " view_ev=" << view.exposure_ev
                   << " view_exponent=" << view.exponent << " tail_policy=" << tail_name
+                  << " output_view=" << output_name
                   << " camera_exposure_calibrated=false\n";
         output = fs::absolute(argv[2]); report_path = output.string() + ".json";
         if (output.extension() != ".png" || fs::exists(output) || fs::exists(report_path))
@@ -122,6 +160,7 @@ int main(int argc, char** argv) {
         const auto render_start = std::chrono::steady_clock::now();
         cv::Mat encoded(source.rows, source.cols, CV_16UC3);
         std::uint64_t projected_records = 0, floored_records = 0, low_tail = 0, high_tail = 0, gamut_mapped = 0;
+        std::uint64_t material_fingerprint = 14695981039346656037ULL;
         std::uint64_t low_tail_pixels = 0, material_zero_records = 0, view_zero_records = 0, encoded_black_pixels = 0;
         std::uint64_t shadow_pixels = 0, shadow_black_pixels = 0;
         double shadow_luma_sum = 0, shadow_rgb_spread_sum = 0;
@@ -140,8 +179,11 @@ int main(int argc, char** argv) {
                 for (int c = 0; c < 3; ++c) {
                     min_density[c] = std::min(min_density[c], sample.density[c]);
                     max_density[c] = std::max(max_density[c], sample.density[c]);
+                    material_fingerprint = append_material_word(material_fingerprint, std::bit_cast<std::uint32_t>(sample.density[c]));
+                    material_fingerprint = append_material_word(material_fingerprint, std::bit_cast<std::uint32_t>(sample.transmittance[c]));
+                    material_fingerprint = append_material_word(material_fingerprint, std::bit_cast<std::uint64_t>(sample.image_density[c]));
                 }
-                const auto positive = film.diagnostic_positive(sample, view);
+                const auto positive = output_positive(sample);
                 for (int c = 0; c < 3; ++c) {
                     material_zero_records += authored_toe ? sample.image_density[c] == 0
                         : sample.density[c] <= film.profile().curves[c].front()[1];
@@ -186,10 +228,27 @@ int main(int argc, char** argv) {
         for (float ev : {-14.0F, -10.0F, -6.0F, -2.0F, 0.0F, 2.0F}) {
             const float h = 0.18F * std::exp2(ev);
             const auto sample = film.evaluate_material({h, h, h}, exposure, coupling);
-            const auto positive = film.diagnostic_positive(sample, view);
+            const auto positive = output_positive(sample);
             const auto bounds = std::minmax_element(positive.begin(), positive.end());
             neutral_wedge.push_back({{"input_ev_relative_to_0.18", ev}, {"positive_prophoto", positive},
                 {"relative_channel_spread", *bounds.second > 0 ? (*bounds.second - *bounds.first) / *bounds.second : 0}});
+        }
+        nlohmann::json colored_wedge = nlohmann::json::array();
+        const std::array<std::array<float, 3>, 6> patches{{{0.18F, 0.018F, 0.009F}, {0.018F, 0.18F, 0.009F},
+            {0.009F, 0.018F, 0.18F}, {0.18F, 0.18F, 0.009F}, {0.009F, 0.18F, 0.18F}, {0.18F, 0.009F, 0.18F}}};
+        for (std::size_t patch = 0; patch < patches.size(); ++patch) {
+            for (float ev : {-6.0F, -2.0F, 0.0F, 2.0F, 6.0F}) {
+                auto rgb = patches[patch];
+                for (float& value : rgb) value *= std::exp2(ev);
+                const auto positive = output_positive(film.evaluate_material(rgb, exposure, coupling));
+                const auto srgb = working_rgb_to_linear_srgb(positive, WorkingRgbSpace::LinearProphotoD50);
+                Image pixel(1, 1); pixel.pixels.assign(srgb.begin(), srgb.end());
+                const auto lab = rgb_to_oklab(pixel);
+                const float a = lab.at(0, 0, 1), b = lab.at(0, 0, 2);
+                colored_wedge.push_back({{"patch", patch}, {"input_ev", ev}, {"positive_prophoto", positive},
+                    {"oklab_before_gamut_map", {lab.at(0, 0, 0), a, b}},
+                    {"oklab_chroma", std::hypot(a, b)}, {"oklab_hue_radians", std::atan2(b, a)}});
+            }
         }
         const nlohmann::json report{
             {"schema_version", 1}, {"pipeline", "density_prototype_v0"}, {"desktop_enabled", false},
@@ -228,11 +287,18 @@ int main(int argc, char** argv) {
                 {"mean_linear_srgb_y_before_gamut_map", shadow_pixels ? shadow_luma_sum / shadow_pixels : 0},
                 {"mean_linear_srgb_channel_spread_after_gamut_map", shadow_pixels ? shadow_rgb_spread_sum / shadow_pixels : 0}}},
             {"density_minimum", min_density}, {"density_maximum", max_density},
-            {"output_view", "authored_diagnostic_inversion_not_calibrated_scanner_or_print"},
+            {"material_fingerprint_fnv1a64", std::to_string(material_fingerprint)},
+            {"output_view", neutral_output ? output_name : "authored_diagnostic_inversion_not_calibrated_scanner_or_print"},
+            {"output_balance_ev_rgb", output_balance},
+            {"output_color_space", "effective_linear_prophoto_d50_not_measured_scanner_rgb"},
+            {"output_calibration_status", "authored_reference_not_measured_scanner"},
+            {"neutral_density_curve", neutral_output ? "arithmetic_mean_of_three_record_image_density_curves" : "not_applied"},
+            {"output_inverse_table_bytes", reference_output ? reference_output->inverse_table_bytes() : 0},
             {"scan_exponent", view.exponent}, {"view_exposure_ev", view.exposure_ev},
             {"view_exposure_domain", "gain_on_positive_signal_before_diagnostic_shoulder"},
             {"shadow_detail_recovered", false}, {"authored_shadow_response_enabled", authored_toe},
             {"diagnostic_neutral_wedge", neutral_wedge},
+            {"diagnostic_colored_wedge", colored_wedge},
             {"output_encoding", "srgb_16bit_png"},
             {"gamut_mapped_pixels", gamut_mapped}, {"pixel_exact_png_roundtrip", true},
             {"material_and_view_ms", render_ms},

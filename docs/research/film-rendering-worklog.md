@@ -7,7 +7,18 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: SH-01
+## Current Goal: OUT-01
+
+Produce the approved opt-in neutral-density reference output without changing
+the negative material, hiding RAW exposure-placement uncertainty, or claiming a
+measured scanner. [Decision/acceptance gates](2026-11-18-negative-positive-output-review.md)
+and [API/run contract](density-reference-output-v1-contract.md) define the scope.
+
+Status: scoped output milestone complete; Debug density/output tests and all seven
+Release targets pass. Matched output-EV0/+1 comparisons preserve material. One
+candidate, zero corrective iterations. COL-01 and CAL-01/CAL-02 remain open.
+
+## Completed Goal: SH-01
 
 Remove the research renderer's artificial low-exposure plateau so distinct,
 positive scene exposures can produce distinct shadow output, without scene-wide
@@ -18,8 +29,9 @@ Status: bounded SH-01A experiment complete; accepted as an opt-in engineering
 fix, NOT calibrated film behavior. Implementation: `4f1dc4c`. Baseline renderer,
 stock profiles, desktop and installer remain unchanged. Current task: OUT-01,
 with COL-01 constraints; see the [output review](2026-11-18-negative-positive-output-review.md).
-The broad output milestone is approved; its neutral-normalization tradeoff awaits
-review before implementation. Do not begin another toe candidate.
+The OUT-01A output milestone is validated and accepted as an authored reference
+only. Next focus: COL-01/CAL-02 evidence and model review. Do not begin another
+toe or output-tuning candidate merely to brighten an arbitrary photograph.
 
 ## Completed Baseline
 
@@ -180,7 +192,7 @@ Real-file acceptance:
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Keep reference explicit; seek paired gray-card/bracket measurements |
 | COL-01 | Identity effective-record basis and unmeasured coupling | Next review with OUT-01; no claim that the toe establishes color accuracy |
-| OUT-01 | Authored positive view is not scanner/print characterization | Active: review complete; OUT-01A normalization decision pending; harness/implementation planned |
+| OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
@@ -203,6 +215,13 @@ Real-file acceptance:
   and primary scanner/rendering references. Proposed OUT-01A common neutral-density
   reference view, not full exposure inversion or a measured scanner. Record-specific
   neutral tone-scale normalization is an explicit review decision; see output review.
+- 2026-11-18: User approved OUT-01A normalization. Separate reference output and
+  bounded inverse/characterization tests implemented. Debug density/output tests
+  pass. No material fit or global auto-metering was introduced.
+- 2026-11-18: OUT-01A passes fixed numerical and RAW gates. Accept one authored
+  neutral reference, not a calibrated stock/scanner. Material fingerprints are
+  invariant to view/output exposure. Zero corrective iterations; move to COL-01
+  and CAL-02 evidence rather than ad hoc brightness/color tuning.
 
 ## SH-01 Validation And Handoff
 
@@ -279,6 +298,6 @@ Final ignored artifacts: `cpp_engine/out/build/sh01-final-car-constant_low.png`,
 Initial `shadow-v1-*` images also remain for repeatability checks. No source RAWs
 were modified. No desktop or installer rebuild was performed.
 
-Next action: review the normalization tradeoff in OUT-01A, then implement its
-characterization harness and one output candidate. CAL-01/CAL-02 and COL-01 remain
-open. Neither neutral output nor the shadow milestone establishes calibrated film.
+Next action: review COL-01/CAL-02 evidence and viable effective-record calibration
+approaches. See the [output contract](density-reference-output-v1-contract.md) for
+API/run commands. Neutral output does not establish calibrated film.
