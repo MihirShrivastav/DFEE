@@ -17,6 +17,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -69,6 +70,7 @@ struct RawInput {
     // colour/forward matrices, else LibRaw's Adobe-derived XYZ->camera matrix (D65).
     std::optional<Profile> fallback_profile;
     std::string fallback_source;       // "dng-embedded" | "libraw-matrix"
+    bool white_balance_fallback = false;
 };
 
 [[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,
@@ -110,6 +112,24 @@ struct DevelopOptions {
 // Returns a BGR CV_32FC3 image, sRGB-encoded, in [0,1].
 [[nodiscard]] cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOptions& options,
                               std::string* log = nullptr);
+
+// Research entry point, separate from the display-referred developer. No tone,
+// look tables, baseline exposure compensation or [0,1] output clamp is applied.
+struct SceneLinearRaw {
+    cv::Mat rgb;  // CV_32FC3 RGB, linear ProPhoto/D50, signed and unbounded
+    Mat3 camera_to_working{};
+    std::string profile_source;
+    float exposure_ev = 0.0F;
+    float minimum = 0.0F, maximum = 0.0F;
+    std::uint64_t negative_channels = 0, above_one_channels = 0;
+};
+
+// Uses relative as-shot white balance, not an absolute radiometric calibration.
+// Throws invalid_argument for malformed pixels, neutrals, profiles or exposure.
+[[nodiscard]] SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
+                                                   float exposure_ev = 0.0F);
+[[nodiscard]] std::optional<SceneLinearRaw> develop_scene_linear_file(
+    const std::filesystem::path& path, bool half_size, float exposure_ev, std::string& error);
 
 // ---- engine entry point ----------------------------------------------------------
 

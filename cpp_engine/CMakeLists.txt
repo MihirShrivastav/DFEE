@@ -135,6 +135,11 @@ add_executable(dfee_cli tools/dfee_cli.cpp)
 target_link_libraries(dfee_cli PRIVATE dfee_core)
 target_compile_definitions(dfee_cli PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
 
+if(DFEE_ENABLE_LIBRAW AND DFEE_LIBRAW_LIBRARY AND DFEE_ENABLE_OPENCV AND OpenCV_FOUND)
+    add_executable(dfee_scene_linear tools/dfee_scene_linear.cpp)
+    target_link_libraries(dfee_scene_linear PRIVATE dfee_core)
+endif()
+
 # Research spikes (opt-in, isolated from the shipping engine/app). Links dfee_core
 # only to inherit LibRaw + OpenCV; the spikes do not touch the production pipeline.
 if(DFEE_BUILD_EXPERIMENTS)
@@ -158,6 +163,15 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_analysis_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_analysis_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_analysis_tests COMMAND dfee_analysis_tests)
+    if(DFEE_ENABLE_LIBRAW AND DFEE_LIBRAW_LIBRARY AND DFEE_ENABLE_OPENCV AND OpenCV_FOUND)
+        add_executable(dfee_scene_linear_tests tests/test_scene_linear.cpp)
+        target_link_libraries(dfee_scene_linear_tests PRIVATE dfee_core)
+        add_test(NAME dfee_scene_linear_tests COMMAND dfee_scene_linear_tests)
+        if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+            set_tests_properties(dfee_scene_linear_tests PROPERTIES ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
+        endif()
+    endif()
     # When built against vcpkg, some dependency DLLs (e.g. LibRaw's raw_r.dll) are not
     # applocal-deployed next to the exe, so ctest cannot find them. Prepend the vcpkg
     # bin directories to PATH for the test run.

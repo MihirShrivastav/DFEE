@@ -22,6 +22,7 @@
 
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 
 #include <yaml-cpp/yaml.h>
 
@@ -777,6 +778,8 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     }
     LibRaw::dcraw_clear_mem(img);
     const auto& col = proc->imgdata.color;
+    for (int c = 0; c < 3; ++c)
+        out.white_balance_fallback |= !std::isfinite(col.cam_mul[c]) || col.cam_mul[c] <= 0;
     const double g = col.cam_mul[1] > 0 ? col.cam_mul[1] : 1.0;
     for (int c = 0; c < 3; ++c) out.neutral[c] = col.cam_mul[c] > 0 ? g / col.cam_mul[c] : 1.0;
     // LibRaw reports -999 when the file carries no BaselineExposure tag.
@@ -972,6 +975,106 @@ cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOption
         }
     });
     return out;
+}
+
+SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile, float exposure_ev) {
+    if (raw.white_balance_fallback)
+        throw std::invalid_argument("Scene-linear development needs valid as-shot white balance, not a unity fallback");
+    if (raw.camera.empty() || raw.camera.type() != CV_32FC3 || !std::isfinite(exposure_ev)
+            || std::abs(exposure_ev) > 16.0F)
+        throw std::invalid_argument("Scene-linear development requires camera RGB and finite exposure in [-16,16]");
+    for (double value : raw.neutral)
+        if (!std::isfinite(value) || value <= 0.0)
+            throw std::invalid_argument("Scene-linear development requires positive finite camera neutrals");
+    const auto validate_matrix = [](const Mat3& matrix) {
+        for (double value : matrix)
+            if (!std::isfinite(value)) throw std::invalid_argument("Non-finite camera profile matrix");
+        const double determinant = matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7])
+            - matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6])
+            + matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6]);
+        if (std::abs(determinant) < 1.0e-10)
+            throw std::invalid_argument("Singular camera profile matrix");
+    };
+    validate_matrix(profile.color1);
+    if (profile.has_color2) validate_matrix(profile.color2);
+    if (profile.has_forward1) validate_matrix(profile.forward1);
+    if (profile.has_forward2) validate_matrix(profile.forward2);
+    if (!cv::checkRange(raw.camera, true, nullptr, 0.0, 1.0e6))
+        throw std::invalid_argument("Scene-linear development requires finite non-negative camera samples");
+
+    const Spec spec = make_spec(profile);
+    const XY white = neutral_to_xy(spec, raw.neutral);
+    const double weight = weight_for(spec, white);
+    const Mat3 color = lerp(spec.c1, spec.c2, weight);
+    validate_matrix(color);
+    Vec3 camera_white = mul(color, xy_to_xyz(white));
+    const double white_scale = max_entry(camera_white);
+    if (!std::isfinite(white_scale) || white_scale <= 0.0)
+        throw std::invalid_argument("Invalid camera profile white point");
+    for (double& value : camera_white) value = std::clamp(value / white_scale, 0.001, 1.0);
+    Mat3 camera_to_pcs;
+    if (spec.has_forward) {
+        camera_to_pcs = mul(lerp(spec.f1, spec.f2, weight), invert(diag(camera_white)));
+    } else {
+        Mat3 pcs_to_camera = mul(color, map_white_matrix(kD50, white));
+        const double scale = max_entry(mul(pcs_to_camera, kPcsXYZ));
+        if (!std::isfinite(scale) || scale <= 0.0)
+            throw std::invalid_argument("Invalid camera profile normalization");
+        camera_to_pcs = invert(scaled(pcs_to_camera, 1.0 / scale));
+    }
+    // Same PCS/primaries as the existing developer, without its per-pixel clamps.
+    const Mat3 prophoto_to_pcs{0.7977, 0.1352, 0.0313, 0.2880, 0.7119, 0.0001, 0.0000, 0.0000, 0.8249};
+    SceneLinearRaw output;
+    output.exposure_ev = exposure_ev;
+    output.camera_to_working = mul(invert(prophoto_to_pcs), camera_to_pcs);
+    validate_matrix(output.camera_to_working);
+    output.camera_to_working = scaled(output.camera_to_working, std::exp2(exposure_ev));
+    output.rgb.create(raw.camera.size(), CV_32FC3);
+    cv::parallel_for_(cv::Range(0, raw.camera.rows), [&](const cv::Range& range) {
+        for (int y = range.start; y < range.end; ++y) {
+            const auto* source = raw.camera.ptr<cv::Vec3f>(y);
+            auto* target = output.rgb.ptr<cv::Vec3f>(y);
+            for (int x = 0; x < raw.camera.cols; ++x) {
+                const auto rgb = mul(output.camera_to_working, Vec3{source[x][0], source[x][1], source[x][2]});
+                target[x] = {static_cast<float>(rgb[0]), static_cast<float>(rgb[1]), static_cast<float>(rgb[2])};
+            }
+        }
+    });
+    if (!cv::checkRange(output.rgb)) throw std::invalid_argument("Scene-linear camera transform overflowed");
+    double low, high;
+    cv::minMaxLoc(output.rgb.reshape(1), &low, &high);
+    output.minimum = static_cast<float>(low);
+    output.maximum = static_cast<float>(high);
+    for (int y = 0; y < output.rgb.rows; ++y) {
+        const auto* row = output.rgb.ptr<cv::Vec3f>(y);
+        for (int x = 0; x < output.rgb.cols; ++x)
+            for (int c = 0; c < 3; ++c) {
+                output.negative_channels += row[x][c] < 0.0F;
+                output.above_one_channels += row[x][c] > 1.0F;
+            }
+    }
+    return output;
+}
+
+std::optional<SceneLinearRaw> develop_scene_linear_file(
+    const fs::path& path, bool half_size, float exposure_ev, std::string& error) {
+    error.clear();
+    try {
+        auto raw = decode_raw(path, half_size, error);
+        if (!raw) return std::nullopt;
+        const auto profile_path = find_adobe_standard(raw->unique_camera_model, raw->make, raw->model, nullptr, "v2");
+        auto profile = profile_path ? load_dcp(*profile_path) : std::nullopt;
+        std::string source;
+        if (profile) source = profile_path->stem().string();
+        else if (raw->fallback_profile) { profile = raw->fallback_profile; source = raw->fallback_source; }
+        else { error = "No technical camera profile available"; return std::nullopt; }
+        auto output = develop_scene_linear(*raw, *profile, exposure_ev);
+        output.profile_source = source;
+        return output;
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return std::nullopt;
+    }
 }
 
 namespace {
