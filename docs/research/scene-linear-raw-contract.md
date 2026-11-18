@@ -50,6 +50,17 @@ The JSON report includes input kind/domain, working space, RGB storage order, di
 
 ## Validation
 
-Throwing tests run in Debug and Release, covering gain equivalence, retained >1 values, zero-black preservation, look/tone/baseline-exposure independence, signed gamut coordinates, very low explicit exposure, invalid pixels/white balance/matrices, and structured file failures. Existing session golden previews must remain unchanged. Real-file and final regression results are recorded after the build/run checks, not assumed from source wiring.
+Throwing tests run in Debug and Release, covering gain equivalence, retained >1 values, zero-black preservation, look/tone/baseline-exposure independence, signed gamut coordinates, very low explicit exposure, invalid pixels/white balance/matrices, and structured file failures. An optional real-file gain test can be invoked with `dfee_scene_linear_tests.exe --raw <input.raw>`; it performs two independent decodes and compares every channel after +1 EV against a 2x gain. These real images are not required by, or bundled into, default CTest fixtures.
+
+Validation on 2026-11-18:
+
+- New synthetic tests pass in Debug and Release. The real NEF gain test returns maximum absolute channel error **0**, across all pixels, not just the image extrema.
+- Two NEF files were characterized through installed Nikon Z 5 2 / Nikon Z 9 camera profiles in half-size mode. The first output is 3024x2016, with maximum 1.415519 at 0 EV and 2.831038 at +1 EV; 4908 and 14850 channels respectively exceed 1. The second is 4128x2752, maximum 1.177541 with 43 channels above 1. These are relative processed camera-RGB transforms, not sensor headroom measurements.
+- All three real-file PFM exports pass exact float read-back verification, including channel order. Original RAW files are read only; generated outputs/reports stay under the ignored build directory.
+- Re-running against an existing output returns a structured error before decoding; the existing file's size and modification time remain unchanged.
+- The Release regression suite passes all five targets, including unchanged 24/24 legacy golden previews. Release's legacy assert-based core tests are not equivalent to a fully green Debug suite; the previously recorded Debug toe-length assertion remains unresolved. The new scene-linear tests use throwing checks in both configurations.
+- No interactive speed improvement is claimed. Real RAW decode/characterization took seconds, not milliseconds, and was run alongside other work; cold decode, full-resolution peak memory and sustained interaction still require dedicated benchmarks.
+
+Implementation commit: `f5e9357`. Desktop/installer are not rebuilt or switched to this entry point. This milestone establishes the technical input boundary, not the finished coupled film renderer.
 
 Next slice: audit the new wide-gamut analysis boundary and establish one stock's measured/fitted density/output contract before attaching the coupled film prototype. None of the existing normalized perceptual tone parameters is relabeled as measured optical density.
