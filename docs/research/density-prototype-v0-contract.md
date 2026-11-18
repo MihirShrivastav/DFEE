@@ -193,3 +193,87 @@ authored toe experiment, followed by colored-record and output characterization.
 New comparison files are `cpp_engine/out/build/density-reference-legacy.png`,
 `density-reference-aim.png` and `density-reference-view.png`, each with its adjacent
 JSON report. No source RAW, desktop default, stock profile or installer changed.
+
+## Opt-In Authored Shadow Toe V1
+
+`FilmDensityPrototype(profile, DensityTailPolicy::AuthoredAsymptoticToeV1)`
+enables the SH-01A experiment described in the [worklog](film-rendering-worklog.md).
+The omitted/default policy is `ConstantLow`; its output is not intentionally changed.
+No YAML profile samples are edited. No HTTP API or desktop settings change.
+
+For first-knot exposure/density `(x0,D0)`, first secant `m0`, and `k=ln(10)`,
+the estimated base is `B=D0-m0/k`. Below the first knot, excess/image density is
+`(m0/k)*exp(k*(logH-x0))`. The total is `B+image_density`. This authored rate makes
+the extrapolated excess proportional to exposure, not a measured Portra toe.
+Zero first slope, negative estimated base, unknown policy and nonmonotone join
+are rejected. The first Hermite slope becomes `m0`; every published knot and the
+material interpolant from the second knot onward are retained. The high tail
+still continues the last secant; no measured shoulder is introduced.
+
+`DensitySample` now carries `image_density` as three doubles and a `tail_policy`
+tag. Material evaluation fills image density for the authored mode; the baseline
+leaves it zero-initialized and continues its existing total-density inversion.
+The authored view consumes image density directly, avoiding subtraction of rounded
+float totals near base. It uses the new estimated base for reference normalization.
+Changing that base also changes positive output ABOVE the toe, even though those
+material densities remain unchanged. This is not a shadow-only display adjustment.
+
+Nonpositive effective record exposure yields zero excess and base-only density,
+even with extreme Film Exposure/coupling. It remains exact output black in that
+record. Positive inputs below 1e-12 still use the disclosed numerical exposure
+floor; this experiment does not solve sub-floor separation or missing sensor data.
+Total density and transmittance remain floats and can round away differences near
+base. Future material consumers requiring that precision must use the separate
+image density rather than subtracting total and base themselves.
+
+`diagnostic_positive` rejects cross-policy samples, nonfinite/negative image
+density and image/total disagreement beyond the declared floating tolerance
+(`1e-6*max(1,total_density)`). Samples must come from a compatible profile/model;
+the policy tag is not a profile identity or a calibrated interchange format.
+`density_slope_at(record,logH)` exposes the analytic interpolant derivative with
+the same record/log-exposure domain checks as `density_at`. Inverse density still
+only accepts targets strictly inside published support, not the authored tail.
+
+### Run
+
+```powershell
+cmake --build cpp_engine/out/build/windows-msvc-vcpkg --config Debug --target dfee_density_tests -- /m:1
+ctest --test-dir cpp_engine/out/build/windows-msvc-vcpkg -C Debug -R dfee_density_tests --output-on-failure
+cmake --build cpp_engine/out/build/windows-msvc-vcpkg --config Release --target dfee_density_preview dfee_density_tests -- /m:1
+$env:PATH = "$PWD/cpp_engine/out/build/windows-msvc-vcpkg/vcpkg_installed/x64-windows/bin;$env:PATH"
+./cpp_engine/out/build/windows-msvc-vcpkg/Release/dfee_density_preview.exe 'E:/new_raws/0905196799.nef' "$env:TEMP/density-toe-v1.png" 0 0 --tail-policy authored_asymptotic_toe_v1
+```
+
+Use a new output filename for every run. `--tail-policy constant_low` explicitly
+selects the baseline; omitting it does the same. Other controls remain unchanged.
+Invalid/duplicate tail policy options fail before RAW decoding.
+
+### Additive Report Fields
+
+Schema 1 reports `tail_policy`, `high_tail_policy`, `view_base_density`,
+`base_density_status`, `toe_rate_per_log10_h`, `toe_join_slopes`,
+`authored_shadow_response_enabled`, and `low_tail_pixels`. Low-tail record/pixel
+counts still mean exposures outside published support, including authored ones;
+they are NOT restored-detail measurements and are expected to remain unchanged
+between policies with matching inputs/controls.
+
+`material_zero_image_density_records`, `view_zero_records` and
+`encoded_black_pixels` distinguish material loss, float positive zeros and fully
+black PNG pixels. In baseline mode, material-zero means density at/below the first
+sample (the old view's zero); in authored mode it means actual zero excess.
+`shadow_detail_recovered` remains false: this is an extrapolated model response,
+not evidence of recovered scene/sensor information.
+
+`shadow_metrics` selects pixels with positive source D50 Y times explicit Film
+Exposure gain at most `0.18/64`. This is a fixed QA mask, not auto-metering or a
+film toe classification; reference placement and coupling are not part of its mask.
+It reports pixel/black-pixel counts, occupied mean-RGB 16-bit codes, mean output
+linear-sRGB Y (bounded before gamut mapping) and mean max-minus-min linear-sRGB
+channel spread after mapping. Code occupancy is a quantized separation proxy;
+channel spread is not perceptual chroma, neutral error or a stock-accuracy score.
+`diagnostic_neutral_wedge` reports six equal-record input levels (-14, -10, -6,
+-2, 0 and +2 stops relative to 0.18), their positive ProPhoto values and relative
+max-minus-min channel spread. Explicit film/view/coupling controls apply. This
+exposes shadow-neutral drift; only the reference gray is balanced by construction.
+Timings include these diagnostics and should not be compared as isolated core
+benchmarks against historical runs without them.

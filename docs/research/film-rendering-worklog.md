@@ -14,8 +14,8 @@ positive scene exposures can produce distinct shadow output, without scene-wide
 auto-brightening, negative densities, raised zero-input blacks, or hidden changes
 to the default renderer. Do not claim sensor detail recovery or calibrated Portra.
 
-Status: investigation complete; implementation proposal awaiting user review.
-No renderer, profile, desktop or installer behavior changed in this planning step.
+Status: SH-01A approved by user; opt-in implementation in progress.
+Baseline renderer, stock profiles, desktop and installer remain unchanged.
 
 ## Completed Baseline
 
@@ -117,10 +117,10 @@ image parity for the NEW opt-in mode. Baseline parity remains mandatory.
 
 | Step | Status | Deliverable / gate |
 | --- | --- | --- |
-| SH-01.1 Investigation and proposal | Done; review pending | This register, source review, root cause and bounded candidate |
-| SH-01.2 Material and view implementation | Not started | Explicit opt-in policy; stable image-density boundary; validation and report contract |
-| SH-01.3 Synthetic tests | Not started | Checks below active in both Debug and Release |
-| SH-01.4 Fixed RAW comparison | Not started | Two existing NEFs, same controls, PNG/JSON, visual inspection and before/after metrics |
+| SH-01.1 Investigation and proposal | Done; approved | This register, source review, root cause and bounded candidate |
+| SH-01.2 Material and view implementation | Done | Explicit opt-in policy; stable image-density boundary; validation and report contract |
+| SH-01.3 Synthetic tests | Debug and Release passed | Checks below active in both Debug and Release |
+| SH-01.4 Fixed RAW comparison | In progress | Two existing NEFs, same controls, PNG/JSON, visual inspection and before/after metrics |
 | SH-01.5 Decision and handoff | Not started | Accept as authored experiment or reject with reason; commit findings and move to next issue |
 
 Synthetic acceptance:
@@ -188,5 +188,9 @@ Real-file acceptance:
   Film Exposure and output-view exposure separate. No median normalization.
 - 2026-11-18: Recommend a versioned authored asymptotic toe rather than pretending
   the first plotted density is measured film base. Await user review before code.
+- 2026-11-18: User approved SH-01A. Implemented one candidate with separate
+  double image density, analytic derivative/validation and explicit CLI/report
+  policy. New Debug tests and all six Release targets passed. No toe retuning.
 
-Next action: user review of SH-01A; then implement SH-01.2 in one scoped commit.
+Next action: finish fixed RAW comparisons, record neutral/color limitations and
+accept or reject the authored experiment. Do not begin a second toe candidate.

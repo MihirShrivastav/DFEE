@@ -40,7 +40,8 @@ int main(int argc, char** argv) {
     namespace fs = std::filesystem;
     if (argc < 3) {
         std::cerr << "Usage: dfee_density_preview <input.raw> <new-output.png> [exposure_ev] [coupling_0_to_0.25]"
-                     " [--view-ev value] [--view-exponent value] [--reference-red-density value]\n";
+                     " [--view-ev value] [--view-exponent value] [--reference-red-density value]"
+                     " [--tail-policy constant_low|authored_asymptotic_toe_v1]\n";
         return 2;
     }
     fs::path output, report_path;
@@ -55,9 +56,18 @@ int main(int argc, char** argv) {
         DensityDiagnosticView view{0, profile.scan_exponent};
         std::optional<float> red_reference;
         bool seen_view_ev = false, seen_exponent = false;
+        std::optional<DensityTailPolicy> requested_tail;
         while (argument < argc) {
             const std::string option = argv[argument++];
             if (argument == argc) throw std::invalid_argument("Missing value for " + option);
+            if (option == "--tail-policy") {
+                if (requested_tail) throw std::invalid_argument("Duplicate tail policy");
+                const std::string value = argv[argument++];
+                if (value == "constant_low") requested_tail = DensityTailPolicy::ConstantLow;
+                else if (value == "authored_asymptotic_toe_v1") requested_tail = DensityTailPolicy::AuthoredAsymptoticToeV1;
+                else throw std::invalid_argument("Unknown tail policy: " + value);
+                continue;
+            }
             const float value = number(argv[argument++]);
             if (option == "--view-ev" && !seen_view_ev) { view.exposure_ev = value; seen_view_ev = true; }
             else if (option == "--view-exponent" && !seen_exponent) { view.exponent = value; seen_exponent = true; }
@@ -67,17 +77,21 @@ int main(int argc, char** argv) {
                 red_reference = value;
             } else throw std::invalid_argument("Unknown or duplicate option: " + option);
         }
+        const auto tail_policy = requested_tail.value_or(DensityTailPolicy::ConstantLow);
+        const bool authored_toe = tail_policy == DensityTailPolicy::AuthoredAsymptoticToeV1;
+        const std::string tail_name = authored_toe ? "authored_asymptotic_toe_v1" : "constant_low";
         const float source_reference = profile.reference_log_h;
         if (red_reference) {
-            const FilmDensityPrototype source_film(profile);
+            const FilmDensityPrototype source_film(profile, tail_policy);
             profile.reference_log_h = source_film.log_h_at_density(0, *red_reference);
         }
-        const FilmDensityPrototype film(profile);
+        const FilmDensityPrototype film(profile, tail_policy);
         const auto reference_sample = film.evaluate_material({0.18F, 0.18F, 0.18F}, exposure, coupling);
         (void)film.diagnostic_positive(reference_sample, view); // Validate controls before decode.
         std::clog << "density_preview:controls reference_log_h=" << profile.reference_log_h
                   << " material_ev=" << exposure << " view_ev=" << view.exposure_ev
-                  << " view_exponent=" << view.exponent << " camera_exposure_calibrated=false\n";
+                  << " view_exponent=" << view.exponent << " tail_policy=" << tail_name
+                  << " camera_exposure_calibrated=false\n";
         output = fs::absolute(argv[2]); report_path = output.string() + ".json";
         if (output.extension() != ".png" || fs::exists(output) || fs::exists(report_path))
             throw std::invalid_argument("Choose a new .png output path; existing files are never replaced");
@@ -108,6 +122,10 @@ int main(int argc, char** argv) {
         const auto render_start = std::chrono::steady_clock::now();
         cv::Mat encoded(source.rows, source.cols, CV_16UC3);
         std::uint64_t projected_records = 0, floored_records = 0, low_tail = 0, high_tail = 0, gamut_mapped = 0;
+        std::uint64_t low_tail_pixels = 0, material_zero_records = 0, view_zero_records = 0, encoded_black_pixels = 0;
+        std::uint64_t shadow_pixels = 0, shadow_black_pixels = 0;
+        double shadow_luma_sum = 0, shadow_rgb_spread_sum = 0;
+        std::array<bool, 65536> shadow_levels{};
         const float infinity = std::numeric_limits<float>::infinity();
         std::array<float, 3> min_density{infinity, infinity, infinity}, max_density{};
         for (int y = 0; y < source.rows; ++y) {
@@ -118,11 +136,18 @@ int main(int argc, char** argv) {
                 projected_records += sample.nonpositive_records;
                 floored_records += sample.floored_records;
                 low_tail += sample.low_tail_records; high_tail += sample.high_tail_records;
+                low_tail_pixels += sample.low_tail_records > 0;
                 for (int c = 0; c < 3; ++c) {
                     min_density[c] = std::min(min_density[c], sample.density[c]);
                     max_density[c] = std::max(max_density[c], sample.density[c]);
                 }
-                auto rgb = working_rgb_to_linear_srgb(film.diagnostic_positive(sample, view), WorkingRgbSpace::LinearProphotoD50);
+                const auto positive = film.diagnostic_positive(sample, view);
+                for (int c = 0; c < 3; ++c) {
+                    material_zero_records += authored_toe ? sample.image_density[c] == 0
+                        : sample.density[c] <= film.profile().curves[c].front()[1];
+                    view_zero_records += positive[c] == 0;
+                }
+                auto rgb = working_rgb_to_linear_srgb(positive, WorkingRgbSpace::LinearProphotoD50);
                 const float neutral = std::clamp(working_rgb_luminance(rgb, WorkingRgbSpace::LinearSrgb), 0.0F, 1.0F);
                 float chroma_scale = 1;
                 for (float value : rgb) {
@@ -133,18 +158,39 @@ int main(int argc, char** argv) {
                 gamut_mapped += chroma_scale < 1;
                 for (int c = 0; c < 3; ++c)
                     target[x][2 - c] = static_cast<std::uint16_t>(std::lround(encode_srgb(neutral + chroma_scale * (rgb[c] - neutral)) * 65535));
+                const bool black = target[x][0] == 0 && target[x][1] == 0 && target[x][2] == 0;
+                encoded_black_pixels += black;
+                const float source_y = working_rgb_luminance({input[x][0], input[x][1], input[x][2]}, WorkingRgbSpace::LinearProphotoD50);
+                if (source_y > 0 && source_y * std::exp2(exposure) <= 0.18F / 64) {
+                    ++shadow_pixels;
+                    shadow_black_pixels += black;
+                    shadow_luma_sum += neutral;
+                    const auto bounds = std::minmax_element(rgb.begin(), rgb.end());
+                    shadow_rgb_spread_sum += chroma_scale * (*bounds.second - *bounds.first);
+                    const unsigned level = (static_cast<unsigned>(target[x][0]) + target[x][1] + target[x][2]) / 3;
+                    shadow_levels[level] = true;
+                }
             }
         }
         const double render_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - render_start).count();
         std::clog << "density_preview:material_and_view:done elapsed_ms=" << render_ms << '\n';
         if (low_tail > 0)
             std::clog << "density_preview:warning unsupported_low_tail_records=" << low_tail
-                      << " policy=constant_density detail_recovery=false\n";
+                      << " policy=" << tail_name << " measured_tail=false sensor_detail_recovery=false\n";
         wrote_image = true;
         if (!cv::imwrite(output.string(), encoded)) throw std::runtime_error("Preview encode failed");
         const auto decoded = cv::imread(output.string(), cv::IMREAD_UNCHANGED);
         if (decoded.type() != encoded.type() || decoded.size() != encoded.size() || cv::norm(decoded, encoded, cv::NORM_INF) != 0)
             throw std::runtime_error("Preview encode verification failed");
+        nlohmann::json neutral_wedge = nlohmann::json::array();
+        for (float ev : {-14.0F, -10.0F, -6.0F, -2.0F, 0.0F, 2.0F}) {
+            const float h = 0.18F * std::exp2(ev);
+            const auto sample = film.evaluate_material({h, h, h}, exposure, coupling);
+            const auto positive = film.diagnostic_positive(sample, view);
+            const auto bounds = std::minmax_element(positive.begin(), positive.end());
+            neutral_wedge.push_back({{"input_ev_relative_to_0.18", ev}, {"positive_prophoto", positive},
+                {"relative_channel_spread", *bounds.second > 0 ? (*bounds.second - *bounds.first) / *bounds.second : 0}});
+        }
         const nlohmann::json report{
             {"schema_version", 1}, {"pipeline", "density_prototype_v0"}, {"desktop_enabled", false},
             {"profile", film.profile().id}, {"calibration_status", film.profile().calibration_status},
@@ -167,12 +213,27 @@ int main(int argc, char** argv) {
             {"negative_record_policy", "floor_at_effective_record_exposure_not_working_rgb"},
             {"nonpositive_record_inputs", projected_records}, {"low_tail_records", low_tail}, {"high_tail_records", high_tail},
             {"record_exposure_floor", 1e-12F}, {"floored_record_inputs", floored_records},
-            {"tail_policy", "constant_low_tail_linear_high_tail_no_measured_shoulders"},
+            {"tail_policy", authored_toe ? tail_name : "constant_low_tail_linear_high_tail_no_measured_shoulders"},
+            {"high_tail_policy", "linear_final_slope_no_measured_shoulder"},
+            {"view_base_density", film.base_density()},
+            {"base_density_status", authored_toe ? "estimated_from_first_secant_not_measured" : "first_plotted_density_not_measured_base"},
+            {"toe_rate_per_log10_h", authored_toe ? nlohmann::json(std::log(10.0)) : nlohmann::json(nullptr)},
+            {"toe_join_slopes", {film.density_slope_at(0, profile.curves[0].front()[0]),
+                film.density_slope_at(1, profile.curves[1].front()[0]), film.density_slope_at(2, profile.curves[2].front()[0])}},
+            {"low_tail_pixels", low_tail_pixels}, {"material_zero_image_density_records", material_zero_records},
+            {"view_zero_records", view_zero_records}, {"encoded_black_pixels", encoded_black_pixels},
+            {"shadow_metrics", {{"definition", "positive_source_d50_y_times_film_gain_at_most_0.18_div_64"},
+                {"pixels", shadow_pixels}, {"encoded_black_pixels", shadow_black_pixels},
+                {"occupied_mean_rgb_16bit_codes", std::count(shadow_levels.begin(), shadow_levels.end(), true)},
+                {"mean_linear_srgb_y_before_gamut_map", shadow_pixels ? shadow_luma_sum / shadow_pixels : 0},
+                {"mean_linear_srgb_channel_spread_after_gamut_map", shadow_pixels ? shadow_rgb_spread_sum / shadow_pixels : 0}}},
             {"density_minimum", min_density}, {"density_maximum", max_density},
             {"output_view", "authored_diagnostic_inversion_not_calibrated_scanner_or_print"},
             {"scan_exponent", view.exponent}, {"view_exposure_ev", view.exposure_ev},
             {"view_exposure_domain", "gain_on_positive_signal_before_diagnostic_shoulder"},
-            {"shadow_detail_recovered", false}, {"output_encoding", "srgb_16bit_png"},
+            {"shadow_detail_recovered", false}, {"authored_shadow_response_enabled", authored_toe},
+            {"diagnostic_neutral_wedge", neutral_wedge},
+            {"output_encoding", "srgb_16bit_png"},
             {"gamut_mapped_pixels", gamut_mapped}, {"pixel_exact_png_roundtrip", true},
             {"material_and_view_ms", render_ms},
             {"total_ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()},

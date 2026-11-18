@@ -136,8 +136,98 @@ void test_reference_and_view_separation() {
     const dfee::FilmDensityPrototype flat(plateau);
     require(rejects([&] { (void)flat.log_h_at_density(0, plateau.curves[0][1][1]); }), "Reject ambiguous plateau inverse");
 }
+
+void test_authored_shadow_toe() {
+    using Policy = dfee::DensityTailPolicy;
+    const dfee::FilmDensityPrototype baseline(profile());
+    const dfee::FilmDensityPrototype toe(profile(), Policy::AuthoredAsymptoticToeV1);
+    for (int c = 0; c < 3; ++c) {
+        const auto& knots = toe.profile().curves[c];
+        for (const auto& knot : knots) close(toe.density_at(c, knot[0]), knot[1], 1e-6F);
+        const float first_slope = (knots[1][1] - knots[0][1]) / (knots[1][0] - knots[0][0]);
+        close(toe.density_slope_at(c, knots[0][0]), first_slope, 1e-6F);
+        close(toe.density_slope_at(c, std::nextafter(knots[0][0], 100.0F)), first_slope, 1e-5F);
+        close(toe.density_slope_at(c, std::nextafter(knots[0][0], -100.0F)), first_slope, 1e-5F);
+        require(toe.base_density()[c] >= 0 && toe.base_density()[c] < knots[0][1], "Estimated base must be bounded below first knot");
+        close(toe.density_at(c, -100), static_cast<float>(toe.base_density()[c]), 1e-6F);
+        float previous = -1;
+        for (int i = 0; i <= 4000; ++i) {
+            const float x = -10 + i * 0.004F;
+            const float d = toe.density_at(c, x);
+            require(std::isfinite(d) && d >= previous - 1e-6F && d >= toe.base_density()[c] - 1e-6,
+                "Authored toe must be monotone, finite and above base");
+            require(toe.density_slope_at(c, x) >= -1e-6F, "Curve derivative must remain nonnegative");
+            if (x >= knots[1][0]) close(d, baseline.density_at(c, x), 1e-6F);
+            previous = d;
+        }
+        for (int i = 0; i <= 100; ++i) {
+            const float x = knots[0][0] + (knots[1][0] - knots[0][0]) * i / 100;
+            const float d = toe.density_at(c, x);
+            require(d >= knots[0][1] - 1e-6F && d <= knots[1][1] + 1e-6F, "First interval cannot overshoot knots");
+        }
+    }
+    std::array<float, 3> previous{};
+    for (int i = 0; i <= 16; ++i) {
+        const float h = 0.18F * std::exp2(-14 + 0.5F * i);
+        const auto sample = toe.evaluate({h, h, h});
+        const auto gain = toe.evaluate({h * 2, h * 2, h * 2});
+        const auto exposed = toe.evaluate({h, h, h}, 1);
+        for (int c = 0; c < 3; ++c) {
+            require(sample.preview_prophoto[c] > previous[c], "Shadow wedge must preserve strictly ordered positive gradation");
+            close(gain.density[c], exposed.density[c]);
+            close(gain.preview_prophoto[c], exposed.preview_prophoto[c]);
+        }
+        previous = sample.preview_prophoto;
+    }
+    const auto tiny = toe.evaluate({1e-10F, 1e-10F, 1e-10F});
+    for (int c = 0; c < 3; ++c) {
+        require(tiny.density[c] == static_cast<float>(toe.base_density()[c]), "Precision regression must exercise total density rounded to base");
+        require(tiny.image_density[c] > 0 && tiny.preview_prophoto[c] > 0, "Separate image density must preserve near-base information");
+    }
+    for (float ev : {-16.0F, 0.0F, 16.0F}) {
+        for (float input : {-1.0F, 0.0F, std::numeric_limits<float>::denorm_min(), 1e-30F, 1e-12F, 1e20F}) {
+            const auto sample = toe.evaluate_material({input, input, input}, ev, 0.25F);
+            const auto before = sample;
+            for (const auto view : {dfee::DensityDiagnosticView{-16, 0.1F}, dfee::DensityDiagnosticView{16, 4}}) {
+                const auto output = toe.diagnostic_positive(sample, view);
+                for (int c = 0; c < 3; ++c) {
+                    require(std::isfinite(sample.density[c]) && sample.density[c] >= 0, "Extreme material density must remain finite/nonnegative");
+                    require(std::isfinite(sample.transmittance[c]) && sample.transmittance[c] >= 0 && sample.transmittance[c] <= 1, "Valid transmittance");
+                    require(std::isfinite(output[c]) && output[c] >= 0 && output[c] <= 1, "Extreme view must remain finite/bounded");
+                    if (input <= 0) require(output[c] == 0 && sample.image_density[c] == 0, "Nonpositive exposure must not glow from numerical floor");
+                }
+            }
+            require(before.density == sample.density && before.image_density == sample.image_density
+                && before.transmittance == sample.transmittance, "View must not mutate material fields");
+        }
+    }
+    const auto gray = toe.evaluate({0.18F, 0.18F, 0.18F});
+    for (float value : gray.preview_prophoto) close(value, 0.18F);
+    const auto patch = toe.evaluate({0.001F, 0.0007F, 0.0012F}, 0, 0.15F);
+    for (const auto surrounding : {std::array<float, 3>{1, 0, 0}, std::array<float, 3>{0, 0, 0}}) {
+        (void)toe.evaluate(surrounding, 0, 0.15F);
+        const auto repeated = toe.evaluate({0.001F, 0.0007F, 0.0012F}, 0, 0.15F);
+        require(patch.density == repeated.density && patch.preview_prophoto == repeated.preview_prophoto,
+            "Pointwise material response must not acquire composition state");
+    }
+    const auto rejects = [](auto action) {
+        try { action(); } catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    require(rejects([&] { (void)toe.diagnostic_positive(baseline.evaluate_material({0, 0, 0}), {}); }), "Reject cross-policy samples");
+    auto invalid = toe.evaluate_material({0.18F, 0.18F, 0.18F});
+    invalid.image_density[0] = std::numeric_limits<double>::quiet_NaN();
+    require(rejects([&] { (void)toe.diagnostic_positive(invalid, {}); }), "Reject nonfinite image density");
+    invalid = toe.evaluate_material({0.18F, 0.18F, 0.18F}); invalid.image_density[0] += 1;
+    require(rejects([&] { (void)toe.diagnostic_positive(invalid, {}); }), "Reject inconsistent total/image densities");
+    auto bad = profile(); bad.curves[0][1][1] = bad.curves[0][0][1];
+    require(rejects([&] { dfee::FilmDensityPrototype rejected(bad, Policy::AuthoredAsymptoticToeV1); }), "Reject zero initial toe slope");
+    bad = profile(); bad.curves[0][0][1] = 0;
+    require(rejects([&] { dfee::FilmDensityPrototype rejected(bad, Policy::AuthoredAsymptoticToeV1); }), "Reject negative estimated base");
+    require(rejects([&] { dfee::FilmDensityPrototype rejected(profile(), static_cast<Policy>(99)); }), "Reject unknown policy");
+}
 }
 int main() {
-    try { test_material_response(); test_wide_gamut_analysis(); test_reference_and_view_separation(); std::cout << "Density prototype and wide-gamut tests passed\n"; return 0; }
+    try { test_material_response(); test_wide_gamut_analysis(); test_reference_and_view_separation(); test_authored_shadow_toe(); std::cout << "Density prototype and wide-gamut tests passed\n"; return 0; }
     catch (const std::exception& error) { std::cerr << "Density prototype failure: " << error.what() << '\n'; return 1; }
 }
