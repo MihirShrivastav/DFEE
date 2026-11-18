@@ -17,6 +17,46 @@ void require_rgb_like(const Image& image, const char* operation) {
 
 }  // namespace
 
+std::array<float, 3> working_rgb_to_linear_srgb(const std::array<float, 3>& rgb, WorkingRgbSpace space) {
+    if (space == WorkingRgbSpace::LinearSrgb) return rgb;
+    if (space != WorkingRgbSpace::LinearProphotoD50) throw std::invalid_argument("Unsupported working RGB space");
+    // ProPhoto -> XYZ D50, Bradford D50 -> D65, XYZ D65 -> linear sRGB.
+    // The ProPhoto coefficients match the technical RAW developer's PCS matrix.
+    const float x = 0.7977F * rgb[0] + 0.1352F * rgb[1] + 0.0313F * rgb[2];
+    const float y = 0.2880F * rgb[0] + 0.7119F * rgb[1] + 0.0001F * rgb[2];
+    const float z = 0.8249F * rgb[2];
+    const float xd = 0.9555766F * x - 0.0230393F * y + 0.0631636F * z;
+    const float yd = -0.0282895F * x + 1.0099416F * y + 0.0210077F * z;
+    const float zd = 0.0122982F * x - 0.0204830F * y + 1.3299098F * z;
+    return {3.2404542F * xd - 1.5371385F * yd - 0.4985314F * zd,
+        -0.9692660F * xd + 1.8760108F * yd + 0.0415560F * zd,
+        0.0556434F * xd - 0.2040259F * yd + 1.0572252F * zd};
+}
+
+float working_rgb_luminance(const std::array<float, 3>& rgb, WorkingRgbSpace space) {
+    if (space == WorkingRgbSpace::LinearSrgb)
+        return 0.2126F * rgb[0] + 0.7152F * rgb[1] + 0.0722F * rgb[2];
+    if (space == WorkingRgbSpace::LinearProphotoD50)
+        return 0.2880F * rgb[0] + 0.7119F * rgb[1] + 0.0001F * rgb[2];
+    throw std::invalid_argument("Unsupported working RGB space");
+}
+
+LuminanceImage compute_working_luminance(const Image& rgb, WorkingRgbSpace space) {
+    require_rgb_like(rgb, "compute_working_luminance");
+    if (rgb.empty() || rgb.pixels.size() != rgb.pixel_count() * 3)
+        throw std::invalid_argument("Invalid working RGB image");
+    LuminanceImage output(rgb.width, rgb.height);
+    for (std::size_t i = 0; i < rgb.pixel_count(); ++i) {
+        const std::array<float, 3> pixel{rgb.pixels[i * 3], rgb.pixels[i * 3 + 1], rgb.pixels[i * 3 + 2]};
+        for (float value : pixel)
+            if (!std::isfinite(value)) throw std::invalid_argument("Non-finite working RGB sample");
+        const float y = working_rgb_luminance(pixel, space);
+        if (!std::isfinite(y)) throw std::invalid_argument("Working luminance overflow");
+        output.values[i] = std::max(0.0F, y);
+    }
+    return output;
+}
+
 Image rgb_to_oklab(const Image& rgb) {
     require_rgb_like(rgb, "rgb_to_oklab");
     Image out(rgb.width, rgb.height, 3);

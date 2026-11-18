@@ -1816,6 +1816,7 @@ std::string serialize_feature_report_json(
         << "\"relative_chroma_p95\": " << json_number(color.relative_chroma_p95) << ","
         << "\"neutral_ratio\": " << json_number(color.neutral_ratio) << ","
         << "\"unreliable_hue_ratio\": " << json_number(color.unreliable_hue_ratio) << ","
+        << "\"nonpositive_lightness_ratio\": " << json_number(color.nonpositive_lightness_ratio) << ","
         << "\"high_chroma_ratio\": " << json_number(color.high_chroma_ratio)
         << "},\n";
     out << "    \"joint_color_exposure\": {\"reference_luminance\": 0.18,"

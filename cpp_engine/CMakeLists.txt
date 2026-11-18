@@ -27,6 +27,7 @@ add_library(dfee_core STATIC
     src/curve_mapping.cpp
     src/cuda_runtime.cpp
     src/dcp_developer.cpp
+    src/film_density.cpp
     src/image.cpp
     src/profile.cpp
     src/raw_decode.cpp
@@ -138,6 +139,9 @@ target_compile_definitions(dfee_cli PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOUR
 if(DFEE_ENABLE_LIBRAW AND DFEE_LIBRAW_LIBRARY AND DFEE_ENABLE_OPENCV AND OpenCV_FOUND)
     add_executable(dfee_scene_linear tools/dfee_scene_linear.cpp)
     target_link_libraries(dfee_scene_linear PRIVATE dfee_core)
+    add_executable(dfee_density_preview tools/dfee_density_preview.cpp)
+    target_link_libraries(dfee_density_preview PRIVATE dfee_core)
+    target_compile_definitions(dfee_density_preview PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
 endif()
 
 # Research spikes (opt-in, isolated from the shipping engine/app). Links dfee_core
@@ -163,6 +167,10 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_analysis_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_analysis_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_analysis_tests COMMAND dfee_analysis_tests)
+    add_executable(dfee_density_tests tests/test_density.cpp)
+    target_link_libraries(dfee_density_tests PRIVATE dfee_core)
+    target_compile_definitions(dfee_density_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME dfee_density_tests COMMAND dfee_density_tests)
     if(DFEE_ENABLE_LIBRAW AND DFEE_LIBRAW_LIBRARY AND DFEE_ENABLE_OPENCV AND OpenCV_FOUND)
         add_executable(dfee_scene_linear_tests tests/test_scene_linear.cpp)
         target_link_libraries(dfee_scene_linear_tests PRIVATE dfee_core)
@@ -176,7 +184,7 @@ if(DFEE_BUILD_TESTS)
     # applocal-deployed next to the exe, so ctest cannot find them. Prepend the vcpkg
     # bin directories to PATH for the test run.
     if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-        set_tests_properties(dfee_tests dfee_analysis_tests PROPERTIES ENVIRONMENT_MODIFICATION
+        set_tests_properties(dfee_tests dfee_analysis_tests dfee_density_tests PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
     endif()
     # Session-level tests: golden preview references, profile cache, look proxies.

@@ -1,0 +1,50 @@
+schema_version: 1
+id: portra_400_density_v0
+calibration_status: uncalibrated_prototype
+source_url: https://www.kodakprofessional.com/sites/default/files/2025-07/e4050.pdf
+source_sha256: 70b15171673c5d01505f58ace448995ad72acbe5e401d1966563a61ac0712838
+# Neutral characteristic curves, page 4, daylight exposure, Status M, C-41.
+# Sampled from PDF vector paths using the printed axes; rounded to four decimals.
+# These are effective Status M records, NOT isolated CMY dye concentration curves.
+reference_log_h: -1.44
+# Authored diagnostic view; not a measured scanner/print characteristic.
+scan_exponent: 1.5
+# Deliberate unfitted basis: ProPhoto channels stand in for film-record exposure.
+# No claim of measured spectral sensitivity or sensor-to-film spectral equivalence.
+record_matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+# Below support: constant first density. Above support: continue final slope.
+# No measured shoulder or D-max is inferred outside the published plot.
+curves:
+  red:
+    - [-3.44, 0.2193]
+    - [-3.00, 0.2345]
+    - [-2.50, 0.3404]
+    - [-2.00, 0.5947]
+    - [-1.50, 0.8564]
+    - [-1.44, 0.8884]
+    - [-1.00, 1.1272]
+    - [-0.50, 1.4056]
+    - [0.00, 1.6894]
+    - [0.56, 2.0148]
+  green:
+    - [-3.44, 0.6460]
+    - [-3.00, 0.6599]
+    - [-2.50, 0.7786]
+    - [-2.00, 1.0530]
+    - [-1.50, 1.3306]
+    - [-1.44, 1.3635]
+    - [-1.00, 1.6075]
+    - [-0.50, 1.8827]
+    - [0.00, 2.1543]
+    - [0.56, 2.4598]
+  blue:
+    - [-3.44, 0.8666]
+    - [-3.00, 0.8900]
+    - [-2.50, 1.0979]
+    - [-2.00, 1.4095]
+    - [-1.50, 1.7249]
+    - [-1.44, 1.7628]
+    - [-1.00, 2.0431]
+    - [-0.50, 2.3627]
+    - [0.00, 2.6854]
+    - [0.56, 3.0497]

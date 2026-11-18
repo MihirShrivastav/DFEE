@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "dfee/image.hpp"
+#include "dfee/color_spaces.hpp"
 
 namespace dfee {
 
@@ -73,6 +74,7 @@ struct ColorAnalysis {
     float relative_chroma_p95 = 0.0F;
     float neutral_ratio = 0.0F;
     float unreliable_hue_ratio = 0.0F;
+    float nonpositive_lightness_ratio = 0.0F;
     float high_chroma_ratio = 0.0F;
     std::array<float, 12> reliable_hue_distribution{};
 
@@ -134,7 +136,8 @@ public:
 
     [[nodiscard]] ColorAnalysis analyze_color(
         const Image& rgb_linear,
-        const ZoneMasks& zone_masks) const;
+        const ZoneMasks& zone_masks,
+        WorkingRgbSpace space = WorkingRgbSpace::LinearSrgb) const;
 
     [[nodiscard]] std::pair<SpatialAnalysis, SpatialMasks> analyze_spatial(
         const LuminanceImage& luminance) const;

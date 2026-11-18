@@ -38,10 +38,10 @@ namespace {
     return max_value;
 }
 
-[[nodiscard]] std::array<float, 3> rgb_to_oklch_pixel(const float r, const float g, const float b) {
-    const float rs = std::max(r, 1.0e-12F);
-    const float gs = std::max(g, 1.0e-12F);
-    const float bs = std::max(b, 1.0e-12F);
+[[nodiscard]] std::array<float, 3> rgb_to_oklch_pixel(const float r, const float g, const float b, bool signed_rgb = false) {
+    const float rs = signed_rgb ? r : std::max(r, 1.0e-12F);
+    const float gs = signed_rgb ? g : std::max(g, 1.0e-12F);
+    const float bs = signed_rgb ? b : std::max(b, 1.0e-12F);
 
     const float l = 0.4122214708F * rs + 0.5363325363F * gs + 0.0514459929F * bs;
     const float m = 0.2119034982F * rs + 0.6806995451F * gs + 0.1073969566F * bs;
@@ -417,13 +417,16 @@ std::array<float, 3> exposure_zone_weights(float exposure_ev) {
         (weights[4] * 0.5F + weights[5] + weights[6]) / sum};
 }
 
-ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks) const {
+ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks, WorkingRgbSpace space) const {
+    if (space != WorkingRgbSpace::LinearSrgb && space != WorkingRgbSpace::LinearProphotoD50)
+        throw std::invalid_argument("Unsupported analysis working RGB space");
     if (rgb_linear.channels != 3 || rgb_linear.empty()
             || rgb_linear.pixels.size() != rgb_linear.pixel_count() * 3U
-            || std::ranges::any_of(rgb_linear.pixels, [](float value) {
-                return !std::isfinite(value) || value < 0.0F;
+            || std::ranges::any_of(rgb_linear.pixels, [space](float value) {
+                return !std::isfinite(value) || std::abs(value) > 1.0e20F
+                    || (space == WorkingRgbSpace::LinearSrgb && value < 0.0F);
             })) {
-        throw std::invalid_argument("analyze_color expects finite non-negative RGB pixels");
+        throw std::invalid_argument("analyze_color expects finite working RGB pixels (non-negative for linear sRGB)");
     }
     for (const auto& zone : zone_masks.zones) {
         if (zone.width != rgb_linear.width || zone.height != rgb_linear.height
@@ -440,6 +443,7 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
     double relative_chroma_sum = 0.0;
     std::size_t neutral_pixels = 0;
     std::size_t unreliable_pixels = 0;
+    std::size_t nonpositive_lightness_pixels = 0;
     std::size_t high_chroma_pixels = 0;
 
     float chroma_sum = 0.0F;
@@ -453,16 +457,16 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
     std::array<float, 12> hue_counts{};
 
     for (std::size_t i = 0; i < rgb_linear.pixel_count(); ++i) {
-        const auto oklch = rgb_to_oklch_pixel(
-            rgb_linear.pixels[i * 3 + 0],
-            rgb_linear.pixels[i * 3 + 1],
-            rgb_linear.pixels[i * 3 + 2]);
+        const std::array<float, 3> source{rgb_linear.pixels[i * 3], rgb_linear.pixels[i * 3 + 1], rgb_linear.pixels[i * 3 + 2]};
+        const auto color = working_rgb_to_linear_srgb(source, space);
+        const auto oklch = rgb_to_oklch_pixel(color[0], color[1], color[2], space != WorkingRgbSpace::LinearSrgb);
 
         const float chroma = oklch[1];
-        const float relative_chroma = chroma / std::max(oklch[0], 1.0e-6F);
+        const float relative_chroma = oklch[0] > 0 ? chroma / std::max(oklch[0], 1.0e-6F) : 0;
+        nonpositive_lightness_pixels += oklch[0] <= 0;
         relative_chroma_values.push_back(relative_chroma);
         relative_chroma_sum += relative_chroma;
-        const bool neutral = relative_chroma <= 0.025F;
+        const bool neutral = oklch[0] > 0 && relative_chroma <= 0.025F;
         const bool unreliable = neutral || oklch[0] < 0.01F;
         neutral_pixels += neutral ? 1U : 0U;
         unreliable_pixels += unreliable ? 1U : 0U;
@@ -491,12 +495,11 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
         const float hue_reliability = unreliable ? 0.0F
             : clamp01((relative_chroma - 0.025F) / 0.025F);
         hue_counts[static_cast<std::size_t>(bin)] += hue_reliability;
-        const float luminance = 0.2126F * rgb_linear.pixels[i * 3]
-            + 0.7152F * rgb_linear.pixels[i * 3 + 1] + 0.0722F * rgb_linear.pixels[i * 3 + 2];
+        const float luminance = working_rgb_luminance(source, space);
         const float ev = std::log2(std::max(luminance, 1.0e-10F) / 0.18F);
         const int exposure_bin = std::clamp(static_cast<int>(std::floor(ev - ColorAnalysis::exposure_min_ev)),
             0, ColorAnalysis::exposure_bins - 1);
-        const int chroma_bin = std::clamp(static_cast<int>(relative_chroma / ColorAnalysis::chroma_max
+        const int chroma_bin = std::clamp(static_cast<int>(std::min(relative_chroma / ColorAnalysis::chroma_max, 1.0F)
             * ColorAnalysis::chroma_bins), 0, ColorAnalysis::chroma_bins - 1);
         const auto cell = [&](int hue_bin) {
             return static_cast<std::size_t>((exposure_bin * ColorAnalysis::hue_bins + hue_bin)
@@ -511,6 +514,7 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
     result.relative_chroma_p95 = percentile(std::move(relative_chroma_values), 95.0F);
     result.neutral_ratio = static_cast<float>(neutral_pixels) / pixel_count;
     result.unreliable_hue_ratio = static_cast<float>(unreliable_pixels) / pixel_count;
+    result.nonpositive_lightness_ratio = static_cast<float>(nonpositive_lightness_pixels) / pixel_count;
     result.high_chroma_ratio = static_cast<float>(high_chroma_pixels) / pixel_count;
     for (float& occupancy : result.exposure_hue_chroma) occupancy /= pixel_count;
     result.mean_chroma = rgb_linear.pixel_count() > 0
