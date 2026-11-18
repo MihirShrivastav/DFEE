@@ -76,6 +76,8 @@ That read-only research script requires PyMuPDF. It is not a runtime dependency 
 
 The report identifies `density_prototype_v0`, source/profile/calibration status, technical input domain, unknown sensor headroom, RAW/preview/analysis dimensions, sampling policy, source extrema and signed-channel counts, explicit Film Exposure and coupling, record-input projections/floors, low/high extrapolation counts, density extrema, the authored view, output gamut mapping, exact PNG verification and timings. The analysis section carries tonal measurements, relative chroma, reliable palette, normalized joint exposure/hue/chroma occupancy, bright-region count and noise-evidence confidence. No HTTP endpoint schemas change.
 
+Joint occupancy uses the [analysis v2 layout and units](scene-analysis-v2-contract.md): 16 exposure x 13 hue x 8 relative-chroma bins. ProPhoto analysis uses its declared D50 Y for exposure, not the sRGB luminance weights used by the legacy input path.
+
 Neither the stock parameters nor the coupled response depend on global palette, median or occupied range. New analysis data is used here for correctly conditioned observations and QA, not unsupported automatic stock adaptation. Local material exposure comes directly from each technical pixel and the explicit placed exposure.
 
 ## Gates Before Desktop Integration
@@ -87,3 +89,19 @@ Neither the stock parameters nor the coupled response depend on global palette, 
 - Add a measured spectral/dye or defensible effective absorption model before claiming a complete subtractive film process. Establish reversal separately.
 - Benchmark reference versus LUT/optimized execution on fixed inputs after the model is validated. This first pointwise reference favors traceability; the CLI runs serial material evaluation and does not claim production interaction speed.
 - Only then add an opt-in desktop version with reproducible old looks and cross-resolution tests. Installer and desktop defaults remain unchanged for now.
+
+## Validation Record: 2026-11-18
+
+Implementation commit: `dbb6416`.
+
+- Source extraction reproduces all 30 profile samples and the reviewed PDF checksum exactly. The plot was visually inspected before choosing paths and axis coordinates. This validates transcription, not a calibrated stock match or inference of missing dye/spectral data.
+- Density and legacy analysis tests pass in Debug and Release. Checks cover reference density/transmittance, neutral-view balance, one-stop exposure/gain equivalence, local coupling response, neutral coupling invariance, monotonic interpolation, knots and tails, finite extreme values, malformed metadata/input, wide-gamut colorimetric equivalence, signed gamut coordinates, exposure-invariant C/L, histogram mass and invalid-lightness abstention.
+- The full Release suite passes all six targets. All 24 legacy golden previews remain bit-exact; none were re-recorded. New checks throw in both Debug and Release. This is not a claim that the broader legacy Debug core suite is green: its previously recorded toe assertion is unresolved.
+- Four real-file preview runs pass exact 16-bit PNG read-back: one NEF at EV0/coupling0, EV1/coupling0 and EV0/coupling0.15; a second NEF at EV0/coupling0. All report `uncalibrated_prototype` and `desktop_enabled: false`. Joint occupancy sums are within 2e-7 of one.
+- Invalid exposure controls and existing output paths return structured errors before RAW decoding. The invalid request creates no image; an existing preview retains its size and modification timestamp.
+- At 1024x682, the first NEF records 107112 low-tail record evaluations at EV0, 12100 at EV1, and 107173 with coupling0.15. The second records 525. None of these examples requires high-tail extrapolation. Counts refer to record evaluations, not unique pixels or sensor-clipped photosites.
+- Changing coupling on the first NEF changes 1866347 encoded channel values, mean absolute difference 142.03 on a 0..65535 scale. Adding one stop increases mean encoded output from 12259.26 to 17614.82. These are functional-response checks, not color-accuracy scores.
+- Visual inspection confirms nonblank, correctly oriented car and lighthouse images. Both zero-EV diagnostic views remain dark. The first also shows blocked deep shadows where the constant low-tail policy runs outside the plotted support. Reference exposure placement, low-exposure extrapolation and the diagnostic view therefore remain explicit calibration issues, not accepted finished Portra behavior.
+- Observed serial material/view times are approximately 314..364 ms per <=1024px preview, excluding RAW decode. They were measured during other work and are not isolated hardware benchmarks. This is not ready for a slider-interaction speed claim; an optimized/LUT path must be validated against this reference after calibration.
+
+Generated previews and reports are under the ignored `cpp_engine/out/build/` directory (`density-v0-nef-ev0.png`, `density-v0-nef-ev1.png`, `density-v0-nef-coupled.png`, `density-v0-nef2.png`). Original RAW files are read-only inputs. No desktop or installer rebuild is claimed for this research tool.
