@@ -41,6 +41,7 @@ toe or output-tuning candidate merely to brighten an arbitrary photograph.
 | `dbb6416` | Wide-gamut analysis and source-traced density prototype | Effective records, not fitted spectral layers |
 | `f60a054` | Separate material/view APIs and optional gray-card reference aim | Constant low tail still destroys gradation |
 | `4f1dc4c` | Opt-in asymptotic toe and stable separate image density | Estimated base/toe; shadow neutrality and output calibration unresolved |
+| `8048b28` | Separate neutral-density reference output and characterization | Authored normalization, not measured scanner or stock color |
 
 These stages exist. Do not reimplement them to solve the shadow task. The current
 shipping appearance pipeline remains unchanged; this work concerns the standalone
@@ -297,6 +298,79 @@ Final ignored artifacts: `cpp_engine/out/build/sh01-final-car-constant_low.png`,
 `sh01-final-lighthouse-authored_asymptotic_toe_v1.png`, each with a JSON report.
 Initial `shadow-v1-*` images also remain for repeatability checks. No source RAWs
 were modified. No desktop or installer rebuild was performed.
+
+## OUT-01 Validation And Handoff
+
+Implementation: `8048b28`. One candidate, zero corrective fitting iterations.
+Accepted as the approved neutral reference output only, not a completed scanner
+simulation. The diagnostic output remains separately selectable and unchanged.
+
+- Final Debug density/output CTest run passes both targets (0.49 seconds). Final
+  Release CTest run passes all SEVEN targets (18.66 seconds), including unchanged
+  legacy goldens. The separate broader legacy Debug failure TEST-01 remains open;
+  no assertion was weakened or golden image re-recorded.
+- Dense 2001-level neutral wedge (-14..+6 stops) and six colored ramps pass finite,
+  ordered/continuity and channel-order checks. Gray stays within 1e-5 of 0.18.
+  Maximum relative neutral spread is 7.84187e-6 versus the 1e-4 acceptance limit.
+- Maximum inverse discrepancy from known model exposure is 3.09644e-5 stops;
+  discrepancy against a separate bracketed numerical inverse is 2.96217e-5 stops.
+  Source-knot inverse coordinates are exact. Analytic tails, support seams,
+  alternate red-reference aims 0.77/0.82/0.87, zero/signed/tiny/extreme inputs,
+  malformed samples and invalid controls also pass. These are numerical checks
+  against our model, not independently measured physical film accuracy.
+- Per-profile inverse table capacity is 110640 bytes for this profile. This excludes
+  the copied material/profile and all other process/RAW memory. No full-resolution
+  spectral or per-record image planes were added.
+- Eight matched NEF previews pass exact PNG read-back: car/lighthouse, diagnostic/
+  neutral-reference output, output EV0/+1. Film EV0, coupling0, reference -1.44,
+  exponent1.5, authored toe, RAW/proxy sampling and dimensions match.
+- Material FNV-1a64 fingerprints match across all four outputs per image:
+  car `13731670813434267151`, lighthouse `6426438946411038305`. Density/transmittance/
+  separate image-density data and all tail/floor/projection counts therefore have
+  matching reproducibility evidence; output does not fit or retune the negative.
+- A ninth render with ALL default policies reproduces the legacy PNG SHA-256
+  `A631A871C31BB197BDC1D3C7803C7D06FAAE8695ED4F231C81E998DB5363AEB3`.
+  Both authored-toe diagnostic EV0 images also hash-identically to SH-01 outputs.
+
+At output EV0, diagnostic -> neutral-reference:
+
+| QA metric | Car | Lighthouse |
+| --- | --- | --- |
+| -14-stop equal-record relative spread | 0.35403 -> 0 | 0.35403 -> 0 |
+| Fully black PNG pixels | 0 -> 0 | 0 -> 0 |
+| Gamut-mapped pixels | 1290 -> 454 | 0 -> 0 |
+| Mean fixed-mask shadow linear Y | 0.00097892 -> 0.00096323 | 0.00118355 -> 0.00116345 |
+| Mean mapped shadow RGB spread | 0.00080238 -> 0.00018518 | 0.00105892 -> 0.00022876 |
+| Occupied mean-RGB shadow codes | 1100 -> 1020 | 433 -> 411 |
+
+Neither reduced code occupancy nor reduced spread establishes a gain/loss in real
+scene detail or film color accuracy. This output intentionally removes neutral
+record tone-scale differences; COL-01 must be assessed through BOTH output views.
+The dense neutral wedge still has at most the small interpolation spread above;
+zero on the six-level report wedge does not mean every float is exactly neutral.
+
+Visual review confirms nonblank, correctly oriented results, retained shadow
+gradation and hard boundaries, and modest tone/color changes (including reduced
+warmth in shaded areas/whites). At output EV0 both scenes remain dark overall.
+Explicit output EV+1 brightens them without a changed negative; no automatic gain
+was selected. RAW reference calibration CAL-02 remains open. These photos are not
+calibrated neutral/color targets and cannot settle stock accuracy.
+
+Observed serial pixel-render/QA times were approximately 343..374 ms diagnostic
+versus 466..524 ms neutral-reference in the matched runs, excluding RAW decode and
+table construction. This is NOT an isolated benchmark, production interaction
+budget or performance acceptance. The reference is visibly more expensive and
+PERF-01 stays open; do not promote it to desktop defaults based on these results.
+
+Eight invalid CLI cases (unknown/duplicate/missing output mode, unsupported tail,
+diagnostic-only balance misuse, out-of-range/nonfinite/duplicate balance) fail
+before decode and create no output/report. Existing outputs are rejected before
+decode and retain their hash. Native validation covers ambiguous profiles too.
+
+Artifacts: `cpp_engine/out/build/out01-{car,lighthouse}-{diagnostic,neutral_density_reference_v1}-ev{0,1}.png`
+and adjacent JSON reports; `out01-default-baseline.png` is the default parity check.
+They remain ignored generated files. Original RAWs, desktop defaults and installer
+are unchanged. API/run commands and report definitions are in the output contract.
 
 Next action: review COL-01/CAL-02 evidence and viable effective-record calibration
 approaches. See the [output contract](density-reference-output-v1-contract.md) for
