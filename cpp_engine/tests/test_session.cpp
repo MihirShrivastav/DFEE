@@ -3,6 +3,7 @@
 // assert). Record references with DFEE_GOLDEN_RECORD=1.
 #include "dfee/bridge_types.hpp"
 #include "dfee/session.hpp"
+#include <nlohmann/json.hpp>
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -15,6 +16,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -342,17 +344,21 @@ void test_proxy_speed_and_preview_untouched() {
     dfee::EngineSession session(kRepoRoot);
     const auto file = write_scene("proxy_speed", 0, 1800, 1200);
     expect(session.render_look_proxy(proxy_request(base_request(file, "portra_400"))).ok, "warm-up proxy");
-    std::vector<double> ms;
-    for (const auto& recipe : golden_recipes()) {
-        const auto start = std::chrono::steady_clock::now();
-        const auto proxy = session.render_look_proxy(proxy_request(recipe_request(file, recipe)));
-        ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-        expect(proxy.ok, "proxy " + recipe.name);
+    for (int version : {1, 2}) {
+        std::vector<double> ms;
+        for (const auto& recipe : golden_recipes()) {
+            auto request = recipe_request(file, recipe);
+            request.scene_analysis_version = version;
+            const auto start = std::chrono::steady_clock::now();
+            const auto proxy = session.render_look_proxy(proxy_request(request));
+            ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            expect(proxy.ok, "proxy " + recipe.name);
+        }
+        std::sort(ms.begin(), ms.end());
+        const double p50 = ms[ms.size() / 2];
+        std::cout << "  proxy v" << version << " p50 " << p50 << " ms (target <= 60), max " << ms.back() << " ms\n";
+        expect(p50 <= 250.0, "proxy p50 within 250 ms");
     }
-    std::sort(ms.begin(), ms.end());
-    const double p50 = ms[ms.size() / 2];
-    std::cout << "  proxy p50 " << p50 << " ms (target <= 60), max " << ms.back() << " ms\n";
-    expect(p50 <= 250.0, "proxy p50 within 250 ms");
     expect(session.cache_state().cache.proxy_source_cached, "proxy source is cached");
     std::filesystem::remove(file);
     // Proxies must not disturb previews: the golden references still match.
@@ -438,6 +444,17 @@ void test_export_destination_and_report() {
     res = session.export_image(r);
     expect(res.ok, "second export: " + res.error.detail);
     expect(std::filesystem::exists(report), "report still written by default");
+    std::ifstream report_file(report);
+    const auto payload = nlohmann::json::parse(report_file);
+    const auto& features = payload.at("feature_summary");
+    expect(features.at("measurement_contract").at("schema_version") == 2, "analysis report schema");
+    expect(features.at("measurement_contract").at("light_domain") == "rendered_linear", "TIFF provenance");
+    expect(features.at("measurement_contract").at("sensor_headroom_known") == false, "sensor headroom stays unknown");
+    const auto& occupancy = features.at("joint_color_exposure").at("occupancy");
+    double mass = 0.0;
+    for (const auto& value : occupancy) mass += value.get<double>();
+    expect(std::abs(mass - 1.0) < 1.0e-4, "serialized joint histogram conserves mass");
+    report_file.close();
     for (const auto& e : std::filesystem::directory_iterator(out_dir)) {
         expect(e.path().filename().string().find(".dfee-writing-") == std::string::npos,
                "no temp file left: " + e.path().string());
@@ -580,10 +597,90 @@ void test_color_mixer_like_lightroom() {
     std::filesystem::remove(file);
 }
 
+void test_analysis_v2_exposure_and_export() {
+    const auto original = kFixtureDir / "session_test_analysis_v2.tif";
+    const auto doubled = kFixtureDir / "session_test_analysis_v2_doubled.tif";
+    const auto output = kFixtureDir / "session_test_analysis_v2_output.png";
+    const auto report = kFixtureDir / "session_test_analysis_v2_portra_400_report.json";
+    struct Cleanup {
+        std::array<std::filesystem::path, 4> paths;
+        ~Cleanup() { for (const auto& path : paths) { std::error_code error; std::filesystem::remove(path, error); } }
+    } cleanup{{original, doubled, output, report}};
+    for (int variant = 0; variant < 2; ++variant) {
+        cv::Mat image(96, 128, CV_16UC3);
+        for (int y = 0; y < image.rows; ++y) {
+            for (int x = 0; x < image.cols; ++x) {
+                const float base = 0.025F + 0.10F * x / (image.cols - 1);
+                const float gain = variant == 0 ? 1.0F : 2.0F;
+                const auto encode = [&](float linear) {
+                    const float encoded = linear <= 0.0031308F ? 12.92F * linear
+                        : 1.055F * std::pow(linear, 1.0F / 2.4F) - 0.055F;
+                    return to16(encoded);
+                };
+                image.at<cv::Vec3w>(y, x) = cv::Vec3w(encode(base * gain * 0.8F), encode(base * gain), encode(base * gain * 1.2F));
+            }
+        }
+        expect(cv::imwrite((variant == 0 ? original : doubled).string(), image), "write exposure fixture");
+    }
+    dfee::EngineSession session(kRepoRoot);
+    auto exposure = grain_free(base_request(original, "portra_400"));
+    exposure.scene_analysis_version = 2;
+    exposure.halation = "Off";
+    exposure.film_exposure_ev = 1.0F;
+    auto doubled_request = exposure;
+    doubled_request.filename = doubled.string();
+    doubled_request.film_exposure_ev = 0.0F;
+    const auto a = preview_at(session, exposure, {128, 96});
+    const auto b = preview_at(session, doubled_request, {128, 96});
+    const auto exposure_diff = compare_images(a, b);
+    std::cout << "  analysis v2 +1 EV vs doubled input: mean " << exposure_diff.mean_abs << ", max " << exposure_diff.max_abs << '\n';
+    expect(exposure_diff.mean_abs < 0.5 && exposure_diff.max_abs <= 4, "Film Exposure must be applied exactly once");
+    auto proxy_request_v2 = proxy_request(exposure);
+    proxy_request_v2.max_edge = 128;
+    const auto proxy = session.render_look_proxy(proxy_request_v2);
+    expect(proxy.ok, "analysis v2 proxy: " + proxy.error.detail);
+    expect(compare_images(proxy_to_bgr(proxy), a).mean_abs < 1.0, "analysis v2 proxy follows preview");
+
+    dfee::NativeExportRequest export_request;
+    static_cast<dfee::NativePreviewRenderRequest&>(export_request) = exposure;
+    export_request.export_format = "png16";
+    export_request.output_path = output;
+    export_request.write_report = true;
+    const auto exported = session.export_image(export_request);
+    expect(exported.ok, "analysis v2 export: " + exported.error.detail);
+    cv::Mat exported8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+    // Compare uncompressed outputs so JPEG chroma subsampling cannot hide a render mismatch.
+    const auto export_diff = compare_images(proxy_to_bgr(proxy), exported8);
+    std::cout << "  analysis v2 preview/export: mean " << export_diff.mean_abs << ", max " << export_diff.max_abs << '\n';
+    expect(export_diff.mean_abs < 1.0 && export_diff.max_abs <= 8, "analysis v2 preview/export agreement");
+    std::ifstream input(exported.report_path);
+    const auto json = nlohmann::json::parse(input);
+    expect(json.at("render_plan").at("film_response").at("scene_analysis_version") == 2, "export uses analysis v2");
+    expect(json.at("feature_summary").at("measurement_contract").at("input_kind") == "rendered", "report identifies TIFF input");
+    expect(session.resolve_auto_grain(exposure).ok, "analysis v2 auto grain resolution");
+    auto invalid = exposure;
+    invalid.scene_analysis_version = 99;
+    expect(session.render_preview(invalid).error.code == "UNSUPPORTED_SCENE_ANALYSIS_VERSION", "unsupported preview analysis version");
+    expect(session.resolve_auto_grain(invalid).error.code == "UNSUPPORTED_SCENE_ANALYSIS_VERSION", "unsupported grain analysis version");
+    invalid.stock = "none";
+    expect(!session.render_preview(invalid).ok, "neutral preview also validates analysis version");
+    expect(session.render_look_proxy(proxy_request(invalid)).error.code == "UNSUPPORTED_SCENE_ANALYSIS_VERSION", "unsupported proxy analysis version");
+    export_request.scene_analysis_version = 99;
+    expect(session.export_image(export_request).error.code == "UNSUPPORTED_SCENE_ANALYSIS_VERSION", "unsupported export analysis version");
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     try {
+        if (argc > 1 && std::string(argv[1]) == "--analysis-v2") {
+            test_analysis_v2_exposure_and_export();
+            test_export_destination_and_report();
+            std::cout << "Analysis v2 session tests passed\n";
+            return 0;
+        }
+        test_analysis_v2_exposure_and_export();
         test_preview_golden();
         test_profile_cache();
         test_proxy_matches_preview();

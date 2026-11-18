@@ -1,9 +1,14 @@
 #include "dfee/analyzer.hpp"
+#include "dfee/bias.hpp"
+#include "dfee/renderer.hpp"
+#include "dfee/solver.hpp"
 
 #include <cmath>
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <random>
 #include <stdexcept>
 
 namespace {
@@ -80,6 +85,120 @@ void test_tonal_states_and_invalid_input() {
     catch (const std::invalid_argument&) { rejected = true; }
     require(rejected, "Non-finite input must fail analysis explicitly");
 }
+
+void test_highlight_components_preserve_peaks_and_bound_storage() {
+    dfee::ImageStateAnalyzer analyzer;
+    dfee::LuminanceImage line(4096, 4);
+    std::fill(line.values.begin(), line.values.end(), 0.01F);
+    line.at(2047, 2) = 1.0F;
+    const auto source = analyzer.analyze_spatial(line).first;
+    require(source.bright_region_count == 1, "A one-pixel emitter must survive proxy reduction");
+    require(source.bright_regions[0].peak_luminance == 1.0F, "Peak luminance must survive pooling");
+    require(std::abs(source.bright_pixel_ratio - 1.0F / line.values.size()) < 1.0e-7F,
+        "Source area must use original pixel counts, not expanded proxy cells");
+    dfee::LuminanceImage many(130, 130);
+    for (int y = 5; y < 125; y += 12)
+        for (int x = 5; x < 125; x += 12) many.at(x, y) = 0.95F;
+    const auto components = analyzer.analyze_spatial(many).first;
+    require(components.bright_region_count == 100, "All disconnected sources must be counted");
+    require(components.bright_regions.size() == 32, "Detailed source storage must be bounded");
+}
+
+void test_noise_estimate_does_not_confuse_coherent_detail() {
+    dfee::LuminanceImage noisy(128, 128), checker(128, 128);
+    std::mt19937 random(42);
+    std::normal_distribution<float> noise(0.0F, 0.01F);
+    for (int y = 0; y < noisy.height; ++y) {
+        for (int x = 0; x < noisy.width; ++x) {
+            noisy.at(x, y) = 0.3F + noise(random);
+            checker.at(x, y) = 0.3F + ((x + y) % 2 == 0 ? 0.08F : -0.08F);
+        }
+    }
+    dfee::ImageStateAnalyzer analyzer;
+    const auto a = analyzer.analyze_spatial(noisy).first;
+    const auto b = analyzer.analyze_spatial(checker).first;
+    require(a.noise_sigma_estimate > 0.005F && a.noise_sigma_estimate < 0.02F,
+        "Noise estimate should track known Gaussian noise on smooth input");
+    require(a.noise_evidence_confidence > b.noise_evidence_confidence + 0.1F,
+        "Coherent checker detail must not receive the same noise confidence as random residuals");
+}
+
+void test_bias_abstains_without_distributed_neutral_evidence() {
+    dfee::Image scene(64, 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            scene.at(x, y, 0) = 0.01F;
+            scene.at(x, y, 1) = 0.02F;
+            scene.at(x, y, 2) = 0.3F;
+        }
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            for (int c = 0; c < 3; ++c) scene.at(x, y, c) = 0.3F;
+    dfee::DecodedRawChannelMasks clipping;
+    clipping.red.resize(scene.pixel_count());
+    clipping.green.resize(scene.pixel_count());
+    clipping.blue.resize(scene.pixel_count());
+    const auto zones = dfee::ImageStateAnalyzer().generate_zone_masks(dfee::compute_luminance(scene), 0.18F);
+    const auto result = dfee::CameraBiasEstimator().estimate_bias(scene, clipping, zones);
+    require(!result.correction_supported && result.neutral_confidence < 0.25F,
+        "One small neutral patch must not authorize a global correction");
+    require(result.blue_excess_index == 0.0F, "Blue objects must not supply a camera-bias correction");
+}
+
+void test_material_response_is_independent_of_composition() {
+    const auto stock = dfee::load_film_stock_profile(std::filesystem::path(DFEE_REPO_ROOT)
+        / "profiles/stocks/portra_400.yaml");
+    dfee::Image dark(32, 16), bright(32, 16);
+    std::fill(dark.pixels.begin(), dark.pixels.end(), 0.01F);
+    std::fill(bright.pixels.begin(), bright.pixels.end(), 0.7F);
+    const std::array<float, 3> patch{0.21F, 0.14F, 0.08F};
+    for (int channel = 0; channel < 3; ++channel)
+        dark.at(16, 8, channel) = bright.at(16, 8, channel) = patch[channel];
+    const dfee::ImageStateAnalyzer analyzer;
+    dfee::SolverInput a, b;
+    a.tonal_distribution = analyzer.analyze_tonal(dfee::compute_luminance(dark), {});
+    b.tonal_distribution = analyzer.analyze_tonal(dfee::compute_luminance(bright), {});
+    const auto dark_zones = analyzer.generate_zone_masks(dfee::compute_luminance(dark), a.tonal_distribution.midtone_anchor);
+    const auto bright_zones = analyzer.generate_zone_masks(dfee::compute_luminance(bright), b.tonal_distribution.midtone_anchor);
+    dfee::SolverControls controls;
+    controls.scene_analysis_v2 = true;
+    controls.characteristic_pipeline = true;
+    controls.subtractive_pipeline = true;
+    controls.exposure_intent = "Preserve";
+    const dfee::RenderPlanSolver solver;
+    const auto plan_a = solver.solve(a, stock, controls);
+    const auto plan_b = solver.solve(b, stock, controls);
+    require(plan_a.pre_film_normalization.exposure_compensation_stops == 0.0F
+        && plan_b.pre_film_normalization.exposure_compensation_stops == 0.0F, "As Shot must preserve exposure");
+    require(plan_a.film_response.highlight_desaturation == plan_b.film_response.highlight_desaturation,
+        "Composition must not retune highlight chemistry");
+    const dfee::FilmRenderer renderer;
+    const auto render = [&](const dfee::Image& image, const dfee::ZoneMasks& zones, const dfee::RenderPlan& plan) {
+        auto output = renderer.apply_film_tone_response(image, plan.film_response);
+        return renderer.apply_color_response_and_coupling(output, zones, plan.film_response);
+    };
+    const auto output_a = render(dark, dark_zones, plan_a);
+    const auto output_b = render(bright, bright_zones, plan_b);
+    for (int c = 0; c < 3; ++c)
+        require(std::abs(output_a.at(16, 8, c) - output_b.at(16, 8, c)) < 1.0e-6F,
+            "Same exposure/color patch must render identically across compositions");
+
+    controls.film_exposure_ev = 1.0F;
+    const auto pushed = solver.solve(a, stock, controls);
+    require(pushed.film_response.scene_exposure_shift == plan_a.film_response.scene_exposure_shift,
+        "Film Exposure must not be applied again in the characteristic-curve shift");
+    require(std::abs(pushed.film_response.material_exposure_ev - plan_a.film_response.material_exposure_ev - 1.0F) < 1.0e-6F,
+        "One stop of exposure must move material zones one stop");
+    a.raw_iso = 100; b.raw_iso = 6400;
+    require(solver.solve(a, stock, controls).material_effects.grain_strength
+        == solver.solve(b, stock, controls).material_effects.grain_strength,
+        "Digital ISO must not be interpreted as virtual push processing");
+    for (float ev : {-20.0F, -5.0F, 0.0F, 5.0F, 20.0F}) {
+        const auto weights = dfee::exposure_zone_weights(ev);
+        require(std::abs(weights[0] + weights[1] + weights[2] - 1.0F) < 1.0e-6F,
+            "Material zone weights must partition even the exposure tails");
+    }
+}
 } // namespace
 
 int main() {
@@ -88,6 +207,10 @@ int main() {
         test_chroma_exposure_and_joint_distribution();
         test_neutral_background_does_not_change_palette();
         test_tonal_states_and_invalid_input();
+        test_highlight_components_preserve_peaks_and_bound_storage();
+        test_noise_estimate_does_not_confuse_coherent_detail();
+        test_bias_abstains_without_distributed_neutral_evidence();
+        test_material_response_is_independent_of_composition();
         std::cout << "Scene analysis tests passed\n";
         return 0;
     } catch (const std::exception& error) {

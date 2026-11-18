@@ -2608,6 +2608,12 @@ NativeGrainResolutionResponse EngineSession::resolve_auto_grain(const NativePrev
     response.engine = build_engine_metadata();
     response.filename = request.filename.empty() ? selected_filename_ : resolve_filename(request.filename);
     response.stock = request.stock;
+    if (const auto error = validate_scene_analysis_version(request.scene_analysis_version)) {
+        response.status = "error";
+        response.error = *error;
+        finalize_engine_metadata(response.engine);
+        return response;
+    }
 
     ScopedStageTimer total(response.engine, "resolve_auto_grain_total");
     if (response.filename.empty()) {

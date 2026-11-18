@@ -201,7 +201,8 @@ void test_camera_bias_estimator() {
     assert(bias.global_cast_lab[0] > 0.0F);
     assert(bias.blue_excess_index >= 0.0F);
     assert(bias.warm_cool_bias < 0.0F);
-    assert(bias.shadow_cast_lab[2] < 0.0F);
+    // Saturated shadow objects are not neutral references.
+    require_close(bias.shadow_cast_lab[2], 0.0F, 1.0e-6F);
 }
 
 void test_render_plan_solver() {
@@ -271,7 +272,7 @@ void test_render_plan_solver() {
     assert(plan.film_response.film_color == 110.0F);
 
     assert(plan.material_effects.grain_strength > 0.0F);
-    assert(plan.material_effects.grain_size > 0.45F);
+    assert(plan.material_effects.grain_size > stock.numeric_values.at("grain.size"));
     assert(plan.material_effects.halation_strength > 0.0F);
     assert(plan.material_effects.bloom_strength > 0.0F);
     assert(plan.material_effects.edge_softening > 0.0F);
@@ -602,9 +603,9 @@ void test_cinestill_profile_exposure_ramps_are_distinct() {
     // bounded so scene white balance remains a development decision.
     assert(response_800t.at(1, 0, 0) < response_400d.at(1, 0, 0) - 0.004F);
     assert(response_800t.at(2, 0, 0) < response_400d.at(2, 0, 0) - 0.004F);
-    assert(stock_800t.grain.size > stock_400d.grain.size);
-    assert(stock_800t.grain.strength > stock_400d.grain.strength);
-    assert(stock_800t.halation.strength > stock_400d.halation.strength);
+    assert(stock_800t.numeric_values.at("grain.size") > stock_400d.numeric_values.at("grain.size"));
+    assert(stock_800t.numeric_values.at("grain.strength") > stock_400d.numeric_values.at("grain.strength"));
+    assert(stock_800t.numeric_values.at("halation.strength") > stock_400d.numeric_values.at("halation.strength"));
     require_close(plan_50d.material_effects.halation_threshold, 0.78F, 1.0e-5F);
     require_close(plan_400d.material_effects.halation_threshold, 0.80F, 1.0e-5F);
     require_close(plan_800t.material_effects.halation_threshold, 0.68F, 1.0e-5F);
@@ -681,8 +682,8 @@ void test_monochrome_profile_exposure_ramps_are_distinct() {
     // their fine-grain ISO 100 counterparts; grain is separately authored.
     assert(tmax_400_response.at(2, 0, 0) < tmax_100_response.at(2, 0, 0) - 0.004F);
     assert(delta_3200_response.at(2, 0, 0) < delta_100_response.at(2, 0, 0) - 0.006F);
-    assert(delta_3200.grain.size > delta_100.grain.size);
-    assert(delta_3200.grain.strength > delta_100.grain.strength);
+    assert(delta_3200.numeric_values.at("grain.size") > delta_100.numeric_values.at("grain.size"));
+    assert(delta_3200.numeric_values.at("grain.strength") > delta_100.numeric_values.at("grain.strength"));
 
     // Delta 400 is the Delta family's fast, fine-grain middle-speed role. Its
     // own normal-development response and anti-halation backing determine this
@@ -694,10 +695,10 @@ void test_monochrome_profile_exposure_ramps_are_distinct() {
     assert(delta_100_v4.film_response.use_characteristic_curve);
     assert(delta_400_v4.film_response.use_characteristic_curve);
     assert(delta_3200_v4.film_response.use_characteristic_curve);
-    assert(delta_100.grain.size < delta_400.grain.size);
-    assert(delta_400.grain.size < delta_3200.grain.size);
-    assert(delta_100.grain.strength < delta_400.grain.strength);
-    assert(delta_400.grain.strength < delta_3200.grain.strength);
+    assert(delta_100.numeric_values.at("grain.size") < delta_400.numeric_values.at("grain.size"));
+    assert(delta_400.numeric_values.at("grain.size") < delta_3200.numeric_values.at("grain.size"));
+    assert(delta_100.numeric_values.at("grain.strength") < delta_400.numeric_values.at("grain.strength"));
+    assert(delta_400.numeric_values.at("grain.strength") < delta_3200.numeric_values.at("grain.strength"));
     assert(delta_3200_v4.film_response.characteristic_curve.gamma <
            delta_400_v4.film_response.characteristic_curve.gamma);
     assert(delta_3200_v4.film_response.characteristic_curve.latitude_stops >=
@@ -733,13 +734,13 @@ void test_double_x_v4_motion_picture_role() {
 
     const auto plan = solver.solve(input, double_x, controls);
     assert(plan.film_response.use_characteristic_curve);
-    assert(double_x.adaptation.base_iso == 250);
-    assert(double_x.grain.family == "bw_cubic");
-    assert(double_x.grain.size >= 0.60F);
+    assert(double_x.numeric_values.at("adaptation.base_iso") == 250);
+    assert(double_x.string_values.at("grain.family") == "bw_cubic");
+    assert(double_x.numeric_values.at("grain.size") >= 0.60F);
     assert(plan.film_response.characteristic_curve.gamma <= 1.12F);
     assert(plan.film_response.characteristic_curve.latitude_stops >= 8.8F);
-    assert(plan.film_response.material_effects.halation_strength < 0.05F);
-    assert(plan.film_response.material_effects.halation_threshold >= 0.80F);
+    assert(plan.material_effects.halation_strength < 0.05F);
+    assert(plan.material_effects.halation_threshold >= 0.80F);
 }
 
 void test_reversal_profile_roles_are_distinct() {
