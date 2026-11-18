@@ -2,6 +2,10 @@
 
 Status: opt-in native research renderer on `scene-analysis-v2`. It is not installed in the desktop editing path, not a calibrated Portra reproduction, and not a complete spectral or film-chemistry simulation.
 
+Current goals, open issues, decisions and pending work are tracked in the
+[film rendering worklog](film-rendering-worklog.md). Check its status before
+revisiting reference placement, the shadow toe or output calibration.
+
 ## This Milestone
 
 The [scene-linear RAW entry point](scene-linear-raw-contract.md) now has an explicit wide-gamut analysis boundary and a first effective-record density prototype. A standalone tool can produce an actual viewable preview from RAW without going through the legacy display-referred film appearance stack. No desktop defaults or existing stock profiles change.
