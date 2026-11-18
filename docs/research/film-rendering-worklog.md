@@ -14,8 +14,10 @@ positive scene exposures can produce distinct shadow output, without scene-wide
 auto-brightening, negative densities, raised zero-input blacks, or hidden changes
 to the default renderer. Do not claim sensor detail recovery or calibrated Portra.
 
-Status: SH-01A approved by user; opt-in implementation in progress.
-Baseline renderer, stock profiles, desktop and installer remain unchanged.
+Status: bounded SH-01A experiment complete; accepted as an opt-in engineering
+fix, NOT calibrated film behavior. Implementation: `4f1dc4c`. Baseline renderer,
+stock profiles, desktop and installer remain unchanged. Next focus: OUT-01/COL-01
+review, not another toe candidate.
 
 ## Completed Baseline
 
@@ -24,6 +26,7 @@ Baseline renderer, stock profiles, desktop and installer remain unchanged.
 | `f5e9357` | Explicit scene-linear RAW development and diagnostics | Not absolute scene radiometry |
 | `dbb6416` | Wide-gamut analysis and source-traced density prototype | Effective records, not fitted spectral layers |
 | `f60a054` | Separate material/view APIs and optional gray-card reference aim | Constant low tail still destroys gradation |
+| `4f1dc4c` | Opt-in asymptotic toe and stable separate image density | Estimated base/toe; shadow neutrality and output calibration unresolved |
 
 These stages exist. Do not reimplement them to solve the shadow task. The current
 shipping appearance pipeline remains unchanged; this work concerns the standalone
@@ -76,7 +79,7 @@ solve SH-01.
 | Broad sigmoid refit of all knots | Smooth global curve | Defer: unnecessary global changes and too many fitted assumptions |
 | Explicit asymptotic toe plus separate base | Bounded, local change; testable | Recommended opt-in authored experiment, NOT measured Portra behavior |
 
-## Proposed Experiment: SH-01A
+## Approved Experiment: SH-01A
 
 Keep the constant-tail baseline selectable and unchanged by default. Add one
 versioned opt-in policy, provisionally `authored_asymptotic_toe_v1`. No GUI sliders,
@@ -120,8 +123,8 @@ image parity for the NEW opt-in mode. Baseline parity remains mandatory.
 | SH-01.1 Investigation and proposal | Done; approved | This register, source review, root cause and bounded candidate |
 | SH-01.2 Material and view implementation | Done | Explicit opt-in policy; stable image-density boundary; validation and report contract |
 | SH-01.3 Synthetic tests | Debug and Release passed | Checks below active in both Debug and Release |
-| SH-01.4 Fixed RAW comparison | In progress | Two existing NEFs, same controls, PNG/JSON, visual inspection and before/after metrics |
-| SH-01.5 Decision and handoff | Not started | Accept as authored experiment or reject with reason; commit findings and move to next issue |
+| SH-01.4 Fixed RAW comparison | Done | Two existing NEFs, same controls, PNG/JSON, visual inspection and before/after metrics |
+| SH-01.5 Decision and handoff | Done; experimental acceptance only | Accept as authored experiment; findings below; move to OUT-01/COL-01 |
 
 Synthetic acceptance:
 
@@ -171,12 +174,12 @@ Real-file acceptance:
 
 | ID | Issue | Status / next action |
 | --- | --- | --- |
-| SH-01 | Artificial shadow plateau and incorrect base subtraction | Current task; review SH-01A, then implement/tests/compare |
+| SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Keep reference explicit; seek paired gray-card/bracket measurements |
-| COL-01 | Identity effective-record basis and unmeasured coupling | Next material-calibration review after bounded shadow experiment |
-| OUT-01 | Authored positive view is not scanner/print characterization | Review alongside colored-record targets; do not stack ad hoc grades |
-| NUM-01 | Signed/zero records, exposure floor and near-base precision | Test within SH-01; keep projection counts visible |
+| COL-01 | Identity effective-record basis and unmeasured coupling | Next review with OUT-01; no claim that the toe establishes color accuracy |
+| OUT-01 | Authored positive view is not scanner/print characterization | Next focus: explicit output aim, dark overall view and shadow-neutral drift; no ad hoc grades |
+| NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
@@ -191,6 +194,85 @@ Real-file acceptance:
 - 2026-11-18: User approved SH-01A. Implemented one candidate with separate
   double image density, analytic derivative/validation and explicit CLI/report
   policy. New Debug tests and all six Release targets passed. No toe retuning.
+- 2026-11-18: Accepted `4f1dc4c` as an opt-in gradation/precision fix after fixed
+  RAW comparisons. Zero corrective toe iterations. Overall brightness and color
+  remain calibration issues. Do not reopen toe tuning just to beautify these photos.
 
-Next action: finish fixed RAW comparisons, record neutral/color limitations and
-accept or reject the authored experiment. Do not begin a second toe candidate.
+## SH-01 Validation And Handoff
+
+Commands: see the [contract build/run section](density-prototype-v0-contract.md#run).
+The full regression command was:
+
+```powershell
+$env:OMP_NUM_THREADS = '4'
+ctest --test-dir cpp_engine/out/build/windows-msvc-vcpkg -C Release --output-on-failure
+```
+
+- New throwing density tests passed in Debug (0.25 seconds) and Release. All six
+  Release targets passed (49.11 seconds during other work). This does not resolve
+  the previously documented broader legacy Debug assertion, TEST-01.
+- Synthetic gates passed: ordered positive -14..-6 stop shadow wedge, zero-input
+  black, signed/extreme inputs, near-base precision, analytic C1 join, monotonicity,
+  bounded first interval, unchanged knots and upper material response, gray balance,
+  exposure/gain equivalence, no composition state, policy/profile validation and
+  view/material independence. Tests include totals rounded to base whose separate
+  positive image density still produces a positive view.
+- Estimated record bases: [0.20429710, 0.63228029, 0.84350340]. These are derived
+  assumptions, not new Kodak measurements. Published samples were not changed.
+- Fixed controls: EV0, coupling0, viewEV0, exponent1.5, default reference -1.44,
+  same half-size decode and 1024x682 preview. Each policy was rendered twice for
+  each RAW; all repeated PNG hashes match and exact 16-bit read-back passes.
+- Car baseline SHA-256 remains
+  `A631A871C31BB197BDC1D3C7803C7D06FAAE8695ED4F231C81E998DB5363AEB3`.
+  No legacy golden image was re-recorded.
+
+| QA metric | Car baseline -> toe | Lighthouse baseline -> toe |
+| --- | --- | --- |
+| Low-tail record evaluations | 107112 -> 107112 | 525 -> 525 |
+| Fully black PNG pixels | 32349 -> 0 | 127 -> 0 |
+| Zero image-density records (policy-specific definition) | 107322 -> 0 | 525 -> 0 |
+| Fixed shadow-mask pixels | 71739 -> 71739 | 948 -> 948 |
+| Occupied mean-RGB shadow codes | 357 -> 1100 | 241 -> 433 |
+| Mean shadow linear-sRGB Y | 0.00004345 -> 0.00097892 | 0.00009137 -> 0.00118355 |
+| Mean mapped shadow RGB spread | 0.00006247 -> 0.00080238 | 0.00017269 -> 0.00105892 |
+
+All effective records in these proxies were positive. New zero black-pixel counts
+are NOT permission to lift actual sensor black; exact nonpositive-input black was
+verified separately. Code counts and RGB spread are diagnostics, not perceptual
+detail/color-accuracy scores. The brighter shadow average alone is not success.
+
+Visual review of both policy pairs shows gradation under the car and in dark
+foliage, while the images remain dark overall. No spatial blur operator was added;
+hard shadow boundaries remain. Lighthouse changes are subtler, consistent with
+its much smaller low-tail occupancy. This is not a finished Portra reproduction.
+
+The neutral diagnostic exposes a remaining limit: at -14 stops, equal ProPhoto
+inputs produce approximately [7.217e-6, 5.523e-6, 4.662e-6], relative channel spread
+0.354; at -10 stops the spread is 0.353. The baseline has no gradation there (all
+zero), but already has 0.351 spread at -6 stops versus the new mode's 0.344. Gray
+at EV0 remains [0.18,0.18,0.18]. Therefore this does not establish neutral shadows.
+Do not hide that drift by silently neutralizing records or repeatedly changing toe
+coefficients. Investigate the output aim and effective color basis under OUT-01
+and COL-01, with reference targets.
+
+Changing the base also affects nonshadow output: at an equal-record +2-stop input,
+positive ProPhoto changes from approximately [0.423014,0.424632,0.460858] to
+[0.422067,0.423907,0.460189], despite identical material density at that exposure.
+This is the documented view-normalization consequence, not a whole-image parity
+claim for the opt-in mode.
+
+Unknown, duplicate and missing tail-policy values fail before decode without
+creating outputs. Existing output files are rejected before decode and retain
+their hash. Serial render/QA times varied substantially with concurrent work;
+no speed comparison or interaction-budget claim is supported by these runs.
+
+Final ignored artifacts: `cpp_engine/out/build/sh01-final-car-constant_low.png`,
+`sh01-final-car-authored_asymptotic_toe_v1.png`,
+`sh01-final-lighthouse-constant_low.png` and
+`sh01-final-lighthouse-authored_asymptotic_toe_v1.png`, each with a JSON report.
+Initial `shadow-v1-*` images also remain for repeatability checks. No source RAWs
+were modified. No desktop or installer rebuild was performed.
+
+Next action: review OUT-01 and COL-01 together, identify the intended output aim
+and usable calibration evidence, then propose the next bounded implementation.
+CAL-01/CAL-02 remain open; do not treat this shadow milestone as their completion.
