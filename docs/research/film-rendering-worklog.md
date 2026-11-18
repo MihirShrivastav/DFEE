@@ -16,8 +16,10 @@ to the default renderer. Do not claim sensor detail recovery or calibrated Portr
 
 Status: bounded SH-01A experiment complete; accepted as an opt-in engineering
 fix, NOT calibrated film behavior. Implementation: `4f1dc4c`. Baseline renderer,
-stock profiles, desktop and installer remain unchanged. Next focus: OUT-01/COL-01
-review, not another toe candidate.
+stock profiles, desktop and installer remain unchanged. Current task: OUT-01,
+with COL-01 constraints; see the [output review](2026-11-18-negative-positive-output-review.md).
+The broad output milestone is approved; its neutral-normalization tradeoff awaits
+review before implementation. Do not begin another toe candidate.
 
 ## Completed Baseline
 
@@ -178,7 +180,7 @@ Real-file acceptance:
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Keep reference explicit; seek paired gray-card/bracket measurements |
 | COL-01 | Identity effective-record basis and unmeasured coupling | Next review with OUT-01; no claim that the toe establishes color accuracy |
-| OUT-01 | Authored positive view is not scanner/print characterization | Next focus: explicit output aim, dark overall view and shadow-neutral drift; no ad hoc grades |
+| OUT-01 | Authored positive view is not scanner/print characterization | Active: review complete; OUT-01A normalization decision pending; harness/implementation planned |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
@@ -197,6 +199,10 @@ Real-file acceptance:
 - 2026-11-18: Accepted `4f1dc4c` as an opt-in gradation/precision fix after fixed
   RAW comparisons. Zero corrective toe iterations. Overall brightness and color
   remain calibration issues. Do not reopen toe tuning just to beautify these photos.
+- 2026-11-18: User approved starting the output milestone. Reviewed current math
+  and primary scanner/rendering references. Proposed OUT-01A common neutral-density
+  reference view, not full exposure inversion or a measured scanner. Record-specific
+  neutral tone-scale normalization is an explicit review decision; see output review.
 
 ## SH-01 Validation And Handoff
 
@@ -273,6 +279,6 @@ Final ignored artifacts: `cpp_engine/out/build/sh01-final-car-constant_low.png`,
 Initial `shadow-v1-*` images also remain for repeatability checks. No source RAWs
 were modified. No desktop or installer rebuild was performed.
 
-Next action: review OUT-01 and COL-01 together, identify the intended output aim
-and usable calibration evidence, then propose the next bounded implementation.
-CAL-01/CAL-02 remain open; do not treat this shadow milestone as their completion.
+Next action: review the normalization tradeoff in OUT-01A, then implement its
+characterization harness and one output candidate. CAL-01/CAL-02 and COL-01 remain
+open. Neither neutral output nor the shadow milestone establishes calibrated film.
