@@ -38,10 +38,13 @@ struct ColorGradeParams {
     // crossover cast (per-stock directions above) default-on, via the strong kCrossover
     // path. Crossbalance is the manual split-tone added on top.
     float crossover_strength = 1.0F;
+    bool exposure_referenced = false;
+    float material_exposure_ev = 0.0F;
 };
 
 // Applies the grade in place on linear-ish rendered RGB. Colour shifts are done in OKLab
 // (luminance-preserving); neutral params leave the image byte-identical.
-void apply_color_grading(Image& rendered, const ColorGradeParams& params);
+void apply_color_grading(Image& rendered, const ColorGradeParams& params,
+    const LuminanceImage* exposure_proxy = nullptr);
 
 }  // namespace dfee

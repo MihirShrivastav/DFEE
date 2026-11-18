@@ -26,11 +26,4 @@ FlInspectorSection {
         from: 0; to: 100; neutral: 80
         tip: "Higher keeps the photo's developed exposure and tone and applies the film look gently, protecting skies and bright highlights from being pushed again. Lower lets the film's full tone curve through."
     }
-    FlSwitch {
-        objectName: "adaptiveSwitch"
-        label: "Adaptive scene tone"
-        checked: engine.filmControls.adaptive === true
-        onToggled: engine.setFilmControl("adaptive", !checked)
-        tip: "Lets the film read the scene and auto-adjust its tone for flat, high-dynamic-range files. Turn off for a fixed, predictable response."
-    }
 }

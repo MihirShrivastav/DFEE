@@ -201,6 +201,7 @@ struct NativePreviewRenderRequest {
     std::string filename;
     std::string stock;
     std::string effect_pipeline_version = "parity_v1";
+    int scene_analysis_version = 1; // 2 enables exposure-referenced material behavior on filmic_v4
     float exposure = 0.0F;
     std::string exposure_placement = "as_shot";
     float film_exposure_ev = 0.0F;

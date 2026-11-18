@@ -17,6 +17,10 @@ struct CameraBiasAnalysis {
     float blue_excess_index = 0.0F;
     float green_magenta_bias = 0.0F;
     float warm_cool_bias = 0.0F;
+    float neutral_candidate_ratio = 0.0F;
+    float neutral_spatial_coverage = 0.0F;
+    float neutral_consistency = 0.0F;
+    bool correction_supported = false;
 };
 
 class CameraBiasEstimator {

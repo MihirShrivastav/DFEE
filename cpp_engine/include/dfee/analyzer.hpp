@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "dfee/image.hpp"
 
@@ -48,7 +49,10 @@ struct TonalDistribution {
 
 struct ZoneMasks {
     std::array<LuminanceImage, 7> zones;
+    LuminanceImage exposure_ev;
 };
+
+[[nodiscard]] std::array<float, 3> exposure_zone_weights(float exposure_ev);
 
 struct ColorAnalysis {
     float sat_shadow_mean = 0.0F;
@@ -83,6 +87,16 @@ struct ColorAnalysis {
     std::array<float, exposure_bins * hue_bins * chroma_bins> exposure_hue_chroma{};
 };
 
+struct BrightRegion {
+    float left = 0.0F;
+    float top = 0.0F;
+    float right = 0.0F;
+    float bottom = 0.0F;
+    float area_fraction = 0.0F;
+    float peak_luminance = 0.0F;
+    float excess_energy_per_pixel = 0.0F;
+};
+
 struct SpatialAnalysis {
     float texture_density = 0.0F;
     float smooth_area_ratio = 0.0F;
@@ -90,6 +104,16 @@ struct SpatialAnalysis {
     float digital_sharpness_score = 0.0F;
     float specular_point_ratio = 0.0F;
     float large_highlight_area_ratio = 0.0F;
+    float fine_detail_energy = 0.0F;
+    float coarse_structure_energy = 0.0F;
+    float noise_sigma_estimate = 0.0F;
+    float noise_evidence_confidence = 0.0F;
+    float bright_pixel_ratio = 0.0F;
+    float compact_bright_ratio = 0.0F;
+    float broad_bright_ratio = 0.0F;
+    int bright_region_count = 0;
+    // At most 32 regions, ranked by energy. Bounds are normalized proxy bounds.
+    std::vector<BrightRegion> bright_regions;
 };
 
 struct SpatialMasks {

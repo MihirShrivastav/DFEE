@@ -41,21 +41,22 @@ struct OklabPixel {
 
 [[nodiscard]] std::array<float, 3> weighted_cast_from_zone(
     const std::vector<OklabPixel>& pixels,
-    const LuminanceImage& zone_mask) {
+    const LuminanceImage& zone_mask,
+    const std::vector<float>& candidate_weights) {
     float weight_sum = 0.0F;
     float l_sum = 0.0F;
     float a_sum = 0.0F;
     float b_sum = 0.0F;
 
     for (std::size_t i = 0; i < pixels.size(); ++i) {
-        const float weight = zone_mask.values[i];
+        const float weight = zone_mask.values[i] * candidate_weights[i];
         weight_sum += weight;
         l_sum += pixels[i].l * weight;
         a_sum += pixels[i].a * weight;
         b_sum += pixels[i].b * weight;
     }
 
-    if (weight_sum <= 1.0e-4F) {
+    if (weight_sum < 8.0F) {
         return {0.5F, 0.0F, 0.0F};
     }
     return {
@@ -71,8 +72,12 @@ CameraBiasAnalysis CameraBiasEstimator::estimate_bias(
     const Image& rgb_linear,
     const DecodedRawChannelMasks& clipping_masks,
     const ZoneMasks& zone_masks) const {
-    if (rgb_linear.channels != 3) {
-        throw std::invalid_argument("estimate_bias expects a 3-channel RGB image");
+    if (rgb_linear.channels != 3 || rgb_linear.empty()
+            || rgb_linear.pixels.size() != rgb_linear.pixel_count() * 3U
+            || std::ranges::any_of(rgb_linear.pixels, [](float value) {
+                return !std::isfinite(value) || value < 0.0F;
+            })) {
+        throw std::invalid_argument("estimate_bias expects finite non-negative RGB pixels");
     }
 
     const std::size_t pixel_count = rgb_linear.pixel_count();
@@ -82,13 +87,17 @@ CameraBiasAnalysis CameraBiasEstimator::estimate_bias(
         throw std::invalid_argument("estimate_bias expects clipping masks to match the RGB image size");
     }
     for (const auto& zone : zone_masks.zones) {
-        if (zone.width != rgb_linear.width || zone.height != rgb_linear.height) {
+        if (zone.width != rgb_linear.width || zone.height != rgb_linear.height
+                || zone.values.size() != pixel_count) {
             throw std::invalid_argument("estimate_bias expects zone masks to match the RGB image dimensions");
         }
     }
 
     std::vector<OklabPixel> pixels;
     pixels.reserve(pixel_count);
+    std::vector<float> candidate_weights(pixel_count, 0.0F);
+    std::array<int, 16> spatial_cells{};
+    double a_square = 0.0, b_square = 0.0;
 
     std::size_t neutral_pixels = 0;
     float neutral_l_sum = 0.0F;
@@ -110,32 +119,44 @@ CameraBiasAnalysis CameraBiasEstimator::estimate_bias(
             not_clipped &&
             pixel.l >= 0.15F &&
             pixel.l <= 0.75F &&
-            pixel.chroma < 0.035F;
+            pixel.chroma / std::max(pixel.l, 1.0e-6F) < 0.06F;
         if (neutral_candidate) {
+            candidate_weights[i] = 1.0F;
             ++neutral_pixels;
             neutral_l_sum += pixel.l;
             neutral_a_sum += pixel.a;
             neutral_b_sum += pixel.b;
+            a_square += static_cast<double>(pixel.a) * pixel.a;
+            b_square += static_cast<double>(pixel.b) * pixel.b;
+            const int x = static_cast<int>(i % rgb_linear.width), y = static_cast<int>(i / rgb_linear.width);
+            ++spatial_cells[static_cast<std::size_t>((y * 4 / rgb_linear.height) * 4 + x * 4 / rgb_linear.width)];
         }
     }
 
     CameraBiasAnalysis result;
-    result.neutral_confidence = pixel_count > 0
-        ? clamp01(static_cast<float>(neutral_pixels) / (static_cast<float>(pixel_count) * 0.005F))
-        : 0.0F;
+    result.neutral_candidate_ratio = pixel_count > 0 ? static_cast<float>(neutral_pixels) / pixel_count : 0.0F;
+    const auto covered = std::count_if(spatial_cells.begin(), spatial_cells.end(), [](int count) { return count >= 2; });
+    result.neutral_spatial_coverage = static_cast<float>(covered) / spatial_cells.size();
 
-    if (neutral_pixels > 100U) {
+    if (neutral_pixels >= 32U) {
         const float denom = static_cast<float>(neutral_pixels);
         result.global_cast_lab = {
             neutral_l_sum / denom,
             neutral_a_sum / denom,
             neutral_b_sum / denom,
         };
+        const float variance = static_cast<float>(std::max(0.0, (a_square + b_square) / denom
+            - std::pow(result.global_cast_lab[1], 2) - std::pow(result.global_cast_lab[2], 2)));
+        result.neutral_consistency = std::exp(-variance / 0.0004F);
+        result.neutral_confidence = 0.85F * clamp01(result.neutral_candidate_ratio / 0.10F)
+            * result.neutral_spatial_coverage * result.neutral_consistency;
     }
 
-    result.shadow_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[1]);
-    result.midtone_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[3]);
-    result.highlight_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[5]);
+    result.correction_supported = result.neutral_confidence >= 0.25F;
+    if (!result.correction_supported) return result;
+    result.shadow_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[1], candidate_weights);
+    result.midtone_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[3], candidate_weights);
+    result.highlight_cast_lab = weighted_cast_from_zone(pixels, zone_masks.zones[5], candidate_weights);
     result.warm_cool_bias = result.midtone_cast_lab[2];
     result.green_magenta_bias = result.midtone_cast_lab[1];
     result.blue_excess_index = std::max(-result.shadow_cast_lab[2], 0.0F);

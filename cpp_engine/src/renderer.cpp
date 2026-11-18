@@ -942,6 +942,15 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
     // Zone masks may be a lower-resolution proxy (export path); sampled scale-aware below.
     const int mask_w = rgb_linear.width;
     const int mask_h = rgb_linear.height;
+    if (response.exposure_referenced_zones && zone_masks.exposure_ev.empty()) {
+        throw std::invalid_argument("Exposure-referenced color requires an exposure proxy");
+    }
+    static const auto exposure_weights_lut = [] {
+        std::array<std::array<float, 3>, 2048> table{};
+        for (std::size_t i = 0; i < table.size(); ++i)
+            table[i] = exposure_zone_weights(-20.0F + 40.0F * static_cast<float>(i) / (table.size() - 1));
+        return table;
+    }();
 
     const float fc = response.film_color / 100.0F;
     constexpr float kBiasScale = 0.004F;
@@ -1030,15 +1039,29 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
 
         const int mx = static_cast<int>(i % mask_w);
         const int my = static_cast<int>(i / mask_w);
-        const float z1 = sample_mask_scaled(zone_masks.zones[1], mx, my, mask_w, mask_h);
-        const float z2 = sample_mask_scaled(zone_masks.zones[2], mx, my, mask_w, mask_h);
-        const float z3 = sample_mask_scaled(zone_masks.zones[3], mx, my, mask_w, mask_h);
-        const float z4 = sample_mask_scaled(zone_masks.zones[4], mx, my, mask_w, mask_h);
-        const float z5 = sample_mask_scaled(zone_masks.zones[5], mx, my, mask_w, mask_h);
-
-        const float shadow_zone = z1 + z2 * 0.5F;
-        const float mid_zone = z2 * 0.5F + z3 + z4 * 0.5F;
-        const float hi_zone = z4 * 0.5F + z5;
+        float shadow_zone, mid_zone, hi_zone, z3, z5;
+        if (response.exposure_referenced_zones) {
+            const float ev = sample_mask_scaled(zone_masks.exposure_ev, mx, my, mask_w, mask_h)
+                + response.material_exposure_ev;
+            const float position = clampf((ev + 20.0F) / 40.0F, 0.0F, 1.0F) * (exposure_weights_lut.size() - 1);
+            const auto low = static_cast<std::size_t>(position);
+            const auto high = std::min(low + 1, exposure_weights_lut.size() - 1);
+            const float mix = position - static_cast<float>(low);
+            const auto weight = [&](int channel) {
+                return exposure_weights_lut[low][channel] * (1.0F - mix) + exposure_weights_lut[high][channel] * mix;
+            };
+            shadow_zone = weight(0); mid_zone = weight(1); hi_zone = weight(2);
+            z3 = mid_zone; z5 = hi_zone;
+        } else {
+            const float z1 = sample_mask_scaled(zone_masks.zones[1], mx, my, mask_w, mask_h);
+            const float z2 = sample_mask_scaled(zone_masks.zones[2], mx, my, mask_w, mask_h);
+            z3 = sample_mask_scaled(zone_masks.zones[3], mx, my, mask_w, mask_h);
+            const float z4 = sample_mask_scaled(zone_masks.zones[4], mx, my, mask_w, mask_h);
+            z5 = sample_mask_scaled(zone_masks.zones[5], mx, my, mask_w, mask_h);
+            shadow_zone = z1 + z2 * 0.5F;
+            mid_zone = z2 * 0.5F + z3 + z4 * 0.5F;
+            hi_zone = z4 * 0.5F + z5;
+        }
 
         const float a_bias = shadow_zone * shadow_a_scale + mid_zone * mid_a_scale + hi_zone * hi_a_scale;
         const float b_bias = shadow_zone * shadow_b_scale + mid_zone * mid_b_scale + hi_zone * hi_b_scale;

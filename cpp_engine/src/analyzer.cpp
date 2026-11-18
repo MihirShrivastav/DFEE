@@ -371,6 +371,7 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
     constexpr float sigma2 = 2.0F * sigma * sigma;
 
     ZoneMasks masks;
+    masks.exposure_ev = LuminanceImage(luminance.width, luminance.height);
     for (auto& mask : masks.zones) {
         mask = LuminanceImage(luminance.width, luminance.height);
     }
@@ -378,6 +379,7 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
     const float anchor = std::max(midtone_anchor, 1.0e-10F);
     for (size_t i = 0; i < luminance.values.size(); ++i) {
         const float y = std::max(luminance.values[i], 1.0e-10F);
+        masks.exposure_ev.values[i] = std::log2(y / 0.18F);
         const float ev = std::log2(y / anchor);
         std::array<float, 7> weights{};
         float sum = 0.0F;
@@ -398,6 +400,21 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
         }
     }
     return masks;
+}
+
+std::array<float, 3> exposure_zone_weights(float exposure_ev) {
+    constexpr std::array<float, 7> centers{-4.5F, -3.0F, -1.5F, 0.0F, 1.5F, 3.0F, 4.5F};
+    std::array<float, 7> weights{};
+    float sum = 0.0F;
+    for (std::size_t i = 0; i < centers.size(); ++i) {
+        const float delta = exposure_ev - centers[i];
+        weights[i] = std::exp(-delta * delta / (2.0F * 0.85F * 0.85F));
+        if ((i == 0 && exposure_ev <= centers[i]) || (i == 6 && exposure_ev >= centers[i])) weights[i] = 1.0F;
+        sum += weights[i];
+    }
+    return {(weights[0] + weights[1] + weights[2] * 0.5F) / sum,
+        (weights[2] * 0.5F + weights[3] + weights[4] * 0.5F) / sum,
+        (weights[4] * 0.5F + weights[5] + weights[6]) / sum};
 }
 
 ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks) const {
@@ -549,8 +566,11 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
 }
 
 std::pair<SpatialAnalysis, SpatialMasks> ImageStateAnalyzer::analyze_spatial(const LuminanceImage& luminance) const {
-    if (luminance.empty()) {
-        throw std::invalid_argument("analyze_spatial expects a non-empty luminance image");
+    if (luminance.empty() || luminance.values.size() != static_cast<std::size_t>(luminance.width) * luminance.height
+            || std::ranges::any_of(luminance.values, [](float value) {
+                return !std::isfinite(value) || value < 0.0F;
+            })) {
+        throw std::invalid_argument("analyze_spatial expects finite non-negative luminance");
     }
 
     const int width = luminance.width;
@@ -626,6 +646,123 @@ std::pair<SpatialAnalysis, SpatialMasks> ImageStateAnalyzer::analyze_spatial(con
         static_cast<float>(specular_pixels) / static_cast<float>(luminance.values.size());
     result.large_highlight_area_ratio =
         static_cast<float>(large_highlight_pixels) / static_cast<float>(luminance.values.size());
+
+    const auto fine_base = gaussian_blur_square(downsampled, 3);
+    const auto coarse_base = gaussian_blur_square(downsampled, 15);
+    double fine_energy = 0.0, coarse_energy = 0.0;
+    for (std::size_t i = 0; i < downsampled.values.size(); ++i) {
+        fine_energy += std::abs(downsampled.values[i] - fine_base.values[i]);
+        coarse_energy += std::abs(fine_base.values[i] - coarse_base.values[i]);
+    }
+    result.fine_detail_energy = static_cast<float>(fine_energy / downsampled.values.size());
+    result.coarse_structure_energy = static_cast<float>(coarse_energy / downsampled.values.size());
+
+    std::vector<float> noise_residuals;
+    noise_residuals.reserve(65536);
+    double residual_cross = 0.0, residual_square = 0.0, neighbor_square = 0.0;
+    std::size_t smooth_samples = 0;
+    const auto residual = [&](int x, int y) {
+        return downsampled.at(x, y) - 0.25F * (downsampled.at(x - 1, y) + downsampled.at(x + 1, y)
+            + downsampled.at(x, y - 1) + downsampled.at(x, y + 1));
+    };
+    const std::size_t sample_stride = std::max<std::size_t>(1, (downsampled.values.size() + 65535) / 65536);
+    for (int y = 1; y + 1 < downsampled.height; ++y) {
+        for (int x = 1; x + 2 < downsampled.width; ++x) {
+            const std::size_t index = static_cast<std::size_t>(y) * downsampled.width + x;
+            if (index % sample_stride != 0) continue;
+            const float gradient = std::abs(coarse_base.at(x + 1, y) - coarse_base.at(x - 1, y))
+                + std::abs(coarse_base.at(x, y + 1) - coarse_base.at(x, y - 1));
+            if (gradient > 0.02F * std::max(coarse_base.at(x, y), 0.05F)) continue;
+            const float r = residual(x, y), next = residual(x + 1, y);
+            noise_residuals.push_back(std::abs(r));
+            residual_cross += static_cast<double>(r) * next;
+            residual_square += static_cast<double>(r) * r;
+            neighbor_square += static_cast<double>(next) * next;
+            ++smooth_samples;
+        }
+    }
+    if (smooth_samples >= 32) {
+        result.noise_sigma_estimate = percentile(std::move(noise_residuals), 50.0F) / (0.67449F * std::sqrt(1.25F));
+        const float correlation = static_cast<float>(std::abs(residual_cross)
+            / std::max(std::sqrt(residual_square * neighbor_square), 1.0e-12));
+        const float coherence_penalty = clamp01((correlation - 0.5F) / 0.4F);
+        // An RGB residual is only noise evidence. Leave room for unobserved texture
+        // and for noise changed by upstream development or proxy reduction.
+        result.noise_evidence_confidence = 0.5F * (1.0F - coherence_penalty)
+            * clamp01(static_cast<float>(smooth_samples * sample_stride) / (0.1F * downsampled.values.size()));
+    }
+
+    // Max pooling preserves tiny bright sources while counts/energy still refer
+    // to original pixels. Connectivity and bounds are measured on a <=512px grid.
+    const float source_scale = std::min(1.0F, 512.0F / std::max(width, height));
+    const int pw = std::max(1, static_cast<int>(width * source_scale));
+    const int ph = std::max(1, static_cast<int>(height * source_scale));
+    std::vector<float> peaks(static_cast<std::size_t>(pw) * ph, 0.0F);
+    std::vector<double> energies(peaks.size(), 0.0);
+    std::vector<std::size_t> bright_counts(peaks.size(), 0);
+    std::vector<unsigned char> visited(peaks.size(), 0);
+    constexpr float bright_threshold = 0.7F;
+    std::size_t bright_count = 0;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const float value = luminance.at(x, y);
+            if (value <= bright_threshold) continue;
+            const auto cell = static_cast<std::size_t>(y * ph / height) * pw + x * pw / width;
+            peaks[cell] = std::max(peaks[cell], value);
+            energies[cell] += value - bright_threshold;
+            ++bright_counts[cell];
+            ++bright_count;
+        }
+    }
+    const float total_pixels = static_cast<float>(luminance.values.size());
+    result.bright_pixel_ratio = static_cast<float>(bright_count) / total_pixels;
+    std::vector<std::size_t> pending;
+    for (std::size_t start = 0; start < peaks.size(); ++start) {
+        if (visited[start] || bright_counts[start] == 0) continue;
+        pending.clear();
+        pending.push_back(start);
+        visited[start] = 1;
+        int min_x = pw, min_y = ph, max_x = 0, max_y = 0;
+        std::size_t count = 0;
+        double energy = 0.0;
+        float peak = 0.0F;
+        while (!pending.empty()) {
+            const auto cell = pending.back();
+            pending.pop_back();
+            const int x = static_cast<int>(cell % pw), y = static_cast<int>(cell / pw);
+            min_x = std::min(min_x, x); max_x = std::max(max_x, x);
+            min_y = std::min(min_y, y); max_y = std::max(max_y, y);
+            count += bright_counts[cell]; energy += energies[cell]; peak = std::max(peak, peaks[cell]);
+            for (int ny = std::max(0, y - 1); ny <= std::min(ph - 1, y + 1); ++ny) {
+                for (int nx = std::max(0, x - 1); nx <= std::min(pw - 1, x + 1); ++nx) {
+                    const auto next = static_cast<std::size_t>(ny) * pw + nx;
+                    if (!visited[next] && bright_counts[next] != 0) {
+                        visited[next] = 1;
+                        pending.push_back(next);
+                    }
+                }
+            }
+        }
+        BrightRegion region;
+        region.left = static_cast<float>(min_x) / pw;
+        region.top = static_cast<float>(min_y) / ph;
+        region.right = static_cast<float>(max_x + 1) / pw;
+        region.bottom = static_cast<float>(max_y + 1) / ph;
+        region.area_fraction = static_cast<float>(count) / total_pixels;
+        region.peak_luminance = peak;
+        region.excess_energy_per_pixel = static_cast<float>(energy / total_pixels);
+        ++result.bright_region_count;
+        if (region.area_fraction <= 0.001F) result.compact_bright_ratio += region.area_fraction;
+        if (region.area_fraction >= 0.01F) result.broad_bright_ratio += region.area_fraction;
+        if (result.bright_regions.size() < 32) result.bright_regions.push_back(region);
+        else {
+            auto weakest = std::ranges::min_element(result.bright_regions, {}, &BrightRegion::excess_energy_per_pixel);
+            if (region.excess_energy_per_pixel > weakest->excess_energy_per_pixel) *weakest = region;
+        }
+    }
+    std::stable_sort(result.bright_regions.begin(), result.bright_regions.end(), [](const auto& a, const auto& b) {
+        return a.excess_energy_per_pixel > b.excess_energy_per_pixel;
+    });
     return {result, masks};
 }
 

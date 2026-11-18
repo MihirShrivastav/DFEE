@@ -377,7 +377,8 @@ RenderPlan RenderPlanSolver::solve(
             stock_profile.stock_type == StockType::ColorReversal ? 0.64F :
                                                                    0.72F;  // monochrome
         const float placement = compute_scene_placement(
-            tonal.luma_p95, tonal.luma_p98, spatial.large_highlight_area_ratio,
+            tonal.luma_p95, tonal.luma_p98,
+            controls.scene_analysis_v2 ? spatial.broad_bright_ratio : spatial.large_highlight_area_ratio,
             tonal.midtone_anchor, hl_target, 0.15F, stock_bias,
             max_clip_ratio(input.clipping_ratios));
         if (controls.exposure_intent == "Auto") {
@@ -390,6 +391,7 @@ RenderPlan RenderPlanSolver::solve(
             exposure_comp = placement * 0.25F;
         }
         exposure_comp = clampf(exposure_comp * adaptation_mult, -1.5F, 2.0F);
+        if (controls.scene_analysis_v2 && controls.exposure_intent == "Preserve") exposure_comp = 0.0F;
     } else {
         // parity_v1 / filmic_v2: unchanged averaging-meter behaviour (byte-identical).
         const float raw_comp = std::log2(0.18F / std::max(tonal.midtone_anchor, 1.0e-4F));
@@ -507,13 +509,13 @@ RenderPlan RenderPlanSolver::solve(
     float shoulder_strength = get_numeric(stock_profile.numeric_values, "tone_response.shoulder_strength", 0.0F);
     float highlight_rolloff_start = get_numeric(stock_profile.numeric_values, "tone_response.highlight_rolloff_start", 0.0F);
     const float black_density = get_numeric(stock_profile.numeric_values, "tone_response.black_density_floor", 0.0F);
-    if (tonal.dynamic_range_stops > 11.5F) {
+    if (!controls.scene_analysis_v2 && tonal.dynamic_range_stops > 11.5F) {
         shoulder_strength *= 0.9F;
         toe_strength *= 0.85F;
-    } else if (tonal.dynamic_range_stops < 5.0F) {
+    } else if (!controls.scene_analysis_v2 && tonal.dynamic_range_stops < 5.0F) {
         toe_strength *= 1.15F;
     }
-    if (tonal.highlight_headroom < 0.15F) {
+    if (!controls.scene_analysis_v2 && tonal.highlight_headroom < 0.15F) {
         highlight_rolloff_start = std::max(highlight_rolloff_start - 0.05F, 0.5F);
         shoulder_strength = std::min(shoulder_strength + 0.1F, 0.95F);
     }
@@ -553,7 +555,7 @@ RenderPlan RenderPlanSolver::solve(
             shoulder_strength * (1.0F + shoulder_sensitivity * profile_delta), 0.0F, 0.98F);
         highlight_rolloff_start = std::clamp(
             highlight_rolloff_start - rolloff_sensitivity * profile_delta, 0.35F, 1.0F);
-        if (controls.adaptive) {
+        if (controls.adaptive && !controls.scene_analysis_v2) {
             // Flat / high-DR / log-like scenes get stronger filmic tone; contrasty scenes less.
             float adapt = 1.0F;
             if (tonal.dynamic_range_stops > 10.0F) {
@@ -585,7 +587,7 @@ RenderPlan RenderPlanSolver::solve(
         stock_profile.numeric_values,
         "hue_saturation_response.highlight_desaturation",
         0.0F);
-    if (tonal.highlight_headroom < 0.10F) {
+    if (!controls.scene_analysis_v2 && tonal.highlight_headroom < 0.10F) {
         highlight_desaturation = std::min(highlight_desaturation + 0.15F, 0.95F);
     }
 
@@ -649,6 +651,7 @@ RenderPlan RenderPlanSolver::solve(
         get_array3(stock_profile.numeric_arrays, "color_response.highlight_bias_lab", {0.0F, 0.0F, 0.0F}));
 
     plan.film_response = {
+        .exposure_referenced_zones = controls.scene_analysis_v2,
         .toe_strength = toe_strength,
         .toe_length = get_numeric(stock_profile.numeric_values, "tone_response.toe_length", 0.0F),
         .midtone_density = midtone_density,
@@ -718,7 +721,8 @@ RenderPlan RenderPlanSolver::solve(
         // actual exposure (+ Film Exposure) puts it — that is what makes contrast exposure-dependent.
         plan.film_response.scene_midtone_anchor = 0.18F;
         plan.film_response.scene_exposure_shift = map_exposure_shift(
-            controls.film_exposure_ev, stock_profile.stock_type == StockType::ColorReversal);
+            controls.scene_analysis_v2 ? 0.0F : controls.film_exposure_ev,
+            stock_profile.stock_type == StockType::ColorReversal);
         plan.film_response.curve_gamma_mult = get_array3(
             stock_profile.numeric_arrays, "characteristic_curve.channel_gamma_mult", {1.0F, 1.0F, 1.0F});
     }
@@ -783,6 +787,11 @@ RenderPlan RenderPlanSolver::solve(
     // bright scene = overexposed (+1).
     plan.film_response.scene_exposure_key = std::clamp(
         std::log2(std::max(tonal.midtone_anchor, 1.0e-4F) / 0.18F), -1.0F, 1.0F);
+    if (controls.scene_analysis_v2) {
+        plan.film_response.material_exposure_ev = exposure_comp + controls.film_exposure_ev
+            + plan.film_response.scene_exposure_shift;
+        plan.film_response.scene_exposure_key = std::clamp(plan.film_response.material_exposure_ev, -1.0F, 1.0F);
+    }
 
     plan.film_response.highlight_rolloff = controls.highlight_rolloff;
     plan.film_response.film_contrast = controls.film_contrast;
@@ -795,7 +804,7 @@ RenderPlan RenderPlanSolver::solve(
     float grain_roughness = get_numeric(stock_profile.numeric_values, "grain.roughness", 0.5F);
     if (controls.grain_size >= 0.0F) {
         grain_size = controls.grain_size;
-    } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value()) {
+    } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value() && !controls.scene_analysis_v2) {
         const float base_iso = get_numeric(stock_profile.numeric_values, "adaptation.base_iso", 400.0F);
         const float shot_iso = static_cast<float>(*input.raw_iso);
         if (shot_iso > 0.0F) {
@@ -821,7 +830,7 @@ RenderPlan RenderPlanSolver::solve(
         if (controls.grain_size < 0.0F) {
             grain_size *= 1.2F;
         }
-    } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value()) {
+    } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value() && !controls.scene_analysis_v2) {
         const float base_iso = get_numeric(stock_profile.numeric_values, "adaptation.base_iso", 400.0F);
         const float shot_iso = static_cast<float>(*input.raw_iso);
         if (shot_iso > 0.0F) {
@@ -836,7 +845,7 @@ RenderPlan RenderPlanSolver::solve(
         }
     }
 
-    if (contains_warning(plan.warnings, "SHADOW_NOISE_RISK")) {
+    if (contains_warning(plan.warnings, "SHADOW_NOISE_RISK") && !controls.scene_analysis_v2) {
         const float noise_sensitivity = get_numeric(
             stock_profile.numeric_values,
             "adaptation.shadow_noise_sensitivity",
@@ -847,7 +856,7 @@ RenderPlan RenderPlanSolver::solve(
     // Preserve the value before the scene-wide suppression pass. Supplying it
     // through Custom causes that same pass to run once, matching Auto exactly.
     // The final grain_strength above remains the renderer's effective value.
-    const float grain_custom_strength = contains_warning(plan.warnings, "SHADOW_NOISE_RISK")
+    const float grain_custom_strength = contains_warning(plan.warnings, "SHADOW_NOISE_RISK") && !controls.scene_analysis_v2
         ? [&stock_profile, grain_strength]() {
             const float noise_sensitivity = get_numeric(
                 stock_profile.numeric_values,

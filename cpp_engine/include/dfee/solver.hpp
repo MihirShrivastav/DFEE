@@ -51,6 +51,7 @@ struct SolverControls {
     float film_exposure_ev = 0.0F;        // Film Exposure slider value (stops); used for curve placement
     bool subtractive_pipeline = false;    // set true for filmic_v3/v4 (gates subtractive tone steering)
     bool characteristic_pipeline = false; // set true for filmic_v4 (gates characteristic curve path)
+    bool scene_analysis_v2 = false;
     float halation_strength = 100.0F;  // 0..200, 100 = stock default (0 = off)
     float halation_threshold = 50.0F;  // 0..100, lower = more highlights bloom
     float shadow_lift = 0.0F;          // -100..100 bipolar; 0 = stock's natural base-fog floor
@@ -86,6 +87,8 @@ struct PreFilmNormalization {
 };
 
 struct FilmResponsePlan {
+    bool exposure_referenced_zones = false;
+    float material_exposure_ev = 0.0F;
     float toe_strength = 0.0F;
     float toe_length = 0.0F;
     float midtone_density = 0.0F;

@@ -6,6 +6,7 @@
 #include "dfee/bias.hpp"
 #include "dfee/bridge_utils.hpp"
 #include "dfee/color_spaces.hpp"
+#include "dfee/mask_sample.hpp"
 #include "dfee/native_error.hpp"
 #include "dfee/parallel.hpp"
 #include "dfee/raw_decode.hpp"
@@ -97,6 +98,15 @@ NativeEngineMetadata build_engine_metadata() {
         .code = "UNSUPPORTED_EFFECT_PIPELINE_VERSION",
         .user_message = "The requested effect pipeline version is not supported by this native engine build.",
         .detail = "Supported effect_pipeline_version values: parity_v1, filmic_v2, filmic_v3, filmic_v4. Requested: " + normalized,
+    };
+}
+
+[[nodiscard]] std::optional<NativeError> validate_scene_analysis_version(int version) {
+    if (version == 1 || version == 2) return std::nullopt;
+    return NativeError{
+        .code = "UNSUPPORTED_SCENE_ANALYSIS_VERSION",
+        .user_message = "The requested scene analysis version is not supported.",
+        .detail = "Supported scene_analysis_version values: 1, 2. Requested: " + std::to_string(version),
     };
 }
 
@@ -332,7 +342,7 @@ struct NativeMemorySnapshot {
 }
 
 [[nodiscard]] std::size_t zone_masks_bytes(const ZoneMasks& masks) {
-    std::size_t bytes = 0;
+    std::size_t bytes = luminance_bytes(masks.exposure_ev);
     for (const auto& zone : masks.zones) {
         bytes += luminance_bytes(zone);
     }
@@ -980,7 +990,11 @@ struct NativeRenderWorkResult {
 };
 
 SolverControls build_solver_controls(const NativePreviewRenderRequest& request) {
+    if (request.scene_analysis_version != 1 && request.scene_analysis_version != 2)
+        throw std::invalid_argument("Unsupported scene_analysis_version (expected 1 or 2)");
     SolverControls controls;
+    controls.scene_analysis_v2 = request.scene_analysis_version == 2
+        && is_characteristic_curve_pipeline_impl(request.effect_pipeline_version);
     controls.adaptation_strength = request.adaptation;
     if (request.exposure_placement == "auto_balanced") {
         controls.exposure_intent = "Auto";
@@ -1303,6 +1317,12 @@ Image apply_pre_film_preview_sliders(
         std::clamp(request.film_exposure_ev, -3.0F, 3.0F) +
         (is_filmic_v3 ? 0.0F : request.exposure);
 
+    if (plan.film_response.exposure_referenced_zones) {
+        plan.film_response.material_exposure_ev = plan.pre_film_normalization.exposure_compensation_stops
+            + plan.film_response.scene_exposure_shift;
+        plan.film_response.scene_exposure_key = std::clamp(plan.film_response.material_exposure_ev, -1.0F, 1.0F);
+    }
+
     if (!is_filmic_v3) {
         const float contrast_value = request.contrast + plan.pre_film_normalization.contrast_compensation;
         const float highlights_value = request.highlights + plan.pre_film_normalization.highlights_compensation;
@@ -1449,6 +1469,8 @@ ColorGradeParams make_color_grade_params(const NativePreviewRenderRequest& r, co
         .cross_exposure_sensitivity = fr.crossover_exposure_sensitivity,
         .scene_exposure_key = fr.scene_exposure_key,
         .crossover_strength = std::clamp(r.crossover / 100.0F, 0.0F, 2.0F),
+        .exposure_referenced = fr.exposure_referenced_zones,
+        .material_exposure_ev = fr.material_exposure_ev,
     };
 }
 
@@ -1744,7 +1766,7 @@ std::string serialize_feature_report_json(
         << "\"light_domain\": \"" << escape_json_string(provenance.light_domain) << "\","
         << "\"working_space\": \"" << provenance.working_space << "\","
         << "\"clipping_origin\": \"" << provenance.clipping_origin << "\","
-        << "\"sensor_headroom_known\": false,"
+        << "\"sensor_headroom_known\": " << (provenance.sensor_headroom_known ? "true" : "false") << ","
         << "\"proxy_width\": " << provenance.proxy_width << ","
         << "\"proxy_height\": " << provenance.proxy_height << "},\n";
     out << "    \"tonal_distribution\": {";
@@ -1815,7 +1837,26 @@ std::string serialize_feature_report_json(
         << "\"digital_sharpness_score\": " << json_number(spatial.digital_sharpness_score) << ","
         << "\"specular_point_ratio\": " << json_number(spatial.specular_point_ratio) << ","
         << "\"large_highlight_area_ratio\": " << json_number(spatial.large_highlight_area_ratio)
+        << ",\"fine_detail_energy\": " << json_number(spatial.fine_detail_energy)
+        << ",\"coarse_structure_energy\": " << json_number(spatial.coarse_structure_energy)
+        << ",\"noise_sigma_estimate\": " << json_number(spatial.noise_sigma_estimate)
+        << ",\"noise_evidence_confidence\": " << json_number(spatial.noise_evidence_confidence)
+        << ",\"bright_pixel_ratio\": " << json_number(spatial.bright_pixel_ratio)
+        << ",\"compact_bright_ratio\": " << json_number(spatial.compact_bright_ratio)
+        << ",\"broad_bright_ratio\": " << json_number(spatial.broad_bright_ratio)
+        << ",\"bright_region_count\": " << spatial.bright_region_count
         << "},\n";
+    out << "    \"bright_regions\": [";
+    for (std::size_t i = 0; i < spatial.bright_regions.size(); ++i) {
+        if (i != 0) out << ",";
+        const auto& region = spatial.bright_regions[i];
+        out << "{\"bounds\": [" << json_number(region.left) << "," << json_number(region.top) << ","
+            << json_number(region.right) << "," << json_number(region.bottom) << "],"
+            << "\"area_fraction\": " << json_number(region.area_fraction) << ","
+            << "\"peak_luminance\": " << json_number(region.peak_luminance) << ","
+            << "\"excess_energy_per_pixel\": " << json_number(region.excess_energy_per_pixel) << "}";
+    }
+    out << "],\n";
     out << "    \"channel_behavior\": {\"clipping_ratios\": " << json_float_map(input.clipping_ratios) << "}";
     if (input.camera_input_bias.has_value()) {
         const auto& bias = *input.camera_input_bias;
@@ -1827,7 +1868,11 @@ std::string serialize_feature_report_json(
             << "\"highlight_cast_lab\": " << json_float_array3(bias.highlight_cast_lab) << ","
             << "\"blue_excess_index\": " << json_number(bias.blue_excess_index) << ","
             << "\"green_magenta_bias\": " << json_number(bias.green_magenta_bias) << ","
-            << "\"warm_cool_bias\": " << json_number(bias.warm_cool_bias)
+            << "\"warm_cool_bias\": " << json_number(bias.warm_cool_bias) << ","
+            << "\"neutral_candidate_ratio\": " << json_number(bias.neutral_candidate_ratio) << ","
+            << "\"neutral_spatial_coverage\": " << json_number(bias.neutral_spatial_coverage) << ","
+            << "\"neutral_consistency\": " << json_number(bias.neutral_consistency) << ","
+            << "\"correction_supported\": " << (bias.correction_supported ? "true" : "false")
             << "}";
     }
     out << "\n  },\n";
@@ -1845,6 +1890,8 @@ std::string serialize_feature_report_json(
         << "\"midtones_compensation\": " << json_number(render_plan.pre_film_normalization.midtones_compensation)
         << "},\n";
     out << "    \"film_response\": {"
+        << "\"scene_analysis_version\": " << (render_plan.film_response.exposure_referenced_zones ? 2 : 1) << ","
+        << "\"material_exposure_ev\": " << json_number(render_plan.film_response.material_exposure_ev) << ","
         << "\"toe_strength\": " << json_number(render_plan.film_response.toe_strength) << ","
         << "\"toe_length\": " << json_number(render_plan.film_response.toe_length) << ","
         << "\"midtone_density\": " << json_number(render_plan.film_response.midtone_density) << ","
@@ -2151,7 +2198,7 @@ void apply_scene_referred_tone(
 
 // Perceptual 3-way + global colour grading. See dfee/color_grading.hpp and
 // documentation/planning/color-grading-spec.md.
-void apply_color_grading(Image& rendered, const ColorGradeParams& params) {
+void apply_color_grading(Image& rendered, const ColorGradeParams& params, const LuminanceImage* exposure_proxy) {
     const float xover = std::clamp(params.crossover_strength, 0.0F, 2.0F);
     const float cross = std::clamp(params.crossbalance / 100.0F, -1.0F, 1.0F);
     // Per-stock authored crossover cast (drives the always-on Crossover control).
@@ -2175,6 +2222,8 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params) {
     if (!any_color && !any_lum && !has_cross) {
         return;
     }
+    if (params.exposure_referenced && has_cross && (exposure_proxy == nullptr || exposure_proxy->empty()))
+        throw std::invalid_argument("Exposure-referenced crossover requires an exposure proxy");
 
     constexpr float kSat = 0.10F;      // max OKLab a/b offset at sat = 100
     constexpr float kLum = 0.15F;      // max OKLab L offset at lum = 100
@@ -2213,6 +2262,14 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params) {
 
     Image oklab = rgb_to_oklab(rendered);
     for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
+        float shadow_exposure_gain = sh_exp_gain, highlight_exposure_gain = hi_exp_gain;
+        if (params.exposure_referenced && has_cross) {
+            const float local_key = std::clamp(sample_mask_scaled(*exposure_proxy,
+                static_cast<int>(i % rendered.width), static_cast<int>(i / rendered.width), rendered.width, rendered.height)
+                + params.material_exposure_ev, -1.0F, 1.0F);
+            shadow_exposure_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, -local_key);
+            highlight_exposure_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, local_key);
+        }
         const float l = oklab.pixels[i * 3 + 0]; // OKLab lightness = perceptual luminance
         const float ws = gauss(l, 0.25F);
         const float wm = gauss(l, mid_c);
@@ -2221,10 +2278,10 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params) {
         float b = oklab.pixels[i * 3 + 2] + ws * b_sh + wm * b_mid + wh * b_hi + b_g;
         // Crossover (film's own cast, default-on via xover) + Split Toning (manual cross),
         // both as shadow/highlight OKLab casts modulated by scene exposure.
-        a += kCrossover * (xover * (ws * cs_a * sh_exp_gain + wh * ch_a * hi_exp_gain)
-                         + cross * (ws * gs_a * sh_exp_gain + wh * gh_a * hi_exp_gain));
-        b += kCrossover * (xover * (ws * cs_b * sh_exp_gain + wh * ch_b * hi_exp_gain)
-                         + cross * (ws * gs_b * sh_exp_gain + wh * gh_b * hi_exp_gain));
+        a += kCrossover * (xover * (ws * cs_a * shadow_exposure_gain + wh * ch_a * highlight_exposure_gain)
+                         + cross * (ws * gs_a * shadow_exposure_gain + wh * gh_a * highlight_exposure_gain));
+        b += kCrossover * (xover * (ws * cs_b * shadow_exposure_gain + wh * ch_b * highlight_exposure_gain)
+                         + cross * (ws * gs_b * shadow_exposure_gain + wh * gh_b * highlight_exposure_gain));
         oklab.pixels[i * 3 + 0] = std::clamp(l + ws * lum_sh + wm * lum_mid + wh * lum_hi + lum_g, 0.0F, 1.0F);
         oklab.pixels[i * 3 + 1] = a;
         oklab.pixels[i * 3 + 2] = b;
@@ -2742,6 +2799,9 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.adaptive = request.adaptive;
         controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
         controls.characteristic_pipeline = is_characteristic_curve_pipeline_impl(request.effect_pipeline_version);
+        if (request.scene_analysis_version != 1 && request.scene_analysis_version != 2)
+            throw std::invalid_argument("Unsupported scene_analysis_version (expected 1 or 2)");
+        controls.scene_analysis_v2 = request.scene_analysis_version == 2 && controls.characteristic_pipeline;
         controls.film_exposure_ev = request.film_exposure_ev;
         controls.halation_strength = request.halation_strength;
         controls.halation_threshold = request.halation_threshold;
@@ -2866,7 +2926,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         ScopedStageTimer stage(engine, p + "_post_effects");
         rendered = apply_curves(rendered, request.curves);
         rendered = apply_hsl(rendered, request);
-        apply_color_grading(rendered, make_color_grade_params(request, render_plan.film_response));
+        apply_color_grading(rendered, make_color_grade_params(request, render_plan.film_response), &zone_masks.exposure_ev);
         {
             ScopedStageTimer substage(engine, p + "_post_stage_clarity");
             rendered = renderer.apply_clarity(rendered, request.clarity);
@@ -2897,6 +2957,12 @@ std::optional<Image> EngineSession::run_film_pipeline(
 NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRequest& request) {
     NativeLookProxyResponse response;
     response.engine = build_engine_metadata();
+    if (const auto error = validate_scene_analysis_version(request.look.scene_analysis_version)) {
+        response.status = "error";
+        response.error = *error;
+        finalize_engine_metadata(response.engine);
+        return response;
+    }
 #if !DFEE_HAS_OPENCV
     response.status = "unavailable";
     response.error = {
@@ -2952,6 +3018,9 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
                 for (std::size_t z = 0; z < zone_masks.zones.size(); ++z) {
                     cached.zone_masks.zones[z] = resize_luminance_area(zone_masks.zones[z], width, height);
                 }
+                cached.zone_masks.exposure_ev = compute_luminance(cached.rgb_linear);
+                for (float& value : cached.zone_masks.exposure_ev.values)
+                    value = std::log2(std::max(value, 1.0e-10F) / 0.18F);
                 cached.spatial_masks.grain_receptivity_mask = resize_luminance_area(spatial_masks.grain_receptivity_mask, width, height);
                 cached.spatial_masks.halation_source_mask = resize_luminance_area(spatial_masks.halation_source_mask, width, height);
                 cached.spatial_masks.halation_receiver_mask = resize_luminance_area(spatial_masks.halation_receiver_mask, width, height);
@@ -3008,6 +3077,12 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
     NativePreviewRenderResponse response;
     response.filename = resolve_filename(request.filename);
     response.engine = build_engine_metadata();
+    if (const auto error = validate_scene_analysis_version(request.scene_analysis_version)) {
+        response.status = "error";
+        response.error = *error;
+        finalize_engine_metadata(response.engine);
+        return response;
+    }
 
 #if !DFEE_HAS_OPENCV
     response.status = "unavailable";
@@ -3168,6 +3243,12 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
     response.filename = resolve_filename(request.filename);
     response.engine = build_engine_metadata();
     response.export_format = request.export_format;
+    if (const auto error = validate_scene_analysis_version(request.scene_analysis_version)) {
+        response.status = "error";
+        response.error = *error;
+        finalize_engine_metadata(response.engine);
+        return response;
+    }
 
 #if !DFEE_HAS_OPENCV
     response.status = "unavailable";
@@ -3467,6 +3548,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 append_export_trace(project_root_, "export_image:fullres_renderer:start");
                 FilmRenderer renderer;
                 FilmicHalationSource halation_source;
+                LuminanceImage grading_exposure;
                 {
                     ScopedStageTimer substage(response.engine, "export_image_render_film_fullres");
                     {
@@ -3546,6 +3628,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                                 working_spatial_masks,
                                 render_plan->material_effects);
                     }
+                    if (render_plan->film_response.exposure_referenced_zones)
+                        grading_exposure = std::move(working_zone_masks.exposure_ev);
                     working_zone_masks = ZoneMasks();
                     trace_mem(project_root_, "after_acutance+halation");
                     if (request.stock != "none") {
@@ -3570,7 +3654,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     rendered = apply_post_film_color(rendered, request);
                     rendered = apply_curves(rendered, request.curves);
                     rendered = apply_hsl(rendered, request);
-                    apply_color_grading(rendered, make_color_grade_params(request, render_plan->film_response));
+                    apply_color_grading(rendered, make_color_grade_params(request, render_plan->film_response), &grading_exposure);
                     rendered = renderer.apply_clarity(rendered, request.clarity);
                     rendered = renderer.apply_texture(rendered, request.texture);
                     rendered = renderer.apply_dehaze(rendered, request.dehaze);
