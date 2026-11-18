@@ -96,7 +96,32 @@ float FilmDensityPrototype::density_at(int record, float log_h) const {
         + (-2 * t3 + 3 * t2) * knots[i + 1][1] + (t3 - t2) * width * slopes_[record][i + 1];
 }
 
+float FilmDensityPrototype::log_h_at_density(int record, float density) const {
+    if (record < 0 || record > 2 || !std::isfinite(density))
+        throw std::invalid_argument("Invalid inverse density input");
+    const auto& knots = profile_.curves[record];
+    if (density <= knots.front()[1] || density >= knots.back()[1])
+        throw std::invalid_argument("Inverse density must lie strictly inside curve support");
+    for (std::size_t i = 1; i < knots.size(); ++i)
+        if (knots[i][1] == density && knots[i - 1][1] == density)
+            throw std::invalid_argument("Inverse density is ambiguous on a plateau");
+    float low = knots.front()[0], high = knots.back()[0];
+    for (int i = 0; i < 48; ++i) {
+        const float middle = low + (high - low) * 0.5F;
+        if (middle == low || middle == high) break;
+        if (density_at(record, middle) < density) low = middle;
+        else high = middle;
+    }
+    return low + (high - low) * 0.5F;
+}
+
 DensitySample FilmDensityPrototype::evaluate(const std::array<float, 3>& rgb, float exposure_ev, float coupling) const {
+    auto result = evaluate_material(rgb, exposure_ev, coupling);
+    result.preview_prophoto = diagnostic_positive(result, {0, profile_.scan_exponent});
+    return result;
+}
+
+DensitySample FilmDensityPrototype::evaluate_material(const std::array<float, 3>& rgb, float exposure_ev, float coupling) const {
     if (!std::isfinite(exposure_ev) || std::abs(exposure_ev) > 16 || !std::isfinite(coupling) || coupling < 0 || coupling > 0.25F)
         throw std::invalid_argument("Invalid density exposure/coupling control");
     for (float value : rgb)
@@ -118,15 +143,26 @@ DensitySample FilmDensityPrototype::evaluate(const std::array<float, 3>& rgb, fl
         result.high_tail_records += log_h > profile_.curves[c].back()[0];
         const float d = result.density[c] = density_at(c, log_h);
         result.transmittance[c] = std::pow(10.0F, -d);
-        // Diagnostic positive view, not a characterized scanner or print medium.
+    }
+    return result;
+}
+
+std::array<float, 3> FilmDensityPrototype::diagnostic_positive(const DensitySample& sample, DensityDiagnosticView view) const {
+    if (!std::isfinite(view.exposure_ev) || std::abs(view.exposure_ev) > 16
+            || !std::isfinite(view.exponent) || view.exponent <= 0 || view.exponent > 4)
+        throw std::invalid_argument("Invalid diagnostic view controls");
+    std::array<float, 3> result{};
+    for (int c = 0; c < 3; ++c) {
+        const float d = sample.density[c];
+        if (!std::isfinite(d) || d < 0) throw std::invalid_argument("Invalid diagnostic density");
         const double base = profile_.curves[c].front()[1];
-        const double k = std::log(10.0) * profile_.scan_exponent;
+        const double k = std::log(10.0) * view.exponent;
         const auto log_expm1 = [](double x) { return x > 50 ? x + std::log1p(-std::exp(-x)) : std::log(std::expm1(x)); };
-        if (d <= base) { result.preview_prophoto[c] = 0; continue; }
+        if (d <= base) continue;
         const double log_u = std::log(0.18 / 0.82) + log_expm1(k * (d - base))
-            - log_expm1(k * (reference_density_[c] - base));
+            - log_expm1(k * (reference_density_[c] - base)) + view.exposure_ev * std::log(2.0);
         const double e = std::exp(-std::abs(log_u));
-        result.preview_prophoto[c] = static_cast<float>(log_u >= 0 ? 1 / (1 + e) : e / (1 + e));
+        result[c] = static_cast<float>(log_u >= 0 ? 1 / (1 + e) : e / (1 + e));
     }
     return result;
 }

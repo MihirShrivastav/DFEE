@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 namespace {
@@ -37,18 +38,46 @@ float encode_srgb(float value) {
 int main(int argc, char** argv) {
     using namespace dfee;
     namespace fs = std::filesystem;
-    if (argc < 3 || argc > 5) {
-        std::cerr << "Usage: dfee_density_preview <input.raw> <new-output.png> [exposure_ev] [coupling_0_to_0.25]\n";
+    if (argc < 3) {
+        std::cerr << "Usage: dfee_density_preview <input.raw> <new-output.png> [exposure_ev] [coupling_0_to_0.25]"
+                     " [--view-ev value] [--view-exponent value] [--reference-red-density value]\n";
         return 2;
     }
     fs::path output, report_path;
     bool wrote_image = false, wrote_report = false;
     try {
-        const float exposure = argc >= 4 ? number(argv[3]) : 0;
-        const float coupling = argc >= 5 ? number(argv[4]) : 0;
+        int argument = 3;
+        const auto positional = [&]() { return argument < argc && std::string(argv[argument]).rfind("--", 0) != 0; };
+        const float exposure = positional() ? number(argv[argument++]) : 0;
+        const float coupling = positional() ? number(argv[argument++]) : 0;
         const fs::path profile_path = fs::path(DFEE_REPO_ROOT) / "profiles/experimental/portra_400_density_v0.yaml";
-        const FilmDensityPrototype film(load_density_prototype_profile(profile_path));
-        (void)film.evaluate({0.18F, 0.18F, 0.18F}, exposure, coupling); // Validate controls before decode.
+        auto profile = load_density_prototype_profile(profile_path);
+        DensityDiagnosticView view{0, profile.scan_exponent};
+        std::optional<float> red_reference;
+        bool seen_view_ev = false, seen_exponent = false;
+        while (argument < argc) {
+            const std::string option = argv[argument++];
+            if (argument == argc) throw std::invalid_argument("Missing value for " + option);
+            const float value = number(argv[argument++]);
+            if (option == "--view-ev" && !seen_view_ev) { view.exposure_ev = value; seen_view_ev = true; }
+            else if (option == "--view-exponent" && !seen_exponent) { view.exponent = value; seen_exponent = true; }
+            else if (option == "--reference-red-density" && !red_reference) {
+                if (value < 0.77F || value > 0.87F)
+                    throw std::invalid_argument("Kodak gray-card red density must be in the published 0.77..0.87 range");
+                red_reference = value;
+            } else throw std::invalid_argument("Unknown or duplicate option: " + option);
+        }
+        const float source_reference = profile.reference_log_h;
+        if (red_reference) {
+            const FilmDensityPrototype source_film(profile);
+            profile.reference_log_h = source_film.log_h_at_density(0, *red_reference);
+        }
+        const FilmDensityPrototype film(profile);
+        const auto reference_sample = film.evaluate_material({0.18F, 0.18F, 0.18F}, exposure, coupling);
+        (void)film.diagnostic_positive(reference_sample, view); // Validate controls before decode.
+        std::clog << "density_preview:controls reference_log_h=" << profile.reference_log_h
+                  << " material_ev=" << exposure << " view_ev=" << view.exposure_ev
+                  << " view_exponent=" << view.exponent << " camera_exposure_calibrated=false\n";
         output = fs::absolute(argv[2]); report_path = output.string() + ".json";
         if (output.extension() != ".png" || fs::exists(output) || fs::exists(report_path))
             throw std::invalid_argument("Choose a new .png output path; existing files are never replaced");
@@ -85,7 +114,7 @@ int main(int argc, char** argv) {
             const auto* input = source.ptr<cv::Vec3f>(y);
             auto* target = encoded.ptr<cv::Vec3w>(y);
             for (int x = 0; x < source.cols; ++x) {
-                const auto sample = film.evaluate({input[x][0], input[x][1], input[x][2]}, exposure, coupling);
+                const auto sample = film.evaluate_material({input[x][0], input[x][1], input[x][2]}, exposure, coupling);
                 projected_records += sample.nonpositive_records;
                 floored_records += sample.floored_records;
                 low_tail += sample.low_tail_records; high_tail += sample.high_tail_records;
@@ -93,7 +122,7 @@ int main(int argc, char** argv) {
                     min_density[c] = std::min(min_density[c], sample.density[c]);
                     max_density[c] = std::max(max_density[c], sample.density[c]);
                 }
-                auto rgb = working_rgb_to_linear_srgb(sample.preview_prophoto, WorkingRgbSpace::LinearProphotoD50);
+                auto rgb = working_rgb_to_linear_srgb(film.diagnostic_positive(sample, view), WorkingRgbSpace::LinearProphotoD50);
                 const float neutral = std::clamp(working_rgb_luminance(rgb, WorkingRgbSpace::LinearSrgb), 0.0F, 1.0F);
                 float chroma_scale = 1;
                 for (float value : rgb) {
@@ -108,6 +137,9 @@ int main(int argc, char** argv) {
         }
         const double render_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - render_start).count();
         std::clog << "density_preview:material_and_view:done elapsed_ms=" << render_ms << '\n';
+        if (low_tail > 0)
+            std::clog << "density_preview:warning unsupported_low_tail_records=" << low_tail
+                      << " policy=constant_density detail_recovery=false\n";
         wrote_image = true;
         if (!cv::imwrite(output.string(), encoded)) throw std::runtime_error("Preview encode failed");
         const auto decoded = cv::imread(output.string(), cv::IMREAD_UNCHANGED);
@@ -127,6 +159,10 @@ int main(int argc, char** argv) {
             {"input_negative_channels", raw->negative_channels}, {"analysis_negative_y_pixels", negative_y},
             {"exposure_ev", exposure}, {"experimental_coupling", coupling},
             {"reference_log10_h", film.profile().reference_log_h},
+            {"source_reference_log10_h", source_reference},
+            {"reference_placement", red_reference ? "explicit_kodak_gray_card_red_density_aim" : "legacy_authored_log_h"},
+            {"reference_red_density_aim", red_reference ? nlohmann::json(*red_reference) : nlohmann::json(nullptr)},
+            {"raw_gray_reference", 0.18}, {"camera_exposure_calibrated", false},
             {"density_units", "effective_status_m_optical_density_not_isolated_dyes"},
             {"negative_record_policy", "floor_at_effective_record_exposure_not_working_rgb"},
             {"nonpositive_record_inputs", projected_records}, {"low_tail_records", low_tail}, {"high_tail_records", high_tail},
@@ -134,7 +170,9 @@ int main(int argc, char** argv) {
             {"tail_policy", "constant_low_tail_linear_high_tail_no_measured_shoulders"},
             {"density_minimum", min_density}, {"density_maximum", max_density},
             {"output_view", "authored_diagnostic_inversion_not_calibrated_scanner_or_print"},
-            {"scan_exponent", film.profile().scan_exponent}, {"output_encoding", "srgb_16bit_png"},
+            {"scan_exponent", view.exponent}, {"view_exposure_ev", view.exposure_ev},
+            {"view_exposure_domain", "gain_on_positive_signal_before_diagnostic_shoulder"},
+            {"shadow_detail_recovered", false}, {"output_encoding", "srgb_16bit_png"},
             {"gamut_mapped_pixels", gamut_mapped}, {"pixel_exact_png_roundtrip", true},
             {"material_and_view_ms", render_ms},
             {"total_ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()},

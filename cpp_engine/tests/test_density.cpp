@@ -85,8 +85,59 @@ void test_wide_gamut_analysis() {
         "Nonpositive lightness must not create extreme false C/L measurements");
     require(negative_y.neutral_ratio == 0, "Undefined colorfulness is not positive neutral evidence");
 }
+
+void test_reference_and_view_separation() {
+    const dfee::FilmDensityPrototype film(profile());
+    for (int c = 0; c < 3; ++c) {
+        for (int i = 1; i < 100; ++i) {
+            const auto& knots = film.profile().curves[c];
+            const float x = knots.front()[0] + (knots.back()[0] - knots.front()[0]) * i / 100.0F;
+            close(film.log_h_at_density(c, film.density_at(c, x)), x, 2e-4F);
+        }
+    }
+    for (float target : {0.77F, 0.82F, 0.87F}) {
+        auto anchored = profile();
+        anchored.reference_log_h = film.log_h_at_density(0, target);
+        const dfee::FilmDensityPrototype adjusted(anchored);
+        const auto gray = adjusted.evaluate({0.18F, 0.18F, 0.18F});
+        close(gray.density[0], target);
+        for (float value : gray.preview_prophoto) close(value, 0.18F);
+        // Placement changes neither the published curve nor its absolute density axis.
+        for (const auto& knot : anchored.curves[0]) close(adjusted.density_at(0, knot[0]), knot[1]);
+    }
+    const auto material = film.evaluate_material({0.12F, 0.18F, 0.27F}, 0, 0.15F);
+    const auto legacy = film.evaluate({0.12F, 0.18F, 0.27F}, 0, 0.15F);
+    const auto unchanged = material;
+    const auto normal = film.diagnostic_positive(material, {0, film.profile().scan_exponent});
+    const auto brighter = film.diagnostic_positive(material, {1, film.profile().scan_exponent});
+    for (int c = 0; c < 3; ++c) {
+        close(normal[c], legacy.preview_prophoto[c], 0);
+        close(material.density[c], legacy.density[c], 0);
+        close(material.transmittance[c], legacy.transmittance[c], 0);
+        close(brighter[c], 2 * normal[c] / (1 + normal[c]));
+        require(brighter[c] > normal[c], "View exposure must brighten without changing material exposure");
+    }
+    require(material.density == unchanged.density && material.transmittance == unchanged.transmittance,
+        "View controls must not mutate material data");
+    const auto black = film.evaluate_material({0, 0, 0});
+    for (float value : film.diagnostic_positive(black, {16, 4}))
+        require(value == 0, "View must not fabricate lost low-tail detail");
+    const auto rejects = [](auto action) {
+        try { action(); } catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    require(rejects([&] { (void)film.log_h_at_density(0, 0); }), "Reject unsupported inverse density");
+    require(rejects([&] { (void)film.log_h_at_density(3, 1); }), "Reject invalid inverse record");
+    require(rejects([&] { (void)film.diagnostic_positive(material, {17, 1.5F}); }), "Reject invalid view exposure");
+    require(rejects([&] { (void)film.diagnostic_positive(material, {0, 0}); }), "Reject invalid view exponent");
+    auto invalid = material; invalid.density[1] = std::numeric_limits<float>::quiet_NaN();
+    require(rejects([&] { (void)film.diagnostic_positive(invalid, {}); }), "Reject nonfinite view density");
+    auto plateau = profile(); plateau.curves[0][2][1] = plateau.curves[0][1][1];
+    const dfee::FilmDensityPrototype flat(plateau);
+    require(rejects([&] { (void)flat.log_h_at_density(0, plateau.curves[0][1][1]); }), "Reject ambiguous plateau inverse");
+}
 }
 int main() {
-    try { test_material_response(); test_wide_gamut_analysis(); std::cout << "Density prototype and wide-gamut tests passed\n"; return 0; }
+    try { test_material_response(); test_wide_gamut_analysis(); test_reference_and_view_separation(); std::cout << "Density prototype and wide-gamut tests passed\n"; return 0; }
     catch (const std::exception& error) { std::cerr << "Density prototype failure: " << error.what() << '\n'; return 1; }
 }

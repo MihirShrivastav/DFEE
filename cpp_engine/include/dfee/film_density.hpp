@@ -23,6 +23,11 @@ struct DensitySample {
     int low_tail_records = 0, high_tail_records = 0;
 };
 
+struct DensityDiagnosticView {
+    float exposure_ev = 0;
+    float exponent = 1.5F;
+};
+
 [[nodiscard]] DensityPrototypeProfile load_density_prototype_profile(const std::filesystem::path& path);
 
 class FilmDensityPrototype {
@@ -33,7 +38,14 @@ public:
     // research control (0..0.25), default OFF. No scene histogram is consumed here.
     [[nodiscard]] DensitySample evaluate(const std::array<float, 3>& linear_prophoto,
                                          float exposure_ev = 0, float coupling = 0) const;
+    [[nodiscard]] DensitySample evaluate_material(const std::array<float, 3>& linear_prophoto,
+                                                  float exposure_ev = 0, float coupling = 0) const;
+    // Authored positive view only; never modifies material density/transmittance.
+    [[nodiscard]] std::array<float, 3> diagnostic_positive(const DensitySample& sample,
+                                                          DensityDiagnosticView view) const;
     [[nodiscard]] float density_at(int record, float log_h) const;
+    // Inverts only supported, uniquely identifiable densities. No tail inference.
+    [[nodiscard]] float log_h_at_density(int record, float density) const;
 private:
     DensityPrototypeProfile profile_;
     std::array<std::vector<float>, 3> slopes_;

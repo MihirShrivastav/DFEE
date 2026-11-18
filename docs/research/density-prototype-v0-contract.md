@@ -105,3 +105,87 @@ Implementation commit: `dbb6416`.
 - Observed serial material/view times are approximately 314..364 ms per <=1024px preview, excluding RAW decode. They were measured during other work and are not isolated hardware benchmarks. This is not ready for a slider-interaction speed claim; an optimized/LUT path must be validated against this reference after calibration.
 
 Generated previews and reports are under the ignored `cpp_engine/out/build/` directory (`density-v0-nef-ev0.png`, `density-v0-nef-ev1.png`, `density-v0-nef-coupled.png`, `density-v0-nef2.png`). Original RAW files are read-only inputs. No desktop or installer rebuild is claimed for this research tool.
+
+## Explicit Reference And Output View
+
+The native API now separates `evaluate_material(rgb, exposure_ev, coupling)` from
+`diagnostic_positive(sample, DensityDiagnosticView)`. Material-only samples leave
+`preview_prophoto` zero-initialized; consumers must request the view explicitly.
+The existing `evaluate` convenience API still produces the original combined result
+with the profile's authored view exponent and zero view exposure.
+
+`log_h_at_density(record, density)` inverts the monotone interpolant by bisection.
+Only densities strictly inside the plotted range are accepted; a density on a flat
+segment is ambiguous and rejected. It never inverts the extrapolated tails.
+
+Kodak E-4050 page 3 gives an approximate red Status M density of 0.77..0.87 for a
+normally exposed gray card receiving the subject's illumination. This is a useful
+reference aim, not proof that any arbitrary RAW value is correctly exposed.
+The CLI accepts an OPTIONAL aim in that range and solves the red curve for its
+log-H placement. Green and blue retain their own densities at that SAME exposure;
+they are not individually forced to the red target. Default placement is unchanged.
+Relative technical RGB 0.18 is still assumed to be the input gray reference.
+No actual gray-card RAW/film pair has been measured, so reports continue to say
+`uncalibrated_prototype` and `camera_exposure_calibrated: false`.
+
+Extended CLI (all named controls are optional, after the positional controls):
+
+```powershell
+$env:PATH = "$PWD/cpp_engine/out/build/windows-msvc-vcpkg/vcpkg_installed/x64-windows/bin;$env:PATH"
+./cpp_engine/out/build/windows-msvc-vcpkg/Release/dfee_density_preview.exe 'E:/new_raws/0905196799.nef' "$env:TEMP/density-reference.png" 0 0 --reference-red-density 0.82 --view-ev 1 --view-exponent 1.5
+```
+
+- `--reference-red-density`: 0.77..0.87, explicit density aim, not auto-metering.
+- `--view-ev`: -16..16, gain on the diagnostic positive signal BEFORE its shoulder.
+  It adds `EV * ln(2)` to the positive view's log-odds. This is not film exposure,
+  and not multiplication of already shoulder-compressed output pixels.
+- `--view-exponent`: >0..4, authored diagnostic inversion contrast; default is the
+  profile's `scan_exponent` (1.5). Not a characterized scanner response.
+
+Unknown, duplicate, missing and invalid controls fail before RAW decoding.
+Report schema 1 adds source/effective references, optional red aim, assumed RAW
+gray, view controls/domain and explicit calibration/detail-recovery flags. Existing
+keys remain; `scan_exponent` reports the actually used view exponent.
+Material density, transmittance and extrapolation counts do not depend on view
+controls. Neither reference placement nor view settings consume scene statistics.
+
+### Shadow Finding
+
+The original view subtracts the first plotted density as its base. That sample is
+not a measured unexposed film-base density. Furthermore, the material model's
+constant low tail maps every lower exposure to the same density. Increasing view
+exposure cannot recover information already lost there. The CLI now logs a warning
+when this occurs; `shadow_detail_recovered` remains false.
+
+Changing that tail to a linear continuation risks negative densities. An
+asymptotic toe requires a defensible base and shape; neither is established by the
+current neutral samples. We retain the visible limitation instead of silently
+inventing a measured toe or applying scene-median normalization. The next material
+gate is additional low-exposure/base evidence, or a separately versioned, explicitly
+authored toe experiment, followed by colored-record and output characterization.
+
+### Reference/View Validation: 2026-11-18
+
+- New throwing checks pass in Debug and Release: supported density inversion,
+  gray-card range endpoints/midpoint, fixed curve knots after reference changes,
+  default-view parity, material/view independence, expected pre-shoulder gain,
+  zero-detail tails, invalid views and ambiguous plateau rejection.
+- All six Release CTest targets pass (20.91 seconds). This does not resolve or
+  claim a pass for the broader legacy Debug toe assertion recorded above.
+- Re-rendering the first NEF with default settings produces the identical PNG
+  SHA-256 `A631A871C31BB197BDC1D3C7803C7D06FAAE8695ED4F231C81E998DB5363AEB3`.
+- Red density aim 0.82 solves to log-H approximately -1.56882, about 0.43 stops
+  BELOW the old reference. Low-tail record evaluations increase from 107112 to
+  183726. This is not an automatic improvement and remains opt-in.
+- A second render at that same reference with view EV +1 preserves density
+  extrema, projection/floor counts and tail counts exactly. The authored output
+  changes while the negative remains unchanged. Both PNGs pass exact read-back.
+- Both anchored views were visually inspected. They remain dark with blocked
+  deep shadows; view exposure brightens existing detail but does not restore
+  information lost to the constant material tail. They are not finished Portra.
+- Six CLI failure cases (out-of-range view EV/exponent/reference, duplicate,
+  unknown and missing options) fail before decode and create no output.
+
+New comparison files are `cpp_engine/out/build/density-reference-legacy.png`,
+`density-reference-aim.png` and `density-reference-view.png`, each with its adjacent
+JSON report. No source RAW, desktop default, stock profile or installer changed.
