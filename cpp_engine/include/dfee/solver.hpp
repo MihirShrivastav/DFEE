@@ -21,6 +21,7 @@ struct SolverInput {
     std::unordered_map<std::string, float> clipping_ratios;
     std::optional<CameraBiasAnalysis> camera_input_bias;
     std::optional<int> raw_iso;
+    AnalysisProvenance provenance;
 };
 
 struct SolverControls {

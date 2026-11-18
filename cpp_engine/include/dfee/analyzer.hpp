@@ -9,6 +9,18 @@
 
 namespace dfee {
 
+// Describes the pixels we measured, not a claim to have recovered scene radiance.
+struct AnalysisProvenance {
+    int schema_version = 2;
+    std::string input_kind = "unknown";
+    std::string light_domain = "unknown";
+    std::string working_space = "linear_srgb";
+    std::string clipping_origin = "working_rgb_threshold_0.99";
+    bool sensor_headroom_known = false;
+    int proxy_width = 0;
+    int proxy_height = 0;
+};
+
 struct TonalDistribution {
     float luma_p01 = 0.0F;
     float luma_p05 = 0.0F;
@@ -27,6 +39,11 @@ struct TonalDistribution {
     float contrast_index = 0.0F;
     float black_point_actual = 0.0F;
     float white_point_actual = 0.0F;
+    float occupied_range_stops = 0.0F;
+    float image_key_ev = 0.0F;
+    bool low_key = false;
+    bool high_key = false;
+    bool highlight_stressed = false;
 };
 
 struct ZoneMasks {
@@ -39,13 +56,31 @@ struct ColorAnalysis {
     float sat_highlight_mean = 0.0F;
     float sat_p95 = 0.0F;
     float neon_risk = 0.0F;
-    std::array<std::string, 3> dominant_hue_bins{"Red", "Orange", "Yellow"};
+    std::array<std::string, 3> dominant_hue_bins{"None", "None", "None"};
     float hue_entropy = 0.0F;
     float red_orange_density = 0.0F;
     float green_yellow_density = 0.0F;
     float warm_cool_ratio = 0.0F;
     float cyan_blue_ratio = 0.0F;
     float mean_chroma = 0.0F;
+    // C/L is exposure-scale invariant for positive, unclipped linear RGB. It is
+    // not a measured illuminant, a gamut distance, or a physical saturation unit.
+    float relative_chroma_mean = 0.0F;
+    float relative_chroma_p95 = 0.0F;
+    float neutral_ratio = 0.0F;
+    float unreliable_hue_ratio = 0.0F;
+    float high_chroma_ratio = 0.0F;
+    std::array<float, 12> reliable_hue_distribution{};
+
+    // Normalized occupancy, indexed [exposure][hue][relative chroma]. The last
+    // hue bucket is neutral/unreliable; outer exposure/chroma bins include tails.
+    static constexpr int exposure_bins = 16;
+    static constexpr int hue_bins = 13;
+    static constexpr int chroma_bins = 8;
+    static constexpr float exposure_min_ev = -10.0F;
+    static constexpr float exposure_max_ev = 6.0F;
+    static constexpr float chroma_max = 0.8F;
+    std::array<float, exposure_bins * hue_bins * chroma_bins> exposure_hue_chroma{};
 };
 
 struct SpatialAnalysis {

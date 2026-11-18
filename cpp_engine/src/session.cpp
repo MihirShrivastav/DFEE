@@ -119,6 +119,15 @@ NativeSelectDiagnostics build_select_diagnostics(const SolverInput& solver_input
     return diagnostics;
 }
 
+AnalysisProvenance analysis_provenance(const NativeRawMetadata& metadata, int width, int height) {
+    AnalysisProvenance result;
+    result.input_kind = metadata.input_kind;
+    result.light_domain = is_rendered_input(metadata) ? "rendered_linear" : "scene_linear_relative";
+    result.proxy_width = width;
+    result.proxy_height = height;
+    return result;
+}
+
 void finalize_engine_metadata(NativeEngineMetadata& metadata) {
     metadata.metadata_json = serialize_native_engine_metadata_json(metadata);
 }
@@ -1728,6 +1737,16 @@ std::string serialize_feature_report_json(
         << "\"specular_candidate_strength\": " << json_number(render_plan.input_diagnosis.specular_candidate_strength)
         << "},\n";
     out << "  \"feature_summary\": {\n";
+    const auto& provenance = input.provenance;
+    out << "    \"measurement_contract\": {"
+        << "\"schema_version\": " << provenance.schema_version << ","
+        << "\"input_kind\": \"" << escape_json_string(provenance.input_kind) << "\","
+        << "\"light_domain\": \"" << escape_json_string(provenance.light_domain) << "\","
+        << "\"working_space\": \"" << provenance.working_space << "\","
+        << "\"clipping_origin\": \"" << provenance.clipping_origin << "\","
+        << "\"sensor_headroom_known\": false,"
+        << "\"proxy_width\": " << provenance.proxy_width << ","
+        << "\"proxy_height\": " << provenance.proxy_height << "},\n";
     out << "    \"tonal_distribution\": {";
     const auto& tonal = input.tonal_distribution;
     out << "\"luma_p01\": " << json_number(tonal.luma_p01) << ","
@@ -1747,6 +1766,11 @@ std::string serialize_feature_report_json(
         << "\"contrast_index\": " << json_number(tonal.contrast_index) << ","
         << "\"black_point_actual\": " << json_number(tonal.black_point_actual) << ","
         << "\"white_point_actual\": " << json_number(tonal.white_point_actual)
+        << ",\"occupied_range_stops\": " << json_number(tonal.occupied_range_stops)
+        << ",\"image_key_ev\": " << json_number(tonal.image_key_ev)
+        << ",\"low_key\": " << (tonal.low_key ? "true" : "false")
+        << ",\"high_key\": " << (tonal.high_key ? "true" : "false")
+        << ",\"highlight_stressed\": " << (tonal.highlight_stressed ? "true" : "false")
         << "},\n";
     out << "    \"hue_saturation_state\": {";
     const auto& color = input.hue_saturation_state;
@@ -1761,8 +1785,28 @@ std::string serialize_feature_report_json(
         << "\"green_yellow_density\": " << json_number(color.green_yellow_density) << ","
         << "\"warm_cool_ratio\": " << json_number(color.warm_cool_ratio) << ","
         << "\"cyan_blue_ratio\": " << json_number(color.cyan_blue_ratio) << ","
-        << "\"mean_chroma\": " << json_number(color.mean_chroma)
+        << "\"mean_chroma\": " << json_number(color.mean_chroma) << ","
+        << "\"chroma_shadow_mean\": " << json_number(color.sat_shadow_mean) << ","
+        << "\"chroma_mid_mean\": " << json_number(color.sat_mid_mean) << ","
+        << "\"chroma_highlight_mean\": " << json_number(color.sat_highlight_mean) << ","
+        << "\"chroma_p95\": " << json_number(color.sat_p95) << ","
+        << "\"relative_chroma_mean\": " << json_number(color.relative_chroma_mean) << ","
+        << "\"relative_chroma_p95\": " << json_number(color.relative_chroma_p95) << ","
+        << "\"neutral_ratio\": " << json_number(color.neutral_ratio) << ","
+        << "\"unreliable_hue_ratio\": " << json_number(color.unreliable_hue_ratio) << ","
+        << "\"high_chroma_ratio\": " << json_number(color.high_chroma_ratio)
         << "},\n";
+    out << "    \"joint_color_exposure\": {\"reference_luminance\": 0.18,"
+        << "\"exposure_min_ev\": " << ColorAnalysis::exposure_min_ev << ","
+        << "\"exposure_max_ev\": " << ColorAnalysis::exposure_max_ev << ","
+        << "\"relative_chroma_max\": " << ColorAnalysis::chroma_max << ","
+        << "\"shape\": [" << ColorAnalysis::exposure_bins << "," << ColorAnalysis::hue_bins
+        << "," << ColorAnalysis::chroma_bins << "],\"neutral_hue_bin\": 12,\"occupancy\": [";
+    for (std::size_t i = 0; i < color.exposure_hue_chroma.size(); ++i) {
+        if (i != 0) out << ",";
+        out << json_number(color.exposure_hue_chroma[i]);
+    }
+    out << "]},\n";
     out << "    \"spatial_frequency\": {";
     const auto& spatial = input.spatial_frequency;
     out << "\"texture_density\": " << json_number(spatial.texture_density) << ","
@@ -1934,6 +1978,7 @@ NativeRenderWorkResult render_native_image(
     const FilmStockProfile& stock_profile,
     const PrintStockProfile* print_stock) {
     NativeRenderWorkResult result;
+    result.solver_input.provenance = analysis_provenance(metadata, source_rgb.width, source_rgb.height);
     append_export_trace(project_root, "render_native_image:analyze:start");
     ImageStateAnalyzer analyzer;
     result.solver_input.clipping_ratios = clipping_ratios;
@@ -3334,6 +3379,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         ScopedStageTimer substage(response.engine, "export_image_render_neutral_analysis");
                         ImageStateAnalyzer analyzer;
                         SolverInput neutral_input;
+                        neutral_input.provenance = analysis_provenance(
+                            decoded.metadata, analysis_rgb.width, analysis_rgb.height);
                         neutral_input.clipping_ratios = clipping_ratio_map;
                         neutral_input.tonal_distribution = analyzer.analyze_tonal(
                             analysis_luminance,
@@ -3873,6 +3920,7 @@ void EngineSession::populate_preview_analysis_cache(
     const auto& draft = *draft_decode_cache_;
 
     ImageStateAnalyzer analyzer;
+    solver_input.provenance = analysis_provenance(draft.decoded.metadata, preview.rgb_linear.width, preview.rgb_linear.height);
     solver_input.clipping_ratios = {
         {"R", draft.decoded.summary.clipping_ratio_r},
         {"G", draft.decoded.summary.clipping_ratio_g},

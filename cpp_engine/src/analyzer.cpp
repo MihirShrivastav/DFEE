@@ -14,16 +14,20 @@
 namespace dfee {
 namespace {
 
-[[nodiscard]] float percentile(std::vector<float> values, const float pct) {
+[[nodiscard]] float percentile_sorted(const std::vector<float>& values, const float pct) {
     if (values.empty()) {
         return 0.0F;
     }
-    std::ranges::sort(values);
     const float position = (pct / 100.0F) * static_cast<float>(values.size() - 1);
     const auto lower = static_cast<size_t>(std::floor(position));
     const auto upper = static_cast<size_t>(std::ceil(position));
     const float fraction = position - static_cast<float>(lower);
     return values[lower] * (1.0F - fraction) + values[upper] * fraction;
+}
+
+[[nodiscard]] float percentile(std::vector<float> values, const float pct) {
+    std::ranges::sort(values);
+    return percentile_sorted(values, pct);
 }
 
 [[nodiscard]] float max_clip_ratio(const std::unordered_map<std::string, float>& ratios) {
@@ -313,18 +317,24 @@ namespace {
 TonalDistribution ImageStateAnalyzer::analyze_tonal(
     const LuminanceImage& luminance,
     const std::unordered_map<std::string, float>& clipping_ratios) const {
-    const std::vector<float> values(luminance.values.begin(), luminance.values.end());
+    std::vector<float> values(luminance.values.begin(), luminance.values.end());
+    if (values.empty() || std::ranges::any_of(values, [](float value) {
+            return !std::isfinite(value) || value < 0.0F;
+        })) {
+        throw std::invalid_argument("analyze_tonal expects finite non-negative luminance");
+    }
+    std::ranges::sort(values);
 
     TonalDistribution result;
-    result.luma_p01 = percentile(values, 1.0F);
-    result.luma_p05 = percentile(values, 5.0F);
-    result.luma_p25 = percentile(values, 25.0F);
-    result.luma_p50 = percentile(values, 50.0F);
-    result.luma_p75 = percentile(values, 75.0F);
-    result.luma_p95 = percentile(values, 95.0F);
-    result.luma_p98 = percentile(values, 98.0F);
-    result.luma_p99 = percentile(values, 99.0F);
-    result.luma_p995 = percentile(values, 99.5F);
+    result.luma_p01 = percentile_sorted(values, 1.0F);
+    result.luma_p05 = percentile_sorted(values, 5.0F);
+    result.luma_p25 = percentile_sorted(values, 25.0F);
+    result.luma_p50 = percentile_sorted(values, 50.0F);
+    result.luma_p75 = percentile_sorted(values, 75.0F);
+    result.luma_p95 = percentile_sorted(values, 95.0F);
+    result.luma_p98 = percentile_sorted(values, 98.0F);
+    result.luma_p99 = percentile_sorted(values, 99.0F);
+    result.luma_p995 = percentile_sorted(values, 99.5F);
 
     const float p01_safe = std::max(result.luma_p01, 1.0e-6F);
     result.dynamic_range_stops = std::log2(std::max(result.luma_p99, p01_safe) / p01_safe);
@@ -334,6 +344,11 @@ TonalDistribution ImageStateAnalyzer::analyze_tonal(
     result.contrast_index = result.luma_p75 - result.luma_p25;
     result.black_point_actual = result.luma_p01;
     result.white_point_actual = result.luma_p995;
+    result.occupied_range_stops = result.dynamic_range_stops;
+    result.image_key_ev = std::log2(std::max(result.luma_p50, 1.0e-6F) / 0.18F);
+    result.low_key = result.luma_p50 < 0.05F;
+    result.high_key = result.luma_p50 > 0.45F;
+    result.highlight_stressed = max_clip_ratio(clipping_ratios) > 0.01F;
 
     if (result.midtone_anchor < 0.05F) {
         result.tonal_skew = "low_key";
@@ -386,17 +401,29 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
 }
 
 ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks) const {
-    if (rgb_linear.channels != 3) {
-        throw std::invalid_argument("analyze_color expects a 3-channel RGB image");
+    if (rgb_linear.channels != 3 || rgb_linear.empty()
+            || rgb_linear.pixels.size() != rgb_linear.pixel_count() * 3U
+            || std::ranges::any_of(rgb_linear.pixels, [](float value) {
+                return !std::isfinite(value) || value < 0.0F;
+            })) {
+        throw std::invalid_argument("analyze_color expects finite non-negative RGB pixels");
     }
     for (const auto& zone : zone_masks.zones) {
-        if (zone.width != rgb_linear.width || zone.height != rgb_linear.height) {
+        if (zone.width != rgb_linear.width || zone.height != rgb_linear.height
+                || zone.values.size() != rgb_linear.pixel_count()) {
             throw std::invalid_argument("analyze_color expects zone masks to match the RGB image dimensions");
         }
     }
 
     std::vector<float> chroma_values;
     chroma_values.reserve(rgb_linear.pixel_count());
+    std::vector<float> relative_chroma_values;
+    relative_chroma_values.reserve(rgb_linear.pixel_count());
+    ColorAnalysis result;
+    double relative_chroma_sum = 0.0;
+    std::size_t neutral_pixels = 0;
+    std::size_t unreliable_pixels = 0;
+    std::size_t high_chroma_pixels = 0;
 
     float chroma_sum = 0.0F;
     float shadow_weight_sum = 0.0F;
@@ -415,6 +442,14 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
             rgb_linear.pixels[i * 3 + 2]);
 
         const float chroma = oklch[1];
+        const float relative_chroma = chroma / std::max(oklch[0], 1.0e-6F);
+        relative_chroma_values.push_back(relative_chroma);
+        relative_chroma_sum += relative_chroma;
+        const bool neutral = relative_chroma <= 0.025F;
+        const bool unreliable = neutral || oklch[0] < 0.01F;
+        neutral_pixels += neutral ? 1U : 0U;
+        unreliable_pixels += unreliable ? 1U : 0U;
+        high_chroma_pixels += !unreliable && relative_chroma > 0.30F ? 1U : 0U;
         chroma_values.push_back(chroma);
         chroma_sum += chroma;
         neon_pixels += chroma > 0.18F ? 1U : 0U;
@@ -436,10 +471,31 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
         } else if (bin > 11) {
             bin = 11;
         }
-        hue_counts[static_cast<std::size_t>(bin)] += 1.0F;
+        const float hue_reliability = unreliable ? 0.0F
+            : clamp01((relative_chroma - 0.025F) / 0.025F);
+        hue_counts[static_cast<std::size_t>(bin)] += hue_reliability;
+        const float luminance = 0.2126F * rgb_linear.pixels[i * 3]
+            + 0.7152F * rgb_linear.pixels[i * 3 + 1] + 0.0722F * rgb_linear.pixels[i * 3 + 2];
+        const float ev = std::log2(std::max(luminance, 1.0e-10F) / 0.18F);
+        const int exposure_bin = std::clamp(static_cast<int>(std::floor(ev - ColorAnalysis::exposure_min_ev)),
+            0, ColorAnalysis::exposure_bins - 1);
+        const int chroma_bin = std::clamp(static_cast<int>(relative_chroma / ColorAnalysis::chroma_max
+            * ColorAnalysis::chroma_bins), 0, ColorAnalysis::chroma_bins - 1);
+        const auto cell = [&](int hue_bin) {
+            return static_cast<std::size_t>((exposure_bin * ColorAnalysis::hue_bins + hue_bin)
+                * ColorAnalysis::chroma_bins + chroma_bin);
+        };
+        result.exposure_hue_chroma[cell(bin)] += hue_reliability;
+        result.exposure_hue_chroma[cell(ColorAnalysis::hue_bins - 1)] += 1.0F - hue_reliability;
     }
 
-    ColorAnalysis result;
+    const float pixel_count = static_cast<float>(rgb_linear.pixel_count());
+    result.relative_chroma_mean = static_cast<float>(relative_chroma_sum / pixel_count);
+    result.relative_chroma_p95 = percentile(std::move(relative_chroma_values), 95.0F);
+    result.neutral_ratio = static_cast<float>(neutral_pixels) / pixel_count;
+    result.unreliable_hue_ratio = static_cast<float>(unreliable_pixels) / pixel_count;
+    result.high_chroma_ratio = static_cast<float>(high_chroma_pixels) / pixel_count;
+    for (float& occupancy : result.exposure_hue_chroma) occupancy /= pixel_count;
     result.mean_chroma = rgb_linear.pixel_count() > 0
         ? chroma_sum / static_cast<float>(rgb_linear.pixel_count())
         : 0.0F;
@@ -464,16 +520,17 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
     for (std::size_t i = 0; i < hue_counts.size(); ++i) {
         hue_dist[i] = hue_counts[i] / hue_norm;
     }
+    result.reliable_hue_distribution = hue_dist;
 
     std::array<std::size_t, 12> indices{};
     for (std::size_t i = 0; i < indices.size(); ++i) {
         indices[i] = i;
     }
     std::ranges::sort(indices, [&](const std::size_t left, const std::size_t right) {
-        return hue_dist[left] > hue_dist[right];
+        return hue_dist[left] == hue_dist[right] ? left < right : hue_dist[left] > hue_dist[right];
     });
     for (std::size_t i = 0; i < result.dominant_hue_bins.size(); ++i) {
-        result.dominant_hue_bins[i] = kHueNames[indices[i]];
+        if (hue_dist[indices[i]] > 0.0F) result.dominant_hue_bins[i] = kHueNames[indices[i]];
     }
 
     float entropy = 0.0F;
