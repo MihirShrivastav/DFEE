@@ -1,13 +1,26 @@
 # Film Rendering Worklog
 
-Branch: `scene-analysis-v2`. Updated: 2026-11-18.
+Branch: `scene-analysis-v2`. Updated: 2026-11-19.
 
 This is the current task/decision register. Read it before starting another film
 rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: OUT-01
+## Current Goal: COL-01A
+
+Build an evidence-backed film-record benchmark before replacing the identity
+record matrix or inventing development coupling. The [color-record review](2026-11-19-film-record-color-review.md)
+compares approaches, defines the proposed fixtures/held-out tests and separates
+RAW exposure calibration from output brightness.
+
+Status: code/source review complete; benchmark-first implementation proposal
+awaiting review. User confirmed no chart RAW captures are available. Known-spectra
+reference work can proceed; measured camera/film calibration cannot be claimed.
+No renderer/profile changes in this research step. SH-01/OUT-01 are closed scoped
+experiments, not candidates for another appearance-tuning cycle.
+
+## Completed Goal: OUT-01
 
 Produce the approved opt-in neutral-density reference output without changing
 the negative material, hiding RAW exposure-placement uncertainty, or claiming a
@@ -191,8 +204,8 @@ Real-file acceptance:
 | --- | --- | --- |
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
-| CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Keep reference explicit; seek paired gray-card/bracket measurements |
-| COL-01 | Identity effective-record basis and unmeasured coupling | Next review with OUT-01; no claim that the toe establishes color accuracy |
+| CAL-02 | RAW gray/exposure-to-log-H calibration unknown | No chart captures available; propose metadata/reference audit without silently applying digital-parity offsets |
+| COL-01 | Identity effective-record basis and unmeasured coupling | Active: COL-01A benchmark-first review complete; implementation pending review; coupling remains unfitted/OFF |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
@@ -223,6 +236,10 @@ Real-file acceptance:
   neutral reference, not a calibrated stock/scanner. Material fingerprints are
   invariant to view/output exposure. Zero corrective iterations; move to COL-01
   and CAL-02 evidence rather than ad hoc brightness/color tuning.
+- 2026-11-19: Reviewed identity record mapping, coupling, published spectral curves
+  and existing RAW parity machinery. Proposed a known-spectra forward benchmark
+  before compact fitting or per-pixel spectral reconstruction. User has no chart
+  captures; absolute calibration remains open. No silent Lightroom exposure gains.
 
 ## SH-01 Validation And Handoff
 
@@ -372,6 +389,7 @@ and adjacent JSON reports; `out01-default-baseline.png` is the default parity ch
 They remain ignored generated files. Original RAWs, desktop defaults and installer
 are unchanged. API/run commands and report definitions are in the output contract.
 
-Next action: review COL-01/CAL-02 evidence and viable effective-record calibration
-approaches. See the [output contract](density-reference-output-v1-contract.md) for
-API/run commands. Neutral output does not establish calibrated film.
+Next action: review COL-01A's benchmark-first scope, then implement evidence
+fixtures and reference/identity comparison. See the [color review](2026-11-19-film-record-color-review.md).
+The [output contract](density-reference-output-v1-contract.md) retains API/run
+commands. Neutral output does not establish calibrated film.
