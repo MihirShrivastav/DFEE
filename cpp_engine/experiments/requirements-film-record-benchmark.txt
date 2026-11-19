@@ -1,0 +1,7 @@
+# Offline research only. Do not add these to desktop/service packaging.
+numpy==2.5.1
+scipy==1.16.1
+PyMuPDF==1.26.4
+matplotlib==3.11.2
+tifffile==2025.8.28
+pytest==8.4.2

@@ -7,18 +7,26 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: COL-01A
+## Completed Goal: COL-01A
 
 Build an evidence-backed film-record benchmark before replacing the identity
 record matrix or inventing development coupling. The [color-record review](2026-11-19-film-record-color-review.md)
 compares approaches, defines the proposed fixtures/held-out tests and separates
 RAW exposure calibration from output brightness.
 
-Status: code/source review complete; benchmark-first implementation proposal
-awaiting review. User confirmed no chart RAW captures are available. Known-spectra
-reference work can proceed; measured camera/film calibration cannot be claimed.
-No renderer/profile changes in this research step. SH-01/OUT-01 are closed scoped
+Status: approved benchmark implemented and validated. One constrained candidate
+fails the predeclared gates and is rejected; no corrective fitting iterations.
+User confirmed no chart RAW captures are available. Measured camera/film
+calibration cannot be claimed. No renderer/profile changes in this step.
+SH-01/OUT-01 are closed scoped
 experiments, not candidates for another appearance-tuning cycle.
+
+Next goal, pending review: COL-01B representation/uncertainty study. Compare
+illumination retention and metameric limits against offline spectral recovery
+or a positivity-safe compact approximation; use COL-01A as the unchanged baseline.
+First propose corpus/evidence, runtime cost and acceptance gates. No new runtime
+implementation, matrix fitting or scene-wide chemistry adaptation is authorized
+by this handoff alone. [Commands and contract](film-record-benchmark-v1-contract.md).
 
 ## Completed Goal: OUT-01
 
@@ -204,8 +212,8 @@ Real-file acceptance:
 | --- | --- | --- |
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
-| CAL-02 | RAW gray/exposure-to-log-H calibration unknown | No chart captures available; propose metadata/reference audit without silently applying digital-parity offsets |
-| COL-01 | Identity effective-record basis and unmeasured coupling | Active: COL-01A benchmark-first review complete; implementation pending review; coupling remains unfitted/OFF |
+| CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Metadata audit complete; no chart captures; keep absolute calibration open and digital-parity offsets separate |
+| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A complete: candidate rejected; next COL-01B representation review, coupling unfitted/OFF |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
@@ -389,7 +397,108 @@ and adjacent JSON reports; `out01-default-baseline.png` is the default parity ch
 They remain ignored generated files. Original RAWs, desktop defaults and installer
 are unchanged. API/run commands and report definitions are in the output contract.
 
-Next action: review COL-01A's benchmark-first scope, then implement evidence
-fixtures and reference/identity comparison. See the [color review](2026-11-19-film-record-color-review.md).
+Handoff at OUT-01 completion: COL-01A benchmark-first scope, then evidence
+fixtures and reference/identity comparison. Now completed below; see the [color review](2026-11-19-film-record-color-review.md).
 The [output contract](density-reference-output-v1-contract.md) retains API/run
 commands. Neutral output does not establish calibrated film.
+
+## COL-01A Validation And Decision
+
+One constrained candidate, zero corrective fitting iterations. Decision:
+**reject candidate for renderer integration**. Keep the original identity profile,
+experimental coupling OFF and all rendering defaults unchanged. This closes the
+approved benchmark, not film-color calibration or the broader COL-01 problem.
+
+The fixture transcribes three cubic sensitivity paths from E-4050 page 4, with
+reviewed hash/axes/record mapping and per-record support. Graph and original page
+were visually compared. CIE tables are checksum-pinned in an ignored research
+cache. An initial Illuminant A checksum discrepancy was investigated, not ignored:
+the current CSV matches official revision-2 metadata while the landing page lists
+the older checksum. See [source/API contract](film-record-benchmark-v1-contract.md).
+
+92 deterministic synthetic reflectances: 39 training, 48 held out, 5 neutral
+validation. D50 reference gains stay fixed for all six illumination/tail scenarios;
+no patchwise or per-illumination film-target rebalancing. Known spectra are projected
+forward; no RGB-to-spectrum recovery or measured chart dataset is used.
+
+Candidate, rows red/green/blue (tiny optimizer residual rounded here only):
+
+```text
+[1.000000, 0.000000, 0.000000]
+[0.000000, 0.885494, 0.114506]
+[0.000000, 0.000000, 1.000000]
+```
+
+Held-out absolute record-exposure errors (EV); targets above 1e-6 only:
+
+| Tail / illuminant | Identity median | Candidate median | Identity p95 | Candidate p95 |
+| --- | --- | --- | --- | --- |
+| Nominal / D50 | 0.276677 | 0.228292 | 1.757428 | 1.712016 |
+| Nominal / D65 | 0.382958 | 0.319440 | 2.067071 | 1.924538 |
+| Nominal / A | 0.810704 | 0.841140 | 1.789416 | 1.787704 |
+| Decay stress / D50 | 0.276550 | 0.227062 | 1.751099 | 1.663435 |
+| Decay stress / D65 | 0.404889 | 0.315367 | 2.029086 | 1.874135 |
+| Decay stress / A | 0.795815 | 0.809751 | 1.775609 | 1.764854 |
+
+Nominal median improvement is about 17.5%, below the predeclared 20%; tail stress
+is about 17.9%, also insufficient. Both p95s improve, but cannot override the
+failed median gate. A illumination worsens the median. No excluded targets or
+nonpositive constrained predictions in any held-out scenario. Detailed per-record,
+family and maximum errors remain in the report. Red nominal median stays 0.733605
+EV and maximum 2.339145 EV: the constrained fit did not solve red-record mismatch.
+
+The signed diagnostic's nominal median is 0.188245 EV but p95 is 14.414316 EV,
+with NINE nonpositive record predictions (penalized, not excluded). Its apparent
+aggregate median benefit is not a usable positivity-safe solution. This does not
+prove all signed/nonlinear models fail or justify bypassing the native floor.
+
+Native assay applies identity and candidate to all 92 patches through material,
+diagnostic output and neutral-reference output, using identical controls. Held-out
+per-channel MSE against the synthetic spectral-model target:
+
+| Stage | Identity | Candidate |
+| --- | --- | --- |
+| Effective density | 0.0168613372 | 0.0132504983 |
+| Diagnostic positive ProPhoto | 0.0025813527 | 0.0023710820 |
+| Neutral-reference positive ProPhoto | 0.0026609996 | 0.0024497864 |
+
+These improvements do not change the gate decision; neither output may conceal
+remaining material error. They are model-reference MSE, not measured film or
+perceptual color accuracy. No full-image renders of the rejected matrix are needed
+for this decision, and no candidate was deployed to the RAW renderer.
+
+Validation: 14 Python/source/native contract tests pass with ZERO skips against
+Release, and the same 14 against Debug. They exercise fixture reproduction,
+coarser extraction, support/tails, gray/zero/gain equivalence, illuminant separation,
+matrix constraints, deterministic repeat, negative prediction penalties, malformed
+native contracts, output preservation and write/close failure cleanup. PyMuPDF
+emits five third-party SWIG deprecation warnings. All SEVEN Release CTests pass
+(17.05 seconds); both scoped Debug density/output tests pass (0.45 seconds).
+The previously known broader Debug TEST-01 remains OPEN; no assertion was changed.
+
+Original and repeated benchmark report SHA-256 match:
+`721aa93c2bb483857b2ed48e2c55e61dc81c604207d9a18df3a2f86e51743033`.
+The native test also verifies byte-identical repeat reports. Existing runtime
+sources, identity profile and SH-01/OUT-01 fixtures were not edited; Release
+legacy golden tests pass. The old default preview was not freshly rerendered in
+this offline milestone. No performance or stock-accuracy claim follows.
+
+CAL-02.1 audit: the car NEF is Nikon Z5_2, ISO100, 1/400s, f/6.3; lighthouse NEF
+is Nikon Z 9, ISO64, 1/3200s, f/2.8. Both paired 16-bit TIFFs declare Adobe Standard,
+As Shot WB, Exposure2012=0, HasSettings=True and AlreadyApplied=True, with the same
+ICC hash and full crop metadata. NEF XMP camera-raw-defaults instead declares
+Camera Standard; namespaces are retained to avoid equating defaults with applied
+development. Capture settings agree, but these are NOT linear radiometric or
+measured-gray references. No baseline-exposure offset was inferred or applied.
+
+Ignored artifacts: `cpp_engine/out/build/col01a-benchmark{,-repeat}.json`,
+`col01a-native-assay.json`, `col01a-raw-metadata.json`, `col01a-sensitivity.png`
+and `cie-spectral-cache/`. Installer, app and original photographs unchanged.
+
+Stop/handoff: COL-01B must review how much film-record response is identifiable
+from white-balanced RAW RGB, what illuminant metadata is retained, whether a
+permitted measured reflectance corpus changes these findings, and whether an
+offline reconstruction/positivity-safe model offers a justified compact runtime.
+Set independent gates and cost limits before implementing it. Do not cycle back
+to hand-tuning this matrix, the authored toe, neutral output or arbitrary NEF
+brightness. CAL-01/CAL-02, spectral output identification and PERF-01 remain open.

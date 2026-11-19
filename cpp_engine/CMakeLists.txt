@@ -148,6 +148,10 @@ endif()
 # Research spikes (opt-in, isolated from the shipping engine/app). Links dfee_core
 # only to inherit LibRaw + OpenCV; the spikes do not touch the production pipeline.
 if(DFEE_BUILD_EXPERIMENTS)
+    add_executable(dfee_record_matrix_assay tools/dfee_record_matrix_assay.cpp)
+    target_link_libraries(dfee_record_matrix_assay PRIVATE dfee_core)
+    target_compile_definitions(dfee_record_matrix_assay PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+
     add_executable(dfee_bespoke_portra800 experiments/bespoke_portra800.cpp)
     target_link_libraries(dfee_bespoke_portra800 PRIVATE dfee_core)
     target_compile_definitions(dfee_bespoke_portra800 PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")

@@ -1,7 +1,9 @@
 # Film-Record Color Review
 
 Date: 2026-11-19. Branch: `scene-analysis-v2`.
-Status: research/proposed COL-01A benchmark; implementation pending review.
+Status: COL-01A approved, implemented and validated; single candidate rejected.
+Results: [worklog](film-rendering-worklog.md#col-01a-validation-and-decision).
+Reproduction/API: [benchmark contract](film-record-benchmark-v1-contract.md).
 
 ## Goal
 
@@ -160,11 +162,11 @@ may use Python without becoming desktop/Python-service dependencies.
 
 | Step | Current state | Exit |
 | --- | --- | --- |
-| COL-01.1 Research and proposal | Complete; awaiting review | This document and worklog |
-| COL-01.2 Fixtures and reference benchmark | Not started | Source/units/support verified; finite reproducible reference; no rendering defaults changed |
-| COL-01.3 One constrained fit and held-out evaluation | Not started | Compare with identity; record failures and uncertainty |
-| COL-01.4 Separate integration decision | Not started | Accept/reject compact candidate using benchmark evidence, not photo taste |
-| CAL-02.1 Paired-file metadata audit | Not started | Known versus unknown exposure/development facts separated; no absolute calibration claim |
+| COL-01.1 Research and proposal | Complete; approved | This document and worklog |
+| COL-01.2 Fixtures and reference benchmark | Complete | Source/units/support verified; reproducible reference; no rendering defaults changed |
+| COL-01.3 One constrained fit and held-out evaluation | Complete | One candidate evaluated; both D50 gates fail |
+| COL-01.4 Separate integration decision | Complete: reject this candidate | No renderer/profile deployment; next representation requires review |
+| CAL-02.1 Paired-file metadata audit | Complete; calibration still open | TIFF Adobe processing identified; no absolute calibration claim |
 
 Proposed gates before an integration proposal:
 
