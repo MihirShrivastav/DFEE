@@ -4,6 +4,9 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <cstring>
+#include <fstream>
+#include <nlohmann/json.hpp>
 
 namespace {
 void require(bool condition, const char* message) {
@@ -74,6 +77,69 @@ void test_signed_gamut_and_validation() {
     std::string error;
     require(!dfee::dcp::develop_scene_linear_file("missing-input.nef", true, 0, error) && !error.empty(), "File failures need diagnostics");
 }
+
+void check_context(const dfee::dcp::SceneLinearRaw& output) {
+    const auto context = nlohmann::json::parse(output.context_json);
+    require(context.at("schema_version") == 1 && context.at("kind") == "research_raw_context_v1", "Versioned RAW context");
+    require(context.at("camera_to_working_matrix").get<dfee::dcp::Mat3>() == output.camera_to_working, "Exact applied matrix retained");
+    require(context.at("matrix_condition_number_2").get<double>() >= 1, "Measured matrix conditioning");
+    require(context.at("inverse_matrix_residual_max").get<double>() < 1e-10, "Applied inverse residual");
+    require(context.at("decoded_camera_inverse_max_abs_error").get<double>() < 1e-5, "Decoded camera round trip");
+    require(context.at("sensor_headroom_known") == false && context.at("white_is_measured_spd") == false, "No invented spectral evidence");
+}
+
+void test_context_and_profile_provenance() {
+    dfee::dcp::RawInput raw;
+    raw.neutral = {0.9642, 1, 0.8249};
+    raw.make = "Synthetic";
+    raw.model = "context-test";
+    raw.camera = cv::Mat(2, 3, CV_32FC3, cv::Scalar(.08, .16, .12)).clone();
+    auto profile = identity_profile();
+    for (float exposure : {-16.0F, 0.0F, 16.0F}) {
+        const auto output = dfee::dcp::develop_scene_linear(raw, profile, exposure);
+        check_context(output);
+        const auto context = nlohmann::json::parse(output.context_json);
+        require(context.at("selected_camera_neutral").get<std::array<double, 3>>() == raw.neutral, "Selected neutral retained");
+        require(context.at("explicit_exposure_gain") == std::exp2(exposure), "Explicit gain retained");
+    }
+    const auto before = nlohmann::json::parse(dfee::dcp::develop_scene_linear(raw, profile).context_json);
+    profile.forward1[0] += .01;
+    const auto after = nlohmann::json::parse(dfee::dcp::develop_scene_linear(raw, profile).context_json);
+    require(before.at("profile") != after.at("profile"), "Numeric profile provenance changes even when label does not");
+    profile.has_forward1 = false;
+    const auto fallback = dfee::dcp::develop_scene_linear(raw, profile);
+    check_context(fallback);
+    require(nlohmann::json::parse(fallback.context_json).at("uses_forward_matrix") == false, "Record color-matrix fallback");
+    for (const auto* invalid : {"[1]", "{broken", "{\"schema_version\":999}"}) {
+        raw.decode_context_json = invalid;
+        bool rejected = false;
+        try { (void)dfee::dcp::develop_scene_linear(raw, profile); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "Reject malformed/unsupported decode context");
+    }
+    // A minimal valid DCP lets us check fingerprints of the exact parsed bytes.
+    const auto path = std::filesystem::temp_directory_path() / "dfee-context-profile-test.dcp";
+    require(!std::filesystem::exists(path), "Test profile destination must not exist");
+    std::vector<unsigned char> bytes(62);
+    const auto put = [&](std::size_t at, unsigned value, int count) {
+        for (int i = 0; i < count; ++i) bytes[at + i] = static_cast<unsigned char>(value >> (8 * i));
+    };
+    bytes[0] = bytes[1] = 'I';
+    put(2, 42, 2); put(4, 8, 4); put(8, 1, 2);
+    put(10, 50721, 2); put(12, 11, 2); put(14, 9, 4); put(18, 26, 4);
+    for (int i = 0; i < 9; ++i) {
+        const float value = i % 4 == 0 ? 1.0F : 0.0F;
+        std::memcpy(bytes.data() + 26 + 4 * i, &value, sizeof(value));
+    }
+    {
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    }
+    const auto parsed = dfee::dcp::load_dcp(path);
+    std::filesystem::remove(path);
+    require(parsed && parsed->source_bytes == bytes.size() && parsed->source_fnv1a64.size() == 16, "Fingerprint includes exact DCP bytes");
+    require(parsed->source_file == std::filesystem::absolute(path).string(), "Profile path provenance");
+}
 }
 
 int main(int argc, char** argv) {
@@ -81,11 +147,13 @@ int main(int argc, char** argv) {
         if (argc != 1 && argc != 3) throw std::invalid_argument("Usage: dfee_scene_linear_tests [--raw input.raw]");
         test_linearity_headroom_and_look_independence();
         test_signed_gamut_and_validation();
+        test_context_and_profile_provenance();
         if (argc == 3) {
             if (std::string(argv[1]) != "--raw") throw std::invalid_argument("Expected --raw");
             std::string error;
             const auto base = dfee::dcp::develop_scene_linear_file(argv[2], true, 0, error);
             require(base.has_value(), error.c_str());
+            check_context(*base);
             const auto exposed = dfee::dcp::develop_scene_linear_file(argv[2], true, 1, error);
             require(exposed.has_value(), error.c_str());
             const double difference = cv::norm(exposed->rgb, base->rgb * 2.0F, cv::NORM_INF);

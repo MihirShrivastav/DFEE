@@ -7,11 +7,12 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: COL-01B Review
+## Current Goal: COL-01B Implementation
 
-Representation/uncertainty review completed; [concrete roadmap](2026-11-19-film-record-representation-review.md)
-awaiting approval for B1..B3 implementation. No new runtime or benchmark code in
-this review. B4 native delivery is a later decision, not implicitly authorized.
+Representation/uncertainty [roadmap](2026-11-19-film-record-representation-review.md)
+approved for B1..B3 implementation. B1 context tracing is implemented and validated;
+B2/B3 research tools are in progress. B4 native delivery is a
+later decision, not implicitly authorized. [B1 API/run contract](raw-context-v1-contract.md).
 
 Key clarification: relative WB plus the retained nonsingular applied matrix does
 not inherently destroy DECODED camera RGB. Earlier 16-bit decoder loss, missing
@@ -231,9 +232,9 @@ Real-file acceptance:
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Metadata audit complete; no chart captures; keep absolute calibration open and digital-parity offsets separate |
-| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A candidate rejected; COL-01B review complete, B1..B3 pending approval; coupling unfitted/OFF |
-| RAW-CTX-01 | Research output drops neutral/derived white/profile context | B1 proposed: metadata propagation and inverse/conditioning audit, no pixel changes |
-| RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 audit proposed; decoder replacement is separate scope, not approved here |
+| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A candidate rejected; B1..B3 approved/in progress; coupling unfitted/OFF |
+| RAW-CTX-01 | Research output drops neutral/derived white/profile context | B1 complete: metadata and inverse audit validated, no pixel changes |
+| RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
@@ -522,3 +523,55 @@ offline reconstruction/positivity-safe model offers a justified compact runtime.
 Set independent gates and cost limits before implementing it. Do not cycle back
 to hand-tuning this matrix, the authored toe, neutral output or arbitrary NEF
 brightness. CAL-01/CAL-02, spectral output identification and PERF-01 remain open.
+
+## COL-01B B1 Context Validation
+
+Implemented the approved versioned RAW-context metadata without changing technical
+pixel arithmetic. Both research tools embed it. Decoder settings and output-code
+counts distinguish integer processing from sensor clipping; source-WB-already-
+applied and inferred-white flags prevent stronger spectral claims. The applied
+matrix and explicit exposure remain available, with independent inversion checks.
+[API, decoder source audit and commands](raw-context-v1-contract.md).
+
+Half-size car/lighthouse RAW results:
+
+| Metric | Nikon Z5_2 car | Nikon Z 9 lighthouse |
+| --- | --- | --- |
+| Matrix condition number (2-norm) | 2.10498887 | 2.13430899 |
+| Maximum decoded-camera inverse error | 9.53711e-8 | 7.26727e-8 |
+| Maximum decoder codes R/G/B | 972 / 1258 / 1412 | 0 / 8 / 0 |
+
+Both real RAWs pass synthetic/context tests plus exact +1 EV equivalence in Release
+AND Debug (maximum gain discrepancy zero). Seven offline auditor tests pass,
+including changed-source rejection and independent SVD/shape/error validation.
+Final fresh-core Release CTest run passes all seven targets (15.13 seconds),
+including legacy goldens. No assertion or golden was weakened/re-recorded.
+Scoped Debug scene-linear/density/output CTests pass; broader legacy TEST-01 remains
+open. OpenCV Debug emits optional parallel-backend plugin lookup messages and uses
+its available fallback; tests pass. Existing getenv deprecation warnings remain.
+
+Both installed DCPs are identified by exact parsed-byte fingerprints; the offline
+auditor validates them before recording SHA-256. Numeric profile SHA also binds
+matrices/illuminants/flags. Car DCP SHA-256 is
+`4bc39d91a20af9af573a5e75e4f3e71af898bf188908311a2cd91f50874c8380`;
+lighthouse DCP is `97385c4b7232bcfdb9f4acfce7af2c9b4dfd1d20e7084561bf31bf3a5aa01dd8`.
+RAW SHA is taken at audit time, not misrepresented as a native decode-time digest.
+
+Fresh default density PNG preserves SHA-256
+`A631A871C31BB197BDC1D3C7803C7D06FAAE8695ED4F231C81E998DB5363AEB3`.
+No film profile, toe, coupling, display output or installer was changed. Reports
+include NEW metadata, so JSON byte parity is not expected. No spectral image
+planes were added. Extra research audit arithmetic is not a performance claim.
+
+Decoder audit confirms auto-brightness disablement does not disable maximum
+adjustment/scaling: actual requested values are `no_auto_scale=0` and
+`adjust_maximum_thr=0.75`. Camera output passes through LibRaw's processed integer
+representation. Do not invert a ProPhoto matrix and claim original-CFA recovery.
+RAW-DECODE-01 remains open for a separately approved sensor-domain audit; B1 does
+not change the decoder or promise recoverable sensor highlights.
+
+Ignored outputs: `col01b-context-final-{car,lighthouse}.pfm` and JSON sidecars,
+`col01b-context-verified.json`, `col01b-default-baseline.png` and JSON sidecar,
+under `cpp_engine/out/build/`. Previous preliminary context artifacts also remain;
+only final reports include the source-WB-already-applied flag. Next: B2 envelope
+and B3 one-candidate comparison; no runtime deployment is authorized by B1.

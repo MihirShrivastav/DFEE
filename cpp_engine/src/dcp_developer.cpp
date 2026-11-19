@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iomanip>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -25,6 +26,7 @@
 #include <stdexcept>
 
 #include <yaml-cpp/yaml.h>
+#include <nlohmann/json.hpp>
 
 #include <zlib.h>
 
@@ -513,6 +515,16 @@ std::optional<Profile> load_dcp(const fs::path& path) {
     if (r.u16(2) != 0x4352 && r.u16(2) != 42) return std::nullopt;  // 'RC' DCP magic
     const auto t = read_ifd(r);
     Profile p;
+    std::uint64_t fingerprint = 14695981039346656037ULL;
+    for (const auto byte : r.d) {
+        fingerprint ^= static_cast<unsigned char>(byte);
+        fingerprint *= 1099511628211ULL;
+    }
+    std::ostringstream fingerprint_text;
+    fingerprint_text << std::hex << std::setfill('0') << std::setw(16) << fingerprint;
+    p.source_file = fs::absolute(path).string();
+    p.source_fnv1a64 = fingerprint_text.str();
+    p.source_bytes = r.d.size();
     if (auto it = t.find(50708); it != t.end()) p.camera = read_ascii(r, it->second);
     if (auto it = t.find(50936); it != t.end()) p.name = read_ascii(r, it->second);
     if (auto it = t.find(50778); it != t.end()) p.illuminant1 = static_cast<int>(read_number(r, it->second, 0));
@@ -725,6 +737,14 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     prm.output_bps = 16;
     prm.gamm[0] = prm.gamm[1] = 1.0;
     prm.highlight = 0;
+    const nlohmann::json requested_decode{
+        {"half_size", half_size}, {"output_color", prm.output_color},
+        {"requested_output_bits", prm.output_bps}, {"use_camera_wb", prm.use_camera_wb},
+        {"use_auto_wb", prm.use_auto_wb}, {"user_multipliers", {1, 1, 1, 1}},
+        {"no_auto_bright", prm.no_auto_bright}, {"no_auto_scale", prm.no_auto_scale},
+        {"adjust_maximum_thr", prm.adjust_maximum_thr}, {"highlight", prm.highlight},
+        {"gamma", {prm.gamm[0], prm.gamm[1]}}
+    };
     // Apply the DNG DefaultCrop, as Lightroom does (LibRaw does not). Same rule as the
     // legacy decoder in raw_decode.cpp: cropbox is relative to the visible area.
     {
@@ -763,6 +783,8 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
         return std::nullopt;
     }
     RawInput out;
+    const int decoded_bits = img->bits;
+    std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
     out.camera.create(img->height, img->width, CV_32FC3);
     const double scale = img->bits == 16 ? 1.0 / 65535.0 : 1.0 / 255.0;
     for (int y = 0; y < img->height; ++y) {
@@ -773,6 +795,8 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
                 const double v = img->bits == 16 ? reinterpret_cast<const std::uint16_t*>(img->data)[i + c]
                                                  : img->data[i + c];
                 row[x][c] = static_cast<float>(v * scale);
+                zero_codes[c] += v == 0;
+                maximum_codes[c] += v == (img->bits == 16 ? 65535 : 255);
             }
         }
     }
@@ -821,6 +845,18 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     out.make = proc->imgdata.idata.normalized_make;
     out.model = proc->imgdata.idata.normalized_model;
     out.unique_camera_model = col.UniqueCameraModel;
+    out.decode_context_json = nlohmann::json{
+        {"schema_version", 1}, {"source", "LibRaw_processed_camera_integer"},
+        {"libraw_version", LibRaw::version()}, {"settings", requested_decode},
+        {"actual_output_bits", decoded_bits}, {"integer_to_float_scale", scale},
+        {"decoded_zero_codes", zero_codes}, {"decoded_maximum_codes", maximum_codes},
+        {"code_counts_are_sensor_clipping", false}, {"sensor_headroom_known", false},
+        {"process_warnings", proc->imgdata.process_warnings},
+        {"source_wb_already_applied", col.as_shot_wb_applied != 0},
+        {"postprocess_black", col.black}, {"postprocess_maximum", col.maximum},
+        {"postprocess_pre_mul", {col.pre_mul[0], col.pre_mul[1], col.pre_mul[2], col.pre_mul[3]}},
+        {"source_path", fs::absolute(path).string()}
+    }.dump();
     return out;
 }
 
@@ -978,6 +1014,14 @@ cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOption
 }
 
 SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile, float exposure_ev) {
+    nlohmann::json decode_context;
+    try {
+        decode_context = nlohmann::json::parse(raw.decode_context_json);
+    } catch (const nlohmann::json::exception&) {
+        throw std::invalid_argument("Malformed decode context JSON");
+    }
+    if (!decode_context.is_object() || (decode_context.contains("schema_version") && decode_context["schema_version"] != 1))
+        throw std::invalid_argument("Decode context must be a supported JSON object");
     if (raw.white_balance_fallback)
         throw std::invalid_argument("Scene-linear development needs valid as-shot white balance, not a unity fallback");
     if (raw.camera.empty() || raw.camera.type() != CV_32FC3 || !std::isfinite(exposure_ev)
@@ -1011,7 +1055,12 @@ SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
     const double white_scale = max_entry(camera_white);
     if (!std::isfinite(white_scale) || white_scale <= 0.0)
         throw std::invalid_argument("Invalid camera profile white point");
-    for (double& value : camera_white) value = std::clamp(value / white_scale, 0.001, 1.0);
+    bool white_clamped = false;
+    for (double& value : camera_white) {
+        const double normalized = value / white_scale;
+        white_clamped |= normalized < 0.001 || normalized > 1.0;
+        value = std::clamp(normalized, 0.001, 1.0);
+    }
     Mat3 camera_to_pcs;
     if (spec.has_forward) {
         camera_to_pcs = mul(lerp(spec.f1, spec.f2, weight), invert(diag(camera_white)));
@@ -1045,14 +1094,52 @@ SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
     cv::minMaxLoc(output.rgb.reshape(1), &low, &high);
     output.minimum = static_cast<float>(low);
     output.maximum = static_cast<float>(high);
+    // Audit inversion of the APPLIED matrix, including explicit exposure. This
+    // diagnoses decoded-camera recovery, not original CFA or spectral recovery.
+    const cv::Mat applied(3, 3, CV_64F, output.camera_to_working.data());
+    cv::Mat inverse, singular_values;
+    cv::SVD::compute(applied, singular_values);
+    if (cv::invert(applied, inverse, cv::DECOMP_SVD) == 0)
+        throw std::invalid_argument("Applied technical transform is not invertible");
+    const double condition = singular_values.at<double>(0) / singular_values.at<double>(2);
+    if (!std::isfinite(condition)) throw std::invalid_argument("Non-finite technical matrix condition number");
+    const cv::Mat matrix_residual = applied * inverse - cv::Mat::eye(3, 3, CV_64F);
+    double inverse_max_error = 0;
     for (int y = 0; y < output.rgb.rows; ++y) {
         const auto* row = output.rgb.ptr<cv::Vec3f>(y);
+        const auto* decoded = raw.camera.ptr<cv::Vec3f>(y);
         for (int x = 0; x < output.rgb.cols; ++x)
             for (int c = 0; c < 3; ++c) {
                 output.negative_channels += row[x][c] < 0.0F;
                 output.above_one_channels += row[x][c] > 1.0F;
+                double recovered = 0;
+                for (int j = 0; j < 3; ++j) recovered += inverse.at<double>(c, j) * row[x][j];
+                inverse_max_error = std::max(inverse_max_error, std::abs(recovered - decoded[x][c]));
             }
     }
+    output.context_json = nlohmann::json{
+        {"schema_version", 1}, {"kind", "research_raw_context_v1"},
+        {"camera", {{"make", raw.make}, {"model", raw.model}, {"unique_model", raw.unique_camera_model}}},
+        {"selected_camera_neutral", raw.neutral}, {"white_balance_fallback", raw.white_balance_fallback},
+        {"inferred_white_xy", {white.x, white.y}}, {"white_is_measured_spd", false},
+        {"calibration_weight_first", weight}, {"camera_white_applied", camera_white},
+        {"camera_white_clamped", white_clamped}, {"uses_forward_matrix", spec.has_forward},
+        {"profile", {{"name", profile.name}, {"camera", profile.camera},
+            {"illuminants", {profile.illuminant1, profile.illuminant2}},
+            {"color1", profile.color1}, {"color2", profile.color2},
+            {"forward1", profile.forward1}, {"forward2", profile.forward2},
+            {"has_color2", profile.has_color2}, {"has_forward1", profile.has_forward1},
+            {"has_forward2", profile.has_forward2}, {"source_file", profile.source_file},
+            {"source_fnv1a64", profile.source_fnv1a64}, {"source_bytes", profile.source_bytes}}},
+        {"camera_to_working_matrix", output.camera_to_working},
+        {"explicit_exposure_ev", exposure_ev}, {"explicit_exposure_gain", std::exp2(exposure_ev)},
+        {"matrix_condition_number_2", condition},
+        {"inverse_matrix_residual_max", cv::norm(matrix_residual, cv::NORM_INF)},
+        {"decoded_camera_inverse_max_abs_error", inverse_max_error},
+        {"inverse_recovery_scope", "decoded_camera_not_sensor_CFA_or_spectrum"},
+        {"baseline_exposure_applied", false}, {"sensor_headroom_known", false},
+        {"decode", decode_context}
+    }.dump();
     return output;
 }
 
@@ -1070,6 +1157,9 @@ std::optional<SceneLinearRaw> develop_scene_linear_file(
         else { error = "No technical camera profile available"; return std::nullopt; }
         auto output = develop_scene_linear(*raw, *profile, exposure_ev);
         output.profile_source = source;
+        auto context = nlohmann::json::parse(output.context_json);
+        context["profile_selection_source"] = source;
+        output.context_json = context.dump();
         return output;
     } catch (const std::exception& exception) {
         error = exception.what();

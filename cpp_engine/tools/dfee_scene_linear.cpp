@@ -71,6 +71,7 @@ int main(int argc, char** argv) {
             {"white_balance", "relative_as_shot"}, {"automatic_baseline_exposure", false},
             {"exposure_ev", linear->exposure_ev}, {"camera_profile", linear->profile_source},
             {"camera_to_working_matrix", linear->camera_to_working},
+            {"raw_context", nlohmann::json::parse(linear->context_json)},
             {"width", linear->rgb.cols}, {"height", linear->rgb.rows},
             {"minimum", linear->minimum}, {"maximum", linear->maximum},
             {"negative_channels", linear->negative_channels}, {"above_one_channels", linear->above_one_channels},

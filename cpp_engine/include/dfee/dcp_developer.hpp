@@ -46,6 +46,10 @@ struct Profile {
     int hue_sat_encoding = 0, look_encoding = 0;  // 0 linear, 1 sRGB
     std::vector<std::pair<float, float>> tone_curve;  // empty => ACR3 default
     float baseline_exposure_offset = 0.0F;
+    // Fingerprint of the exact bytes parsed, not a security digest. Research
+    // audit verifies this before recording an external SHA-256 of the file.
+    std::string source_file, source_fnv1a64;
+    std::uint64_t source_bytes = 0;
 };
 
 [[nodiscard]] std::optional<Profile> load_dcp(const std::filesystem::path& path);
@@ -71,6 +75,7 @@ struct RawInput {
     std::optional<Profile> fallback_profile;
     std::string fallback_source;       // "dng-embedded" | "libraw-matrix"
     bool white_balance_fallback = false;
+    std::string decode_context_json = "{}";  // versioned factual decode metadata
 };
 
 [[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,
@@ -122,6 +127,7 @@ struct SceneLinearRaw {
     float exposure_ev = 0.0F;
     float minimum = 0.0F, maximum = 0.0F;
     std::uint64_t negative_channels = 0, above_one_channels = 0;
+    std::string context_json;  // research_raw_context_v1; no additional image planes
 };
 
 // Uses relative as-shot white balance, not an absolute radiometric calibration.

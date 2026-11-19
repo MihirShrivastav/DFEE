@@ -254,6 +254,7 @@ int main(int argc, char** argv) {
             {"schema_version", 1}, {"pipeline", "density_prototype_v0"}, {"desktop_enabled", false},
             {"profile", film.profile().id}, {"calibration_status", film.profile().calibration_status},
             {"source_url", film.profile().source_url}, {"camera_profile", raw->profile_source},
+            {"raw_context", nlohmann::json::parse(raw->context_json)},
             {"source_sha256", film.profile().source_sha256}, {"source_page", 4},
             {"record_matrix", film.profile().record_matrix}, {"curve_knots", film.profile().curves},
             {"working_space", "linear_prophoto_d50"}, {"sensor_headroom_known", false},
