@@ -7,6 +7,24 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
+## Current Goal: COL-01B Review
+
+Representation/uncertainty review completed; [concrete roadmap](2026-11-19-film-record-representation-review.md)
+awaiting approval for B1..B3 implementation. No new runtime or benchmark code in
+this review. B4 native delivery is a later decision, not implicitly authorized.
+
+Key clarification: relative WB plus the retained nonsingular applied matrix does
+not inherently destroy DECODED camera RGB. Earlier 16-bit decoder loss, missing
+propagated illumination/profile context and fundamental spectral ambiguity are
+different issues. `SceneLinearRaw` already retains the applied matrix; its file
+wrapper discards other useful context. Camera matrices/WB are not spectral data.
+
+Proposed bounded commits: B1 RAW-context/decode audit without pixel changes;
+B2 known-illuminant metameric-envelope benchmark; B3 one explicitly bounded smooth
+recovery comparison. Keep COL-01A frozen, require independent numerical checks,
+and stop after one candidate. No per-pixel spectral editing engine or automatic
+scene-wide chemistry remapping. See review for gates, timing caps and exclusions.
+
 ## Completed Goal: COL-01A
 
 Build an evidence-backed film-record benchmark before replacing the identity
@@ -21,7 +39,7 @@ calibration cannot be claimed. No renderer/profile changes in this step.
 SH-01/OUT-01 are closed scoped
 experiments, not candidates for another appearance-tuning cycle.
 
-Next goal, pending review: COL-01B representation/uncertainty study. Compare
+Next goal: COL-01B representation/uncertainty study, now reviewed above. Compare
 illumination retention and metameric limits against offline spectral recovery
 or a positivity-safe compact approximation; use COL-01A as the unchanged baseline.
 First propose corpus/evidence, runtime cost and acceptance gates. No new runtime
@@ -213,7 +231,9 @@ Real-file acceptance:
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Metadata audit complete; no chart captures; keep absolute calibration open and digital-parity offsets separate |
-| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A complete: candidate rejected; next COL-01B representation review, coupling unfitted/OFF |
+| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A candidate rejected; COL-01B review complete, B1..B3 pending approval; coupling unfitted/OFF |
+| RAW-CTX-01 | Research output drops neutral/derived white/profile context | B1 proposed: metadata propagation and inverse/conditioning audit, no pixel changes |
+| RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 audit proposed; decoder replacement is separate scope, not approved here |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
