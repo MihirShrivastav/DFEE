@@ -11,8 +11,10 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 Representation/uncertainty [roadmap](2026-11-19-film-record-representation-review.md)
 approved for B1..B3 implementation. B1 context tracing is implemented and validated;
-B2/B3 research tools are in progress. B4 native delivery is a
-later decision, not implicitly authorized. [B1 API/run contract](raw-context-v1-contract.md).
+B2's complete envelope is valid. B3 is implemented but qualification STOPPED on a
+per-solve wall deadline after six successful cases; no complete accuracy verdict.
+B4 native delivery is not started or authorized. [B1 API/run contract](raw-context-v1-contract.md)
+and [B2/B3 contract](film-record-uncertainty-v1-contract.md).
 
 Key clarification: relative WB plus the retained nonsingular applied matrix does
 not inherently destroy DECODED camera RGB. Earlier 16-bit decoder loss, missing
@@ -232,11 +234,12 @@ Real-file acceptance:
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Metadata audit complete; no chart captures; keep absolute calibration open and digital-parity offsets separate |
-| COL-01 | Identity effective-record basis and unmeasured coupling | COL-01A candidate rejected; B1..B3 approved/in progress; coupling unfitted/OFF |
+| COL-01 | Identity effective-record basis and unmeasured coupling | B1/B2 complete; B3 qualification stopped on numerical cost, no accuracy verdict; coupling unfitted/OFF |
 | RAW-CTX-01 | Research output drops neutral/derived white/profile context | B1 complete: metadata and inverse audit validated, no pixel changes |
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
+| NUM-02 | Full-grid smooth spectral recovery exceeds its solve guard | B3 stopped; separately review numerical backend/cost before resuming, do not retune the model or raise caps silently |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
@@ -575,3 +578,38 @@ Ignored outputs: `col01b-context-final-{car,lighthouse}.pfm` and JSON sidecars,
 under `cpp_engine/out/build/`. Previous preliminary context artifacts also remain;
 only final reports include the source-WB-already-applied flag. Next: B2 envelope
 and B3 one-candidate comparison; no runtime deployment is authorized by B1.
+
+## COL-01B B2 Envelope Validation
+
+Implemented an offline conditional metameric-envelope benchmark using established
+SciPy HiGHS linear programming. The frozen COL-01A source, target gains, synthetic
+corpus, all baseline held-out/family scores and observer/illumination data are
+verified before solving. No original benchmark/profile was edited. Numerical
+operators independently reproduce the frozen trapezoidal integration.
+
+All 3312 LP solves completed, with 1656 differing-film min/max record pairs.
+All source records lie inside their intervals and all witnesses satisfy the
+declared reflectance/XYZ constraints. Maximum absolute XYZ residual is
+1.77636e-15. Observed elapsed time is 31.05 seconds on this host, NOT an interactive
+runtime benchmark. Each of the six light/tail scenarios contains all 92 sources.
+
+Example: for nominal D50 XYZ matching a flat 0.18 gray, the conditional record
+intervals are red [0.02038877,0.63100040], green [0.10701202,0.27344326], blue
+[0.08311973,0.41209578]. Flat gray itself has [0.18,0.18,0.18] reference records.
+These are componentwise ranges over DIFFERENT spectra, not three extrema that
+can necessarily coexist. Witnesses have many bound-valued samples and abrupt
+wavelength steps. Do not market these broad mathematical envelopes as likely
+natural-material errors or real-camera confidence intervals.
+
+All 3312 witness spectra, solver messages/times and validation diagnostics are
+preserved. B3 independently revalidated their cases hash, coverage, source
+inclusion and XYZ reprojection before starting. B2 valid status does not qualify
+a recovery model or calibrate camera/film chemistry. Sensitivity tails, known
+illumination and bounded reflectance remain assumptions from the approved study.
+
+Ignored B2 directory: `cpp_engine/out/build/col01b-b2-20261119-worker/`.
+Its cases SHA-256 is `9071ccc358c75d9dbf6485ce210e7eca5c8149f44ec67b3c520dea6e83fdbdf7`.
+The implementation SHA at execution is
+`1045d903bb515957f23e53716492fbb2dc068410be697cb56772dc92c7a98340`.
+The [contract](film-record-uncertainty-v1-contract.md) documents schema, commands,
+source/solver versions, conditional limits and exclusive output/failure handling.

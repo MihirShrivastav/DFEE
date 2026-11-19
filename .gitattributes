@@ -1,0 +1,4 @@
+# These offline evidence pins hash bytes, including line endings.
+/cpp_engine/experiments/film_record_benchmark.py text eol=lf
+/cpp_engine/experiments/film_record_uncertainty.py text eol=lf
+/cpp_engine/tests/fixtures/portra_400_sensitivity_v0.json text eol=lf
