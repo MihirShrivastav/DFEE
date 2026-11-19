@@ -1,7 +1,11 @@
 # Film-Record Representation Review
 
 Date: 2026-11-19. Branch: `scene-analysis-v2`.
-Status: COL-01B research and proposed roadmap; implementation pending review.
+Status: B1..B3 approved and implemented. B1/B2 validated; B3 qualification stopped
+on the declared solve deadline, with no complete accuracy verdict. B4 not started.
+Results: [worklog](film-rendering-worklog.md#col-01b-b3-qualification-stop).
+Commands/API: [RAW context](raw-context-v1-contract.md) and
+[uncertainty/recovery](film-record-uncertainty-v1-contract.md).
 Predecessor: `19a451c`, [COL-01A contract](film-record-benchmark-v1-contract.md).
 
 ## Recommendation

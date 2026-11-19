@@ -613,3 +613,65 @@ The implementation SHA at execution is
 `1045d903bb515957f23e53716492fbb2dc068410be697cb56772dc92c7a98340`.
 The [contract](film-record-uncertainty-v1-contract.md) documents schema, commands,
 source/solver versions, conditional limits and exclusive output/failure handling.
+
+## COL-01B B3 Qualification Stop
+
+B3's bounded smooth-recovery comparator and comparison/score paths are implemented
+in the research tool. The ONE qualification attempt used the same implementation
+SHA as B2. Its source attribution, explicit `[0,1]` bounds, analytic derivatives,
+units and independent reintegration/interval checks are documented in the
+[contract](film-record-uncertainty-v1-contract.md). No Colour runtime was added.
+
+Execution stopped on the SEVENTH case, nominal D50 / known-light /
+`bump_390_30` (source index 6), at the hard 10-second solve wall deadline. Six
+previous cases completed successfully: five neutrals plus `bump_390_12`.
+Those successful solves took approximately 0.016..5.866 seconds, with the
+nontrivial cases taking 34..37 iterations. Total observed run time before stop
+was 33.78 seconds. These are offline observations, not an isolated CPU benchmark.
+
+Root-cause boundary: the numerical backend did not return within the declared
+budget. The failing source is feasible under the SAME equality/bound constraints:
+B2 independently validated its source and all min/max witnesses, with reference
+records approximately [0.02000408,0.04196057,0.27768228]. Thus we must NOT report
+this as a proof of spectral infeasibility, an input-unit failure, or an accuracy
+failure. The timed-out solve's unfinished iteration/convergence state is unknown;
+there is no evidence to attribute it solely to conditioning, a SciPy defect or
+model inadequacy. High-dimensional constrained optimization cost is a concern,
+not a settled causal diagnosis beyond the observed wall-time exhaustion.
+
+The parent process preserved the failed solver response and partial witnesses,
+terminated/joined its worker and returned exit 1. No full scenario score, held-out
+accuracy gate, assumed-D50 comparison or post-sweep zero/near-black/gain/repeat
+qualification completed. The default `accuracy_gate_pass=false` means NOT QUALIFIED,
+not a completed accuracy rejection. This distinction is part of the report API.
+No native two-view candidate assay was triggered, because its prerequisite did
+not pass. Small-solver unit tests passing does not override this full-study stop.
+
+No tolerances, resolution, solver, initialization, reflectance bounds or caps were
+changed after the result; no recovery re-fit or rescue run was attempted. Numerical
+qualification NUM-02 is now an explicit open issue. Next review should compare
+established QP backends/cost on this SAME objective/constraints with separately
+declared gates, before resuming the unfinished accuracy study. That is not approval
+for a new film model, relaxed accuracy target, decoder replacement or runtime LUT.
+
+Final research tests: all 32 pass, ZERO skips (13.00 seconds), covering the existing
+14 COL-01A tests, seven RAW-context auditor tests and 11 uncertainty/comparator
+contract tests. New coverage includes pinned baseline verification, exact operator
+projection, bounded LP/QP smoke cases, independent witness validation, output
+preservation, partial-failure logging, deadline handling and gate semantics.
+There are nine third-party warnings: five PyMuPDF SWIG deprecations and four SciPy
+`np.nextafter(where=...)` warnings under the pinned NumPy version. All bounds in
+the current QP are finite, so the mask is true everywhere; no warning was hidden
+and returned witnesses are independently checked. No library upgrade was performed.
+Full B3 numerical qualification still failed as stated above. Legacy Debug TEST-01
+remains open; scoped Debug and all seven Release targets pass as recorded in B1.
+
+Commits: B1 `a429edb`; envelope/comparator implementation `c2b72c4`; this entry is
+the separate B3 validation/handoff record. Ignored B3 artifacts are
+`cpp_engine/out/build/col01b-b3-20261119-main/{report.json,cases.jsonl,events.jsonl}`.
+They remain failed evidence, not replaceable success artifacts. No source RAW,
+film profile, renderer default or installer was changed by the study.
+Failed B3 report SHA-256:
+`77e023bef3b8b86bd16dc9b55115428d57eade9f7187ee23cc45ad54314e9ff5`.
+Final post-implementation default render `col01b-default-final.png` also matches
+the original PNG hash recorded above; its JSON includes the final nested context.
