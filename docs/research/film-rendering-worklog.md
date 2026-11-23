@@ -22,8 +22,11 @@ corrections, same gates/model/caps. N1b approved by "please run", implemented in
 `765db16`, and [qualification STOPPED](2026-11-24-spectral-qp-refinement-result.md)
 after 41 validated candidate cases on tungsten near-black's 20000-iteration limit.
 Previous bright-neutral precision failure is cleared; this new case never reached
-polishing. N2 is still blocked. End this correction-count revision; next is one
-explicit backend/formulation decision, not more polishing or an automatic fallback.
+polishing. N2 is still blocked. The [final backend/formulation review](2026-11-24-spectral-recovery-final-decision.md)
+recommends ONE Clarabel N1c attempt rather than another OSQP transformation.
+Proposal pending approval; no dependency installed or solver run. Explicit exit:
+if it cannot qualify, park this recovery branch and move to TEX-01 review, preserving
+B1/B2 and all failed evidence. No further settings-search loop or automatic fallback.
 A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
@@ -262,8 +265,8 @@ Real-file acceptance:
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
-| NUM-02 | Recovery backend not numerically qualified | N1b cleared old failure but stopped after 41 cases on A near-black's iteration cap; correction revision ended, N2 blocked; backend/formulation review next |
-| TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
+| NUM-02 | Recovery backend not numerically qualified | Final review complete; ONE Clarabel N1c proposal pending approval, same model/gates; failure parks recovery branch, no more solver revisions |
+| TEX-01 | Density-domain grain and pre-development spatial effects absent from prototype | Next independent review if bounded recovery study stops; audit/reuse existing native filmic effects, do not duplicate them |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
 | TEST-01 | Known legacy Debug toe assertion remains unresolved | Separate regression investigation; do not weaken it for this task |
