@@ -17,6 +17,28 @@ SETTINGS = dict(eps_abs=1e-11, eps_rel=1e-11, polishing=True,
 KKT_TOL = 1e-10
 
 
+def configuration_settings(configuration):
+    settings = dict(SETTINGS)
+    if configuration == "n1b_six_corrections":
+        settings["polish_refine_iter"] = 6
+    elif configuration == "n1b_unpolished_control":
+        settings["polishing"] = False
+    elif configuration != "n1":
+        raise ValueError(f"Unknown qualification configuration: {configuration}")
+    return settings
+
+
+def settings_snapshot(settings):
+    result = {}
+    for name in dir(settings):
+        if name.startswith("_"):
+            continue
+        value = getattr(settings, name)
+        if not callable(value):
+            result[name] = value if isinstance(value, (bool, int, float)) else int(value)
+    return result
+
+
 def matrices(c):
     c = np.asarray(c, dtype=np.float64)
     if c.ndim != 2 or c.shape[0] != 3 or c.shape[1] < 3 or not np.isfinite(c).all():
@@ -51,8 +73,9 @@ def require_valid(result):
 class Workspace:
     """Reuse factorization structure, never a previous patch's answer or rho."""
 
-    def __init__(self, c):
+    def __init__(self, c, configuration="n1"):
         started = time.perf_counter()
+        self.requested_settings = configuration_settings(configuration)
         self.c = np.asarray(c, dtype=np.float64)
         self.p, self.a = matrices(self.c)
         self.n = self.c.shape[1]
@@ -60,7 +83,8 @@ class Workspace:
         lower = np.zeros(self.n + 3)
         upper = np.concatenate([np.zeros(3), np.ones(self.n)])
         self.solver.setup(P=sparse.triu(self.p, format="csc"), q=np.zeros(self.n),
-                          A=self.a, l=lower, u=upper, **SETTINGS)
+                          A=self.a, l=lower, u=upper, **self.requested_settings)
+        self.effective_settings = settings_snapshot(self.solver.settings)
         self.setup_seconds = time.perf_counter() - started
 
     def solve(self, xyz):

@@ -134,3 +134,91 @@ def test_failure_report_and_exclusive_outputs(tmp_path):
     before = (output / "report.json").read_bytes()
     assert pilot.main(args) == 1
     assert (output / "report.json").read_bytes() == before
+
+
+def test_n1b_changes_only_correction_count_and_keeps_default_isolated():
+    original = dict(qp.SETTINGS)
+    candidate = qp.configuration_settings("n1b_six_corrections")
+    assert candidate == {**original, "polish_refine_iter": 6}
+    candidate["eps_abs"] = 1
+    assert qp.SETTINGS == original
+    assert qp.configuration_settings("n1") == original
+    assert qp.configuration_settings("n1b_unpolished_control") == {**original, "polishing": False}
+    with pytest.raises(ValueError, match="Unknown"):
+        qp.configuration_settings("try_another_setting")
+
+
+def test_effective_settings_capture_and_original_defaults():
+    original = qp.Workspace(small_operator())
+    candidate = qp.Workspace(small_operator(), "n1b_six_corrections")
+    assert original.effective_settings["polish_refine_iter"] == 3
+    assert candidate.effective_settings == {**original.effective_settings, "polish_refine_iter": 6}
+    assert candidate.effective_settings["sigma"] == 1e-6
+    assert candidate.effective_settings["delta"] == 1e-6
+    json.dumps(candidate.effective_settings, allow_nan=False)
+
+
+@pytest.mark.parametrize("residual,accepted", [(1e-10, True), (1.4299179039254513e-10, False)])
+def test_observed_precision_rejection_boundary(residual, accepted):
+    result = dict(success=True, solver_status=1, diagnostics=dict(
+        stationarity_abs_max=residual, complementarity_abs_max=0))
+    if accepted:
+        qp.require_valid(result)
+    else:
+        with pytest.raises(ValueError, match="KKT"):
+            qp.require_valid(result)
+
+
+def test_candidate_configuration_reaches_spawned_worker():
+    with pilot.Worker(time.monotonic()+30, "n1b_six_corrections") as worker:
+        result = worker.call(("setup", {"small": small_operator()}))
+        assert result["configuration"] == "n1b_six_corrections"
+        assert result["effective_initial_settings"]["small"]["polish_refine_iter"] == 6
+
+
+def test_n1b_report_retains_partial_failure_and_original_gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(pilot, "environment", lambda _: {})
+    monkeypatch.setattr(pilot, "verify_prior_n1", lambda *args: (_ for _ in ()).throw(ValueError("prior mismatch")))
+    output = tmp_path / "candidate"
+    args = ["missing", "missing", "missing", str(output), "--b2", "missing",
+            "--reference-b3", "missing", "--wheels", str(tmp_path), "--prior-n1", "missing"]
+    assert pilot.main(args, configuration="n1b_six_corrections") == 1
+    report = json.loads((output / "report.json").read_text())
+    assert report["experiment"] == "num02_n1b"
+    assert report["settings"] == {**qp.SETTINGS, "polish_refine_iter": 6}
+    assert report["gates"] == pilot.GATES
+    assert report["status"] == "failed" and report["error"]["detail"] == "prior mismatch"
+    assert report["completed_solves"] == 0
+
+
+def test_unpolished_control_cannot_satisfy_candidate_gates(tmp_path, monkeypatch):
+    c = small_operator()
+    p, a = qp.matrices(c)
+
+    class ControlWorker:
+        def __init__(self, deadline, configuration):
+            assert configuration == "n1b_unpolished_control"
+            self.ready = {}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def call(self, task):
+            if task[0] == "setup":
+                return {"setup_seconds": {"D50": 0}}
+            return dict(success=True, solver_status=1, spectrum=[.2]*5, dual=[1.]*8)
+
+    monkeypatch.setattr(pilot, "Worker", ControlWorker)
+    cases = [dict(id=f"case_{i}", xyz=np.full(3, .2)) for i in range(5)]
+    reports = pilot.Reports(tmp_path / "control")
+    report = {"completed_solves": 0}
+    pilot.run_control(cases, {"D50": c}, {"D50": (p, a)}, reports, report, time.monotonic()+1)
+    reports.finish(report)
+    assert report["completed_solves"] == 0
+    assert report["unpolished_control"]["completed_solves"] == 5
+    assert all(not r["independent_kkt_pass"] for r in report["unpolished_control"]["results"])
+
+
+def test_n1b_rejects_missing_prior_evidence(tmp_path):
+    with pytest.raises(ValueError, match="preserved N1"):
+        pilot.verify_prior_n1(None, {})

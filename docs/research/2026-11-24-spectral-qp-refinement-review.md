@@ -1,7 +1,8 @@
 # Spectral QP Refinement Review
 
 2026-11-24. Branch `scene-analysis-v2`.
-Status: research complete; N1b proposal pending review, NOT implemented or run.
+Status: N1b approved in the following user turn; see the
+[implementation/run contract](spectral-qp-refinement-pilot-v1-contract.md) and worklog.
 Scope: one numerical qualification revision, no chemistry or runtime changes.
 Previous [N1 failure](2026-11-24-spectral-qp-pilot-result.md) remains the decision
 evidence. N2/full B3 and app/native integration remain blocked.

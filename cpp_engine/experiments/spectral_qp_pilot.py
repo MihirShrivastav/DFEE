@@ -25,6 +25,7 @@ IMPORT_SECONDS = time.perf_counter() - IMPORT_STARTED
 
 REFERENCE_SHA = "1045d903bb515957f23e53716492fbb2dc068410be697cb56772dc92c7a98340"
 FAILED_SHA = "77e023bef3b8b86bd16dc9b55115428d57eade9f7187ee23cc45ad54314e9ff5"
+PRIOR_N1_SHA = "fd1046cb93f3e61eece7b958f4c0c3a89629ae4eba7f086d69da4b8a2cb75b5e"
 SAMPLE_IDS = ("neutral_0.02", "neutral_0.05", "neutral_0.18", "neutral_0.5", "neutral_0.9",
               "bump_390_12", "bump_390_30", "bump_390_65", "bump_710_12", "bump_550_30",
               "edge_620_10_-1", "double_630")
@@ -79,7 +80,7 @@ def memory():
     return int(peak if sys.platform == "darwin" else peak*1024)
 
 
-def worker(connection):
+def worker(connection, configuration="n1"):
     workspaces = {}
     baseline = memory()
     connection.send(dict(event="ready", baseline_peak_bytes=baseline, import_seconds=IMPORT_SECONDS))
@@ -91,8 +92,10 @@ def worker(connection):
             kind, payload = task
             try:
                 if kind == "setup":
-                    workspaces = {name: qp.Workspace(c) for name, c in payload.items()}
-                    result = {"setup_seconds": {name: w.setup_seconds for name, w in workspaces.items()}}
+                    workspaces = {name: qp.Workspace(c, configuration) for name, c in payload.items()}
+                    result = {"setup_seconds": {name: w.setup_seconds for name, w in workspaces.items()},
+                              "configuration": configuration,
+                              "effective_initial_settings": {name: w.effective_settings for name, w in workspaces.items()}}
                 elif kind == "solve":
                     light, xyz = payload
                     result = workspaces[light].solve(xyz)
@@ -116,14 +119,15 @@ def worker(connection):
 
 
 class Worker:
-    def __init__(self, deadline):
+    def __init__(self, deadline, configuration="n1"):
         self.deadline = deadline
+        self.configuration = configuration
 
     def __enter__(self):
         started = time.perf_counter()
         context = mp.get_context("spawn")
         self.connection, child = context.Pipe()
-        self.process = context.Process(target=worker, args=(child,), daemon=True)
+        self.process = context.Process(target=worker, args=(child, self.configuration), daemon=True)
         self.process.start()
         child.close()
         try:
@@ -261,10 +265,50 @@ def evaluate(case, result, operators, matrices):
     return np.asarray(result["spectrum"])
 
 
-def run_pilot(cases, operators, scenarios, intervals, old, reports, report, deadline):
+def run_control(cases, operators, matrices, reports, report, deadline):
+    started = time.perf_counter()
+    report["unpolished_control"] = dict(completed_solves=0, results=[])
+    control = report["unpolished_control"]
+    with Worker(deadline, "n1b_unpolished_control") as solver:
+        control["worker"] = solver.ready
+        control["setup"] = checked_call(solver, ("setup", {"D50": operators["D50"]}), reports,
+                                        {"kind": "control_setup"})
+        for case in cases[:5]:
+            result = checked_call(solver, ("solve", ("D50", case["xyz"])), reports,
+                                  {"kind": "unpolished_control_qp", "id": case["id"], "xyz": case["xyz"].tolist()})
+            if not result["success"]:
+                qp.require_valid(result)
+            diagnostics = qp.diagnostics(operators["D50"], case["xyz"], *matrices["D50"],
+                                         result["spectrum"], result["dual"])
+            row = dict(id=case["id"], **diagnostics,
+                       independent_kkt_pass=diagnostics["stationarity_abs_max"] <= qp.KKT_TOL
+                       and diagnostics["complementarity_abs_max"] <= qp.KKT_TOL)
+            control["results"].append(row)
+            control["completed_solves"] += 1
+            reports.add(dict(kind="control_validation", **row))
+    control["elapsed_seconds"] = time.perf_counter()-started
+
+
+def verify_prior_n1(path, current_environment):
+    if path is None or reference.sha(path / "report.json") != PRIOR_N1_SHA:
+        raise ValueError("N1b requires the preserved N1 failure report")
+    prior = reference.frozen.read_json(path / "report.json")
+    if reference.sha(path / "cases.jsonl") != prior["cases_sha256"]:
+        raise ValueError("Prior N1 cases hash mismatch")
+    for field in ("wheels", "backend_sha256", "requirements_sha256", "versions", "python"):
+        if prior["environment"][field] != current_environment[field]:
+            raise ValueError(f"N1b environment differs from N1: {field}")
+    if prior["settings"] != qp.SETTINGS or prior["gates"] != GATES:
+        raise ValueError("Original N1 settings/gates changed")
+    return dict(report_sha256=PRIOR_N1_SHA, cases_sha256=prior["cases_sha256"],
+                implementation_sha256=prior["implementation_sha256"],
+                backend_implementation_sha256=prior["backend_implementation_sha256"])
+
+
+def run_pilot(cases, operators, scenarios, intervals, old, reports, report, deadline, configuration="n1"):
     matrices = {name: qp.matrices(c) for name, c in operators.items()}
     # Feasibility is a separate domain test, not inferred from QP convergence.
-    with Worker(deadline) as solver:
+    with Worker(deadline, configuration) as solver:
         report["feasibility_worker"] = solver.ready
         small = np.eye(5)[[0, 2, 4]]
         checked_call(solver, ("setup", {"analytical": small}), reports, {"kind": "analytical_setup"})
@@ -298,11 +342,15 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
         if infeasible:
             raise ValueError("Assumed-light domain infeasibility; full sweep not authorized")
 
+    if configuration == "n1b_six_corrections":
+        run_control(cases, operators, matrices, reports, report, deadline)
+    controls = {row["id"]: row for row in report.get("unpolished_control", {}).get("results", [])}
+
     first = {}
     durations, peaks = [], []
     report["passes"] = []
     for pass_index in range(3):
-        with Worker(deadline) as solver:
+        with Worker(deadline, configuration) as solver:
             summary = {"pass": pass_index, **solver.ready}
             report["passes"].append(summary)
             setup = checked_call(solver, ("setup", operators), reports, {"kind": "setup", "pass": pass_index})
@@ -316,6 +364,8 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
                            **{k: v for k, v in case.items() if k != "xyz"}}
                 result = checked_call(solver, ("solve", (case["light"], case["xyz"])), reports, context)
                 r = evaluate(case, result, operators, matrices)
+                if pass_index == 0 and case["id"] in controls:
+                    controls[case["id"]]["candidate_stationarity_abs_max"] = result["diagnostics"]["stationarity_abs_max"]
                 check_records(case, r, scenarios, intervals)
                 objective = result["diagnostics"]["first_difference_energy"]
                 if case["variant"] == "known_light" and case["light"] == "D50" and case["sample_id"] in old:
@@ -372,13 +422,15 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
                   numerical_gate_pass=True, efficiency_gate_pass=True)
 
 
-def main(argv=None):
+def main(argv=None, *, configuration="n1"):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("fixture", "cache", "baseline", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--b2", required=True, type=Path)
     parser.add_argument("--reference-b3", required=True, type=Path)
     parser.add_argument("--wheels", required=True, type=Path)
+    if configuration != "n1":
+        parser.add_argument("--prior-n1", required=True, type=Path)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     for name in THREADS:
@@ -389,9 +441,11 @@ def main(argv=None):
         logging.error("Cannot reserve output: %s", error)
         return 1
     started = time.monotonic()
-    report = dict(schema_version=1, experiment="num02_n1", status="failed", completed_solves=0,
+    report = dict(schema_version=1, experiment="num02_n1" if configuration == "n1" else "num02_n1b",
+                  configuration=configuration, status="failed", completed_solves=0,
                   completed_gain_solves=0, numerical_gate_pass=False, efficiency_gate_pass=False,
-                  accuracy_gate_pass=None, decision="no_N2_no_runtime_integration", settings=qp.SETTINGS,
+                  accuracy_gate_pass=None, decision="no_N2_no_runtime_integration",
+                  settings=qp.configuration_settings(configuration),
                   gates=GATES, solve_cap_seconds=10., run_cap_seconds=3600., result_cache=False)
     code = 1
     try:
@@ -399,8 +453,12 @@ def main(argv=None):
         if reference.sha(reference.__file__) != REFERENCE_SHA:
             raise ValueError("Frozen reference implementation hash mismatch")
         report["environment"] = environment(args.wheels)
+        if configuration != "n1":
+            report["prior_n1"] = verify_prior_n1(args.prior_n1, report["environment"])
         report["implementation_sha256"] = reference.sha(__file__)
         report["backend_implementation_sha256"] = reference.sha(qp.__file__)
+        if configuration != "n1":
+            report["entrypoint_sha256"] = reference.sha(Path(__file__).with_name("spectral_qp_refinement_pilot.py"))
         prepared_at = time.perf_counter()
         spectra, samples, scenarios, _, provenance = reference.prepare(args.fixture, args.cache, args.baseline)
         intervals = reference.verify_b2(args.b2, scenarios, spectra, provenance)
@@ -417,7 +475,7 @@ def main(argv=None):
         cases = pilot_cases(samples, scenarios)
         report["pilot_input_sha256"] = hashlib.sha256(b"".join(
             case["id"].encode("ascii")+case["xyz"].astype("<f8").tobytes() for case in cases)).hexdigest()
-        run_pilot(cases, operators, scenarios, intervals, old, reports, report, started+3600.)
+        run_pilot(cases, operators, scenarios, intervals, old, reports, report, started+3600., configuration)
         code = 0
     except (Exception, KeyboardInterrupt) as error:
         report["error"] = dict(type=type(error).__name__, detail=str(error))

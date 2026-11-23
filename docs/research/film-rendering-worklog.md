@@ -18,8 +18,9 @@ completed cases are not a full speed/accuracy qualification. N2 is blocked;
 see [the result and bounded next review](2026-11-24-spectral-qp-pilot-result.md).
 The follow-up [refinement review](2026-11-24-spectral-qp-refinement-review.md) is
 complete: recommend one N1b revision with six rather than three polishing
-corrections, same gates/model/caps. Proposal pending review; no settings changed
-or solver retried. Clarabel remains a separately qualified alternative, not a fallback.
+corrections, same gates/model/caps. N1b approved by "please run"; explicit candidate
+and diagnostic control implemented, [qualification](spectral-qp-refinement-pilot-v1-contract.md)
+pending. Clarabel remains a separately qualified alternative, not a fallback.
 A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
