@@ -24,7 +24,8 @@ after 41 validated candidate cases on tungsten near-black's 20000-iteration limi
 Previous bright-neutral precision failure is cleared; this new case never reached
 polishing. N2 is still blocked. The [final backend/formulation review](2026-11-24-spectral-recovery-final-decision.md)
 recommends ONE Clarabel N1c attempt rather than another OSQP transformation.
-Proposal pending approval; no dependency installed or solver run. Explicit exit:
+N1c approved and implemented with an isolated hash-locked environment;
+[qualification](clarabel-spectral-pilot-v1-contract.md) pending. Explicit exit:
 if it cannot qualify, park this recovery branch and move to TEX-01 review, preserving
 B1/B2 and all failed evidence. No further settings-search loop or automatic fallback.
 A read-only enumeration finds 459 exact unique recovery inputs

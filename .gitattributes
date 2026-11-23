@@ -4,5 +4,8 @@
 /cpp_engine/experiments/spectral_qp.py text eol=lf
 /cpp_engine/experiments/spectral_qp_pilot.py text eol=lf
 /cpp_engine/experiments/spectral_qp_refinement_pilot.py text eol=lf
+/cpp_engine/experiments/clarabel_spectral_qp.py text eol=lf
+/cpp_engine/experiments/clarabel_spectral_pilot.py text eol=lf
+/cpp_engine/experiments/requirements-clarabel-qp-win-py313.txt text eol=lf
 /cpp_engine/experiments/requirements-spectral-qp-win-py313.txt text eol=lf
 /cpp_engine/tests/fixtures/portra_400_sensitivity_v0.json text eol=lf

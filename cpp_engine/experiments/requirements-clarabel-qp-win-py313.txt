@@ -1,0 +1,5 @@
+# Final offline N1c only; separate Windows x64 / CPython 3.13 venv.
+-r requirements-spectral-qp-win-py313.txt
+cffi==2.1.1 --hash=sha256:1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d
+clarabel==0.11.1 --hash=sha256:557d5148a4377ae1980b65d00605ae870a8f34f95f0f6a41e04aa6d3edf67148
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e

@@ -81,9 +81,16 @@ def memory():
 
 
 def worker(connection, configuration="n1"):
+    backend = qp
+    backend_import_started = time.perf_counter()
+    if configuration == "n1c_clarabel":
+        import clarabel_spectral_qp as backend
+    backend_import_seconds = time.perf_counter()-backend_import_started
     workspaces = {}
     baseline = memory()
-    connection.send(dict(event="ready", baseline_peak_bytes=baseline, import_seconds=IMPORT_SECONDS))
+    connection.send(dict(event="ready", baseline_peak_bytes=baseline, import_seconds=IMPORT_SECONDS,
+                         backend_import_seconds=backend_import_seconds,
+                         entrypoint_import_seconds=getattr(sys.modules.get("__main__"), "IMPORT_SECONDS", None)))
     try:
         while True:
             task = connection.recv()
@@ -92,7 +99,7 @@ def worker(connection, configuration="n1"):
             kind, payload = task
             try:
                 if kind == "setup":
-                    workspaces = {name: qp.Workspace(c, configuration) for name, c in payload.items()}
+                    workspaces = {name: backend.Workspace(c, configuration) for name, c in payload.items()}
                     result = {"setup_seconds": {name: w.setup_seconds for name, w in workspaces.items()},
                               "configuration": configuration,
                               "effective_initial_settings": {name: w.effective_settings for name, w in workspaces.items()}}
@@ -255,9 +262,16 @@ def check_records(case, r, scenarios, intervals):
             raise ValueError("Zero response exceeds original absolute tolerance")
 
 
-def evaluate(case, result, operators, matrices):
+def evaluate(case, result, operators, matrices, configuration="n1"):
     c = operators[case["light"]]
     p, a = matrices[case["light"]]
+    if configuration == "n1c_clarabel":
+        import clarabel_spectral_qp as backend
+        if not result["success"]:
+            backend.require_valid(result)
+        result["diagnostics"] = backend.diagnostics(c, case["xyz"], p, result["spectrum"], result["dual"])
+        backend.require_valid(result)
+        return np.asarray(result["spectrum"])
     if not result["success"]:
         qp.require_valid(result)
     result["diagnostics"] = qp.diagnostics(c, case["xyz"], p, a, result["spectrum"], result["dual"])
@@ -316,10 +330,8 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
         for xyz in (np.array([.2, .4, .6]), np.zeros(3), np.ones(3), np.full(3, .5)):
             result = checked_call(solver, ("solve", ("analytical", xyz)), reports,
                                   {"kind": "analytical_qp", "xyz": xyz.tolist()})
-            if not result["success"]:
-                qp.require_valid(result)
-            result["diagnostics"] = qp.diagnostics(small, xyz, p, a, result["spectrum"], result["dual"])
-            qp.require_valid(result)
+            evaluate(dict(light="analytical", xyz=xyz), result, {"analytical": small},
+                     {"analytical": (p, a)}, configuration)
             expected = np.interp(np.arange(5), [0, 2, 4], xyz)
             if np.max(np.abs(result["spectrum"]-expected)) > GATES["repeat_abs"]:
                 raise ValueError("Analytical small-QP solution mismatch")
@@ -363,7 +375,7 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
                 context = {"kind": "qp", "pass": pass_index, "xyz": case["xyz"].tolist(),
                            **{k: v for k, v in case.items() if k != "xyz"}}
                 result = checked_call(solver, ("solve", (case["light"], case["xyz"])), reports, context)
-                r = evaluate(case, result, operators, matrices)
+                r = evaluate(case, result, operators, matrices, configuration)
                 if pass_index == 0 and case["id"] in controls:
                     controls[case["id"]]["candidate_stationarity_abs_max"] = result["diagnostics"]["stationarity_abs_max"]
                 check_records(case, r, scenarios, intervals)
@@ -394,7 +406,7 @@ def run_pilot(cases, operators, scenarios, intervals, old, reports, report, dead
                 start = time.perf_counter()
                 result = checked_call(solver, ("solve", (case["light"], xyz)), reports,
                                       {"kind": "gain_qp", "pass": pass_index, "id": case["id"], "xyz": xyz.tolist()})
-                r = evaluate(gain_case, result, operators, matrices)
+                r = evaluate(gain_case, result, operators, matrices, configuration)
                 check_records(gain_case, r, scenarios, intervals)
                 errors = {}
                 for tail in reference.TAILS:

@@ -1,8 +1,9 @@
 # Spectral Recovery Final Decision
 
 2026-11-24. Branch `scene-analysis-v2`.
-Status: review complete; ONE final independent-backend proposal pending approval.
-No solver run, dependency installation or executable modification in this review.
+Status: final N1c proposal approved in the next user turn; adapter/entry point
+implemented, [qualification contract](clarabel-spectral-pilot-v1-contract.md) recorded.
+The original review itself ran no solver and modified no executable/dependency.
 User direction: stop and document this segment if it becomes a practical dead end,
 then move on. This is not permission to relax accuracy or claim spectral uniqueness.
 
