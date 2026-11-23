@@ -12,11 +12,16 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 2026-11-24: NUM-02 efficiency/backend [review and proposed N1/N2 roadmap](2026-11-24-spectral-solver-efficiency-review.md)
 completed; N1 implementation approved in the next user turn. Isolated backend,
 fixed pilot, hash-locked dependencies and [run/report contract](spectral-qp-pilot-v1-contract.md)
-implemented; qualification pending. A read-only enumeration finds 459 exact unique recovery inputs
+implemented in `5afb221`. N1 STOPPED on its fifth primary solve: bright D50
+neutral passed XYZ/bounds but exceeded independent stationarity 1e-10. Four
+completed cases are not a full speed/accuracy qualification. N2 is blocked;
+see [the result and bounded next review](2026-11-24-spectral-qp-pilot-result.md).
+A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
-No packages installed or new solver/model tried in this review. Proposed efficiency
-gates are declared before qualification; app responsiveness remains a separate gate.
+The original review installed nothing; the approved follow-on uses a separate
+hash-locked research venv. No app dependencies/model/settings were changed to
+rescue the stopped pilot. App responsiveness remains a separate gate.
 
 Representation/uncertainty [roadmap](2026-11-19-film-record-representation-review.md)
 approved for B1..B3 implementation. B1 context tracing is implemented and validated;
@@ -248,7 +253,7 @@ Real-file acceptance:
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
-| NUM-02 | Full-grid smooth spectral recovery exceeds its solve guard | Nov 24 review complete; OSQP N1 pilot proposed, N2 exact reuse conditional on passing; no model change or silent cap increase |
+| NUM-02 | Recovery backend not numerically qualified | OSQP N1 stopped after 4 validated cases: fifth polished neutral stationarity 1.4299e-10 >1e-10; N2 blocked; source-level polishing review next, no settings rescue |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |

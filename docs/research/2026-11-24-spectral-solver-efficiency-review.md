@@ -182,6 +182,7 @@ none is advertised as runnable yet. Isolate research dependencies from the app a
 existing environment. Log failures and preserve new exclusive output directories.
 Keep the worklog updated with actual timings, peak memory and next open issue.
 
-This review changes documentation only. No solver benchmarks, package installs,
-renderer modifications or accuracy improvements are claimed. Approval is requested
-for N1 first, with N2 conditional on all declared N1 gates.
+The original review changed documentation only and requested N1 approval, with N2
+conditional on all N1 gates. Approval was then granted. The implemented N1 pilot
+[stopped at its numerical gate](2026-11-24-spectral-qp-pilot-result.md); N2 remains
+blocked. No renderer modification or accuracy improvement is claimed.

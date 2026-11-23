@@ -3,6 +3,8 @@
 NUM-02 N1, approved 2026-11-24. Offline CLI, no endpoint or app dependency.
 Model/settings/gates: [approved review](2026-11-24-spectral-solver-efficiency-review.md).
 The frozen v1 source, failed B3 evidence, B2 envelopes and renderer stay unchanged.
+Qualification [stopped on the fifth primary case](2026-11-24-spectral-qp-pilot-result.md).
+Do not rerun with altered settings or start N2 under this contract.
 
 ## Calculation And Qualification
 
