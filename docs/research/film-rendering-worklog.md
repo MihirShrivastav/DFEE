@@ -10,8 +10,9 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 ## Current Goal: COL-01B Implementation
 
 2026-11-24: NUM-02 efficiency/backend [review and proposed N1/N2 roadmap](2026-11-24-spectral-solver-efficiency-review.md)
-completed; implementation pending review. Recommend OSQP numerical qualification
-before changing B3. A read-only enumeration finds 459 exact unique recovery inputs
+completed; N1 implementation approved in the next user turn. Isolated backend,
+fixed pilot, hash-locked dependencies and [run/report contract](spectral-qp-pilot-v1-contract.md)
+implemented; qualification pending. A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
 No packages installed or new solver/model tried in this review. Proposed efficiency

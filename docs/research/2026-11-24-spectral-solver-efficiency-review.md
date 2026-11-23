@@ -1,7 +1,7 @@
 # Spectral Solver Efficiency Review
 
 Date: 2026-11-24. Branch: `scene-analysis-v2`.
-Status: NUM-02 research complete; implementation proposal pending review.
+Status: NUM-02 N1 approved 2026-11-24; qualification evidence recorded in the worklog.
 Scope: numerical backend and exact work reuse, NOT a different film model.
 
 ## Recommendation In Plain English
