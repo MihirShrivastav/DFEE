@@ -1,8 +1,9 @@
 # Spectral QP Refinement Review
 
 2026-11-24. Branch `scene-analysis-v2`.
-Status: N1b approved in the following user turn; see the
-[implementation/run contract](spectral-qp-refinement-pilot-v1-contract.md) and worklog.
+Status: N1b approved, implemented and run once; qualification
+[stopped after 41 validated cases](2026-11-24-spectral-qp-refinement-result.md).
+The correction-count revision is ended; N2 remains blocked.
 Scope: one numerical qualification revision, no chemistry or runtime changes.
 Previous [N1 failure](2026-11-24-spectral-qp-pilot-result.md) remains the decision
 evidence. N2/full B3 and app/native integration remain blocked.
@@ -133,7 +134,7 @@ The calculator already runs quickly on the few completed cases, but its final
 answer misses our strict precision requirement. The proposal lets it correct its
 answer three more times using work it has already prepared. This changes neither
 the intended film response nor the app, and it avoids introducing a second solver
-before testing a smaller, source-supported change. Approval is requested for ONE
-N1b implementation/qualification revision. No packages, executable code, solver
-settings, installer or Lightroom output changed in this review; tests were not
-rerun because this turn adds documentation and read-only evidence analysis only.
+before testing a smaller, source-supported change. This original review requested
+ONE N1b implementation/qualification revision, subsequently approved and run as
+linked above. The review itself changed documentation only; the separate result
+records implementation, tests and outcome. No installer or Lightroom output change.

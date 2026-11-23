@@ -103,9 +103,11 @@ class Workspace:
                 return None
             return [float(v) if np.isfinite(v) else None for v in values]
 
+        # Reused workspaces can retain an earlier polishing status on failure.
         result = dict(success=info.status_val == 1, solver_status=int(info.status_val),
                       message=info.status, iterations=int(info.iter),
                       polish_status=int(info.status_polish), rho_updates=int(info.rho_updates),
+                      polish_attempted=bool(self.effective_settings["polishing"] and info.status_val == 1),
                       seconds=time.perf_counter()-started, cpu_seconds=time.process_time()-cpu,
                       spectrum=serial_vector(raw.x), dual=serial_vector(raw.y))
         for name in ("prim_res", "dual_res", "obj_val", "setup_time", "solve_time", "update_time", "polish_time", "run_time"):

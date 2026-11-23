@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -222,3 +223,17 @@ def test_unpolished_control_cannot_satisfy_candidate_gates(tmp_path, monkeypatch
 def test_n1b_rejects_missing_prior_evidence(tmp_path):
     with pytest.raises(ValueError, match="preserved N1"):
         pilot.verify_prior_n1(None, {})
+
+
+def test_stale_polish_status_is_not_treated_as_current_attempt(monkeypatch):
+    workspace = qp.Workspace(small_operator(), "n1b_six_corrections")
+    fields = {name: 0. for name in ("prim_res", "dual_res", "obj_val", "setup_time",
+                                   "solve_time", "update_time", "polish_time", "run_time")}
+    info = SimpleNamespace(status_val=7, status="maximum iterations reached", iter=20000,
+                           status_polish=1, rho_updates=0, **fields)
+    raw = SimpleNamespace(info=info, x=np.full(5, .5), y=np.zeros(8))
+    monkeypatch.setattr(workspace.solver, "solve", lambda **kwargs: raw)
+    result = workspace.solve([.5]*3)
+    assert result["polish_status"] == 1  # Raw value retained for audit.
+    assert result["polish_attempted"] is False
+    assert result["success"] is False

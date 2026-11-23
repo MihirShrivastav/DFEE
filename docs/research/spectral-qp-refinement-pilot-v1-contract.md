@@ -59,3 +59,9 @@ partial evidence. `experiment=num02_n1b`; `configuration=n1b_six_corrections`;
 `accuracy_gate_pass=null` means color accuracy NOT evaluated. Exit 0 means numerical
 and efficiency qualification completed; exit 1 means execution/qualification failed.
 Commands reproduce evidence, not permission to retry after seeing a failure.
+
+Qualification STOPPED after 41 validated candidate cases; see the
+[result](2026-11-24-spectral-qp-refinement-result.md). A logging-only follow-up adds
+`polish_attempted`: raw `polish_status` can be stale when a reused workspace does
+not reach polishing. The saved run predates this field and is NOT rewritten or
+rerun; infer that run's skipped polishing from status 7 and the source control flow.

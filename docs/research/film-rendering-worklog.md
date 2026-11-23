@@ -18,15 +18,19 @@ completed cases are not a full speed/accuracy qualification. N2 is blocked;
 see [the result and bounded next review](2026-11-24-spectral-qp-pilot-result.md).
 The follow-up [refinement review](2026-11-24-spectral-qp-refinement-review.md) is
 complete: recommend one N1b revision with six rather than three polishing
-corrections, same gates/model/caps. N1b approved by "please run"; explicit candidate
-and diagnostic control implemented, [qualification](spectral-qp-refinement-pilot-v1-contract.md)
-pending. Clarabel remains a separately qualified alternative, not a fallback.
+corrections, same gates/model/caps. N1b approved by "please run", implemented in
+`765db16`, and [qualification STOPPED](2026-11-24-spectral-qp-refinement-result.md)
+after 41 validated candidate cases on tungsten near-black's 20000-iteration limit.
+Previous bright-neutral precision failure is cleared; this new case never reached
+polishing. N2 is still blocked. End this correction-count revision; next is one
+explicit backend/formulation decision, not more polishing or an automatic fallback.
 A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
 The original review installed nothing; the approved follow-on uses a separate
-hash-locked research venv. No app dependencies/model/settings were changed to
-rescue the stopped pilot. App responsiveness remains a separate gate.
+hash-locked research venv. The approved N1b changed only the correction count;
+no settings were changed after seeing its failure. No app dependency or film-model
+change was made. App responsiveness remains a separate gate.
 
 Representation/uncertainty [roadmap](2026-11-19-film-record-representation-review.md)
 approved for B1..B3 implementation. B1 context tracing is implemented and validated;
@@ -258,7 +262,7 @@ Real-file acceptance:
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
-| NUM-02 | Recovery backend not numerically qualified | N1 stopped on fifth neutral; N2 blocked. Follow-up source review complete; one fixed six-correction N1b proposal pending approval, no retry/tolerance change |
+| NUM-02 | Recovery backend not numerically qualified | N1b cleared old failure but stopped after 41 cases on A near-black's iteration cap; correction revision ended, N2 blocked; backend/formulation review next |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
