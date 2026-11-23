@@ -7,7 +7,21 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: COL-01B Implementation
+## Current Goal: TEX-01 Review
+
+The final independent spectral-recovery test is finished and
+[the route is PARKED / UNQUALIFIED](2026-11-24-spectral-recovery-parked.md).
+Do not begin another solver, scaling, precision or acceptance-gate revision.
+Preserve valid B1/B2 deliverables; N2/full B3/native recovery integration is blocked.
+
+Next: review existing native grain/halation against the research material/output
+boundary, then present one bounded spatial milestone before implementation.
+The app already has log-RGB grain, bounded noise/caching and halation; this is NOT
+a request to recreate them. Focus on material-versus-output behavior, deterministic
+coordinates/scale, preview/export consistency and CPU/memory. No spatial code or
+shipping renderer change has been made in this handoff.
+
+## Parked Segment: COL-01B Recovery
 
 2026-11-24: NUM-02 efficiency/backend [review and proposed N1/N2 roadmap](2026-11-24-spectral-solver-efficiency-review.md)
 completed; N1 implementation approved in the next user turn. Isolated backend,
@@ -24,10 +38,11 @@ after 41 validated candidate cases on tungsten near-black's 20000-iteration limi
 Previous bright-neutral precision failure is cleared; this new case never reached
 polishing. N2 is still blocked. The [final backend/formulation review](2026-11-24-spectral-recovery-final-decision.md)
 recommends ONE Clarabel N1c attempt rather than another OSQP transformation.
-N1c approved and implemented with an isolated hash-locked environment;
-[qualification](clarabel-spectral-pilot-v1-contract.md) pending. Explicit exit:
-if it cannot qualify, park this recovery branch and move to TEX-01 review, preserving
-B1/B2 and all failed evidence. No further settings-search loop or automatic fallback.
+N1c approved and implemented in `90e9f33` with an isolated hash-locked environment.
+Its one qualification run stopped on the second analytical case: zero-input
+spectrum error 1.706e-7 exceeds the fixed 1e-8 gate despite Solved status.
+The declared stop rule is now exercised: recovery PARKED; TEX-01 review next,
+preserving B1/B2 and all failed evidence. No further tuning loop or fallback.
 A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
@@ -261,13 +276,13 @@ Real-file acceptance:
 | SH-01 | Artificial shadow plateau and incorrect base subtraction | Scoped fix complete in opt-in mode; baseline deliberately retained |
 | CAL-01 | Actual base densities and low-exposure sensitometry unknown | Needs controlled evidence; authored toe does not close this |
 | CAL-02 | RAW gray/exposure-to-log-H calibration unknown | Metadata audit complete; no chart captures; keep absolute calibration open and digital-parity offsets separate |
-| COL-01 | Identity effective-record basis and unmeasured coupling | B1/B2 complete; B3 qualification stopped on numerical cost, no accuracy verdict; coupling unfitted/OFF |
+| COL-01 | Identity effective-record basis and unmeasured coupling | B1/B2 valid; recovery PARKED after final independent check; no full color-accuracy verdict; coupling unfitted/OFF |
 | RAW-CTX-01 | Research output drops neutral/derived white/profile context | B1 complete: metadata and inverse audit validated, no pixel changes |
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
-| NUM-02 | Recovery backend not numerically qualified | Final review complete; ONE Clarabel N1c proposal pending approval, same model/gates; failure parks recovery branch, no more solver revisions |
-| TEX-01 | Density-domain grain and pre-development spatial effects absent from prototype | Next independent review if bounded recovery study stops; audit/reuse existing native filmic effects, do not duplicate them |
+| NUM-02 | Recovery backend not numerically qualified | PARKED: final N1c failed zero analytical coordinate accuracy; retain all evidence, no further solver/gate revisions |
+| TEX-01 | Material-domain grain/spatial integration absent from prototype | Review is current task; existing native log-RGB grain/halation confirmed, audit boundaries and reuse before proposing one milestone |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
 | TEST-01 | Known legacy Debug toe assertion remains unresolved | Separate regression investigation; do not weaken it for this task |

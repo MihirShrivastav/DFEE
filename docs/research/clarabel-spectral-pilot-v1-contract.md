@@ -3,6 +3,8 @@
 NUM-02 N1c. Approved in the user turn following the
 [final decision review](2026-11-24-spectral-recovery-final-decision.md), 2026-11-24.
 Offline experiment only, no endpoint, app dependency or installer change.
+Qualification [stopped at the second analytical case](2026-11-24-spectral-recovery-parked.md).
+Recovery is parked. Reproduction commands below do not authorize another attempt.
 
 ## Fixed Calculation And Gates
 

@@ -1,8 +1,8 @@
 # Spectral Recovery Final Decision
 
 2026-11-24. Branch `scene-analysis-v2`.
-Status: final N1c proposal approved in the next user turn; adapter/entry point
-implemented, [qualification contract](clarabel-spectral-pilot-v1-contract.md) recorded.
+Status: final N1c implemented and run once; [recovery route PARKED](2026-11-24-spectral-recovery-parked.md)
+after zero-input analytical accuracy failure. TEX-01 review is the next segment.
 The original review itself ran no solver and modified no executable/dependency.
 User direction: stop and document this segment if it becomes a practical dead end,
 then move on. This is not permission to relax accuracy or claim spectral uniqueness.
