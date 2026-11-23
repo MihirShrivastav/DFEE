@@ -14,8 +14,10 @@ The final independent spectral-recovery test is finished and
 Do not begin another solver, scaling, precision or acceptance-gate revision.
 Preserve valid B1/B2 deliverables; N2/full B3/native recovery integration is blocked.
 
-Next: review existing native grain/halation against the research material/output
-boundary, then present one bounded spatial milestone before implementation.
+The [spatial film review](2026-11-24-spatial-film-review.md) is complete. Proposed
+TEX-01A: extract/reuse the bounded native grain field, explicit core-only material
+identity/1:1 coordinates, exact legacy output parity and fixed cost gates.
+Implementation pending approval; no renderer changes or native benchmarks yet.
 The app already has log-RGB grain, bounded noise/caching and halation; this is NOT
 a request to recreate them. Focus on material-versus-output behavior, deterministic
 coordinates/scale, preview/export consistency and CPU/memory. No spatial code or
@@ -282,7 +284,7 @@ Real-file acceptance:
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | NUM-02 | Recovery backend not numerically qualified | PARKED: final N1c failed zero analytical coordinate accuracy; retain all evidence, no further solver/gate revisions |
-| TEX-01 | Material-domain grain/spatial integration absent from prototype | Review is current task; existing native log-RGB grain/halation confirmed, audit boundaries and reuse before proposing one milestone |
+| TEX-01 | Material-domain grain/spatial integration absent from prototype | Review complete; TEX-01A reusable grain-field/identity/parity proposal pending approval, no new noise law or default migration |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
 | TEST-01 | Known legacy Debug toe assertion remains unresolved | Separate regression investigation; do not weaken it for this task |
