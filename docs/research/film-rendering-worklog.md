@@ -16,6 +16,10 @@ implemented in `5afb221`. N1 STOPPED on its fifth primary solve: bright D50
 neutral passed XYZ/bounds but exceeded independent stationarity 1e-10. Four
 completed cases are not a full speed/accuracy qualification. N2 is blocked;
 see [the result and bounded next review](2026-11-24-spectral-qp-pilot-result.md).
+The follow-up [refinement review](2026-11-24-spectral-qp-refinement-review.md) is
+complete: recommend one N1b revision with six rather than three polishing
+corrections, same gates/model/caps. Proposal pending review; no settings changed
+or solver retried. Clarabel remains a separately qualified alternative, not a fallback.
 A read-only enumeration finds 459 exact unique recovery inputs
 among 1104 logical patch evaluations and three reusable XYZ operators. This is a
 work-reuse opportunity, NOT a measured speedup. Preserve the old timeout and model.
@@ -253,7 +257,7 @@ Real-file acceptance:
 | RAW-DECODE-01 | 16-bit processed camera decode does not establish sensor headroom | B1 documents scaling/maximum adjustment and integer loss; sensor audit/replacement remains separate scope |
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
-| NUM-02 | Recovery backend not numerically qualified | OSQP N1 stopped after 4 validated cases: fifth polished neutral stationarity 1.4299e-10 >1e-10; N2 blocked; source-level polishing review next, no settings rescue |
+| NUM-02 | Recovery backend not numerically qualified | N1 stopped on fifth neutral; N2 blocked. Follow-up source review complete; one fixed six-correction N1b proposal pending approval, no retry/tolerance change |
 | TEX-01 | Density-domain grain and pre-development spatial effects absent | Deferred until pointwise material/output boundary is stable |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
