@@ -7,7 +7,19 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01F Grain Control Response
+## Current Goal: HAL-02 Halation And Bloom Review
+
+User accepted grain provisionally and explicitly parked further grain work.
+The [halation/bloom audit and proposed roadmap](2026-11-24-halation-bloom-audit.md)
+reproduces loss of a small light before preview thresholding and a no-emitter
+color change from global shoulder compression. It also identifies separate
+material/post-film bloom stages and a code-derived ~1.82 GiB post-bloom buffer
+estimate at 6048x4032 (not a measured peak). Diagnostic target and evidence only;
+production behavior unchanged. Proposed next: HAL-02A effect-locality fix, then
+BLOOM-01 bounded memory/unused-work changes. Await roadmap review before rendering
+implementation. Do not reopen grain tuning or the parked spectral recovery solver.
+
+## TEX-01F Grain Control Response (Parked By User)
 
 User approved the control-response work after maximum-settings inspection.
 [Implementation and evidence](2026-11-24-grain-control-response-results.md) records
@@ -448,7 +460,9 @@ Real-file acceptance:
 | OUT-01 | Authored positive view is not scanner/print characterization | Neutral reference milestone complete; measured scanner/print characterization remains open |
 | NUM-01 | Signed/zero records, exposure floor and near-base precision | Near-base loss/zero glow prevented in authored view; positive sub-floor separation remains unsupported |
 | NUM-02 | Recovery backend not numerically qualified | PARKED: final N1c failed zero analytical coordinate accuracy; retain all evidence, no further solver/gate revisions |
-| TEX-01 | Material-domain grain/spatial integration absent from prototype | Review complete; TEX-01A reusable grain-field/identity/parity proposal pending approval, no new noise law or default migration |
+| TEX-01 | Grain integration and usable control ranges | TEX-01F implemented and provisionally accepted; user parked further grain work |
+| HAL-02 | Preview small-emitter loss and nonlocal shoulder changes | Audit reproduced both mechanisms; HAL-02A locality correction proposed for review |
+| BLOOM-01 | Duplicate bloom stages and large post-bloom storage | Architecture audited; bounded memory/CPU work proposed without silently changing defaults |
 | PERF-01 | Serial prototype not interactive-speed validated | Deferred optimization/LUT comparison after model gates |
 | INT-01 | No desktop opt-in, export parity or installer integration | Deferred until quality/performance gates pass |
 | TEST-01 | Known legacy Debug toe assertion remains unresolved | Separate regression investigation; do not weaken it for this task |
