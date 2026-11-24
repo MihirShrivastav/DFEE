@@ -204,6 +204,8 @@ struct MaterialEffectsPlan {
     float halation_fringe_weight = 1.0F;
     float halation_saturation = 100.0F;
     float halation_color = 0.0F;
+    bool halation_scene_response = false;
+    float halation_exposure_gain = 1.0F;
     float bloom_strength = 0.0F;
     float edge_softening = 0.0F;
     float sharpness = 0.0F;

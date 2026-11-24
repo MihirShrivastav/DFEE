@@ -188,7 +188,8 @@ public:
     [[nodiscard]] FilmicHalationSource build_filmic_halation_source(
         const Image& rgb_exposure,
         float film_exposure_stops,
-        const MaterialEffectsPlan& effects) const;
+        const MaterialEffectsPlan& effects,
+        const Image* scene_exposure = nullptr) const;
 
     [[nodiscard]] Image apply_filmic_halation_bloom(
         const Image& rgb_linear,

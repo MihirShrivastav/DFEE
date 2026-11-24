@@ -195,7 +195,7 @@ int run_golden(dfee::EngineSession& session, bool record, const std::filesystem:
             const auto filename = scene.name + "__" + recipe.name + ".png";
             const bool updated_800t = DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT && recipe.stock == "cinestill_800t";
             const auto reference_dir = updated_800t && audit.empty()
-                ? kRepoRoot / "cpp_engine/tests/golden/preview_800t_halation_v2" : kGoldenDir;
+                ? kRepoRoot / "cpp_engine/tests/golden/preview_800t_halation_v3" : kGoldenDir;
             const auto ref_path = reference_dir / filename;
             ++total;
             if (record) {
@@ -884,8 +884,31 @@ void test_halation_desktop_control_path() {
                material.at("halation_saturation").get<float>() == 150, "report retains halation controls");
         expect(std::fabs(material.at("halation_fringe_weight").get<float>() - 1.70F) < 1e-5F,
                "800T stock fringe default reaches export");
+        expect(material.at("halation_scene_response").get<bool>() &&
+               material.at("halation_exposure_gain").get<float>() == 3,
+               "800T scene emitter response reaches export");
     }
     expect(!compare_images(red, amber).exact, "red and amber halation must differ through session");
+    std::vector<double> spill_by_exposure;
+    for (float stops : {0.0F, 1.0F, 2.0F}) {
+        proxy_request_v2.look.film_exposure_ev = stops;
+        proxy_request_v2.look.halation_color = -100;
+        proxy_request_v2.look.halation_strength = 100;
+        const auto on = session.render_look_proxy(proxy_request_v2);
+        proxy_request_v2.look.halation_strength = 0;
+        const auto off = session.render_look_proxy(proxy_request_v2);
+        expect(on.ok && off.ok, "exposure-driven halation proxy pair");
+        const auto with_halo = proxy_to_bgr(on), without_halo = proxy_to_bgr(off);
+        double spill = 0;
+        for (int y = 0; y < with_halo.rows; ++y)
+            for (int x = 0; x < with_halo.cols; ++x)
+                spill += std::max(0, int(with_halo.at<cv::Vec3b>(y, x)[2]) - int(without_halo.at<cv::Vec3b>(y, x)[2]));
+        spill_by_exposure.push_back(spill);
+    }
+    std::cout << "  scene emitter red spill at 0/+1/+2 EV: " << spill_by_exposure[0] << '/'
+              << spill_by_exposure[1] << '/' << spill_by_exposure[2] << '\n';
+    expect(spill_by_exposure[2] > spill_by_exposure[1] && spill_by_exposure[1] > spill_by_exposure[0],
+        "film exposure must grow halo beyond normalization/display clamps");
 }
 
 }  // namespace

@@ -1,5 +1,6 @@
 #include "dfee/renderer.hpp"
 #include "dfee/solver.hpp"
+#include "dfee/raw_development.hpp"
 
 #include <algorithm>
 #include <array>
@@ -187,6 +188,70 @@ void test_halation_color_controls() {
     effects.bloom_strength = 0;
     effects.halation_strength = .4F;
     require(render().pixels == stock.pixels, "neutral control defaults must exactly preserve stock colors");
+}
+
+void test_scene_halation_response() {
+    const dfee::FilmRenderer renderer;
+    dfee::MaterialEffectsPlan effects;
+    effects.halation_scene_response = true;
+    effects.halation_exposure_gain = 3;
+    effects.halation_strength = .4F;
+    effects.halation_threshold = .68F;
+    effects.bloom_strength = .06F;
+    dfee::Image scene(64, 64, 3);
+    std::fill(scene.pixels.begin(), scene.pixels.end(), .02F);
+    const auto source_at = [&](float value) {
+        for (int y = 24; y < 40; ++y)
+            for (int x = 24; x < 40; ++x)
+                for (int c = 0; c < 3; ++c) scene.at(x, y, c) = value;
+        const auto baseline = dfee::apply_raw_baseline_develop(scene);
+        return renderer.build_filmic_halation_source(baseline, 0, effects, &scene);
+    };
+    const auto one = source_at(1);
+    const auto two = source_at(2);
+    const auto four = source_at(4);
+    const auto peak = [](const auto& source) { return *std::max_element(source.glow.begin(), source.glow.end()); };
+    require(peak(two) > peak(one) && peak(four) > peak(two) && peak(four) < 6,
+        "over-white exposure must keep increasing halation below a smooth finite ceiling");
+    dfee::Image diffuse(64, 64, 3);
+    std::fill(diffuse.pixels.begin(), diffuse.pixels.end(), 4);
+    require(peak(renderer.build_filmic_halation_source(diffuse, 0, effects)) == 0,
+        "uniform bright exposure must not generate a blanket red veil");
+    const auto baseline = dfee::apply_raw_baseline_develop(scene);
+    auto alternative = scene;
+    std::fill(alternative.pixels.begin(), alternative.pixels.end(), 8);
+    const auto alternate_source = renderer.build_filmic_halation_source(baseline, 0, effects, &alternative);
+    require(alternate_source.bloom_rgb == four.bloom_rgb, "scene emitter changes must not alter the bloom source");
+    auto bloom_only = effects;
+    bloom_only.halation_strength = 0;
+    require(renderer.build_filmic_halation_source(baseline, 0, bloom_only).bloom_rgb == four.bloom_rgb,
+        "turning halation off must not change bloom or require a scene source");
+    auto legacy = effects;
+    legacy.halation_scene_response = false;
+    const auto old_source = renderer.build_filmic_halation_source(baseline, 0, legacy);
+    const auto old_with_scene = renderer.build_filmic_halation_source(baseline, 0, legacy, &alternative);
+    require(old_source.glow == old_with_scene.glow && old_source.bloom_rgb == old_with_scene.bloom_rgb,
+        "stocks without scene response must ignore the new source and remain exact");
+    std::fill(scene.pixels.begin(), scene.pixels.end(), 0);
+    scene.at(32, 32, 0) = 1;
+    const auto red = renderer.build_filmic_halation_source(scene, 0, effects);
+    require(peak(red) > 0, "bright saturated red must generate halation despite low photopic luminance");
+    scene.at(32, 32, 0) = 0;
+    scene.at(32, 32, 2) = 1;
+    require(peak(renderer.build_filmic_halation_source(scene, 0, effects)) == 0,
+        "saturated blue alone must not be mistaken for a white emitter");
+    scene.at(32, 32, 2) = 0;
+    const auto empty = renderer.build_filmic_halation_source(scene, 0, effects);
+    require(renderer.apply_filmic_halation_bloom(scene, empty, {}, {}, effects).pixels == scene.pixels,
+        "scene response with no emitter remains an exact bypass");
+    const auto rendered = renderer.apply_filmic_halation_bloom(baseline, four, {}, {}, effects);
+    for (float value : rendered.pixels)
+        require(std::isfinite(value) && value >= 0 && value <= 1, "strong scene response stays finite and bounded");
+    require(rendered.at(32, 32, 0) >= baseline.at(32, 32, 0), "halation must not dim the bright core");
+    dfee::Image point(2048, 1024, 3);
+    point.at(1000, 500, 0) = point.at(1000, 500, 1) = point.at(1000, 500, 2) = 4;
+    require(peak(renderer.build_filmic_halation_source(point, 0, effects)) > 0,
+        "emitter proxy pooling must retain an isolated over-white light");
 }
 
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
@@ -596,6 +661,7 @@ int main(int argc, char** argv) {
         test_halation_controls();
         test_halation_locality();
         test_halation_color_controls();
+        test_scene_halation_response();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
         test_grain_field();
         test_grain_projection();

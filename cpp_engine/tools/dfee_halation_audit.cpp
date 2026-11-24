@@ -39,6 +39,12 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
         dfee::EngineSession session(root);
         dfee::NativeLookProxyRequest request;
         request.look.filename = raw.string();
+        // Keep diagnostic reports beside an owned copy, never beside the user's RAW.
+        if (full_export) {
+            const auto owned_raw = output / raw.filename();
+            if (!fs::copy_file(raw, owned_raw)) throw std::runtime_error("cannot copy diagnostic RAW");
+            request.look.filename = owned_raw.string();
+        }
         request.look.stock = "cinestill_800t";
         request.look.effect_pipeline_version = "filmic_v4";
         request.look.scene_analysis_version = 2;
@@ -46,13 +52,13 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
         request.max_edge = 2048;
         request.use_draft_source = true;
         for (const std::string name : {"halation_zero", "stock_default", "strong_halation", "extra_bloom",
-                                      "desaturated", "saturated", "red", "amber"}) {
+                                      "desaturated", "saturated", "red", "amber", "red_extreme"}) {
             request.look.halation_strength = name == "halation_zero" || name == "extra_bloom" ? 0 :
-                name == "strong_halation" ? 200 : 100;
-            request.look.halation_threshold = name == "strong_halation" ? 0 : 50;
+                name == "strong_halation" || name == "red_extreme" ? 200 : 100;
+            request.look.halation_threshold = name == "strong_halation" || name == "red_extreme" ? 0 : 50;
             request.look.bloom = name == "extra_bloom" ? 100 : 0;
-            request.look.halation_saturation = name == "desaturated" ? 0 : name == "saturated" ? 200 : 100;
-            request.look.halation_color = name == "red" ? -100 : name == "amber" ? 100 : 0;
+            request.look.halation_saturation = name == "desaturated" ? 0 : name == "saturated" || name == "red_extreme" ? 200 : 100;
+            request.look.halation_color = name == "red" || name == "red_extreme" ? -100 : name == "amber" ? 100 : 0;
             const auto rendered = session.render_look_proxy(request);
             if (!rendered.ok) throw std::runtime_error("stock look: " + rendered.error.detail);
             cv::Mat rgb(rendered.height, rendered.width, CV_8UC3,
@@ -61,16 +67,21 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
             cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
             if (!cv::imwrite((output / (name + ".png")).string(), bgr))
                 throw std::runtime_error("cannot save stock look");
-            if (full_export && (name == "stock_default" || name == "red")) {
+            if (full_export && (name == "stock_default" || name == "red_extreme")) {
                 dfee::NativeExportRequest export_request;
                 static_cast<dfee::NativePreviewRenderRequest&>(export_request) = request.look;
                 export_request.export_format = "tiff";
                 export_request.output_path = output / (name + "_export.tif");
                 export_request.embed_metadata = false;
-                export_request.write_report = false;
+                export_request.write_report = true;
                 const auto exported = session.export_image(export_request);
                 if (!exported.ok) throw std::runtime_error("stock export: " + exported.error.detail);
+                fs::rename(exported.report_path, output / (name + "_export_report.json"));
+                const auto encoded = cv::imread(export_request.output_path.string(), cv::IMREAD_UNCHANGED);
+                if (encoded.empty() || encoded.type() != CV_16UC3)
+                    throw std::runtime_error("stock export did not encode RGB16");
                 report["exports"].push_back(export_request.output_path.string());
+                report["export_dimensions"] = {encoded.cols, encoded.rows};
             }
             report["renders"].push_back({{"name", name}, {"width", rendered.width}, {"height", rendered.height}});
             save();

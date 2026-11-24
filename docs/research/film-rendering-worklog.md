@@ -7,7 +7,30 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: HAL-02B Halation Color And 800T Defaults
+## Current Goal: HAL-02C Stronger CineStill Emitter Response
+
+User rejected the remaining pale/weak result at maximum controls and approved
+the emitter-response work. [Implementation and bounded scope](2026-11-25-halation-emitter-response.md):
+800T-only opt-in reads pre-normalization/pre-baseline exposure, uses a red-sensitive energy
+approximation and bounded growing deposit, independent developed-source bloom,
+and a compact-source contrast gate. Ungated/weakly gated skin/paint responses
+were rejected and retained as evidence. Diffuse global suppression is NOT active
+in the night RAW and was left unchanged. No new full-resolution blur or persistent
+field; source/background proxy work is bounded. Grain remains untouched/parked.
+The final normalization-clamp finding required two-phase source capture: an extra
+source-reading pass, not a third full-resolution RGB working image. Nine Release
+CTests pass (36.01s), Film Exposure red spill grows at 0/+1/+2 EV, and all non-800T
+reference output is unchanged from HAL-02B. Full default/extreme-red night exports
+complete at 4894x3264 RGB16 without guard overrides. Final RAW and TIFF app
+control/persistence/reset smoke checks pass with zero failures. Implementation
+complete; next is user visual review. Separate v3 references leave
+all historical goldens and tolerances intact.
+Stop after final regression/export/app validation and user visual review; do not
+keep increasing gains. Existing pale flare, upstream small-emitter preview loss,
+extended-source/reflective-surface classification and post-film Bloom knee remain
+explicit open issues. Installer unchanged.
+
+## HAL-02B Halation Color And 800T Defaults (Completed)
 
 User approved halation Saturation and red/amber Color controls and a bounded
 800T-only default change. [Implementation, API and evidence](2026-11-25-halation-color-controls.md):

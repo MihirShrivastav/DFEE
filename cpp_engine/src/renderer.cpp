@@ -1979,13 +1979,19 @@ Image FilmRenderer::apply_halation_bloom(
 FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     const Image& rgb_exposure,
     const float film_exposure_stops,
-    const MaterialEffectsPlan& effects) const {
+    const MaterialEffectsPlan& effects,
+    const Image* scene_exposure) const {
     if (rgb_exposure.channels != 3) {
         throw std::invalid_argument("build_filmic_halation_source expects a 3-channel RGB image");
     }
     if (effects.halation_strength <= 0.0F && effects.bloom_strength <= 0.0F) {
         return {};
     }
+    if (scene_exposure && (scene_exposure->channels != 3 ||
+        scene_exposure->width != rgb_exposure.width || scene_exposure->height != rgb_exposure.height)) {
+        throw std::invalid_argument("halation scene exposure must match the bloom source dimensions");
+    }
+    const Image& emitter = effects.halation_scene_response && scene_exposure ? *scene_exposure : rgb_exposure;
 
     const int full_w = rgb_exposure.width;
     const int full_h = rgb_exposure.height;
@@ -2025,7 +2031,7 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                 (static_cast<float>(x) + 0.5F) * static_cast<float>(pw) / static_cast<float>(full_w)));
             const std::size_t pixel = static_cast<std::size_t>(proxy_y) * static_cast<std::size_t>(pw) +
                 static_cast<std::size_t>(proxy_x);
-            if (source > result.glow[pixel]) {
+            if (!effects.halation_scene_response && source > result.glow[pixel]) {
                 result.glow[pixel] = source;
                 const float bloom_weight = source * (0.55F + 0.45F * highlight);
                 const std::size_t base = pixel * 3U;
@@ -2033,9 +2039,54 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                 result.bloom_rgb[base + 1U] = clamp01(g) * bloom_weight;
                 result.bloom_rgb[base + 2U] = clamp01(b) * bloom_weight;
             }
+            if (effects.halation_scene_response) {
+                if (effects.halation_strength > 0) {
+                    const float er = std::max(0.0F, emitter.at(x, y, 0) * exposure_scale);
+                    const float eg = std::max(0.0F, emitter.at(x, y, 1) * exposure_scale);
+                    const float eb = std::max(0.0F, emitter.at(x, y, 2) * exposure_scale);
+                    const float luminance = .2126F * er + .7152F * eg + .0722F * eb;
+                    // Red-rich practicals can expose the halo without a high photopic
+                    // luminance. Do not treat a saturated blue sky as a white emitter.
+                    // This red-sensitive blend is authored, not a measured spectrum.
+                    const float energy = std::max(luminance, .85F * er + .15F * eg);
+                    const float onset = smoothstep01((energy - hal_thresh) / .20F);
+                    const float excess_energy = onset * (.35F + std::max(0.0F, energy - (hal_thresh - .08F)));
+                    // Retain over-white exposure response with a smooth finite ceiling.
+                    const float irradiance = excess_energy * effects.halation_exposure_gain;
+                    const float deposit = irradiance / (1.0F + irradiance / 6.0F);
+                    result.glow[pixel] = std::max(result.glow[pixel], deposit);
+                }
+
+                // Bloom still measures the developed source independently. Peak-pool
+                // its deposited luminance without allocating another scalar plane.
+                const float weight = source * (.55F + .45F * highlight);
+                const std::size_t base = pixel * 3U;
+                const float br = clamp01(r) * weight, bg = clamp01(g) * weight, bb = clamp01(b) * weight;
+                if (.2126F * br + .7152F * bg + .0722F * bb >
+                    .2126F * result.bloom_rgb[base] + .7152F * result.bloom_rgb[base + 1] + .0722F * result.bloom_rgb[base + 2]) {
+                    result.bloom_rgb[base] = br;
+                    result.bloom_rgb[base + 1] = bg;
+                    result.bloom_rgb[base + 2] = bb;
+                }
+            }
         }
     }
 
+    if (effects.halation_scene_response && effects.halation_strength > 0) {
+        // Reject broad, nearly uniform exposure (skin/sky/walls), not compact
+        // practical lights. All extra work planes are bounded by the proxy.
+        cv::Mat emission(ph, pw, CV_32F, result.glow.data());
+        const auto background = gaussian_blur_downsampled_gray(emission,
+            std::max(4, std::min(pw, ph) / 8), 256);
+        for (int y = 0; y < ph; ++y) {
+            float* row = emission.ptr<float>(y);
+            const float* local = background.ptr<float>(y);
+            for (int x = 0; x < pw; ++x) {
+                const float contrast = row[x] / (local[x] + .01F);
+                row[x] *= smoothstep01((contrast - 2.0F) / 1.0F);
+            }
+        }
+    }
     return result;
 }
 
@@ -2158,7 +2209,7 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             // Gentle highlight shoulder (film shoulders off where it diffuses) -- subtle, so the
             // net effect is a glow rather than a darkening.
             const float source_here = sample_mat_gray(glow_src, px, py);
-            const float shoulder_loss = source_here * combined_strength * 0.06F;
+            const float shoulder_loss = effects.halation_scene_response ? 0.0F : source_here * combined_strength * 0.06F;
             pixel[0] *= 1.0F - shoulder_loss;
             pixel[1] *= 1.0F - shoulder_loss;
             pixel[2] *= 1.0F - shoulder_loss;
@@ -2170,9 +2221,10 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             const float fringe = halation_active ? sample_mat_gray(hal_wide, px, py) * halation_strength * hal_fringe_gain : 0.0F;
             const float receiver = 0.35F + 0.65F * clamp01(1.0F - lum);
             for (int channel = 0; channel < 3; ++channel) {
-                const float add = (core * warm_core[static_cast<std::size_t>(channel)] +
+                float add = (core * warm_core[static_cast<std::size_t>(channel)] +
                                    fringe * red_fringe[static_cast<std::size_t>(channel)]) *
                                   receiver;
+                if (effects.halation_scene_response) add = std::max(0.0F, add) / (1.0F + std::max(0.0F, add));
                 // Screen blend: keeps bright cores from hard-clipping while still adding light.
                 pixel[channel] = pixel[channel] + add - pixel[channel] * add;
             }

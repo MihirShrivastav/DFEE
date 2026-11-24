@@ -71,7 +71,10 @@ halation:
   strength: 0.40
   threshold: 0.68
   radius_inner: 5
-  radius_outer: 32
+  radius_outer: 48
+  # Measure emitters before RAW display shaping; keep the response bounded.
+  scene_response: 1
+  exposure_gain: 3.0
   # Redistribute the existing halo toward its red fringe, not a brighter pale core.
   core_weight: 0.65
   fringe_weight: 1.70

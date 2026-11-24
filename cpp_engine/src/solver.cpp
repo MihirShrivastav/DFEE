@@ -940,6 +940,8 @@ RenderPlan RenderPlanSolver::solve(
         .halation_fringe_weight = std::clamp(get_numeric(stock_profile.numeric_values, "halation.fringe_weight", 1.0F), 0.0F, 2.0F),
         .halation_saturation = std::clamp(controls.halation_saturation, 0.0F, 200.0F),
         .halation_color = std::clamp(controls.halation_color, -100.0F, 100.0F),
+        .halation_scene_response = get_numeric(stock_profile.numeric_values, "halation.scene_response", 0.0F) > 0.5F,
+        .halation_exposure_gain = std::clamp(get_numeric(stock_profile.numeric_values, "halation.exposure_gain", 1.0F), 0.0F, 8.0F),
         .bloom_strength = bloom_strength,
         .edge_softening = clampf(0.15F, 0.05F, 0.35F) * 0.5F,
         .sharpness = controls.sharpness,
