@@ -25,7 +25,14 @@ Final checkpoint: nine Release CTests and eight inspector tests pass; all nine
 fresh diagnostic PNGs match the prior production captures exactly. Explicitly
 build the audit target after core changes; it is excluded from the default build.
 
-Next proposed work, for review: compare exposure-stage scattering against the
+The user's follow-up rejects the color-heuristic premise. The
+[transport review](2026-11-25-halation-transport-review.md) supersedes the immediate
+next step below: audit RAW decode headroom first. Decode currently uses clipped
+16-bit linear sRGB output; pre-film capture is not unbounded scene exposure.
+Proposed model is bounded band-selective return exposure developed with direct
+exposure, not semantic emitter classification. This is a proposal, not implemented.
+
+Earlier proposed work, retained for context: compare exposure-stage scattering against the
 late screen composite with identical source fields, inspect RAW/TIFF lamp-edge
 cross-sections and portrait/reflective controls, then integrate only a visually
 successful, bounded-memory candidate. No more blind gain/radius tuning. Existing

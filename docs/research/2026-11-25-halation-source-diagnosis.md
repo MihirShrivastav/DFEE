@@ -109,6 +109,11 @@ that our formulas reproduce its implementation:
 
 ## Proposed Next Work For Review
 
+Follow-up review found a prerequisite: RAW decode itself clips its 16-bit working
+RGB output. The [transport review and exposure-first roadmap](2026-11-25-halation-transport-review.md)
+supersede this immediate sequence; preserve this comparison as later research,
+not an approved physical solution.
+
 1. Freeze source, scattering radii and bloom; compare the current late screen blend
    against red-scattered exposure added after RAW baseline but before film tone
    and color. Do NOT put it before normalization, which neutralizes/clamps bright
