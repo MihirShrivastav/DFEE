@@ -9,6 +9,13 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: TEX-01E Preview Grain Inspection Fix
 
+Follow-up user inspection rejects the weak response at maximum strength/size/
+roughness. The [control-response review and proposed work](2026-11-24-grain-control-response-plan.md)
+identifies strength compression/capping, narrow size mapping and weak roughness
+mixture range. TEX-01E is a bounded display fix, NOT acceptance of control range.
+Rendering changes await review of the proposed parameter sweep and anchored
+mapping correction; no new kernel/strength retuning has been implemented yet.
+
 User reports invisible grain even at maximum settings. The previous Fit smoke
 proved nonzero differences, not usable zoomed grain inspection. The
 [regression/fix record](2026-11-24-preview-grain-detail-fix.md) traces fixed 1024px
