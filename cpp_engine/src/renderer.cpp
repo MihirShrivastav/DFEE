@@ -19,6 +19,16 @@
 #include <opencv2/imgproc.hpp>
 
 namespace dfee {
+
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+struct GrainFieldData {
+    GrainFieldInfo info;
+    std::array<std::int32_t, 6> shape;
+    cv::Mat noise_r, noise_g, noise_b;
+    cv::Mat noise_r2, noise_g2, noise_b2;
+};
+#endif
+
 namespace {
 
 constexpr float kHoldGainHi = 0.6F;       // Highlight Saturation -> highlight chroma coupling
@@ -2288,6 +2298,9 @@ Image FilmRenderer::apply_film_grain(
     return out;
 }
 
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+#include "../experiments/grain_field_candidate.inc"
+#else
 Image FilmRenderer::apply_filmic_grain(
     const Image& rgb_linear,
     const SpatialMasks& spatial_masks,
@@ -2571,6 +2584,7 @@ Image FilmRenderer::apply_filmic_grain(
 
     return out;
 }
+#endif
 
 Image FilmRenderer::apply_print_finish(
     const Image& rgb_linear,

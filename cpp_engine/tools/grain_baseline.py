@@ -88,20 +88,57 @@ def validate(directory: Path, previous: Path | None = None) -> dict:
             "memory_scope": "process cumulative peak working set, not isolated field storage or per-case peak"}
 
 
-def execute(binary: Path, output: Path, timeout: int, previous: Path | None = None) -> dict:
+def compare_reports(candidate: dict, reference: dict) -> dict:
+    require(reference.get("status") == "complete" and reference.get("rows") == 344,
+            "reference must be a complete validated baseline")
+    require(candidate["threads"] == reference["threads"], "benchmark thread policy changed")
+    require(len(reference["fixture_sha256"]) == 24, "reference fixture coverage is incomplete")
+    cases = []
+    old = {(c["width"], c["height"], c["chroma"]): c for c in reference["cases"]}
+    require(len(old) == 8, "reference timing cases are incomplete")
+    for case in candidate["cases"]:
+        key = (case["width"], case["height"], case["chroma"])
+        require(key in old, "benchmark geometry/color corpus changed")
+        result = {"width": key[0], "height": key[1], "chroma": key[2]}
+        for phase, ratio, extra in (("cold", 1.10, 5.0), ("warm", 1.05, 1.0)):
+            before, after = old[key][f"{phase}_p95_ms"], case[f"{phase}_p95_ms"]
+            require(math.isfinite(before) and before >= 0, "invalid reference timing")
+            limit = max(before * ratio, before + extra)
+            result[phase] = {"reference_p95_ms": before, "candidate_p95_ms": after,
+                             "limit_ms": limit, "passed": after <= limit}
+        cases.append(result)
+    require(len(cases) == 8, "candidate timing cases are incomplete")
+    exact = candidate["fixture_sha256"] == reference["fixture_sha256"]
+    peak_growth = candidate["peak_working_bytes_cumulative"] - reference["peak_working_bytes_cumulative"]
+    peak_pass = peak_growth <= 2 * 1024 * 1024
+    return {"exact_fixtures": exact, "cases": cases, "cumulative_peak_growth_bytes": peak_growth,
+            "cumulative_peak_pass": peak_pass,
+            "passed": exact and peak_pass and all(c[phase]["passed"] for c in cases for phase in ("cold", "warm")),
+            "memory_limitations": "cumulative process peak only; unique field, replacement and per-thread storage require separate checks"}
+
+
+def execute(binary: Path, output: Path, timeout: int, previous: Path | None = None,
+            reference_report: Path | None = None) -> dict:
     require(1 <= timeout <= 86400, "timeout must be from 1 to 86400 seconds")
     binary = binary.resolve(strict=True)
     if previous is not None:
         previous = previous.resolve(strict=True)
         require(previous.is_dir(), "previous fixture path must be a directory")
+    reference = None
+    if reference_report is not None:
+        reference = json.loads(reference_report.read_text(encoding="ascii"))
+        require(isinstance(reference, dict) and reference.get("status") == "complete", "reference report is not complete")
+        require(all(key in reference for key in ("threads", "rows", "fixture_sha256", "cases", "peak_working_bytes_cumulative")),
+                "reference report fields are missing")
     # Exclusive creation keeps old success and failure evidence intact.
     output.mkdir(parents=True, exist_ok=False)
     command = [str(binary), "--grain-baseline", str(output / "fixtures"), "--timeout-seconds", str(timeout)]
     report = {"schema": "dfee.grain-baseline.v1", "status": "running", "command": command,
               "timeout_seconds": timeout, "threads": {"opencv": 1, "openmp": 1},
               "binary_sha256": sha256(binary), "previous": str(previous) if previous else None,
+              "reference_report_sha256": sha256(reference_report) if reference_report else None,
               "source_sha256": {name: sha256(REPO_ROOT / name) for name in (
-                  "cpp_engine/src/renderer.cpp", "cpp_engine/include/dfee/solver.hpp",
+                  "cpp_engine/src/renderer.cpp", "cpp_engine/include/dfee/renderer.hpp", "cpp_engine/include/dfee/solver.hpp",
                   "cpp_engine/tests/test_spatial.cpp", "cpp_engine/tools/grain_baseline.py")}}
     start = time.monotonic()
     env = dict(os.environ, DFEE_NATIVE_THREADS="1", OMP_NUM_THREADS="1", OMP_DYNAMIC="FALSE")
@@ -114,8 +151,11 @@ def execute(binary: Path, output: Path, timeout: int, previous: Path | None = No
         report["returncode"] = result.returncode
         require(result.returncode == 0, f"native assay failed with exit {result.returncode}; inspect stderr.log")
         report.update(validate(output / "fixtures", previous))
+        if reference is not None:
+            report["comparison"] = compare_reports(report, reference)
+            require(report["comparison"]["passed"], "candidate did not pass fixed parity/timing/cumulative-memory gates")
         report["status"] = "complete"
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         report["status"] = "timeout" if isinstance(error, subprocess.TimeoutExpired) else "failed"
         report["error"] = str(error)
     finally:
@@ -130,9 +170,10 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True, help="new directory; never overwrites prior evidence")
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--compare-fixtures", type=Path, help="previous native fixture directory, including partial runs")
+    parser.add_argument("--reference-report", type=Path, help="complete baseline report for unchanged extraction gates")
     args = parser.parse_args()
     try:
-        report = execute(args.binary, args.output.resolve(), args.timeout_seconds, args.compare_fixtures)
+        report = execute(args.binary, args.output.resolve(), args.timeout_seconds, args.compare_fixtures, args.reference_report)
     except (OSError, ValueError) as error:
         print(f"FAILED: {error}", file=sys.stderr)
         return 1

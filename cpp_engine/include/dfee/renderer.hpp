@@ -7,8 +7,49 @@
 #include "dfee/solver.hpp"
 
 #include <vector>
+#include <memory>
+
+#ifndef DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+#define DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT 0
+#endif
 
 namespace dfee {
+
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+enum class GrainIdentityPolicy { Legacy, Material };
+
+struct GrainFieldIdentity {
+    GrainIdentityPolicy policy = GrainIdentityPolicy::Legacy;
+    std::uint32_t seed = 0;
+    std::uint64_t source_id = 0;
+};
+
+struct GrainFieldInfo {
+    int full_width = 0;
+    int full_height = 0;
+    GrainFieldIdentity identity;
+    std::uint32_t resolved_seed = 0;
+    std::size_t unique_storage_bytes = 0;
+    bool tiled = false;
+    bool cache_hit = false;
+};
+
+struct GrainFieldData;
+
+// Immutable, shared noise planes in full-frame integer coordinates. Holding a
+// field across cache replacement intentionally extends that field's lifetime.
+class GrainField {
+public:
+    [[nodiscard]] GrainFieldInfo info() const;
+    [[nodiscard]] std::array<float, 3> sample(int source_x, int source_y) const;
+    [[nodiscard]] bool shares_storage_with(const GrainField& other) const noexcept;
+
+private:
+    friend class FilmRenderer;
+    std::shared_ptr<const GrainFieldData> data_;
+    bool cache_hit_ = false;
+};
+#endif
 
 // Phase 1 geometry (Geometry tab): a final spatial transform on the rendered image.
 // Composition order: flip -> 90-degree quadrant rotate -> straighten (fine angle,
@@ -170,6 +211,18 @@ public:
         const Image& rgb_linear,
         const SpatialMasks& spatial_masks,
         const MaterialEffectsPlan& effects) const;
+
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+    [[nodiscard]] GrainField prepare_filmic_grain_field(
+        int full_width, int full_height,
+        const GrainFieldIdentity& identity,
+        const MaterialEffectsPlan& effects) const;
+
+    // Same-scale ROI only; origin is in the prepared field's full-frame pixels.
+    [[nodiscard]] Image apply_filmic_grain_region(
+        const Image& rgb_linear, const GrainField& field,
+        int origin_x, int origin_y, const MaterialEffectsPlan& effects) const;
+#endif
 
     [[nodiscard]] Image apply_print_finish(
         const Image& rgb_linear,

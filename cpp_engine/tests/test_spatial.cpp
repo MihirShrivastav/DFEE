@@ -15,6 +15,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <thread>
+#include <exception>
+#include <limits>
 
 #include <opencv2/core.hpp>
 #if DFEE_HAS_OPENMP
@@ -91,6 +94,117 @@ void test_halation_controls() {
     require(*std::max_element(source.glow.begin(), source.glow.end()) == 0,
         "renderer must honor solver thresholds up to 0.85 without silently lowering them");
 }
+
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+template <class F> void rejects(F&& operation) {
+    bool rejected = false;
+    try { operation(); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "invalid grain geometry/identity/shape must be rejected");
+}
+
+void test_grain_field() {
+    const dfee::FilmRenderer renderer;
+    const dfee::SpatialMasks masks;
+    dfee::MaterialEffectsPlan effects;
+    effects.grain_strength = 0.6F;
+    effects.grain_size = 0.55F;
+    effects.grain_roughness = 0.4F;
+    effects.grain_seed = 918273;
+    for (const auto [w, h] : {std::pair{256, 160}, std::pair{2304, 2176}}) {
+        for (const float chroma : {0.0F, 0.18F}) {
+            effects.grain_chroma_strength = chroma;
+            const dfee::GrainFieldIdentity identity{dfee::GrainIdentityPolicy::Legacy, effects.grain_seed, 0};
+            const auto field = renderer.prepare_filmic_grain_field(w, h, identity, effects);
+            require(!field.info().cache_hit, "new geometry/color key must miss cache");
+            const auto shared = renderer.prepare_filmic_grain_field(w, h, identity, effects);
+            require(shared.info().cache_hit && field.shares_storage_with(shared), "cache hit must share immutable planes");
+            const std::size_t pixels = w <= 2048 ? std::size_t(w) * h
+                : std::size_t(2048) * 2048 + std::size_t(1728) * 1728;
+            require(field.info().unique_storage_bytes == pixels * sizeof(float) * (chroma == 0 ? 1 : 3),
+                "field storage must count unique mono aliases and both color octaves exactly");
+            dfee::Image scene(w, h, 3);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                    for (int c = 0; c < 3; ++c)
+                        scene.at(x, y, c) = 0.28F + float((x / 3 + y / 5 + c) % 7) * 0.025F;
+            const auto full = renderer.apply_filmic_grain(scene, masks, effects);
+            require(full.pixels == renderer.apply_filmic_grain_region(scene, field, 0, 0, effects).pixels,
+                "explicit legacy field and shipping wrapper must be exact");
+            for (const auto [ox, oy] : {std::pair{w > 2048 ? 1700 : 120, h > 2048 ? 1700 : 70}, std::pair{0, 0}}) {
+                const int rw = std::min(400, w - ox), rh = std::min(400, h - oy);
+                dfee::Image roi(rw, rh, 3);
+                for (int y = 0; y < rh; ++y)
+                    for (int x = 0; x < rw; ++x)
+                        for (int c = 0; c < 3; ++c) roi.at(x, y, c) = scene.at(x + ox, y + oy, c);
+                const auto output = renderer.apply_filmic_grain_region(roi, field, ox, oy, effects);
+                for (int y = 0; y < rh; ++y)
+                    for (int x = 0; x < rw; ++x)
+                        for (int c = 0; c < 3; ++c)
+                            require(output.at(x, y, c) == full.at(x + ox, y + oy, c),
+                                "ROI must sample the same full-frame field across both tile boundaries");
+            }
+            const auto saved = field.sample(w - 1, h - 1);
+            const auto replacement = renderer.prepare_filmic_grain_field(w, h,
+                {dfee::GrainIdentityPolicy::Legacy, effects.grain_seed + 1, 0}, effects);
+            require(!replacement.info().cache_hit && !field.shares_storage_with(replacement), "changed seed must replace cache");
+            require(field.sample(w - 1, h - 1) == saved, "held immutable field must survive cache replacement");
+            const auto rebuilt = renderer.prepare_filmic_grain_field(w, h, identity, effects);
+            require(!rebuilt.info().cache_hit && rebuilt.sample(w - 1, h - 1) == saved,
+                "single-entry eviction must regenerate the same deterministic field");
+            if (chroma == 0) require(saved[0] == saved[1] && saved[1] == saved[2], "mono field must remain neutral");
+            auto off = effects;
+            off.grain_strength = 0;
+            require(renderer.apply_filmic_grain_region(scene, field, 0, 0, off).pixels == scene.pixels, "ROI grain-off exact no-op");
+            rejects([&] { (void)field.sample(-1, 0); });
+            rejects([&] { (void)field.sample(w, h - 1); });
+            rejects([&] { (void)renderer.apply_filmic_grain_region(scene, field, 1, 0, effects); });
+            rejects([&] { (void)renderer.apply_filmic_grain_region(scene, field, std::numeric_limits<int>::max(), 0, effects); });
+            auto wrong_shape = effects;
+            wrong_shape.grain_size += 0.1F;
+            rejects([&] { (void)renderer.apply_filmic_grain_region(scene, field, 0, 0, wrong_shape); });
+            std::cout << "grain field legacy " << w << 'x' << h << " chroma=" << chroma
+                << " unique_bytes=" << field.info().unique_storage_bytes << " ROI/cache checks passed\n";
+        }
+    }
+    const dfee::GrainFieldIdentity material{dfee::GrainIdentityPolicy::Material, 12345, 67890};
+    const auto field = renderer.prepare_filmic_grain_field(80, 64, material, effects);
+    auto output_changes = effects;
+    output_changes.grain_seed += 77; // Simulates legacy print/output-derived reseeding.
+    output_changes.grain_strength = 1.5F;
+    output_changes.grain_target_pgi += 20;
+    output_changes.halation_strength = 0;
+    const auto unchanged = renderer.prepare_filmic_grain_field(80, 64, material, output_changes);
+    require(field.shares_storage_with(unchanged), "material identity must ignore legacy output-derived seed/amplitude");
+    require(field.info().resolved_seed != 0 && field.info().identity.source_id == 67890, "material identity must be explicit");
+    const auto another = renderer.prepare_filmic_grain_field(80, 64,
+        {dfee::GrainIdentityPolicy::Material, 12345, 67891}, effects);
+    require(field.sample(20, 30) != another.sample(20, 30), "source identity must change material realization");
+    rejects([&] { (void)dfee::GrainField{}.info(); });
+    rejects([&] { (void)renderer.prepare_filmic_grain_field(0, 64, material, effects); });
+    rejects([&] { (void)renderer.prepare_filmic_grain_field(80, 64, {dfee::GrainIdentityPolicy::Material, 0, 1}, effects); });
+    rejects([&] { (void)renderer.prepare_filmic_grain_field(80, 64, {dfee::GrainIdentityPolicy::Material, 1, 0}, effects); });
+    auto invalid = effects;
+    invalid.grain_roughness = std::numeric_limits<float>::quiet_NaN();
+    rejects([&] { (void)renderer.prepare_filmic_grain_field(80, 64, material, invalid); });
+
+    std::array<dfee::GrainField, 2> thread_fields;
+    std::array<std::exception_ptr, 2> errors;
+    std::array<std::thread, 2> workers;
+    for (int i = 0; i < 2; ++i) workers[i] = std::thread([&, i] {
+        try {
+            thread_fields[i] = renderer.prepare_filmic_grain_field(80, 64, material, effects);
+            require(!thread_fields[i].info().cache_hit, "thread must have a separate cold cache");
+            require(renderer.prepare_filmic_grain_field(80, 64, material, effects).info().cache_hit, "thread warm cache");
+        } catch (...) { errors[i] = std::current_exception(); }
+    });
+    for (auto& worker : workers) worker.join();
+    for (const auto& error : errors) if (error) std::rethrow_exception(error);
+    require(!thread_fields[0].shares_storage_with(thread_fields[1]), "per-thread caches must not silently share storage");
+    require(thread_fields[0].sample(20, 30) == thread_fields[1].sample(20, 30), "thread caches must produce identical fields after thread exit");
+}
+
+#endif
 
 std::uint64_t hash_pixels(const dfee::Image& image) {
     std::uint64_t hash = 14695981039346656037ULL;
@@ -224,6 +338,9 @@ int main(int argc, char** argv) {
         }
         require(argc == 1, "usage: dfee_spatial_tests [--grain-baseline NEW_DIRECTORY [--timeout-seconds SECONDS]]");
         test_halation_controls();
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+        test_grain_field();
+#endif
         std::cout << "Spatial material tests passed\n";
         return 0;
     } catch (const std::exception& error) {

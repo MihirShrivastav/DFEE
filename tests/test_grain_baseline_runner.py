@@ -130,6 +130,54 @@ class GrainBaselineContractTests(unittest.TestCase):
                 baseline.execute(Path(__file__), self.root / "invalid", seconds)
         self.assertFalse((self.root / "invalid").exists())
 
+    def reports(self):
+        report = baseline.validate(self.directory)
+        report.update(status="complete", threads={"opencv": 1, "openmp": 1})
+        return report, json.loads(json.dumps(report))
+
+    def test_extraction_gates_accept_exact_matched_run(self):
+        candidate, reference = self.reports()
+        self.assertTrue(baseline.compare_reports(candidate, reference)["passed"])
+
+    def test_extraction_timing_limits_are_not_relaxed(self):
+        for phase, ratio, extra in (("cold", 1.10, 5), ("warm", 1.05, 1)):
+            candidate, reference = self.reports()
+            before = reference["cases"][0][f"{phase}_p95_ms"]
+            candidate["cases"][0][f"{phase}_p95_ms"] = max(before * ratio, before + extra) + 1e-6
+            result = baseline.compare_reports(candidate, reference)
+            self.assertFalse(result["passed"])
+            self.assertFalse(result["cases"][0][phase]["passed"])
+
+    def test_extraction_memory_limit_and_pixel_identity(self):
+        candidate, reference = self.reports()
+        candidate["peak_working_bytes_cumulative"] += 2 * 1024 * 1024
+        self.assertTrue(baseline.compare_reports(candidate, reference)["passed"])
+        candidate["peak_working_bytes_cumulative"] += 1
+        self.assertFalse(baseline.compare_reports(candidate, reference)["passed"])
+        candidate, reference = self.reports()
+        candidate["fixture_sha256"][next(iter(candidate["fixture_sha256"]))] = "different"
+        self.assertFalse(baseline.compare_reports(candidate, reference)["passed"])
+
+    def test_extraction_requires_complete_same_thread_reference(self):
+        candidate, reference = self.reports()
+        reference["status"] = "failed"
+        with self.assertRaisesRegex(ValueError, "complete validated"):
+            baseline.compare_reports(candidate, reference)
+        reference["status"] = "complete"
+        reference["threads"]["openmp"] = 2
+        with self.assertRaisesRegex(ValueError, "thread policy"):
+            baseline.compare_reports(candidate, reference)
+
+    def test_incomplete_reference_rejected_before_native_work(self):
+        reference = self.root / "incomplete.json"
+        reference.write_text(json.dumps({"status": "complete"}), encoding="ascii")
+        output = self.root / "unstarted"
+        with patch.object(baseline.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "fields are missing"):
+                baseline.execute(Path(__file__), output, 900, reference_report=reference)
+            run.assert_not_called()
+        self.assertFalse(output.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
