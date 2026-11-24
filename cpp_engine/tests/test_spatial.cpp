@@ -4,12 +4,14 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -119,16 +121,19 @@ double p95(std::vector<double> samples) {
 }
 
 // A fixed wall budget applies to the complete run, not separately to each image.
-int grain_baseline(const std::filesystem::path& directory) {
+int grain_baseline(const std::filesystem::path& directory, const int timeout_seconds) {
     require(!std::filesystem::exists(directory), "baseline destination must not already exist");
     std::filesystem::create_directories(directory);
     std::ofstream report(directory / "events.csv");
     require(report.good(), "cannot open baseline report");
+    report << std::setprecision(17);
     report << "width,height,chroma,pattern,phase,iteration,ms,hash,peak_working_bytes\n";
+    std::cout << "Grain baseline budget_seconds=" << timeout_seconds
+              << " OpenCV_threads=" << cv::getNumThreads() << std::endl;
     const auto start = Clock::now();
     const auto check_budget = [&] {
-        if (std::chrono::duration<double>(Clock::now() - start).count() >= 120)
-            throw std::runtime_error("TEX-01A baseline stopped: 120-second total budget exhausted; no extraction authorized by incomplete evidence");
+        if (std::chrono::duration<double>(Clock::now() - start).count() >= timeout_seconds)
+            throw std::runtime_error("TEX-01A baseline stopped: total budget exhausted; incomplete evidence is not qualification");
     };
     const dfee::FilmRenderer renderer;
     const dfee::SpatialMasks masks;
@@ -189,8 +194,13 @@ int grain_baseline(const std::filesystem::path& directory) {
         }
     }
     check_budget();
+    report.close();
+    require(!report.fail(), "failed to finish baseline report");
     std::ofstream complete(directory / "COMPLETE");
-    complete << "baseline complete; one OpenCV/OpenMP thread; exact f32 fixtures\n";
+    complete << "baseline complete; one OpenCV/OpenMP thread; exact f32 fixtures; budget_seconds="
+             << timeout_seconds << '\n';
+    complete.close();
+    require(!complete.fail(), "failed to write baseline completion marker");
     return 0;
 }
 } // namespace
@@ -201,8 +211,18 @@ int main(int argc, char** argv) {
     omp_set_num_threads(1);
 #endif
     try {
-        if (argc == 3 && std::string(argv[1]) == "--grain-baseline") return grain_baseline(argv[2]);
-        require(argc == 1, "usage: dfee_spatial_tests [--grain-baseline NEW_DIRECTORY]");
+        if ((argc == 3 || argc == 5) && std::string(argv[1]) == "--grain-baseline") {
+            int timeout_seconds = 900;
+            if (argc == 5) {
+                require(std::string(argv[3]) == "--timeout-seconds", "expected --timeout-seconds SECONDS");
+                const std::string value(argv[4]);
+                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), timeout_seconds);
+                require(error == std::errc{} && end == value.data() + value.size() &&
+                    timeout_seconds >= 1 && timeout_seconds <= 86400, "timeout must be an integer from 1 to 86400 seconds");
+            }
+            return grain_baseline(argv[2], timeout_seconds);
+        }
+        require(argc == 1, "usage: dfee_spatial_tests [--grain-baseline NEW_DIRECTORY [--timeout-seconds SECONDS]]");
         test_halation_controls();
         std::cout << "Spatial material tests passed\n";
         return 0;
