@@ -15,6 +15,9 @@ struct DecodedRawChannelMasks {
 };
 
 struct DecodedRawImage {
+    // Upright, cropped output extent before draft reduction; internal, not wire metadata.
+    int source_width = 0;
+    int source_height = 0;
     Image rgb_linear;
     LuminanceImage luminance;
     DecodedRawChannelMasks clipping_masks;

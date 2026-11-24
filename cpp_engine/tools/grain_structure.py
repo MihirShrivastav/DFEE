@@ -149,6 +149,9 @@ def run(binary, root, raw, output, timeout, exports_only=False):
                 "sources": {name: digest(root / name) for name in (
                     "cpp_engine/tools/dfee_grain_structure_assay.cpp",
                     "cpp_engine/tools/grain_structure.py", "profiles/stocks/portra_800.yaml",
+                    "cpp_engine/src/raw_decode.cpp", "cpp_engine/include/dfee/raw_decode.hpp",
+                    "cpp_engine/src/session.cpp", "cpp_engine/include/dfee/session.hpp",
+                    "cpp_engine/src/renderer.cpp", "cpp_engine/include/dfee/renderer.hpp",
                     "cpp_engine/experiments/grain_field_candidate.inc",
                     "cpp_engine/experiments/grain_structure_candidate.inc", "cpp_engine/CMakeLists.txt")}}
     start = time.monotonic()

@@ -7,7 +7,43 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01C Parked / Grain Sampling Review Next
+## Current Goal: TEX-01D Enabled / Visual Review Next
+
+User clarified that TEX-01C's visual improvement must be preserved and its preview
+and performance blockers addressed, then explicitly requested integration. This
+supersedes the earlier PARKED development status. Their later explicit acceptance
+of laptop timing as non-blocking also supersedes the default-OFF release decision,
+without rewriting the historical failed cost verdict. The
+[integration review/contract](2026-11-24-grain-integration.md) tracks the bounded
+source-coordinate area-sampling implementation, extra cache/memory costs and open
+nonlinear/output differences. Source-field box projection, reuse and seam/fractional
+scale checks are implemented; legacy and candidate spatial tests pass. Candidate
+session preview/proxy is connected. Portrait RAW integration completes four exports
+and four previews: all exported TIFFs are exact to TEX-01C, while default preview
+background residual deviation improves from 4.965 to 0.819 versus fitted export
+0.556. All 24 fixed cost-corpus float fixtures also remain exact after the loop
+hoist; the complete 344-row run still fails two cold and three warm limits against
+the historical legacy reference. No overall speedup is claimed. Integration remains
+complete through default enablement and rebuilt-app smoke. User
+subsequently explicitly accepts timing as NON-BLOCKING because the laptop is in
+active use. No further fixed timing qualification. Outdoor exports are also exact
+to TEX-01C, previews improve, repeated warm JPEGs match, projection cache is reused,
+and the single-caller storage/replacement audit completes. Enabling structure by
+default is complete; nine enabled Release CTests and 38 Python grain tests pass.
+Source extents match full CR2 (adobe/legacy), NEF (adobe) and rendered TIFF decodes.
+Final nine Release CTests pass (15.95 seconds); desktop Release rebuild and real-NEF
+Portra 800 grain 0/2 smoke finish with zero script failures. Final cache weakly
+identifies its source rather than pinning an obsolete full-size field; the second
+memory audit confirms low steady usage even between source and view replacement.
+New model references are separate; old golden files remain untouched. Installer
+unchanged. Evidence and commands are in the integration document.
+No stock/kernel retuning, discarded visual improvement or weakened timing gates.
+Next: user visual review of default and larger grain settings. Remaining work:
+smaller preview/filter/nonlinear discrepancies, true zoom/crop sampling and special
+camera crop/aspect coverage. Timing observations are explicitly NOT a blocker;
+do not resume repeated benchmark qualification or discard the new model.
+
+## Historical TEX-01C Qualification
 
 TEX-01C approved by "right, lets go" after the diagnostic proposal. The
 [frozen candidate contract](grain-structure-candidate-v1-contract.md) defines one

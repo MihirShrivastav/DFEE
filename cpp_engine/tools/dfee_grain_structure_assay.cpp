@@ -2,6 +2,7 @@
 #include "dfee/profile.hpp"
 #include "dfee/renderer.hpp"
 #include "dfee/session.hpp"
+#include "dfee/raw_decode.hpp"
 
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
@@ -18,11 +19,83 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#if defined(_WIN32)
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 namespace fs = std::filesystem;
+
+Json process_memory() {
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS_EX memory{};
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory)))
+        throw std::runtime_error("cannot read projection memory counters");
+    return {{"private_bytes", memory.PrivateUsage}, {"resident_bytes", memory.WorkingSetSize},
+            {"peak_resident_bytes", memory.PeakWorkingSetSize}};
+#else
+    return {{"available", false}};
+#endif
+}
+
+void projection_audit(const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::invalid_argument("projection audit output must be new");
+    Json report{{"schema", "dfee.grain-projection-audit.v1"}, {"status", "running"},
+        {"startup", process_memory()}, {"opencv_threads", cv::getNumThreads()}};
+    const auto save = [&] {
+        std::ofstream stream(output / "report.json");
+        stream.exceptions(std::ios::failbit | std::ios::badbit);
+        stream << report.dump(2);
+    };
+    save();
+    try {
+        const dfee::FilmRenderer renderer;
+        dfee::MaterialEffectsPlan effects;
+        effects.grain_size = 0.48F;
+        effects.grain_roughness = 0.5F;
+        effects.grain_strength = 0.34F;
+        effects.grain_chroma_strength = 0.18F;
+        auto source = renderer.prepare_filmic_grain_field(4320, 6480,
+            {dfee::GrainIdentityPolicy::Legacy, 918273, 0}, effects);
+        report["source_ready"] = process_memory();
+        report["source_storage_bytes"] = source.info().unique_storage_bytes;
+        auto start = Clock::now();
+        auto view = renderer.project_filmic_grain_field(source, 683, 1024);
+        report["cold_projection_ms"] = std::chrono::duration<double, std::milli>(Clock::now()-start).count();
+        report["view_storage_bytes"] = view.info().unique_storage_bytes;
+        report["projection_ready"] = process_memory();
+        std::vector<double> warm;
+        for (int i = 0; i < 30; ++i) {
+            start = Clock::now();
+            const auto cached = renderer.project_filmic_grain_field(source, 683, 1024);
+            warm.push_back(std::chrono::duration<double, std::milli>(Clock::now()-start).count());
+            if (!cached.shares_storage_with(view)) throw std::runtime_error("projection warm cache missed");
+        }
+        std::sort(warm.begin(), warm.end());
+        report["warm_projection_samples_ms"] = warm;
+        report["warm_projection_p95_ms"] = warm[28];
+        // Replace rather than retain old handles; inspect the steady live footprint.
+        source = {};
+        view = {};
+        source = renderer.prepare_filmic_grain_field(6048, 4032,
+            {dfee::GrainIdentityPolicy::Legacy, 918274, 0}, effects);
+        report["source_replaced_before_projection"] = process_memory();
+        view = renderer.project_filmic_grain_field(source, 1024, 683);
+        report["replacement_ready"] = process_memory();
+        report["status"] = "complete";
+        save();
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save();
+        throw;
+    }
+}
 
 void require(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error(message);
@@ -232,6 +305,17 @@ void run(const fs::path& root, const fs::path& raw, const fs::path& output, bool
                 preview_file.write(reinterpret_cast<const char*>(rendered_preview.jpeg_bytes.data()),
                     static_cast<std::streamsize>(rendered_preview.jpeg_bytes.size()));
                 report["exports"].back()["preview"] = preview_name;
+                Json preview_timings = Json::array();
+                for (const auto& timing : rendered_preview.engine.timings)
+                    preview_timings.push_back({{"stage", timing.stage}, {"milliseconds", timing.milliseconds}});
+                report["exports"].back()["preview_timings"] = preview_timings;
+                const auto warm_preview = session.render_preview(request);
+                require(warm_preview.ok && warm_preview.jpeg_bytes == rendered_preview.jpeg_bytes,
+                    "warm preview must reproduce identical pixels");
+                Json warm_timings = Json::array();
+                for (const auto& timing : warm_preview.engine.timings)
+                    warm_timings.push_back({{"stage", timing.stage}, {"milliseconds", timing.milliseconds}});
+                report["exports"].back()["warm_preview_timings"] = warm_timings;
                 save_report(output, report);
                 std::cout << "export complete " << name << std::endl;
             }
@@ -327,6 +411,26 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 3 && std::string(argv[1]) == "--projection-audit") projection_audit(fs::absolute(argv[2]));
+        else if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--check-source-extent") {
+            dfee::NativeRawDecodeRequest request;
+            request.filename = fs::absolute(argv[2]).string();
+            if (argc == 4) request.raw_developer = argv[3];
+            request.draft_mode = true;
+            const auto draft = dfee::decode_raw_image_from_file(request);
+            require(draft.ok, "draft extent decode failed: " + draft.error.detail);
+            const int source_width = draft.decoded.source_width;
+            const int source_height = draft.decoded.source_height;
+            request.draft_mode = false;
+            const auto full = dfee::decode_raw_image_from_file(request);
+            require(full.ok, "full extent decode failed: " + full.error.detail);
+            const Json result{{"source_width", source_width}, {"source_height", source_height},
+                {"full_width", full.decoded.rgb_linear.width}, {"full_height", full.decoded.rgb_linear.height},
+                {"input_kind", draft.decoded.metadata.input_kind}};
+            std::cout << result.dump() << std::endl;
+            require(source_width == full.decoded.rgb_linear.width && source_height == full.decoded.rgb_linear.height,
+                "draft source extent does not match actual full decode");
+        }
         else {
             require(argc == 4 || (argc == 5 && std::string(argv[4]) == "--exports-only"),
                     "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT [--exports-only] | --self-test");

@@ -26,6 +26,7 @@ struct GrainFieldData {
     std::array<std::int32_t, 6> shape;
     cv::Mat noise_r, noise_g, noise_b;
     cv::Mat noise_r2, noise_g2, noise_b2;
+    std::array<float, 3> noise_variance{1.0F, 1.0F, 1.0F};
 };
 #endif
 

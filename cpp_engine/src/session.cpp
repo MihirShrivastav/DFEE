@@ -2916,6 +2916,28 @@ std::optional<Image> EngineSession::run_film_pipeline(
         }
         if (options.include_grain) {
             ScopedStageTimer substage(engine, p + "_film_stage_grain");
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+            if (is_filmic_effect_pipeline(request.effect_pipeline_version) &&
+                render_plan.material_effects.grain_strength != 0.0F) {
+                if (!preview_cache_ || preview_cache_->source_width < rendered.width ||
+                    preview_cache_->source_height < rendered.height)
+                    throw std::runtime_error("grain preview source extent is missing or smaller than the view");
+                GrainField field;
+                {
+                    ScopedStageTimer sampling(engine, p + "_grain_source_field");
+                    field = renderer.prepare_filmic_grain_field(
+                        preview_cache_->source_width, preview_cache_->source_height,
+                        {GrainIdentityPolicy::Legacy, render_plan.material_effects.grain_seed, 0},
+                        render_plan.material_effects);
+                }
+                GrainField view;
+                {
+                    ScopedStageTimer sampling(engine, p + "_grain_area_projection");
+                    view = renderer.project_filmic_grain_field(field, rendered.width, rendered.height);
+                }
+                rendered = renderer.apply_filmic_grain_region(rendered, view, 0, 0, render_plan.material_effects);
+            } else
+#endif
             rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
                 ? renderer.apply_filmic_grain(rendered, spatial_masks, render_plan.material_effects)
                 : renderer.apply_film_grain(rendered, spatial_masks, render_plan.material_effects);
@@ -4141,6 +4163,8 @@ void EngineSession::refresh_preview_cache_from_draft() {
 
     CachedPreview preview;
     preview.filename = draft_decode_cache_->filename;
+    preview.source_width = draft_decode_cache_->decoded.source_width;
+    preview.source_height = draft_decode_cache_->decoded.source_height;
     preview.rgb_linear = resize_image_to_max_edge(draft_decode_cache_->decoded.rgb_linear, 1024);
     preview.luminance = compute_luminance(preview.rgb_linear);
     preview.rendered_input = is_rendered_input(draft_decode_cache_->decoded.metadata);

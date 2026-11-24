@@ -13,7 +13,7 @@
 #define DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT 1
 #endif
 #ifndef DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
-#define DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT 0
+#define DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT 1
 #endif
 
 namespace dfee {
@@ -220,6 +220,11 @@ public:
         int full_width, int full_height,
         const GrainFieldIdentity& identity,
         const MaterialEffectsPlan& effects) const;
+
+    // Box-average the source field over each view pixel. Never renormalizes
+    // reduced noise: cancellation of fine grain is part of downsampling.
+    [[nodiscard]] GrainField project_filmic_grain_field(
+        const GrainField& source, int view_width, int view_height) const;
 
     // Same-scale ROI only; origin is in the prepared field's full-frame pixels.
     [[nodiscard]] Image apply_filmic_grain_region(

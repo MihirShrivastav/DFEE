@@ -136,6 +136,22 @@ void fill_metadata_from_raw_processor(NativeRawMetadata& metadata, const LibRaw&
     metadata.raw_width = static_cast<int>(sizes.raw_width);
     metadata.metadata_json = serialize_native_raw_metadata_json(metadata);
 }
+
+void fill_source_extent(DecodedRawImage& decoded, const LibRaw& processor) {
+    const auto& sizes = processor.imgdata.sizes;
+    int width = sizes.width;
+    int height = sizes.height;
+    const auto& inset = sizes.raw_inset_crops[0];
+    if (inset.cwidth > 0 && inset.cheight > 0) {
+        const int left = std::clamp(int(inset.cleft)-int(sizes.left_margin), 0, std::max(0,width-1));
+        const int top = std::clamp(int(inset.ctop)-int(sizes.top_margin), 0, std::max(0,height-1));
+        width = std::min(int(inset.cwidth), width-left);
+        height = std::min(int(inset.cheight), height-top);
+    }
+    if (sizes.flip & 4) std::swap(width,height);
+    decoded.source_width = width;
+    decoded.source_height = height;
+}
 #endif
 
 void fill_decoded_image_from_float_rgb(
@@ -251,6 +267,8 @@ using Mat3 = std::array<std::array<float, 3>, 3>;
 // encoding of `bgr` (srgb | adobe_rgb | prophoto).
 void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool draft_mode,
                             DecodedRawImageResponse& response) {
+    response.decoded.source_width = bgr.cols;
+    response.decoded.source_height = bgr.rows;
     if (draft_mode) {
         const int longer = std::max(bgr.cols, bgr.rows);
         constexpr int kDraftMaxEdge = 2048;
@@ -382,6 +400,8 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
     response.filename = request.filename;
 
     NativeRawMetadata md;
+    int source_width = 0;
+    int source_height = 0;
     {
         // Camera metadata only; the developer runs its own decode. Heap-allocated: a LibRaw
         // is ~750 KB, and the legacy path's stack instance shares this call chain.
@@ -407,6 +427,9 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
             return response;
         }
         fill_metadata_from_raw_processor(md, header);
+        fill_source_extent(response.decoded, header);
+        source_width = response.decoded.source_width;
+        source_height = response.decoded.source_height;
     }
 
     dcp::DeveloperSettings settings;
@@ -426,6 +449,10 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
     }
 
     fill_from_rendered_bgr(std::move(developed->srgb), "srgb", request.draft_mode, response);
+    if (request.draft_mode) {
+        response.decoded.source_width = source_width;
+        response.decoded.source_height = source_height;
+    }
     md.input_kind = "developed_raw";
     md.developer_profile = developed->profile_source;
     md.metadata_json = serialize_native_raw_metadata_json(md);
@@ -516,6 +543,7 @@ DecodedRawImageResponse decode_raw_image_from_file(const NativeRawDecodeRequest&
         return response;
     }
     fill_metadata_from_raw_processor(response.decoded.metadata, raw_processor);
+    fill_source_extent(response.decoded, raw_processor);
 
     auto* params = raw_processor.output_params_ptr();
     params->half_size = request.draft_mode ? 1 : 0;
@@ -630,6 +658,10 @@ DecodedRawImageResponse decode_raw_image_from_file(const NativeRawDecodeRequest&
     response.ok = true;
     response.status = "loaded";
     fill_decoded_image_from_float_rgb(response.decoded, std::move(pixels), width, height, channels);
+    if (!request.draft_mode) {
+        response.decoded.source_width = width;
+        response.decoded.source_height = height;
+    }
     LibRaw::dcraw_clear_mem(image);
     return response;
 #else

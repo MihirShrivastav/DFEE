@@ -26,7 +26,10 @@
 namespace {
 
 const std::filesystem::path kRepoRoot = DFEE_REPO_ROOT;
-const std::filesystem::path kGoldenDir = kRepoRoot / "cpp_engine" / "tests" / "golden" / "preview";
+const std::filesystem::path kLegacyGoldenDir = kRepoRoot / "cpp_engine" / "tests" / "golden" / "preview";
+const std::filesystem::path kGoldenDir = DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+    ? kRepoRoot / "cpp_engine" / "tests" / "golden" / "preview_grain_structure_v1"
+    : kLegacyGoldenDir;
 const std::filesystem::path kFixtureDir = kRepoRoot / "raw_files";
 
 void expect(bool ok, const std::string& what) {
@@ -221,6 +224,8 @@ void test_preview_golden() {
 // Preserve old references while independently checking the intentional .80 -> .84
 // Velvia onset correction. Write candidates only to a new audit directory.
 void audit_halation_goldens(const std::filesystem::path& directory) {
+    expect(!DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT,
+           "historical halation audit requires DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT=OFF");
     expect(!std::filesystem::exists(directory), "golden audit destination must be new");
     std::filesystem::create_directories(directory);
     dfee::EngineSession session(kRepoRoot);

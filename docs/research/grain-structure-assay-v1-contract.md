@@ -90,6 +90,28 @@ finite behavior, sRGB roundtrip, repeated fixed-seed application and exact grain
 identity. Python tests cover complete/failed/raw-mode boundaries, missing/duplicated
 cases, invalid metrics/storage, strength invariance and output preservation.
 
+TEX-01D adds `preview_timings` and `warm_preview_timings` to each export row.
+The repeated preview must reproduce identical JPEG bytes; source preparation and
+area projection have separate stages in experimental builds. These are individual
+observations, not p95 editing-latency qualification. Native
+`--check-source-extent RAW_OR_TIFF [adobe|legacy]` decodes draft/full and checks the
+internal draft source extent against actual full output dimensions, failing loudly
+on a mismatch. It does not silently infer full dimensions by doubling a draft.
+
+Independent preview diagnostics:
+
+```powershell
+python -m unittest discover -s tests -p 'test_grain_*py'
+cpp_engine/out/build/windows-msvc-vcpkg/Release/dfee_grain_structure_assay.exe --check-source-extent RAW_OR_TIFF adobe
+python cpp_engine/tools/grain_preview_comparison.py --before OLD_RUN --after NEW_RUN --output NEW_COMPARISON.json --scene portrait
+```
+
+Use `--scene outdoor` for the fixed 1024x683 hood/road ROIs. This tool compares
+within-view signed grain-on/off residuals and writes labeled preview/fitted-export
+review sheets. It rejects existing outputs and hashes both native reports and all
+compared TIFFs; neither JPEG statistics nor box/Lanczos comparisons prove exact
+preview/export parity.
+
 ```powershell
 cmake -S cpp_engine -B cpp_engine/out/build/windows-msvc-vcpkg -DDFEE_ENABLE_GRAIN_FIELD_EXPERIMENT=ON
 cmake --build cpp_engine/out/build/windows-msvc-vcpkg --config Release --target dfee_grain_structure_assay --parallel 4

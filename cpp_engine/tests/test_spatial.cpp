@@ -247,6 +247,62 @@ void test_grain_field() {
 
 #endif
 
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+void test_grain_projection() {
+    const dfee::FilmRenderer renderer;
+    dfee::MaterialEffectsPlan effects;
+    effects.grain_size = 0.48F;
+    effects.grain_roughness = 0.5F;
+    effects.grain_strength = 0.34F;
+    for (const auto dimensions : {std::pair{96, 80}, std::pair{2112, 72}}) {
+        for (const float chroma : {0.0F, 0.18F}) {
+            effects.grain_chroma_strength = chroma;
+            const auto source = renderer.prepare_filmic_grain_field(dimensions.first, dimensions.second,
+                {dfee::GrainIdentityPolicy::Legacy, 918273, 0}, effects);
+            require(renderer.project_filmic_grain_field(source, dimensions.first, dimensions.second)
+                .shares_storage_with(source), "identity projection must not allocate");
+            for (const auto size : {std::pair{32, 20}, std::pair{37, 23}}) {
+                const auto view = renderer.project_filmic_grain_field(source, size.first, size.second);
+                require(renderer.project_filmic_grain_field(source, size.first, size.second)
+                    .shares_storage_with(view), "repeated projection must reuse storage");
+                const double sx = double(dimensions.first)/size.first;
+                const double sy = double(dimensions.second)/size.second;
+                for (const auto point : {std::pair{0, 0}, std::pair{size.first-1, size.second-1},
+                                         std::pair{size.first/2, size.second/2}}) {
+                    std::array<double, 3> expected{};
+                    const double left=point.first*sx, right=(point.first+1)*sx;
+                    const double top=point.second*sy, bottom=(point.second+1)*sy;
+                    for (int y=int(top); y<int(std::ceil(bottom)); ++y) {
+                        for (int x=int(left); x<int(std::ceil(right)); ++x) {
+                            const double weight = (std::min(right,double(x+1))-std::max(left,double(x))) *
+                                (std::min(bottom,double(y+1))-std::max(top,double(y)))/(sx*sy);
+                            if (weight <= 0) continue;
+                            const auto noise = source.sample(x,y);
+                            for (int c=0;c<3;++c) expected[c] += weight*noise[c];
+                        }
+                    }
+                    const auto actual=view.sample(point.first,point.second);
+                    for (int c=0;c<3;++c)
+                        require(std::abs(actual[c]-expected[c])<2e-6, "projection must integrate exact source pixels including tile seams");
+                }
+                dfee::Image flat(size.first,size.second,3);
+                std::fill(flat.pixels.begin(),flat.pixels.end(),0.18F);
+                const auto rendered=renderer.apply_filmic_grain_region(flat,view,0,0,effects);
+                for(float value:rendered.pixels) require(std::isfinite(value), "projected grain must remain finite");
+                auto off=effects;
+                off.grain_strength=0;
+                require(renderer.apply_filmic_grain_region(flat,view,0,0,off).pixels==flat.pixels,
+                    "projected grain off must be exact");
+            }
+            bool rejected=false;
+            try { (void)renderer.project_filmic_grain_field(source,dimensions.first+1,dimensions.second); }
+            catch(const std::invalid_argument&) { rejected=true; }
+            require(rejected,"projection must reject enlargement");
+        }
+    }
+}
+#endif
+
 std::uint64_t hash_pixels(const dfee::Image& image) {
     std::uint64_t hash = 14695981039346656037ULL;
     for (float v : image.pixels) {
@@ -381,6 +437,7 @@ int main(int argc, char** argv) {
         test_halation_controls();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
         test_grain_field();
+        test_grain_projection();
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
         test_grain_structure_boundaries();
 #endif

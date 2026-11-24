@@ -2,9 +2,13 @@
 
 2026-11-24. Implementation approved after
 [the diagnostic and bounded proposal](2026-11-24-grain-structure-result.md).
-Status: PARKED / NOT QUALIFIED after the
+Historical TEX-01C status: PARKED / NOT QUALIFIED after the
 [completed evaluation](2026-11-24-grain-structure-candidate-result.md).
-Default remains legacy grain-field output; the following is the frozen run contract.
+The following is the frozen original run contract, not current enablement status.
+TEX-01D preserves this kernel, adds source-area preview sampling and frame-invariant
+loop hoisting. The user explicitly accepts laptop timing as non-blocking and
+requests integration; structure default/header are now ON. See the
+[current integration decision and checks](2026-11-24-grain-integration.md).
 
 ## Frozen Model And Boundary
 

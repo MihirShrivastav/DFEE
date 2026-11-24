@@ -253,6 +253,91 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
     return field;
 }
 
+GrainField FilmRenderer::project_filmic_grain_field(
+    const GrainField& source, const int view_width, const int view_height) const {
+    if (!source.data_ || view_width <= 0 || view_height <= 0 ||
+        view_width > source.data_->info.full_width || view_height > source.data_->info.full_height)
+        throw std::invalid_argument("grain projection requires positive, non-enlarged dimensions");
+    const auto& input = *source.data_;
+    if (view_width == input.info.full_width && view_height == input.info.full_height) return source;
+    struct ProjectionCache {
+        std::weak_ptr<const GrainFieldData> source;
+        std::shared_ptr<const GrainFieldData> view;
+    };
+    static thread_local ProjectionCache cache;
+    if (cache.source.lock() == source.data_ && cache.view &&
+        cache.view->info.full_width == view_width && cache.view->info.full_height == view_height) {
+        GrainField result;
+        result.data_ = cache.view;
+        result.cache_hit_ = true;
+        return result;
+    }
+    // Release the previous projection before allocating its replacement.
+    cache = {};
+    auto data = std::make_shared<GrainFieldData>();
+    data->info = input.info;
+    data->info.full_width = view_width;
+    data->info.full_height = view_height;
+    data->info.tiled = false;
+    data->info.unique_storage_bytes = 0;
+    data->shape = input.shape;
+    const double sx = double(input.info.full_width) / view_width;
+    const double sy = double(input.info.full_height) / view_height;
+    const auto project_plane = [&](const cv::Mat& plane, cv::Mat& output, const bool add) {
+        // One bounded tile integral at a time; never materialize a full-source plane.
+        cv::Mat integral;
+        cv::integral(plane, integral, CV_64F);
+        const auto primitive = [&](double x, double y) {
+            const double periods_x = std::floor(x / plane.cols);
+            const double periods_y = std::floor(y / plane.rows);
+            x -= periods_x * plane.cols;
+            y -= periods_y * plane.rows;
+            const int ix = std::min(int(x), plane.cols - 1);
+            const int iy = std::min(int(y), plane.rows - 1);
+            const double fx = x - ix, fy = y - iy;
+            const auto interpolate = [&](int col, int row, double dx, double dy) {
+                return (1-dy) * ((1-dx)*integral.at<double>(row, col) + dx*integral.at<double>(row, col+1)) +
+                    dy * ((1-dx)*integral.at<double>(row+1, col) + dx*integral.at<double>(row+1, col+1));
+            };
+            const double total = integral.at<double>(plane.rows, plane.cols);
+            const double row_strip = (1-fx)*integral.at<double>(plane.rows, ix) + fx*integral.at<double>(plane.rows, ix+1);
+            const double col_strip = (1-fy)*integral.at<double>(iy, plane.cols) + fy*integral.at<double>(iy+1, plane.cols);
+            return periods_x*periods_y*total + periods_y*row_strip + periods_x*col_strip + interpolate(ix, iy, fx, fy);
+        };
+        if (!add) output.create(view_height, view_width, CV_32F);
+        parallel_for_rows(view_height, [&](int y) {
+            float* row = output.ptr<float>(y);
+            const double top = y*sy, bottom = (y+1)*sy;
+            for (int x = 0; x < view_width; ++x) {
+                const double left = x*sx, right = (x+1)*sx;
+                const float value = float((primitive(right, bottom) - primitive(left, bottom) -
+                    primitive(right, top) + primitive(left, top)) / (sx*sy));
+                row[x] = add ? (row[x]+value)*0.70710678F : value;
+            }
+        });
+    };
+    const std::array<const cv::Mat*, 3> first{&input.noise_r, &input.noise_g, &input.noise_b};
+    const std::array<const cv::Mat*, 3> second{&input.noise_r2, &input.noise_g2, &input.noise_b2};
+    const std::array<cv::Mat*, 3> output{&data->noise_r, &data->noise_g, &data->noise_b};
+    for (int c = 0; c < 3; ++c) {
+        if (c > 0 && first[c]->data == first[0]->data && second[c]->data == second[0]->data) {
+            *output[c] = *output[0];
+            data->noise_variance[c] = data->noise_variance[0];
+            continue;
+        }
+        project_plane(*first[c], *output[c], false);
+        if (input.info.tiled) project_plane(*second[c], *output[c], true);
+        cv::Scalar mean, deviation;
+        cv::meanStdDev(*output[c], mean, deviation);
+        data->noise_variance[c] = float(deviation[0]*deviation[0]);
+        data->info.unique_storage_bytes += output[c]->total()*output[c]->elemSize();
+    }
+    cache = {source.data_, data};
+    GrainField result;
+    result.data_ = std::move(data);
+    return result;
+}
+
 Image FilmRenderer::apply_filmic_grain_region(
     const Image& rgb_linear, const GrainField& field,
     const int origin_x, const int origin_y, const MaterialEffectsPlan& effects) const {
@@ -296,6 +381,37 @@ Image FilmRenderer::apply_filmic_grain_region(
     static const auto kDensityFromLinearLut = build_density_from_linear_lut();
     static const auto kLinearFromDensityLut = build_linear_from_density_lut();
 
+    // Stock response is constant for the frame. Keep string dispatch and clamps
+    // out of the per-pixel loop, especially for full-resolution RAW exports.
+    float shadow_zone_scale = 1.0F;
+    float lower_mid_zone_scale = 1.0F;
+    float midtone_zone_scale = 1.0F;
+    float highlight_zone_scale = 1.0F;
+    if (effects.grain_peak_zone == "midtones_heavy") {
+        shadow_zone_scale = 0.76F;
+        lower_mid_zone_scale = 0.78F;
+        midtone_zone_scale = 1.24F;
+        highlight_zone_scale = 0.72F;
+    } else if (effects.grain_peak_zone == "midtones") {
+        shadow_zone_scale = 0.84F;
+        lower_mid_zone_scale = 0.90F;
+        midtone_zone_scale = 1.12F;
+        highlight_zone_scale = 0.76F;
+    } else if (effects.grain_peak_zone == "highlights_light") {
+        shadow_zone_scale = 0.82F;
+        lower_mid_zone_scale = 0.90F;
+        midtone_zone_scale = 0.96F;
+        highlight_zone_scale = 0.48F;
+    }
+    const float shadow_response = std::clamp(
+        (effects.grain_shadow_response + effects.grain_underexposure_coarsening * 0.20F) * shadow_zone_scale,
+        0.0F, 1.5F);
+    const float lower_mid_response = std::clamp(effects.grain_midtone_response * lower_mid_zone_scale, 0.0F, 1.5F);
+    const float midtone_response = std::clamp(effects.grain_midtone_response * midtone_zone_scale, 0.0F, 1.5F);
+    const float highlight_response = std::clamp(
+        (effects.grain_highlight_response - effects.grain_overexposure_smoothing * 0.18F) * highlight_zone_scale,
+        0.0F, 0.85F);
+
     const int noise_h = noise_g.rows;   // == h when not tiled -> wrapped indices are identity
     const int noise_w = noise_g.cols;
     const int noise_h2 = grain_tiled ? noise_g2.rows : 1;
@@ -333,36 +449,6 @@ Image FilmRenderer::apply_filmic_grain_region(
             const float lower_mid = smoothstep01((y_gamma - 0.16F) / 0.24F) * (1.0F - smoothstep01((y_gamma - 0.58F) / 0.24F));
             const float midtone = smoothstep01((y_gamma - 0.30F) / 0.22F) * (1.0F - smoothstep01((y_gamma - 0.72F) / 0.22F));
             const float highlight = smoothstep01((y_gamma - 0.70F) / 0.22F);
-            float shadow_zone_scale = 1.0F;
-            float lower_mid_zone_scale = 1.0F;
-            float midtone_zone_scale = 1.0F;
-            float highlight_zone_scale = 1.0F;
-            if (effects.grain_peak_zone == "midtones_heavy") {
-                shadow_zone_scale = 0.76F;
-                lower_mid_zone_scale = 0.78F;
-                midtone_zone_scale = 1.24F;
-                highlight_zone_scale = 0.72F;
-            } else if (effects.grain_peak_zone == "midtones") {
-                shadow_zone_scale = 0.84F;
-                lower_mid_zone_scale = 0.90F;
-                midtone_zone_scale = 1.12F;
-                highlight_zone_scale = 0.76F;
-            } else if (effects.grain_peak_zone == "highlights_light") {
-                shadow_zone_scale = 0.82F;
-                lower_mid_zone_scale = 0.90F;
-                midtone_zone_scale = 0.96F;
-                highlight_zone_scale = 0.48F;
-            }
-            const float shadow_response = std::clamp(
-                (effects.grain_shadow_response + effects.grain_underexposure_coarsening * 0.20F) * shadow_zone_scale,
-                0.0F,
-                1.5F);
-            const float lower_mid_response = std::clamp(effects.grain_midtone_response * lower_mid_zone_scale, 0.0F, 1.5F);
-            const float midtone_response = std::clamp(effects.grain_midtone_response * midtone_zone_scale, 0.0F, 1.5F);
-            const float highlight_response = std::clamp(
-                (effects.grain_highlight_response - effects.grain_overexposure_smoothing * 0.18F) * highlight_zone_scale,
-                0.0F,
-                0.85F);
             const float density_mod =
                 (0.35F + shadow_response * 0.55F * lifted_shadow + lower_mid_response * 0.95F * lower_mid + midtone_response * 0.55F * midtone) *
                 (1.0F - (0.70F - highlight_response) * highlight);
@@ -376,20 +462,20 @@ Image FilmRenderer::apply_filmic_grain_region(
                 sigma_base * std::max(0.0F, density_mod) *
                     clear_highlight_taper * blocked_shadow_taper);
 
-            const auto apply_density_grain = [&](const float input, const float noise, const float channel_multiplier) {
+            const auto apply_density_grain = [&](const float input, const float noise, const float channel_multiplier, const float variance) {
                 if (input <= kGrainDensityFloor || input >= 1.0F - kGrainDensityFloor) {
                     return input;
                 }
                 const float sigma = sigma_luma * channel_multiplier;
                 // +0.5*sigma^2 compensates the log-normal inverse transform,
                 // preventing a zero-mean field from visibly darkening a flat patch.
-                const float adjusted_density = sample_unit_lut(kDensityFromLinearLut, input) + sigma * noise + 0.5F * sigma * sigma;
+                const float adjusted_density = sample_unit_lut(kDensityFromLinearLut, input) + sigma * noise + 0.5F * sigma * sigma * variance;
                 return clamp01(sample_density_lut(kLinearFromDensityLut, adjusted_density));
             };
 
-            out.pixels[base + 0] = apply_density_grain(input_r, nr, kAmpMults[0]);
-            out.pixels[base + 1] = apply_density_grain(input_g, ng, kAmpMults[1]);
-            out.pixels[base + 2] = apply_density_grain(input_b, nb, kAmpMults[2]);
+            out.pixels[base + 0] = apply_density_grain(input_r, nr, kAmpMults[0], data.noise_variance[0]);
+            out.pixels[base + 1] = apply_density_grain(input_g, ng, kAmpMults[1], data.noise_variance[1]);
+            out.pixels[base + 2] = apply_density_grain(input_b, nb, kAmpMults[2], data.noise_variance[2]);
         }
     });
 

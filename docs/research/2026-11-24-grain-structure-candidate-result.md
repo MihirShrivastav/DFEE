@@ -1,9 +1,16 @@
 # TEX-01C Candidate Result
 
 2026-11-24. Branch `scene-analysis-v2`. Implementation `362e04a`.
-Status: **PARKED / UNQUALIFIED / STRUCTURAL DEFAULT OFF**. Fixed warm-timing gates failed.
+Original run status: **PARKED / UNQUALIFIED / STRUCTURAL DEFAULT OFF**. Fixed warm-timing gates failed.
 No model retuning or qualification rerun. Existing shipping grain stays enabled
 through the reusable legacy field. [Frozen contract](grain-structure-candidate-v1-contract.md).
+
+Superseded development/release decision: the user explicitly requests integration
+of the improved model and accepts timing as non-blocking on their actively used
+laptop. TEX-01D preserves these original failed results, fixes preview sampling,
+checks cache/memory/correctness and enables the new structure. See the
+[current integration account](2026-11-24-grain-integration.md); do not treat the
+historical PARKED status below as an instruction to abandon this implementation.
 
 ## Complete Cost Qualification
 

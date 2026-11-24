@@ -7,6 +7,12 @@ The original failed benchmark and thresholds remain unchanged; see the
 [result](2026-11-24-grain-field-result.md). Installer packaging is a separate step.
 Implementation reference: `e11ecc5`.
 
+TEX-01D update: the separate structure option now defaults ON after user-approved
+integration and explicit timing acceptance. The parity statements in this original
+extraction contract describe STRUCTURE=OFF. Default grain appearance intentionally
+uses the improved fine/coarse model and area-sampled preview; seed policy remains
+legacy. See [current integration](2026-11-24-grain-integration.md).
+
 ## Build Boundary
 
 `DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT` is a CMake BOOL, default ON, propagated as a
@@ -31,6 +37,8 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
 Image FilmRenderer::apply_filmic_grain_region(
     const Image& rgb, const GrainField& field,
     int origin_x, int origin_y, const MaterialEffectsPlan& effects) const;
+GrainField FilmRenderer::project_filmic_grain_field(
+    const GrainField& source, int view_width, int view_height) const;
 ```
 
 `GrainField` is a shared immutable handle. `sample(x,y)` returns three noise
@@ -61,7 +69,25 @@ parameters throw `std::invalid_argument`; explicit ROI shape must match its fiel
   new particle/noise law or stock calibration is introduced.
 - Width controls the original frame-referred grain scale. ROIs must use a field
   prepared for the ORIGINAL frame dimensions; no crop-width regeneration. Only
-  1:1 integer coordinates are supported. No arbitrary zoom/pixel-integration claim.
+  1:1 integer coordinates are supported by the region primitive. TEX-01D adds the
+  whole-frame projection below; arbitrary zoom/crop projection is not implemented.
+
+### TEX-01D Whole-Frame Projection
+
+The additive `project_filmic_grain_field` API box-integrates the actual prepared
+field over positive, non-enlarged view dimensions. Same-size calls share source
+storage. Reduced fields use view-pixel coordinates and do not renormalize away
+the variance reduction. Periodic source tiles are integrated with fractional edges
+without allocating full-source planes. The existing density renderer uses measured
+projected channel variances for its log-normal compensation. This is not exact
+integration of the subsequent nonlinear RGB rendering.
+
+One last-projection cache per calling thread weakly identifies the source and
+retains up to three view float planes; it does not pin an obsolete source field.
+One transient double tile integral is used at a time.
+These are EXTRA to the source-only bounds below. Experimental session preview
+uses projection only with the structure flag ON. Structure OFF retains the legacy
+appearance/references. See [integration scope, commands and evidence](2026-11-24-grain-integration.md).
 
 ## Ownership And Cost
 

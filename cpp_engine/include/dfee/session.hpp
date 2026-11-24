@@ -61,6 +61,8 @@ private:
 
     struct CachedPreview {
         std::string filename;
+        int source_width = 0;
+        int source_height = 0;
         Image rgb_linear;
         LuminanceImage luminance;
         bool rendered_input = false;  // display-referred source (TIFF or developed RAW)
