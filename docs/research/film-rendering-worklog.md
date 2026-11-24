@@ -7,7 +7,7 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01A Candidate Unqualified / Timing Review Next
+## Current Goal: TEX-01A Enabled By User Acceptance
 
 The final independent spectral-recovery test is finished and
 [the route is PARKED / UNQUALIFIED](2026-11-24-spectral-recovery-parked.md).
@@ -23,17 +23,19 @@ without skipping important checks. A new, independently validated 900-second run
 is tracked in [the extended baseline contract/result](2026-11-24-grain-baseline-extended.md).
 The original partial floats/timings remain preserved, not overwritten. All corpus,
 sample counts, single-thread setup and candidate parity/cost gates remain fixed.
-The extraction and material identity/ROI API are implemented as an explicit
-default-OFF research candidate. [The qualification result](2026-11-24-grain-field-result.md)
+The extraction and material identity/ROI API are implemented and now enabled by
+default after explicit user acceptance. [The qualification result](2026-11-24-grain-field-result.md)
 records exact parity for all 24 fixtures and successful ROI/cache/storage tests,
 but one of sixteen timing gates failed: warm 512-square mono p95 23.8977 ms vs
-23.7993 ms allowed. Do not treat a narrow miss as a pass, or retry/tune to rescue
-it. Native/desktop default builds retain the original grain implementation.
+23.7993 ms allowed. The user accepted this 0.0984 ms miss and requested enabling
+the candidate. This is an explicit release decision, not a benchmark pass; the
+original report and thresholds remain unchanged. No retry/tuning to rescue it.
 See also [the original spatial result](2026-11-24-spatial-controls-result.md).
 The app already has log-RGB grain, bounded noise/caching and halation; this is NOT
 a request to recreate them. Focus on material-versus-output behavior, deterministic
-coordinates/scale, preview/export consistency and CPU/memory. Experimental spatial
-code is opt-in only; no shipping grain change has been made. The halation bug fix
+coordinates/scale, preview/export consistency and CPU/memory.
+Material identity remains an explicit core-only API; the shipping wrapper retains
+legacy seeds and appearance. The halation bug fix
 corrects the reversed UI threshold and mismatched renderer ceiling; stock strengths
 and grain appearance are untouched. HAL-01 passes native/session checks and all
 nine Release CTests; desktop Release rebuilt, real-NEF offscreen smoke completed
@@ -48,13 +50,17 @@ hashes and memory limitations. No renderer/app behavior changed by the extended 
 Matched old/candidate memory audits also pass for one/two calling threads through
 cache replacement, frame release and thread exit, with all private/resident/peak
 growth under 2 MiB. Candidate functional Release CTests (all nine) and scoped
-Debug spatial checks pass. The primary timing verdict remains UNQUALIFIED.
-Implementation `e11ecc5`; normal native/desktop caches restored/confirmed OFF,
-all nine default Release targets pass, desktop Release rebuilt successfully.
+Debug spatial checks pass. The original timing verdict remains FAILED; the
+specific miss is accepted by the user, without changing general gates.
+Implementation `e11ecc5`; enablement validation is recorded in the linked result.
+Both native/desktop caches confirmed ON and Release builds succeed. All nine
+enabled Release CTests pass (23.46 seconds); all 23 runner tests pass. A real-NEF
+desktop smoke with CineStill 800T and grain strength 0/2 finishes with zero script
+failures; inspected photo-only captures differ. No new full RAW export assay.
 Installer unchanged. No shipping grain appearance change or speedup is claimed.
-Next: review small-case overhead/measurement reliability before proposing further
-optimization or measurement revisions. No material-density adapter or grain-law
-retuning yet. [Core API/build contract](grain-field-v1-contract.md).
+Next: review the density-conditioned grain realism proposal and remaining preview
+scale limitations before further implementation. No material-density adapter or
+grain-law retuning yet. [Core API/build contract](grain-field-v1-contract.md).
 Open HAL-02: a user's original problematic RAW/stock/control combination and visual
 acceptance are still needed; these control fixes do not prove every faint-halo
 report has the same cause. Tiny-emitter loss before the already-reduced preview

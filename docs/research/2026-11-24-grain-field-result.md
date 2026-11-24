@@ -1,8 +1,44 @@
 # TEX-01A Grain Field: Qualification Stop
 
-2026-11-24. Branch `scene-analysis-v2`. **Implemented, UNQUALIFIED, default OFF**.
+2026-11-24. Branch `scene-analysis-v2`. **Enabled by explicit user acceptance**.
 Implementation, isolation, assays and tests: `e11ecc5`.
-The [API/build contract](grain-field-v1-contract.md) documents research use only.
+The [API/build contract](grain-field-v1-contract.md) documents the default and rollback.
+
+## User Acceptance And Enablement
+
+After reviewing the result, the user accepted the measured speed difference and
+explicitly requested enabling the candidate. Native and desktop defaults are now
+ON; existing build caches must also be configured ON. Header fallback matches.
+This accepts ONLY the documented 0.0984 ms timing-gate miss, not a general gate
+relaxation. The original benchmark remains FAILED and is not rerun or overwritten.
+Exact 24-fixture parity and matched memory evidence below remain the basis for
+this decision. Legacy seeding (including print coupling) and grain appearance are
+unchanged; Material identity is still an explicit core API, not the shipping policy.
+The original stop/restoration account below is historical and superseded by this
+explicit acceptance. No installer rebuild is implied.
+
+## Enabled-Build Verification
+
+Both native and desktop CMake caches are confirmed ON, with generated core
+compile definitions equal to 1. Native Release targets rebuild successfully;
+all nine Release CTests pass in 23.46 seconds. All 23 baseline/memory-runner
+contract tests also pass (0.634 seconds), including unchanged gate boundaries.
+Qt desktop Release `DFEE` rebuild succeeds. Existing MSVC/Qt warnings remain;
+no full Debug run or new performance qualification is claimed by this change.
+The preserved candidate report hash still matches the failed report below.
+
+Real-NEF offscreen desktop smoke: `E:/new_raws/0905196799.nef`, CineStill 800T,
+custom grain strength 0 then 2. Both renders complete before capture; the log ends
+`UISCRIPT DONE failures=0`. Captures are 1280x800 and the inspected photo is
+nonblank. A photo-only crop `(260,103,952,566)` changes across grain strengths:
+mean absolute RGB differences 2.176 / 1.994 / 2.168 byte levels. This verifies
+the application grain path is active, not realism or export/zoom equivalence.
+The PowerShell process wrapper did not expose an exit code; the completed script
+and render diagnostics are the smoke evidence, not an inferred application exit 0.
+Private catalog/settings and artifacts are under ignored
+`cpp_engine/out/build/tex01a-enabled-smoke-20261124/`; diagnostic log:
+`%LOCALAPPDATA%/Film Lab/Film Lab/Logs/film-lab-20261124-140325-29916.log`.
+No new full-resolution RAW export assay or installer rebuild was performed.
 
 ## Implementation
 
@@ -49,7 +85,7 @@ It records native success but top-level status `failed` and each comparison gate
 the parent returns exit 1. Reference report hash is the frozen completed baseline
 recorded in [the extended-baseline result](2026-11-24-grain-baseline-extended.md).
 
-## Stop Rule And Shipping Boundary
+## Original Stop Rule And Shipping Boundary (Historical)
 
 The primary gate failure activates the approved stop rule. NO retuning, retries,
 tolerance changes or alternate warm/cold counts were made to force acceptance.
@@ -62,7 +98,7 @@ The post-result source move adds only compile-time isolation, not a changed nois
 model or a second candidate benchmark. Functional regression/memory audits may
 still finish; they do NOT reverse the failed timing verdict.
 
-## Matched Memory And Functional Verification
+## Original Matched Memory And Functional Verification
 
 Completed matched memory audit: same legacy-only assay source linked separately to
 the pre-extraction desktop Release core and candidate core. Snapshot one/two
@@ -105,10 +141,9 @@ check, and no installer was rebuilt. The executable retains the original grain
 path and prior halation corrections. Both native and desktop caches are left OFF.
 Memory/functional success does NOT reverse the timing failure.
 
-## Next Review
+## Next Review After Acceptance
 
-Review timing reliability and the small-case overhead boundary before proposing
-any further optimization or measurement revision. Do not repeatedly rerun until
-a passing sample appears. Preserve the exact candidate and failed evidence. No
-material-density adapter or grain appearance change should be built on a silently
-accepted candidate; spectral recovery remains PARKED.
+Review density-conditioned grain realism and preview-scale limitations before
+proposing the next implementation. Preserve the exact candidate and failed
+benchmark evidence; do not repeatedly rerun until a passing sample appears.
+Further changes need their own review and checks. Spectral recovery remains PARKED.

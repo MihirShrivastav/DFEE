@@ -10,7 +10,7 @@
 #include <memory>
 
 #ifndef DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
-#define DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT 0
+#define DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT 1
 #endif
 
 namespace dfee {

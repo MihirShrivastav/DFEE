@@ -1,26 +1,28 @@
 # Grain Field V1: Research Contract
 
-2026-11-24. TEX-01A. **UNQUALIFIED / disabled by default**: the initial extraction
-passes exact fixture parity but misses one fixed warm timing gate. See the
-[result](2026-11-24-grain-field-result.md). Do not enable it in a beta installer.
+2026-11-24. TEX-01A. **Enabled by explicit user acceptance**: the initial extraction
+passes exact fixture parity but misses one fixed warm timing gate by 0.0984 ms.
+The user accepted that measured difference and requested enabling the candidate.
+The original failed benchmark and thresholds remain unchanged; see the
+[result](2026-11-24-grain-field-result.md). Installer packaging is a separate step.
 Implementation reference: `e11ecc5`.
 
 ## Build Boundary
 
-`DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT` is a CMake BOOL, default OFF, propagated as a
-public 0/1 compile definition. The normal native and Qt desktop build keeps the
-original filmic grain implementation. Both legacy seeds (including print-stock
+`DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT` is a CMake BOOL, default ON, propagated as a
+public 0/1 compile definition. The normal native and Qt desktop build uses the
+reusable field implementation. Both legacy seeds (including print-stock
 coupling and image-derived zero-seed fallback) and rendering are unchanged.
 
-With the explicit research flag ON, `renderer.cpp` includes
+With the flag ON, `renderer.cpp` includes
 `experiments/grain_field_candidate.inc` instead of the legacy grain function.
-This temporary quarantine preserves the failed candidate without shipping it or
+This reversible selection preserves the legacy OFF path without
 duplicating active caches. It reuses existing renderer-private math; it is not a
 standalone translation unit. No new runtime dependency, endpoint, desktop control
 or default pipeline-version migration. Header and library must use the SAME flag;
 link through CMake `dfee_core` to inherit it. Source analysis/profiles remain intact.
 
-## Core API (Opt-In Only)
+## Core API (Material Policy Remains Explicit)
 
 ```cpp
 GrainField FilmRenderer::prepare_filmic_grain_field(
@@ -80,7 +82,7 @@ cache/storage and timing OUTSIDE pixel loops.
 
 ## Commands
 
-Existing configured native build, opt in for RESEARCH only:
+Existing configured native build (explicit ON also updates an old cached OFF):
 
 ```powershell
 cmake -S cpp_engine -B cpp_engine/out/build/windows-msvc-vcpkg -DDFEE_ENABLE_GRAIN_FIELD_EXPERIMENT=ON
@@ -125,12 +127,19 @@ The preserved reference library is an artifact from the PRE-extraction desktop
 Release build. Do not substitute a newly built candidate library and call it a
 reference. Both output directories above already exist and must not be overwritten.
 
-Return the native development build to shipping behavior:
+Optional rollback to the original implementation, not the current default:
 
 ```powershell
 cmake -S cpp_engine -B cpp_engine/out/build/windows-msvc-vcpkg -DDFEE_ENABLE_GRAIN_FIELD_EXPERIMENT=OFF -DDFEE_GRAIN_REFERENCE_LIBRARY=
 cmake --build cpp_engine/out/build/windows-msvc-vcpkg --config Release --target dfee_spatial_tests --parallel 4
 ```
 
-Qt desktop has its own CMake cache and defaults OFF independently. No installer
-with the experimental field is authorized by this contract.
+Qt desktop has its own CMake cache. Update an old cached OFF explicitly:
+
+```powershell
+cmake -S desktop -B desktop/out/build -DDFEE_ENABLE_GRAIN_FIELD_EXPERIMENT=ON
+cmake --build desktop/out/build --config Release --target DFEE --parallel 4
+./desktop/out/build/Release/DFEE.exe
+```
+
+No new runtime controls are needed. Installer artifacts are not updated by these builds.

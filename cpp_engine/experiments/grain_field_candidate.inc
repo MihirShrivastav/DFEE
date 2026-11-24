@@ -1,4 +1,4 @@
-// TEX-01A candidate: opt-in only until fixed qualification gates pass.
+// TEX-01A: enabled after explicit user acceptance of the documented timing miss.
 // Included inside namespace dfee in renderer.cpp to reuse existing private math.
 GrainFieldInfo GrainField::info() const {
     if (!data_) throw std::invalid_argument("empty grain field");

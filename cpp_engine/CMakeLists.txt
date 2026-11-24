@@ -13,7 +13,7 @@ option(DFEE_ENABLE_LIBRAW "Enable LibRaw integration when the library is discove
 option(DFEE_REQUIRE_LIBRAW "Fail configure if LibRaw is not discoverable" OFF)
 option(DFEE_ENABLE_OPENCV "Enable OpenCV integration when the library is discoverable" ON)
 option(DFEE_BUILD_EXPERIMENTS "Build standalone research spikes under experiments/" OFF)
-option(DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT "Enable unqualified TEX-01A grain-field candidate (research only)" OFF)
+option(DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT "Enable reusable grain field (OFF restores legacy implementation)" ON)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
