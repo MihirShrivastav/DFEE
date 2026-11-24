@@ -762,8 +762,9 @@ void EngineController::openFile(const QUrl& url)
     loadEditsFor(file);                   // before the first preview request
     workerBusy_  = true;
     const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request]() {
-        worker->openAndRender(request);
+    const int detailMaxEdge = previewDetailMaxEdge_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
+        worker->openAndRender(request, detailMaxEdge);
     }, Qt::QueuedConnection);
 }
 
@@ -793,9 +794,19 @@ void EngineController::dispatchScheduledRender()
 
     workerBusy_ = true;
     const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request]() {
-        worker->render(request);
+    const int detailMaxEdge = previewDetailMaxEdge_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
+        worker->render(request, detailMaxEdge);
     }, Qt::QueuedConnection);
+}
+
+void EngineController::setPreviewDetail(int maxEdge)
+{
+    const int bounded = maxEdge > 1024 ? 2048 : 1024;
+    if (previewDetailMaxEdge_ == bounded) return;
+    previewDetailMaxEdge_ = bounded;
+    emit previewDetailChanged();
+    if (hasImage_) scheduleRender();
 }
 
 dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
@@ -1109,8 +1120,9 @@ void EngineController::onWorkerBusyChanged(bool busy)
 
             workerBusy_ = true;
             const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
-            QMetaObject::invokeMethod(worker_, [worker = worker_, request]() {
-                worker->openAndRender(request);
+            const int detailMaxEdge = previewDetailMaxEdge_;
+            QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
+                worker->openAndRender(request, detailMaxEdge);
             }, Qt::QueuedConnection);
         } else {
             // Just a parameter change (stock / exposure / shadow lift); the

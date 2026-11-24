@@ -3036,14 +3036,17 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
             SpatialMasks spatial_masks;
             populate_preview_analysis_cache(filename, solver_input, zone_masks, spatial_masks);
             if (!proxy_source_cache_.has_value() || proxy_source_cache_->filename != filename ||
-                proxy_source_cache_->max_edge != request.max_edge) {
-                const Image& full = preview_cache_->rgb_linear;
+                proxy_source_cache_->max_edge != request.max_edge ||
+                proxy_source_cache_->use_draft_source != request.use_draft_source) {
+                const Image& full = request.use_draft_source
+                    ? draft_decode_cache_->decoded.rgb_linear : preview_cache_->rgb_linear;
                 const double scale = std::min(1.0, static_cast<double>(request.max_edge) / std::max(full.width, full.height));
                 const int width = std::max(1, static_cast<int>(std::lround(full.width * scale)));
                 const int height = std::max(1, static_cast<int>(std::lround(full.height * scale)));
                 CachedProxySource cached;
                 cached.filename = filename;
                 cached.max_edge = request.max_edge;
+                cached.use_draft_source = request.use_draft_source;
                 cached.rgb_linear = scale < 1.0 ? resize_image_area(full, width, height) : full;
                 for (std::size_t z = 0; z < zone_masks.zones.size(); ++z) {
                     cached.zone_masks.zones[z] = resize_luminance_area(zone_masks.zones[z], width, height);
@@ -3090,6 +3093,7 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
             response.height = rendered.height;
             response.rgb8 = to_srgb8_rgb(rendered);
         }
+        enforce_session_cache_budget();
         response.ok = true;
         response.status = "rendered";
     } catch (const NativeException& ex) {

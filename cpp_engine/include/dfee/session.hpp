@@ -92,6 +92,7 @@ private:
     struct CachedProxySource {
         std::string filename;
         int max_edge = 0;
+        bool use_draft_source = false;
         Image rgb_linear;
         ZoneMasks zone_masks;
         SpatialMasks spatial_masks;

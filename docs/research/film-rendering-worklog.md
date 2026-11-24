@@ -7,7 +7,23 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01D Enabled / Visual Review Next
+## Current Goal: TEX-01E Preview Grain Inspection Fix
+
+User reports invisible grain even at maximum settings. The previous Fit smoke
+proved nonzero differences, not usable zoomed grain inspection. The
+[regression/fix record](2026-11-24-preview-grain-detail-fix.md) traces fixed 1024px
+preview enlargement after grain averaging and JPEG loss. Implemented debounced
+higher-resolution cached-draft previews with stable analysis and lossless RGB8
+delivery. No grain kernel/profile/export retuning, arbitrary strength boost, timing
+qualification loop or abandonment of the improved structure. Native and desktop
+Release builds succeed; all nine CTests and 38 Python grain tests pass, with all
+24 ordinary preview goldens bit-exact. Real portrait CR2 and TIFF UI checks at
+400% zoom show visible extreme grain, actual 2048px detail and return to 1024px
+Fit, with zero script failures. This addresses zoom inspection within the 2048px
+draft ceiling, not native 1:1. Installer unchanged. Next: user verification on the
+reported photo; native-resolution ROI and before/detail parity remain open.
+
+## TEX-01D Enabled Integration
 
 User clarified that TEX-01C's visual improvement must be preserved and its preview
 and performance blockers addressed, then explicitly requested integration. This

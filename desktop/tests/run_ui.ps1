@@ -39,8 +39,8 @@ $env:DFEE_UI_SCRIPT = "@" + $scriptFile
 $env:DFEE_CATALOG_PATH = Join-Path $work "catalog.sqlite"
 $env:PATH = (Join-Path $repo "cpp_engine\out\build\windows-msvc-vcpkg\vcpkg_installed\x64-windows\bin") + ";" + $env:PATH
 # Start-Process rejects an empty -ArgumentList, so only pass it when there are arguments.
-$proc = if ($resolvedArgs) { Start-Process -FilePath $exe -ArgumentList $resolvedArgs -PassThru }
-        else { Start-Process -FilePath $exe -PassThru }
+$proc = if ($resolvedArgs) { Start-Process -FilePath $exe -ArgumentList $resolvedArgs -WindowStyle Hidden -PassThru }
+        else { Start-Process -FilePath $exe -WindowStyle Hidden -PassThru }
 if (-not $proc.WaitForExit($TimeoutSec * 1000)) { $proc.Kill(); Write-Host "TIMEOUT"; exit 4 }
 $log = Get-ChildItem "$env:LOCALAPPDATA\Film Lab\Film Lab\Logs" | Sort-Object LastWriteTime | Select-Object -Last 1
 Get-Content $log.FullName | Select-String "UISCRIPT" | ForEach-Object { $_.Line.Substring(11) }

@@ -344,6 +344,8 @@ struct NativeLookProxyRequest {
     // Scale fixed-pixel effects (acutance kernels) by the proxy's size so a tile
     // shows the same detail shaping as the preview. Off only for comparisons.
     bool scale_pixel_effects = true;
+    // Desktop detail view: sample the cached decode, not the 1024px analysis image.
+    bool use_draft_source = false;
 };
 
 struct NativeLookProxyResponse {

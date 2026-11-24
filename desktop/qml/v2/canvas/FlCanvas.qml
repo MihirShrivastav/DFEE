@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import DFEE
 
 // Photo canvas: Edited / Split / Side by side, zoom + pan, crop overlay, empty state,
@@ -10,6 +11,7 @@ Rectangle {
     property int compareMode: 0          // bound from MainV2; never assigned here
     property bool peekBefore: false
     property alias zoom: imageArea.zoom
+    readonly property int previewPixelEdge: Math.max(afterImg.sourceSize.width, afterImg.sourceSize.height)
     signal compareModeRequested(int mode)
     signal backgroundPressed()
 
@@ -141,6 +143,18 @@ Rectangle {
         readonly property bool sideBySide: canvas.compareMode === 2 && engine.hasBefore
         readonly property bool peeking: canvas.peekBefore && engine.hasBefore && canvas.compareMode === 0
         property real zoom: 1.0
+        onZoomChanged: detailTimer.restart()
+        onWidthChanged: detailTimer.restart()
+        onHeightChanged: detailTimer.restart()
+        Timer {
+            id: detailTimer
+            interval: 250
+            onTriggered: {
+                const displayedEdge = Math.max(afterImg.paintedWidth, afterImg.paintedHeight)
+                    * imageArea.zoom * canvas.Screen.devicePixelRatio;
+                engine.setPreviewDetail(imageArea.zoomed || displayedEdge > 1120 ? 2048 : 1024);
+            }
+        }
         property real panX: 0.0
         property real panY: 0.0
         readonly property bool zoomed: zoom > 1.001
@@ -176,6 +190,7 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
                 cache: false
                 source: imageArea.peeking ? imageArea.beforeSrc : imageArea.afterSrc
+                onStatusChanged: if (status === Image.Ready) detailTimer.restart()
                 visible: !imageArea.sideBySide
             }
             Rectangle {

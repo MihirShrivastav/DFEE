@@ -21,10 +21,10 @@ public:
 
 public slots:
     // Decode (select + decode_raw) then render.  Called when a new file is opened.
-    void openAndRender(const dfee::NativePreviewRenderRequest& request);
+    void openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
 
     // Re-render only (file already decoded in session cache).
-    void render(const dfee::NativePreviewRenderRequest& request);
+    void render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
 
     // Export full-resolution image. Lightroom mode supplies the exact working TIFF path.
     void exportImage(const dfee::NativeExportRequest& request);
@@ -36,7 +36,7 @@ public slots:
     void renderLookProxy(const dfee::NativeLookProxyRequest& request, const QString& stockId, qulonglong epoch);
 
 private:
-    void doRender(const dfee::NativePreviewRenderRequest& request);
+    void doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
 
     dfee::EngineSession* session_;       // not owned
     EngineController*    controller_;    // not owned, GUI thread

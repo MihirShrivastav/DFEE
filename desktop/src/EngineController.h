@@ -51,6 +51,7 @@ class EngineController : public QObject {
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)
     Q_PROPERTY(int previewRevision READ previewRevision NOTIFY previewChanged)
+    Q_PROPERTY(int previewDetailMaxEdge READ previewDetailMaxEdge NOTIFY previewDetailChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     // 256-bin per-channel histogram of the current preview (raw counts).
     Q_PROPERTY(QVariantList histogramR READ histogramR NOTIFY histogramChanged)
@@ -116,6 +117,7 @@ public:
     }
 
     Q_INVOKABLE void openFile(const QUrl& url);
+    Q_INVOKABLE void setPreviewDetail(int maxEdge);
     Q_INVOKABLE void exportImage();
     // Where the next export of the open photo goes:
     // {path, fileName, folder, exists, skip, replaces}. Empty map without a photo.
@@ -164,6 +166,7 @@ public:
     bool hasBefore() const { return hasBefore_; }
     int beforeRevision() const { return beforeRevision_; }
     int previewRevision() const { return previewRevision_; }
+    int previewDetailMaxEdge() const { return previewDetailMaxEdge_; }
     QString status() const { return status_; }
     QVariantList histogramR() const { return histogramR_; }
     QVariantList histogramG() const { return histogramG_; }
@@ -238,6 +241,7 @@ signals:
     void currentFileChanged();
     void imageInfoChanged();
     void previewChanged();
+    void previewDetailChanged();
     void beforeChanged();
     void statusChanged();
     void histogramChanged();
@@ -314,6 +318,7 @@ private:
     bool hasBefore_ = false;
     int beforeRevision_ = 0;
     int previewRevision_ = 0;
+    int previewDetailMaxEdge_ = 1024;
     QString status_;
     QVariantList histogramR_;
     QVariantList histogramG_;

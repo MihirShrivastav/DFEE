@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QVariantList>
 #include <QDebug>
+#include <algorithm>
 
 namespace {
 constexpr int kVectorscopeSize = 64;
@@ -90,7 +91,7 @@ RenderWorker::RenderWorker(dfee::EngineSession* session,
     , provider_(provider)
 {}
 
-void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request)
+void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
 {
     // Notify controller we're busy.
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
@@ -148,14 +149,14 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
                                   Q_ARG(bool, false));
     }
 
-    doRender(request);
+    doRender(request, detailMaxEdge);
 }
 
-void RenderWorker::render(const dfee::NativePreviewRenderRequest& request)
+void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
 {
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                               Qt::QueuedConnection, Q_ARG(bool, true));
-    doRender(request);
+    doRender(request, detailMaxEdge);
 }
 
 void RenderWorker::exportImage(const dfee::NativeExportRequest& request)
@@ -208,13 +209,35 @@ void RenderWorker::resolveAutoGrain(const dfee::NativePreviewRenderRequest& requ
     }
 }
 
-void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request)
+void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
 {
     dfee::NativePreviewRenderResponse resp;
+    QImage img;
     QElapsedTimer elapsed;
     elapsed.start();
     try {
-        resp = session_->render_preview(request);
+        if (detailMaxEdge > 1024) {
+            dfee::NativeLookProxyRequest detail;
+            detail.look = request;
+            detail.max_edge = std::min(detailMaxEdge, 2048);
+            detail.include_grain = true;
+            detail.use_draft_source = true;
+            const auto rendered = session_->render_look_proxy(detail);
+            resp.ok = rendered.ok;
+            resp.error = rendered.error;
+            resp.engine = rendered.engine;
+            if (rendered.ok && rendered.width > 0 && rendered.height > 0)
+                img = QImage(rendered.rgb8.data(), rendered.width, rendered.height,
+                    rendered.width * 3, QImage::Format_RGB888).copy();
+            if (rendered.ok && img.isNull()) {
+                resp.ok = false;
+                resp.error = {.code = "DETAIL_PREVIEW_IMAGE_FAILED",
+                    .user_message = "The detail preview could not be displayed.",
+                    .detail = "Native detail output could not be copied into a QImage."};
+            }
+        } else {
+            resp = session_->render_preview(request);
+        }
     } catch (const std::exception& e) {
         const QString msg = QString("Render failed: %1").arg(e.what());
         QMetaObject::invokeMethod(controller_, "onRenderFailed",
@@ -237,7 +260,6 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request)
         return;
     }
 
-    QImage img;
     if (!resp.jpeg_bytes.empty()) {
         img.loadFromData(resp.jpeg_bytes.data(),
                          static_cast<int>(resp.jpeg_bytes.size()), "JPG");
@@ -263,7 +285,9 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request)
     qInfo().noquote() << "DFEE preview complete"
                       << "elapsed_ms=" + QString::number(elapsed.elapsed())
                       << "engine_ms=" + QString::number(
-                          totalEngineMilliseconds(resp.engine, "render_preview_total"), 'f', 1)
+                          totalEngineMilliseconds(resp.engine, detailMaxEdge > 1024
+                              ? "render_look_proxy_total" : "render_preview_total"), 'f', 1)
+                      << "detail_max_edge=" + QString::number(detailMaxEdge)
                       << "size=" + QString::number(img.width()) + "x" + QString::number(img.height());
 
     QMetaObject::invokeMethod(controller_, "onPreviewReady",

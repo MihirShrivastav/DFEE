@@ -338,6 +338,38 @@ void test_proxy_matches_preview() {
     std::filesystem::remove(file);
 }
 
+void test_detail_preview_grain() {
+    dfee::EngineSession session(kRepoRoot);
+    const auto file = write_scene("detail_grain", 0, 2400, 1600);
+    dfee::NativeLookProxyRequest detail;
+    detail.look = base_request(file, "portra_400");
+    detail.look.grain_strength = 2.0F;
+    detail.look.grain_size = 2.0F;
+    detail.look.grain_roughness = 1.0F;
+    detail.max_edge = 2048;
+    detail.include_grain = true;
+    detail.use_draft_source = true;
+    const auto on = session.render_look_proxy(detail);
+    expect(on.ok && std::max(on.width, on.height) == 2048,
+           "detail preview uses decoded pixels beyond the 1024px analysis image");
+    detail.look.grain_strength = 0.0F;
+    const auto off = session.render_look_proxy(detail);
+    expect(off.ok, "detail grain-off renders");
+    const auto difference = compare_images(proxy_to_bgr(on), proxy_to_bgr(off));
+    std::cout << "  detail extreme-grain mean RGB difference: " << difference.mean_abs << "\n";
+    expect(difference.mean_abs > 2.0, "extreme grain remains visible in lossless detail pixels");
+    detail.look.grain_strength = 2.0F;
+    detail.use_draft_source = false;
+    const auto thumbnail_source = session.render_look_proxy(detail);
+    expect(thumbnail_source.ok && std::max(thumbnail_source.width, thumbnail_source.height) == 1024,
+           "ordinary proxy source stays at analysis resolution");
+    detail.use_draft_source = true;
+    const auto repeated = session.render_look_proxy(detail);
+    expect(repeated.ok && repeated.rgb8 == on.rgb8,
+           "detail cache source kind is isolated and deterministic");
+    std::filesystem::remove(file);
+}
+
 void test_proxy_geometry_framing() {
     dfee::EngineSession session(kRepoRoot);
     const auto file = write_scene("proxy_geometry", 1, 1200, 800);
@@ -790,6 +822,7 @@ int main(int argc, char** argv) {
         test_preview_golden();
         test_profile_cache();
         test_proxy_matches_preview();
+        test_detail_preview_grain();
         test_proxy_fidelity_textured();
         test_proxy_geometry_framing();
         test_proxy_follows_the_photo();
