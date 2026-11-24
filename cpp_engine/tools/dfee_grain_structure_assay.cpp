@@ -286,21 +286,27 @@ void control_sweep(const fs::path& root, const fs::path& input, const fs::path& 
     }
 }
 
-void control_renders(const fs::path& root, const fs::path& raw, const fs::path& output) {
+void control_renders(const fs::path& root, const fs::path& raw, const fs::path& output,
+                     const std::string& only = "all") {
     require(fs::is_regular_file(raw), "RAW source must exist");
+    require(only == "all" || only == "default" || only == "middle" || only == "maximum",
+        "control render setting must be all/default/middle/maximum");
     require(fs::create_directory(output), "control renders output must be new");
     Json report{{"schema", "dfee.grain-control-renders.v1"}, {"status", "running"},
         {"control_response", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01f_anchored_v1" : "legacy"},
         {"input", fs::absolute(raw).string()}, {"renders", Json::array()}};
     try {
-        dfee::EngineSession session(root);
-        const auto selected = session.select_file({raw.string()});
-        require(selected.ok, "select RAW: " + selected.error.detail);
-        report["input_kind"] = selected.metadata.input_kind;
         const std::array<Probe, 3> settings{{
             {"default", -1, -1, -1}, {"middle", 1, 1, .5F}, {"maximum", 2, 2, 1},
         }};
         for (const auto& setting : settings) {
+            if (only != "all" && only != setting.name) continue;
+            // Isolate offline cases: don't let retained full-decode/session
+            // caches consume the next case's export memory headroom.
+            dfee::EngineSession session(root);
+            const auto selected = session.select_file({raw.string()});
+            require(selected.ok, "select RAW: " + selected.error.detail);
+            report["input_kind"] = selected.metadata.input_kind;
             dfee::NativeExportRequest request;
             request.filename = raw.string();
             request.stock = "portra_800";
@@ -562,8 +568,9 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
         else if (argc == 5 && std::string(argv[1]) == "--control-sweep")
             control_sweep(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
-        else if (argc == 5 && std::string(argv[1]) == "--control-renders")
-            control_renders(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
+        else if ((argc == 5 || argc == 6) && std::string(argv[1]) == "--control-renders")
+            control_renders(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]),
+                argc == 6 ? argv[5] : "all");
         else if (argc == 3 && std::string(argv[1]) == "--projection-audit") projection_audit(fs::absolute(argv[2]));
         else if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--check-source-extent") {
             dfee::NativeRawDecodeRequest request;
@@ -587,7 +594,8 @@ int main(int argc, char** argv) {
         else {
             require(argc == 4 || (argc == 5 && std::string(argv[4]) == "--exports-only"),
                     "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT [--exports-only] | "
-                    "--control-sweep ROOT GRAIN_OFF_TIFF NEW_OUTPUT | --control-renders ROOT RAW NEW_OUTPUT | --self-test");
+                    "--control-sweep ROOT GRAIN_OFF_TIFF NEW_OUTPUT | "
+                    "--control-renders ROOT RAW NEW_OUTPUT [default|middle|maximum] | --self-test");
             run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]), argc == 5);
         }
         return 0;

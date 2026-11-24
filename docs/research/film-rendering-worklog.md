@@ -16,9 +16,16 @@ and size expansion, and energy-normalized roughness distribution shaping. First
 size expansion was visually rejected as too broad and reduced before integration.
 All nine native tests, 38 Python tests and 24 unchanged preview goldens pass.
 Desktop rebuilt; independent-control RAW UI captures pass and show useful response.
-Full portrait defaults remain byte-identical to TEX-01D. Original outdoor full
-exports still in progress. No timing veto, preview-only boost, new persistent field
+Full portrait AND original outdoor defaults remain byte-identical to TEX-01D.
+Default/middle/maximum full exports complete for the portrait and original outdoor
+RAW, plus a second portrait. Outdoor multi-case run safely hit the memory guard;
+fresh-process middle/maximum retries succeeded without bypassing it. The offline
+assay supports isolated settings and scopes sessions per case; production export
+memory logic is unchanged. No timing veto, preview-only boost, new persistent field
 planes or pipeline-ID migration. Saved manual extremes intentionally change.
+Implementation committed as `498cbac`; next is user visual review, not further
+automatic range expansion. Maximum settings are intentionally aggressive; neither
+response tests nor visible grain establish physical realism or visual acceptance.
 
 ## TEX-01E Preview Grain Inspection Fix
 

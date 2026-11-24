@@ -102,8 +102,17 @@ roughness fourth moment is 2.3826 -> 3.6701.
   NOT the old outdoor source. Its folder `tex01f-outdoor-renders` was misnamed;
   retain the report's actual input path rather than treating that folder name as
   evidence. Those 3280x4948 outputs must not be compared with old 6048x4032 defaults.
-- Original outdoor `0905196799.nef` full-pipeline check is in progress under
-  `test-outputs/tex01f-reference-outdoor-renders`; finish before final acceptance.
+- Original outdoor `0905196799.nef` default TIFF is byte-identical to TEX-01D.
+  Its first multi-setting run under `tex01f-reference-outdoor-renders` completed
+  default, then safely failed the existing export-memory preflight on middle
+  (estimated peak and safe budget both rounded to 1.4 GB). Do not erase that report
+  or present the multi-setting run as a pass. No budget override or process killing.
+  Retrying cases in fresh processes succeeded: `tex01f-reference-outdoor-maximum`
+  and `tex01f-reference-outdoor-middle`, each with a completed report, full
+  6048x4032 RGB16 TIFF and 2048px detail PNG. Maximum export crop/detail inspected.
+  The offline tool now supports selecting one setting, and scopes sessions per case
+  to avoid retained session data consuming the next case's available headroom.
+  This is diagnostic isolation, not a change to production export memory handling.
 - Installer unchanged. No end-to-end Lightroom save/return test is claimed here.
 
 ## Efficiency, Commands And Open Work
@@ -124,10 +133,18 @@ cmake --build cpp_engine/out/build/windows-msvc-vcpkg --config Release --target 
 ./desktop/out/build/Release/DFEE.exe
 ```
 
+The optional trailing `default`, `middle` or `maximum` argument on
+`--control-renders` isolates one case in a fresh process. With no argument, all
+three run with separate sessions. Invalid setting strings are rejected before
+creating the output directory (verified). The native assay self-test also passes.
+
 CLI output directories must be new. Native exceptions log failure text and persist
 failed status/error in `report.json`. New reports label the control mapping
 `tex01f_anchored_v1`; early outputs above predate that metadata-only label addition.
 
-Next: complete original outdoor check, then user visual review at defaults and
-separate manual controls. True native-resolution ROI, before/detail parity and
+Next: user visual review at defaults and separate manual controls. Maximum manual
+grain is intentionally aggressive and coarse, especially on smooth painted
+surfaces; passing response tests is not visual acceptance or proof of photographic
+realism. Keep that distinction when deciding further texture changes.
+True native-resolution ROI, before/detail parity and
 2048px draft ceiling remain open TEX-01E work, not solved by this mapping update.
