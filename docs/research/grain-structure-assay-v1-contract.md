@@ -34,7 +34,7 @@ Those indices alone cannot determine a physically calibrated particle generator.
 the native test build, requiring the enabled field API and OpenCV. It does not
 participate in the normal app or default CTest workload. No core renderer edits.
 
-Arguments: `ROOT RAW NEW_OUTPUT`, or `--self-test`. The portrait workload is
+Arguments: `ROOT RAW NEW_OUTPUT [--exports-only]`, or `--self-test`. The portrait workload is
 deliberately fixed to a 4320x6480 source; unexpected geometry fails rather than
 silently moving the analysis crops. Output must be a new directory.
 
@@ -45,6 +45,9 @@ silently moving the analysis crops. Output must be a new directory.
    off. These are REAL shipping RAW exports with unchanged legacy reseeding.
    The source is a CR2; the actual default developer reports `developed_raw`.
    Do not call this an undeveloped scene-linear-film-stage test.
+   TEX-01C also saves four native 1024-edge preview JPEGs (viewing evidence, not
+   lossless pixel measurements). `--exports-only` stops after exports/previews and
+   supports other RAW geometries without the portrait-specific probes.
 2. Load only the grain-off export, decode exact sRGB transfer into small linear
    portrait crops, then release the full-frame TIFF allocation. Prepare fields for
    the ORIGINAL dimensions, not crop dimensions. Regrain these ROIs with the core
@@ -77,7 +80,8 @@ The runner independently requires a complete native report, all four exports,
 the exact 3x8 seed/probe matrix, finite valid statistics, strength-only field
 invariance, original large-color plane capacity 86163456 bytes, image dimensions
 and 16-bit TIFF/PNG headers. It hashes RAW, executable, diagnostic sources/profile,
-report and all 39 image files. Pillow is diagnostic-only, already available locally.
+report and all image files (original run 39; current portrait runs 43 including
+previews, export-only runs 8). Pillow is diagnostic-only, already available locally.
 Nine labeled 100% review sheets are 8-bit viewing copies; use original 16-bit files
 for measurement. A complete run does not imply physical or performance acceptance.
 

@@ -2,7 +2,9 @@
 
 2026-11-24. Implementation approved after
 [the diagnostic and bounded proposal](2026-11-24-grain-structure-result.md).
-Status: IMPLEMENTED, NOT QUALIFIED. Default remains legacy grain-field output.
+Status: PARKED / NOT QUALIFIED after the
+[completed evaluation](2026-11-24-grain-structure-candidate-result.md).
+Default remains legacy grain-field output; the following is the frozen run contract.
 
 ## Frozen Model And Boundary
 

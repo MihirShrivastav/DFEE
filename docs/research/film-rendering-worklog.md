@@ -7,13 +7,32 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01C Isolated Structural Candidate
+## Current Goal: TEX-01C Parked / Grain Sampling Review Next
 
 TEX-01C approved by "right, lets go" after the diagnostic proposal. The
 [frozen candidate contract](grain-structure-candidate-v1-contract.md) defines one
 fine/coarse kernel and continuous roughness mapping behind a default-OFF build
 flag. Preserve current shipping appearance; qualify fixed-seed visuals and complete
 cost/memory evidence before any enablement. No density adapter or stock retuning.
+Implementation `362e04a`: native Release build, direct throwing spatial checks and
+assay self-test pass. All 36 runner tests pass. Fresh legacy cost reference is
+COMPLETE in 257.235 seconds with all 24 floats exactly matching the older baseline.
+[Candidate result](2026-11-24-grain-structure-candidate-result.md): complete cost
+run FAILED three warm gates (largest 200.339 ms over its limit). All cold and
+matched memory gates pass, as do eight scoped Release CTests. Candidate remains
+PARKED / UNQUALIFIED / default OFF; no retuning or rerun. Visual evaluation is
+complete: less cloudy mottling in full portrait/outdoor exports, but an inherited
+native-preview vs fitted-export visibility gap is accentuated by the finer model.
+This is a scale/sampling blocker, not a claim of calibrated film realism.
+Candidate scoped Debug spatial passes (48.11 seconds); all nine RESTORED default
+Release tests including legacy goldens pass (25.38 seconds), and 36 runner tests
+pass. Twelve fresh full RAW exports and their previews were produced across the
+portrait candidate / outdoor candidate / outdoor legacy runs. Native cache is
+field ON / structure OFF, desktop/installer unchanged. Evidence complete; do not enable.
+Next: review full-frame grain coordinates and pixel-footprint/preview sampling in
+the EXISTING legacy and candidate paths before proposing a bounded fix. Do not
+restart texture tuning or repeat cost runs. Density adaptation, HAL-02, profile
+PGI calibration and PARKED spectral recovery remain separate open work.
 
 The user supplied grain-off/default/custom portrait renders and approved fixed-seed
 diagnosis, including running exports ourselves. The
