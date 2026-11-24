@@ -1666,24 +1666,21 @@ Image apply_post_bloom_filmic(
     }
 
     const float strength = std::clamp(amount / 100.0F, 0.0F, 1.0F);
-    cv::Mat source = image_to_cv32fc3(rendered);
-    cv::Mat luminance(rendered.height, rendered.width, CV_32F);
-    cv::Mat source_mask(rendered.height, rendered.width, CV_32F);
+    // Read-only view; filtering writes to a separate masked buffer.
+    const cv::Mat source(rendered.height, rendered.width, CV_32FC3,
+        const_cast<float*>(rendered.pixels.data()));
     cv::Mat masked_source(rendered.height, rendered.width, CV_32FC3);
+    const auto source_weight = [](const cv::Vec3f& pixel) {
+        const float y_luma = 0.2126F * pixel[0] + 0.7152F * pixel[1] + 0.0722F * pixel[2];
+        const float highlight = smoothstep_unit((y_luma - 0.52F) / 0.34F);
+        const float excess = std::max(0.0F, y_luma - 0.45F);
+        return std::clamp(highlight * (0.55F + excess), 0.0F, 1.0F);
+    };
 
     for (int y = 0; y < rendered.height; ++y) {
         for (int x = 0; x < rendered.width; ++x) {
             const auto& pixel = source.at<cv::Vec3f>(y, x);
-            const float y_luma = 0.2126F * pixel[0] + 0.7152F * pixel[1] + 0.0722F * pixel[2];
-            luminance.at<float>(y, x) = y_luma;
-
-            // Onset lowered so mid-highlights (not just near-white) contribute to the
-            // glow, making bloom actually visible; still smooth so it never blooms the
-            // whole frame.
-            const float highlight = smoothstep_unit((y_luma - 0.52F) / 0.34F);
-            const float excess = std::max(0.0F, y_luma - 0.45F);
-            const float mask = std::clamp(highlight * (0.55F + excess), 0.0F, 1.0F);
-            source_mask.at<float>(y, x) = mask;
+            const float mask = source_weight(pixel);
 
             auto& dst = masked_source.at<cv::Vec3f>(y, x);
             dst[0] = pixel[0] * mask;
@@ -1697,26 +1694,38 @@ Image apply_post_bloom_filmic(
     const int r2 = std::max(7, short_edge / 12);
     const int r3 = std::max(13, short_edge / 5);
 
-    const cv::Mat b1 = gaussian_blur_downsampled_rgb(masked_source, r1, 720);
-    const cv::Mat b2 = gaussian_blur_downsampled_rgb(masked_source, r2, 640);
-    const cv::Mat b3 = gaussian_blur_downsampled_rgb(masked_source, r3, 560);
+    // Accumulate in the original arithmetic order, retaining only one restored
+    // blur at a time rather than three full-frame RGB images.
+    cv::Mat bloom = gaussian_blur_downsampled_rgb(masked_source, r1, 720);
+    for (int y = 0; y < rendered.height; ++y) {
+        auto* row = bloom.ptr<cv::Vec3f>(y);
+        for (int x = 0; x < rendered.width; ++x) row[x] = 0.48F * row[x];
+    }
+    for (const auto [radius, edge, weight] : {
+            std::tuple{r2, 640, 0.33F}, std::tuple{r3, 560, 0.19F}}) {
+        const cv::Mat blurred = gaussian_blur_downsampled_rgb(masked_source, radius, edge);
+        for (int y = 0; y < rendered.height; ++y) {
+            auto* row = bloom.ptr<cv::Vec3f>(y);
+            const auto* next = blurred.ptr<cv::Vec3f>(y);
+            for (int x = 0; x < rendered.width; ++x) row[x] = row[x] + weight * next[x];
+        }
+    }
+    masked_source.release();
 
-    cv::Mat out(rendered.height, rendered.width, CV_32FC3);
+    Image result(rendered.width, rendered.height, 3);
+    cv::Mat out(rendered.height, rendered.width, CV_32FC3, result.pixels.data());
     for (int y = 0; y < rendered.height; ++y) {
         for (int x = 0; x < rendered.width; ++x) {
-            const cv::Vec3f bloom =
-                0.48F * b1.at<cv::Vec3f>(y, x) +
-                0.33F * b2.at<cv::Vec3f>(y, x) +
-                0.19F * b3.at<cv::Vec3f>(y, x);
+            const cv::Vec3f glow = bloom.at<cv::Vec3f>(y, x);
             const cv::Vec3f warm_bloom{
-                bloom[0] * 1.05F,
-                bloom[1] * 1.01F,
-                bloom[2] * 0.88F,
+                glow[0] * 1.05F,
+                glow[1] * 1.01F,
+                glow[2] * 0.88F,
             };
 
             const auto& base = source.at<cv::Vec3f>(y, x);
             auto& dst = out.at<cv::Vec3f>(y, x);
-            const float mask = source_mask.at<float>(y, x);
+            const float mask = source_weight(base);
             const float shoulder_loss = mask * strength * 0.13F;
             const float gain = strength * 0.60F;
             for (int channel = 0; channel < 3; ++channel) {
@@ -1730,7 +1739,7 @@ Image apply_post_bloom_filmic(
         }
     }
 
-    return cv32fc3_to_image(out);
+    return result;
 }
 
 std::string serialize_feature_report_json(

@@ -3,6 +3,11 @@
 2026-11-24, branch `scene-analysis-v2`. User parked grain and approved an audit
 before rendering changes. Production renderer, solver, profiles and app unchanged.
 
+Follow-up: user approved HAL-02A / BLOOM-01. See the
+[implementation result](2026-11-24-halation-locality-bloom-memory-result.md).
+The unchanged-production statement above describes this historical audit, not
+the subsequent implementation. Small-emitter and bloom-product decisions remain open.
+
 ## Reference And Existing Architecture
 
 Primary references checked during this review:

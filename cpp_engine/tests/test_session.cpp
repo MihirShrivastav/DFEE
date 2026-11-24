@@ -207,6 +207,8 @@ int run_golden(dfee::EngineSession& session, bool record) {
                    scene.name + "/" + recipe.name + " drifted from its reference (max " +
                    std::to_string(d.max_abs) + ", mean " + std::to_string(d.mean_abs) + ")");
             if (d.exact) ++exact;
+            else std::cout << "  preview delta " << scene.name << "/" << recipe.name
+                           << ": max " << d.max_abs << ", mean " << d.mean_abs << "\n";
         }
         std::filesystem::remove(file);
     }
@@ -368,6 +370,52 @@ void test_detail_preview_grain() {
     expect(repeated.ok && repeated.rgb8 == on.rgb8,
            "detail cache source kind is isolated and deterministic");
     std::filesystem::remove(file);
+}
+
+void test_post_bloom_reference() {
+    // References captured from the pre-BLOOM-01 executable, not this renderer.
+    for (const int width : {512, 2048}) {
+        const int height = width * 2 / 3;
+        const auto fixture = kFixtureDir / ("session_test_post_bloom_" + std::to_string(width) + ".tif");
+        cv::Mat source(height, width, CV_16UC3);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                const float ramp = static_cast<float>(x) / (width - 1);
+                source.at<cv::Vec3w>(y, x) = y < height / 2
+                    ? cv::Vec3w(ramp * 65535, ramp * 65535, ramp * 65535)
+                    : cv::Vec3w(x % 67 < 4 ? 65535 : 12000,
+                        y % 53 < 4 ? 65535 : 18000, 60000);
+            }
+        expect(cv::imwrite(fixture.string(), source), "write post-bloom fixture");
+        source.release();
+        dfee::EngineSession session(kRepoRoot);
+        dfee::NativeLookProxyRequest request;
+        request.look.filename = fixture.string();
+        request.look.stock = "none";
+        request.look.effect_pipeline_version = "filmic_v4";
+        request.look.scene_analysis_version = 2;
+        request.max_edge = width;
+        request.use_draft_source = true;
+        const auto off = session.render_look_proxy(request);
+        expect(off.ok, "bloom-off reference renders");
+        request.look.bloom = 100;
+        const auto rendered = session.render_look_proxy(request);
+        expect(rendered.ok, "post-bloom reference renders");
+        const auto reference = cv::imread((kRepoRoot / "cpp_engine/tests/golden/post_bloom_v1" /
+            (std::to_string(width) + "_bloom_100.png")).string(), cv::IMREAD_COLOR);
+        expect(!reference.empty(), "frozen post-bloom reference exists");
+        expect(compare_images(proxy_to_bgr(rendered), reference).exact,
+            "streamed bloom must preserve the pre-optimization pixels exactly");
+        request.look.bloom = 0;
+        const auto repeated_off = session.render_look_proxy(request);
+        expect(repeated_off.ok && repeated_off.rgb8 == off.rgb8,
+            "read-only bloom input view must not mutate the cached source");
+        request.look.bloom = 100;
+        const auto repeated_on = session.render_look_proxy(request);
+        expect(repeated_on.ok && repeated_on.rgb8 == rendered.rgb8,
+            "repeated bloom renders must remain deterministic");
+        std::filesystem::remove(fixture);
+    }
 }
 
 void test_proxy_geometry_framing() {
@@ -823,6 +871,7 @@ int main(int argc, char** argv) {
         test_profile_cache();
         test_proxy_matches_preview();
         test_detail_preview_grain();
+        test_post_bloom_reference();
         test_proxy_fidelity_textured();
         test_proxy_geometry_framing();
         test_proxy_follows_the_photo();

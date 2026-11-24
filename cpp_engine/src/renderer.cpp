@@ -2058,23 +2058,32 @@ Image FilmRenderer::apply_filmic_halation_bloom(
     if (!source.is_valid() || source.image_width != rgb_linear.width || source.image_height != rgb_linear.height) {
         throw std::invalid_argument("apply_filmic_halation_bloom received an invalid or mismatched emitter proxy");
     }
+    const auto positive = [](float value) { return value > 0.0F; };
+    if (!std::any_of(source.glow.begin(), source.glow.end(), positive) &&
+        (effects.bloom_strength <= 0.0F ||
+         !std::any_of(source.bloom_rgb.begin(), source.bloom_rgb.end(), positive))) {
+        return rgb_linear;
+    }
 
+    const bool halation_active = effects.halation_strength > 0.0F;
+    const bool bloom_active = effects.bloom_strength > 0.0F;
     cv::Mat rgb = rgb_image_to_mat(rgb_linear, false);   // full-res working buffer, composited in place
     const int full_w = rgb.cols;
     const int full_h = rgb.rows;
     const int pw = source.width;
     const int ph = source.height;
     cv::Mat glow_src(ph, pw, CV_32F);
-    cv::Mat bloom_src(ph, pw, CV_32FC3);
+    cv::Mat bloom_src;
+    if (bloom_active) bloom_src.create(ph, pw, CV_32FC3);
     for (int y = 0; y < ph; ++y) {
         float* glow_row = glow_src.ptr<float>(y);
-        cv::Vec3f* bloom_row = bloom_src.ptr<cv::Vec3f>(y);
+        cv::Vec3f* bloom_row = bloom_active ? bloom_src.ptr<cv::Vec3f>(y) : nullptr;
         for (int x = 0; x < pw; ++x) {
             const std::size_t pixel = static_cast<std::size_t>(y) * static_cast<std::size_t>(pw) +
                 static_cast<std::size_t>(x);
             glow_row[x] = source.glow[pixel];
             const std::size_t base = pixel * 3U;
-            bloom_row[x] = cv::Vec3f(
+            if (bloom_active) bloom_row[x] = cv::Vec3f(
                 source.bloom_rgb[base + 0U], source.bloom_rgb[base + 1U], source.bloom_rgb[base + 2U]);
         }
     }
@@ -2096,11 +2105,15 @@ Image FilmRenderer::apply_filmic_halation_bloom(
     cv::Mat bloom_tight;
     cv::Mat bloom_mid;
     cv::Mat bloom_wide;
-    cv::GaussianBlur(glow_src, hal_tight, cv::Size(0, 0), hal_tight_sigma);
-    cv::GaussianBlur(glow_src, hal_wide, cv::Size(0, 0), hal_wide_sigma);
-    cv::GaussianBlur(bloom_src, bloom_tight, cv::Size(0, 0), bloom_tight_sigma);
-    cv::GaussianBlur(bloom_src, bloom_mid, cv::Size(0, 0), bloom_mid_sigma);
-    cv::GaussianBlur(bloom_src, bloom_wide, cv::Size(0, 0), bloom_wide_sigma);
+    if (halation_active) {
+        cv::GaussianBlur(glow_src, hal_tight, cv::Size(0, 0), hal_tight_sigma);
+        cv::GaussianBlur(glow_src, hal_wide, cv::Size(0, 0), hal_wide_sigma);
+    }
+    if (bloom_active) {
+        cv::GaussianBlur(bloom_src, bloom_tight, cv::Size(0, 0), bloom_tight_sigma);
+        cv::GaussianBlur(bloom_src, bloom_mid, cv::Size(0, 0), bloom_mid_sigma);
+        cv::GaussianBlur(bloom_src, bloom_wide, cv::Size(0, 0), bloom_wide_sigma);
+    }
 
     const float halation_strength = std::max(0.0F, effects.halation_strength);
     const float bloom_strength = std::max(0.0F, effects.bloom_strength);
@@ -2120,6 +2133,7 @@ Image FilmRenderer::apply_filmic_halation_bloom(
         for (int x = 0; x < full_w; ++x) {
             const float px = (static_cast<float>(x) + 0.5F) * sx - 0.5F;
             cv::Vec3f& pixel = row[x];
+            const cv::Vec3f original = pixel;
             const float lum = 0.2126F * pixel[0] + 0.7152F * pixel[1] + 0.0722F * pixel[2];
 
             // Gentle highlight shoulder (film shoulders off where it diffuses) -- subtle, so the
@@ -2133,8 +2147,8 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             // Additive warm halation. The blur already localizes it around highlights; the
             // receiver term biases the deposit toward the darker ring around a highlight (where
             // a halo actually reads) without ever gating it to zero.
-            const float core = sample_mat_gray(hal_tight, px, py) * halation_strength * hal_core_gain;
-            const float fringe = sample_mat_gray(hal_wide, px, py) * halation_strength * hal_fringe_gain;
+            const float core = halation_active ? sample_mat_gray(hal_tight, px, py) * halation_strength * hal_core_gain : 0.0F;
+            const float fringe = halation_active ? sample_mat_gray(hal_wide, px, py) * halation_strength * hal_fringe_gain : 0.0F;
             const float receiver = 0.35F + 0.65F * clamp01(1.0F - lum);
             for (int channel = 0; channel < 3; ++channel) {
                 const float add = (core * effects.halation_warm_core[static_cast<std::size_t>(channel)] +
@@ -2145,18 +2159,26 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             }
 
             // Soft white/colour bloom.
-            const cv::Vec3f bt = sample_mat_rgb(bloom_tight, px, py);
-            const cv::Vec3f bm = sample_mat_rgb(bloom_mid, px, py);
-            const cv::Vec3f bw = sample_mat_rgb(bloom_wide, px, py);
+            const cv::Vec3f bt = bloom_active ? sample_mat_rgb(bloom_tight, px, py) : cv::Vec3f(0, 0, 0);
+            const cv::Vec3f bm = bloom_active ? sample_mat_rgb(bloom_mid, px, py) : cv::Vec3f(0, 0, 0);
+            const cv::Vec3f bw = bloom_active ? sample_mat_rgb(bloom_wide, px, py) : cv::Vec3f(0, 0, 0);
             pixel[0] += (0.52F * bt[0] + 0.31F * bm[0] + 0.17F * bw[0]) * bloom_gain * 1.05F;
             pixel[1] += (0.52F * bt[1] + 0.31F * bm[1] + 0.17F * bw[1]) * bloom_gain * 1.01F;
             pixel[2] += (0.52F * bt[2] + 0.31F * bm[2] + 0.17F * bw[2]) * bloom_gain * 0.88F;
 
             for (int channel = 0; channel < 3; ++channel) {
+                // Limit the effect's highlight change, not the incoming color.
+                // Anchoring to the original keeps zero/tiny spill continuous.
+                float baseline_loss = 0.0F;
+                if (original[channel] > 0.92F) {
+                    const float over = original[channel] - 0.92F;
+                    baseline_loss = over - over / (1.0F + over * 3.5F);
+                }
                 if (pixel[channel] > 0.92F) {
                     const float over = pixel[channel] - 0.92F;
                     pixel[channel] = 0.92F + over / (1.0F + over * 3.5F);
                 }
+                pixel[channel] += baseline_loss;
                 pixel[channel] = clamp01(pixel[channel]);
             }
         }

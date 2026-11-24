@@ -95,6 +95,50 @@ void test_halation_controls() {
         "renderer must honor solver thresholds up to 0.85 without silently lowering them");
 }
 
+void test_halation_locality() {
+    const dfee::FilmRenderer renderer;
+    dfee::MaterialEffectsPlan effects;
+    effects.halation_strength = .6F;
+    effects.bloom_strength = 0;
+    effects.halation_threshold = .55F;
+    effects.halation_radius_inner = 8;
+    effects.halation_radius_outer = 28;
+    dfee::Image scene(512, 512, 3);
+    for (int y = 0; y < scene.height; ++y)
+        for (int x = 0; x < scene.width; ++x) {
+            scene.at(x, y, 0) = .98F;
+            scene.at(x, y, 1) = scene.at(x, y, 2) = .1F;
+        }
+    const auto render = [&](const dfee::MaterialEffectsPlan& plan) {
+        const auto source = renderer.build_filmic_halation_source(scene, 0, plan);
+        return renderer.apply_filmic_halation_bloom(scene, source, {}, {}, plan);
+    };
+    require(render(effects).pixels == scene.pixels,
+        "enabled halation with no qualifying emitter must be an exact no-op");
+    auto bloom = effects;
+    bloom.halation_strength = 0;
+    bloom.bloom_strength = .6F;
+    require(render(bloom).pixels == scene.pixels,
+        "enabled material bloom with no qualifying emitter must be an exact no-op");
+    for (int y = 190; y < 322; ++y)
+        for (int x = 190; x < 322; ++x)
+            for (int c = 0; c < 3; ++c) scene.at(x, y, c) = .95F;
+    for (const auto& plan : {effects, bloom}) {
+        const auto output = render(plan);
+        for (int c = 0; c < 3; ++c)
+            require(output.at(0, 0, c) == scene.at(0, 0, c),
+                "distant uninfluenced pixels must remain exact when another region emits");
+        require(output.at(189, 256, 0) >= scene.at(189, 256, 0),
+            "positive scattered light must not apply an unrelated darkening to saturated receivers");
+        auto faint = renderer.build_filmic_halation_source(scene, 0, plan);
+        for (float& value : faint.glow) value *= 1e-7F;
+        for (float& value : faint.bloom_rgb) value *= 1e-7F;
+        const auto tiny = renderer.apply_filmic_halation_bloom(scene, faint, {}, {}, plan);
+        require(std::abs(tiny.at(189, 256, 0) - scene.at(189, 256, 0)) < 1e-6F,
+            "vanishing scattered light must not cause a discontinuous color change");
+    }
+}
+
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
 void test_grain_structure_boundaries() {
@@ -500,6 +544,7 @@ int main(int argc, char** argv) {
         }
         require(argc == 1, "usage: dfee_spatial_tests [--grain-baseline NEW_DIRECTORY [--timeout-seconds SECONDS]]");
         test_halation_controls();
+        test_halation_locality();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
         test_grain_field();
         test_grain_projection();

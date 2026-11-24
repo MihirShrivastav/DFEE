@@ -1,0 +1,25 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:cinestill_800t
+control:grain_auto=false
+control:grain_strength=0
+control:halation_strength=0
+control:halation_threshold=50
+control:bloom=0
+set:photoCanvas.zoom=2
+waitfor:photoCanvas.previewPixelEdge=2048,60000
+wait:6000
+# The material bloom baseline still exists; this is not an all-effects-off image.
+shot:${TEMP}/halation-zero-bloom-slider-zero.png
+control:halation_strength=200
+control:halation_threshold=0
+wait:6000
+shot:${TEMP}/halation-strong.png
+control:halation_strength=0
+control:bloom=100
+wait:6000
+shot:${TEMP}/bloom-strong.png
+expect:engine.filmControls.halation_strength=0
+expect:engine.filmControls.bloom=100
+expect:photoCanvas.previewPixelEdge=2048
+quit:

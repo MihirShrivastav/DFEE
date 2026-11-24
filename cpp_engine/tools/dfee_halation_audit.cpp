@@ -1,5 +1,6 @@
 // Offline observations of the shipping spatial stage; no alternate renderer.
 #include "dfee/renderer.hpp"
+#include "dfee/session.hpp"
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -7,15 +8,106 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#if defined(_WIN32)
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 namespace {
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
+
+Json memory_snapshot() {
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS_EX memory{};
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory)))
+        throw std::runtime_error("cannot read audit memory counters");
+    return {{"private_bytes", memory.PrivateUsage}, {"peak_resident_bytes", memory.PeakWorkingSetSize}};
+#else
+    return {{"available", false}};
+#endif
+}
+
+void post_bloom_audit(const fs::path& root, const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::runtime_error("audit output must be a new directory");
+    Json report{{"schema", "dfee.post-bloom-audit.v1"}, {"status", "running"},
+        {"startup_memory", memory_snapshot()}, {"renders", Json::array()}};
+    const auto save = [&] {
+        std::ofstream stream(output / "report.json");
+        stream.exceptions(std::ios::failbit | std::ios::badbit);
+        stream << report.dump(2) << '\n';
+    };
+    save();
+    try {
+        for (const int width : {512, 2048}) {
+            const int height = width * 2 / 3;
+            const auto fixture = output / (std::to_string(width) + ".tif");
+            cv::Mat source(height, width, CV_16UC3);
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x) {
+                    const float ramp = static_cast<float>(x) / (width - 1);
+                    source.at<cv::Vec3w>(y, x) = y < height / 2
+                        ? cv::Vec3w(ramp * 65535, ramp * 65535, ramp * 65535)
+                        : cv::Vec3w(x % 67 < 4 ? 65535 : 12000,
+                            y % 53 < 4 ? 65535 : 18000, 60000);
+                }
+            if (!cv::imwrite(fixture.string(), source)) throw std::runtime_error("cannot save bloom fixture");
+            source.release();
+            dfee::EngineSession session(root);
+            dfee::NativeLookProxyRequest request;
+            request.look.filename = fixture.string();
+            request.look.stock = "none";
+            request.look.effect_pipeline_version = "filmic_v4";
+            request.look.scene_analysis_version = 2;
+            request.max_edge = width;
+            request.use_draft_source = true;
+            for (const float amount : {0.0F, 100.0F}) {
+                request.look.bloom = amount;
+                const auto start = std::chrono::steady_clock::now();
+                const auto rendered = session.render_look_proxy(request);
+                if (!rendered.ok) throw std::runtime_error("post-bloom render: " + rendered.error.detail);
+                cv::Mat rgb(rendered.height, rendered.width, CV_8UC3,
+                    const_cast<std::uint8_t*>(rendered.rgb8.data()));
+                cv::Mat bgr;
+                cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+                const auto name = std::to_string(width) + "_bloom_" + std::to_string(int(amount));
+                if (!cv::imwrite((output / (name + ".png")).string(), bgr))
+                    throw std::runtime_error("cannot save bloom audit render");
+                if (width == 2048) {
+                    dfee::NativeExportRequest export_request;
+                    static_cast<dfee::NativePreviewRenderRequest&>(export_request) = request.look;
+                    export_request.export_format = "tiff";
+                    export_request.output_path = output / (name + "_export.tif");
+                    export_request.embed_metadata = false;
+                    export_request.write_report = false;
+                    const auto exported = session.export_image(export_request);
+                    if (!exported.ok) throw std::runtime_error("bloom export: " + exported.error.detail);
+                }
+                report["renders"].push_back({{"name", name}, {"width", rendered.width},
+                    {"height", rendered.height}, {"memory", memory_snapshot()},
+                    {"elapsed_ms", std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - start).count()}});
+                save();
+                std::cout << "post bloom complete " << name << std::endl;
+            }
+        }
+        report["status"] = "complete";
+        save();
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save();
+        throw;
+    }
+}
 
 void save_image(const fs::path& path, const dfee::Image& image) {
     cv::Mat encoded(image.height, image.width, CV_16UC3);
@@ -122,8 +214,10 @@ void run(const fs::path& output) {
 int main(int argc, char** argv) {
     cv::setNumThreads(1);
     try {
-        if (argc != 2) throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY");
-        run(fs::absolute(argv[1]));
+        if (argc == 4 && std::string(argv[1]) == "--post-bloom")
+            post_bloom_audit(fs::absolute(argv[2]), fs::absolute(argv[3]));
+        else if (argc == 2) run(fs::absolute(argv[1]));
+        else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT");
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "halation audit failed: " << error.what() << '\n';
