@@ -1956,6 +1956,7 @@ std::string serialize_feature_report_json(
         << "\"grain_peak_zone\": \"" << escape_json_string(render_plan.material_effects.grain_peak_zone) << "\","
         << "\"grain_texture_masking\": " << json_number(render_plan.material_effects.grain_texture_masking) << ","
         << "\"halation_strength\": " << json_number(render_plan.material_effects.halation_strength) << ","
+        << "\"halation_threshold\": " << json_number(render_plan.material_effects.halation_threshold) << ","
         << "\"halation_trigger\": \"" << escape_json_string(render_plan.material_effects.halation_trigger) << "\","
         << "\"halation_radius_inner\": " << json_number(render_plan.material_effects.halation_radius_inner) << ","
         << "\"halation_radius_outer\": " << json_number(render_plan.material_effects.halation_radius_outer) << ","

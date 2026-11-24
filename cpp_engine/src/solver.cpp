@@ -903,7 +903,7 @@ RenderPlan RenderPlanSolver::solve(
     if (controls.subtractive_pipeline) {
         halation_strength *= std::clamp(controls.halation_strength / 100.0F, 0.0F, 2.0F);
         const float threshold_offset =
-            (50.0F - std::clamp(controls.halation_threshold, 0.0F, 100.0F)) * 0.0034F;
+            (std::clamp(controls.halation_threshold, 0.0F, 100.0F) - 50.0F) * 0.0034F;
         halation_threshold = std::clamp(stock_halation_threshold + threshold_offset, 0.35F, 0.85F);
     }
 

@@ -218,6 +218,40 @@ void test_preview_golden() {
     run_golden(session, record);
 }
 
+// Preserve old references while independently checking the intentional .80 -> .84
+// Velvia onset correction. Write candidates only to a new audit directory.
+void audit_halation_goldens(const std::filesystem::path& directory) {
+    expect(!std::filesystem::exists(directory), "golden audit destination must be new");
+    std::filesystem::create_directories(directory);
+    dfee::EngineSession session(kRepoRoot);
+    for (const auto& scene : golden_scenes()) {
+        const auto file = write_scene(scene.name, scene.kind, 240, 160);
+        for (const auto& recipe : golden_recipes()) {
+            auto request = recipe_request(file, recipe);
+            const auto response = session.render_preview(request);
+            expect(response.ok, "golden audit renders");
+            const auto image = decode_jpeg(response.jpeg_bytes);
+            const auto name = scene.name + "__" + recipe.name + ".png";
+            const auto reference = cv::imread((kGoldenDir / name).string(), cv::IMREAD_COLOR);
+            const auto diff = compare_images(image, reference);
+            std::cout << "  audit " << name << ": max=" << diff.max_abs << " mean=" << diff.mean_abs << '\n';
+            if (recipe.stock == "velvia_50") {
+                // Reproduce the previously clipped .80 onset without changing the
+                // renderer, profile, strength, grain seed or golden tolerance.
+                request.halation_threshold = 50.0F + (0.80F - 0.84F) / 0.0034F;
+                const auto legacy = session.render_preview(request);
+                expect(legacy.ok, "legacy-onset audit renders");
+                const auto legacy_diff = compare_images(decode_jpeg(legacy.jpeg_bytes), reference);
+                expect(legacy_diff.exact, "previous Velvia reference is reproduced exactly at old clipped onset");
+                expect(cv::imwrite((directory / name).string(), image), "write audited Velvia candidate");
+            } else {
+                expect(diff.exact, "unaffected default golden must remain byte-exact");
+            }
+        }
+        std::filesystem::remove(file);
+    }
+}
+
 // A session over a private copy of the profiles, so a test can touch files.
 std::filesystem::path make_profile_root() {
     const auto root = std::filesystem::temp_directory_path() / "dfee_session_profile_root";
@@ -670,10 +704,76 @@ void test_analysis_v2_exposure_and_export() {
     expect(session.export_image(export_request).error.code == "UNSUPPORTED_SCENE_ANALYSIS_VERSION", "unsupported export analysis version");
 }
 
+void test_halation_desktop_control_path() {
+    const auto file = write_scene("halation_controls", 2, 160, 160);
+    const auto output = kFixtureDir / "session_test_halation_controls.png";
+    const auto report = kFixtureDir / "session_test_halation_controls.png.dfee.json";
+    struct Cleanup {
+        std::vector<std::filesystem::path> paths;
+        ~Cleanup() {
+            for (const auto& path : paths) {
+                std::error_code error;
+                std::filesystem::remove(path, error);
+            }
+        }
+    } cleanup{{file, output, report}};
+    dfee::EngineSession session(kRepoRoot);
+    auto look = grain_free(base_request(file, "cinestill_800t"));
+    look.scene_analysis_version = 2;
+    look.adaptive = false;
+    auto proxy_request_v2 = proxy_request(look);
+    proxy_request_v2.max_edge = 160;
+    cv::Mat easy;
+    cv::Mat hard;
+    for (int threshold : {0, 100, 0}) {
+        proxy_request_v2.look.halation_threshold = static_cast<float>(threshold);
+        const auto response = session.render_look_proxy(proxy_request_v2);
+        expect(response.ok, "halation proxy: " + response.error.detail);
+        const auto proxy = proxy_to_bgr(response);
+        if (threshold == 100) hard = proxy;
+        else if (easy.empty()) easy = proxy;
+        else expect(compare_images(easy, proxy).exact, "halation cached source must not retain old threshold");
+        const auto preview = preview_at(session, proxy_request_v2.look, {160, 160});
+        expect(compare_images(preview, proxy).mean_abs < 1.0, "halation preview follows same controls");
+
+        dfee::NativeExportRequest request;
+        static_cast<dfee::NativePreviewRenderRequest&>(request) = proxy_request_v2.look;
+        request.export_format = "png16";
+        request.output_path = output;
+        request.write_report = true;
+        const auto exported = session.export_image(request);
+        expect(exported.ok, "halation export: " + exported.error.detail);
+        cleanup.paths.push_back(exported.report_path);
+        cv::Mat exported8;
+        cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+        const auto difference = compare_images(proxy, exported8);
+        expect(difference.mean_abs < 1.0 && difference.max_abs <= 8,
+            "halation controls agree between uncompressed preview proxy and export");
+        std::ifstream stream(exported.report_path);
+        const auto json = nlohmann::json::parse(stream);
+        const auto onset = json.at("render_plan").at("material_effects").at("halation_threshold").get<float>();
+        expect(std::fabs(onset - (threshold == 0 ? 0.51F : 0.85F)) < 1e-5F,
+            "export report records the effective halation onset");
+    }
+    const auto easy_red = cv::sum(easy)[2];
+    const auto hard_red = cv::sum(hard)[2];
+    std::cout << "  desktop halation low/high threshold red sums: " << easy_red << '/' << hard_red << '\n';
+    expect(easy_red > hard_red + 20, "lower halation threshold must visibly increase red halo through session");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string(argv[1]) == "--halation-golden-audit") {
+            audit_halation_goldens(argv[2]);
+            return 0;
+        }
+        if (argc > 1 && std::string(argv[1]) == "--spatial") {
+            test_halation_desktop_control_path();
+            std::cout << "Spatial session tests passed\n";
+            return 0;
+        }
         if (argc > 1 && std::string(argv[1]) == "--analysis-v2") {
             test_analysis_v2_exposure_and_export();
             test_export_destination_and_report();
@@ -681,6 +781,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         test_analysis_v2_exposure_and_export();
+        test_halation_desktop_control_path();
         test_preview_golden();
         test_profile_cache();
         test_proxy_matches_preview();

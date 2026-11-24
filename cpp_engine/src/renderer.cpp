@@ -1985,7 +1985,7 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
         : 1.0F;
     const int pw = std::max(1, static_cast<int>(std::lround(full_w * pscale)));
     const int ph = std::max(1, static_cast<int>(std::lround(full_h * pscale)));
-    const float hal_thresh = std::clamp(effects.halation_threshold, 0.30F, 0.80F);
+    const float hal_thresh = std::clamp(effects.halation_threshold, 0.30F, 0.85F);
     const float exposure_scale = std::exp2(std::clamp(film_exposure_stops, -4.0F, 4.0F));
     FilmicHalationSource result;
     result.image_width = full_w;

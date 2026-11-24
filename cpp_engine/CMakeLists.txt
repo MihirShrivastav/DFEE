@@ -168,6 +168,9 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_tests COMMAND dfee_tests)
+    add_executable(dfee_spatial_tests tests/test_spatial.cpp)
+    target_link_libraries(dfee_spatial_tests PRIVATE dfee_core)
+    add_test(NAME dfee_spatial_tests COMMAND dfee_spatial_tests)
     add_executable(dfee_analysis_tests tests/test_analysis.cpp)
     target_link_libraries(dfee_analysis_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_analysis_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -193,7 +196,7 @@ if(DFEE_BUILD_TESTS)
     # applocal-deployed next to the exe, so ctest cannot find them. Prepend the vcpkg
     # bin directories to PATH for the test run.
     if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-        set_tests_properties(dfee_tests dfee_analysis_tests dfee_density_tests dfee_density_output_tests PROPERTIES ENVIRONMENT_MODIFICATION
+        set_tests_properties(dfee_tests dfee_spatial_tests dfee_analysis_tests dfee_density_tests dfee_density_output_tests PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
     endif()
     # Session-level tests: golden preview references, profile cache, look proxies.
@@ -202,8 +205,9 @@ if(DFEE_BUILD_TESTS)
     target_compile_definitions(dfee_session_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_session_tests COMMAND dfee_session_tests)
     add_test(NAME dfee_analysis_session_tests COMMAND dfee_session_tests --analysis-v2)
+    add_test(NAME dfee_spatial_session_tests COMMAND dfee_session_tests --spatial)
     if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-        set_tests_properties(dfee_session_tests dfee_analysis_session_tests PROPERTIES ENVIRONMENT_MODIFICATION
+        set_tests_properties(dfee_session_tests dfee_analysis_session_tests dfee_spatial_session_tests PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
     endif()
 endif()
