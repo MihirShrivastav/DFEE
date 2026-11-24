@@ -124,7 +124,9 @@ and a compatibility assay. This is a foundation, not yet a new physical grain la
    p95 <=max(1.10*baseline, baseline+5 ms). Persistent and peak memory must not
    grow by >2 MiB versus matched old runs; no duplicate plane caches/full frames.
    Count cache replacement and per-thread storage, not just newly allocated tiles.
-   Cap the benchmark at 120 seconds; a failure is recorded, not a budget increase.
+   The original 120-second cap stopped the first baseline. The user subsequently
+   explicitly approved a longer deadline: see [the extended baseline contract](2026-11-24-grain-baseline-extended.md).
+   Default 900 seconds, configurable; all corpus, parity and cost gates stay fixed.
 
 Exact legacy output parity is the primary gate. The Material policy is tested
 explicitly, never selected by an analysis-version flag. Log seed policy, geometry,

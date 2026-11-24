@@ -7,7 +7,7 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Halation Control Fix / TEX-01A Baseline Stop
+## Current Goal: TEX-01A Baseline Complete
 
 The final independent spectral-recovery test is finished and
 [the route is PARKED / UNQUALIFIED](2026-11-24-spectral-recovery-parked.md).
@@ -18,10 +18,14 @@ The [spatial film review](2026-11-24-spatial-film-review.md) is complete. Approv
 TEX-01A: extract/reuse the bounded native grain field, explicit core-only material
 identity/1:1 coordinates, exact legacy output parity and fixed cost gates.
 TEX-01A's pre-edit baseline reached its external 120-second deadline before the
-full corpus completed. Extraction and material identity/ROI API are NOT implemented;
-do not claim parity or cost qualification, or rerun with changed settings to rescue
-this attempt. Exact partial floats and timings are preserved in the ignored build
-directory. See [the spatial result/run contract](2026-11-24-spatial-controls-result.md).
+full corpus completed. The user explicitly approved raising the benchmark deadline
+without skipping important checks. A new, independently validated 900-second run
+is tracked in [the extended baseline contract/result](2026-11-24-grain-baseline-extended.md).
+The original partial floats/timings remain preserved, not overwritten. All corpus,
+sample counts, single-thread setup and candidate parity/cost gates remain fixed.
+Extraction and material identity/ROI API are NOT implemented; baseline completion
+does not by itself establish candidate parity or performance/memory qualification.
+See also [the original spatial result](2026-11-24-spatial-controls-result.md).
 The app already has log-RGB grain, bounded noise/caching and halation; this is NOT
 a request to recreate them. Focus on material-versus-output behavior, deterministic
 coordinates/scale, preview/export consistency and CPU/memory. No spatial code or
@@ -32,8 +36,13 @@ nine Release CTests; desktop Release rebuilt, real-NEF offscreen smoke completed
 with zero script failures. Three Velvia goldens were updated only after exact
 old-onset reproduction and 21 unaffected exact references were audited. Detailed
 evidence and limitations are in the result. Installer not rebuilt.
-Next: review the bounded grain assay workload/thread policy before resuming TEX-01A;
-then use a stable field to support separately reviewed material-density grain.
+The extended baseline is now COMPLETE in 186.49 seconds total: all eight cases,
+24 fixtures, 80 cold / 240 warm samples, every previous 21-fixture overlap exactly
+matched. Twelve runner contract tests pass. See the linked result for exact timing,
+hashes and memory limitations. No renderer/app behavior changed by the extended run.
+Next: resume the already approved bounded grain-field extraction against this FULL
+baseline before reviewing material-density grain. Do not skip unique-storage,
+replacement-peak/per-thread memory, exact pixel parity or matched timing checks.
 Open HAL-02: a user's original problematic RAW/stock/control combination and visual
 acceptance are still needed; these control fixes do not prove every faint-halo
 report has the same cause. Tiny-emitter loss before the already-reduced preview

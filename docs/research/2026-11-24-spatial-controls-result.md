@@ -3,6 +3,11 @@
 2026-11-24. Branch `scene-analysis-v2`. HAL-01 / TEX-01A.
 Implementation and tests: `95d2d42`; this result is the separate evidence record.
 
+Follow-up: the user explicitly authorized a longer benchmark deadline. The
+[extended-run contract/result](2026-11-24-grain-baseline-extended.md) supersedes
+the 120-second policy for new runs. This document preserves the original stopped
+run as historical evidence; it is not rewritten as a success or silently retried.
+
 ## Scope And Root Cause
 
 The user approved TEX-01A and reported barely visible app halation. The shipping
