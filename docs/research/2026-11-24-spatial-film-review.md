@@ -1,8 +1,9 @@
 # Spatial Film Review
 
 2026-11-24. Branch `scene-analysis-v2`. TEX-01.
-Status: source/evidence review complete; TEX-01A proposal pending approval.
-No renderer, profile, dependency, endpoint, UI or installer changes in this review.
+Status: source/evidence review complete; TEX-01A approved in the following user turn.
+Implementation/evidence status is tracked in the film rendering worklog.
+The review itself made no renderer, profile, dependency, endpoint, UI or installer changes.
 NUM-02 spectral recovery stays PARKED. Do not reopen it to implement spatial effects.
 
 ## Findings In The Current System

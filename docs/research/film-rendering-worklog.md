@@ -7,21 +7,37 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01 Review
+## Current Goal: Halation Control Fix / TEX-01A Baseline Stop
 
 The final independent spectral-recovery test is finished and
 [the route is PARKED / UNQUALIFIED](2026-11-24-spectral-recovery-parked.md).
 Do not begin another solver, scaling, precision or acceptance-gate revision.
 Preserve valid B1/B2 deliverables; N2/full B3/native recovery integration is blocked.
 
-The [spatial film review](2026-11-24-spatial-film-review.md) is complete. Proposed
+The [spatial film review](2026-11-24-spatial-film-review.md) is complete. Approved
 TEX-01A: extract/reuse the bounded native grain field, explicit core-only material
 identity/1:1 coordinates, exact legacy output parity and fixed cost gates.
-Implementation pending approval; no renderer changes or native benchmarks yet.
+TEX-01A's pre-edit baseline reached its external 120-second deadline before the
+full corpus completed. Extraction and material identity/ROI API are NOT implemented;
+do not claim parity or cost qualification, or rerun with changed settings to rescue
+this attempt. Exact partial floats and timings are preserved in the ignored build
+directory. See [the spatial result/run contract](2026-11-24-spatial-controls-result.md).
 The app already has log-RGB grain, bounded noise/caching and halation; this is NOT
 a request to recreate them. Focus on material-versus-output behavior, deterministic
 coordinates/scale, preview/export consistency and CPU/memory. No spatial code or
-shipping renderer change has been made in this handoff.
+shipping grain change has been made. The separately requested halation bug fix
+corrects the reversed UI threshold and mismatched renderer ceiling; stock strengths
+and grain appearance are untouched. HAL-01 passes native/session checks and all
+nine Release CTests; desktop Release rebuilt, real-NEF offscreen smoke completed
+with zero script failures. Three Velvia goldens were updated only after exact
+old-onset reproduction and 21 unaffected exact references were audited. Detailed
+evidence and limitations are in the result. Installer not rebuilt.
+Next: review the bounded grain assay workload/thread policy before resuming TEX-01A;
+then use a stable field to support separately reviewed material-density grain.
+Open HAL-02: a user's original problematic RAW/stock/control combination and visual
+acceptance are still needed; these control fixes do not prove every faint-halo
+report has the same cause. Tiny-emitter loss before the already-reduced preview
+source, material exposure units and stock-specific physical behavior remain separate.
 
 ## Parked Segment: COL-01B Recovery
 
