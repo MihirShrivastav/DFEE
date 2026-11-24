@@ -7,7 +7,24 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01A Enabled By User Acceptance
+## Current Goal: TEX-01B Grain Structure Diagnosis
+
+The user supplied grain-off/default/custom portrait renders and approved fixed-seed
+diagnosis, including running exports ourselves. The
+[diagnostic contract](grain-structure-assay-v1-contract.md) separates four real RAW
+exports from 24 isolated fixed-seed structural probes. No shipping grain-model
+change is authorized by this diagnostic alone. The first run stopped before any
+export because the assay wrongly assumed scene-linear input; default CR2 handling
+is `developed_raw`. That boundary is corrected and the failed run preserved.
+[The corrected result and TEX-01C proposal](2026-11-24-grain-structure-result.md)
+are complete: four lossless full RAW exports, 24 fixed-seed probes, all 39 image
+hashes/precision/dimensions independently checked, 108.098 seconds total. Increasing
+size broadens correlated patches at nearly constant flat-patch variation; current
+roughness scarcely alters broadness. Source also exposes a zero/epsilon roughness
+mapping discontinuity to test before migration. All nine Release CTests and 32
+runner tests pass. No renderer, saved-look, app or installer change.
+Next: review ONE bounded fine/coarse structural candidate with continuous roughness,
+legacy fallback and fixed performance/memory qualification; no repeated diagnosis.
 
 The final independent spectral-recovery test is finished and
 [the route is PARKED / UNQUALIFIED](2026-11-24-spectral-recovery-parked.md).
@@ -58,8 +75,8 @@ enabled Release CTests pass (23.46 seconds); all 23 runner tests pass. A real-NE
 desktop smoke with CineStill 800T and grain strength 0/2 finishes with zero script
 failures; inspected photo-only captures differ. No new full RAW export assay.
 Installer unchanged. No shipping grain appearance change or speedup is claimed.
-Next: review the density-conditioned grain realism proposal and remaining preview
-scale limitations before further implementation. No material-density adapter or
+After structural work, review density-conditioned grain and remaining preview
+scale limitations before their implementation. No material-density adapter or
 grain-law retuning yet. [Core API/build contract](grain-field-v1-contract.md).
 Open HAL-02: a user's original problematic RAW/stock/control combination and visual
 acceptance are still needed; these control fixes do not prove every faint-halo
