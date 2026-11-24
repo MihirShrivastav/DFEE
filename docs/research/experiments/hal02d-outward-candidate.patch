@@ -1,0 +1,234 @@
+diff --git a/cpp_engine/src/renderer.cpp b/cpp_engine/src/renderer.cpp
+index 980db31..cf84b0a 100644
+--- a/cpp_engine/src/renderer.cpp
++++ b/cpp_engine/src/renderer.cpp
+@@ -8,6 +8,8 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdlib>
++#include <filesystem>
++#include <fstream>
+ #include <cstdint>
+ #include <limits>
+ #include <numbers>
+@@ -17,6 +19,7 @@
+ #include <vector>
+ 
+ #include <opencv2/imgproc.hpp>
++#include <opencv2/imgcodecs.hpp>
+ 
+ namespace dfee {
+ 
+@@ -2011,6 +2014,14 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
+     result.height = ph;
+     result.glow.assign(static_cast<std::size_t>(pw) * static_cast<std::size_t>(ph), 0.0F);
+     result.bloom_rgb.assign(result.glow.size() * 3U, 0.0F);
++    const char* audit_dir = std::getenv("DFEE_HALATION_AUDIT_DIR");
++    const bool audit = audit_dir && *audit_dir && effects.halation_scene_response && effects.halation_strength > 0;
++    cv::Mat audit_energy, audit_luminance, audit_balance;
++    if (audit) {
++        audit_energy = cv::Mat::zeros(ph, pw, CV_32F);
++        audit_luminance = cv::Mat::zeros(ph, pw, CV_32F);
++        audit_balance = cv::Mat::zeros(ph, pw, CV_32F);
++    }
+ 
+     // The source is scene/exposure-referred. A stock shoulder belongs in the output
+     // image, not in the emitter measurement: halation is created by excess exposure
+@@ -2045,15 +2056,20 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
+                     const float eg = std::max(0.0F, emitter.at(x, y, 1) * exposure_scale);
+                     const float eb = std::max(0.0F, emitter.at(x, y, 2) * exposure_scale);
+                     const float luminance = .2126F * er + .7152F * eg + .0722F * eb;
+-                    // Red-rich practicals can expose the halo without a high photopic
+-                    // luminance. Do not treat a saturated blue sky as a white emitter.
+-                    // This red-sensitive blend is authored, not a measured spectrum.
+-                    const float energy = std::max(luminance, .85F * er + .15F * eg);
+-                    const float onset = smoothstep01((energy - hal_thresh) / .20F);
+-                    const float excess_energy = onset * (.35F + std::max(0.0F, energy - (hal_thresh - .08F)));
++                    // Select by exposure, not red appearance or source size. Chroma
++                    // belongs to the scattered light, not the brightness detector.
++                    const float energy = luminance;
++                    const float scene_excess = std::max(0.0F, energy - hal_thresh);
++                    const float excess_energy = scene_excess * smoothstep01(scene_excess / .20F);
+                     // Retain over-white exposure response with a smooth finite ceiling.
+                     const float irradiance = excess_energy * effects.halation_exposure_gain;
+                     const float deposit = irradiance / (1.0F + irradiance / 6.0F);
++                    if (audit && deposit > result.glow[pixel]) {
++                        audit_energy.at<float>(proxy_y, proxy_x) = energy;
++                        audit_luminance.at<float>(proxy_y, proxy_x) = luminance;
++                        audit_balance.at<float>(proxy_y, proxy_x) = std::min({er, eg, eb}) /
++                            std::max(1e-8F, std::max({er, eg, eb}));
++                    }
+                     result.glow[pixel] = std::max(result.glow[pixel], deposit);
+                 }
+ 
+@@ -2072,19 +2088,29 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
+         }
+     }
+ 
+-    if (effects.halation_scene_response && effects.halation_strength > 0) {
+-        // Reject broad, nearly uniform exposure (skin/sky/walls), not compact
+-        // practical lights. All extra work planes are bounded by the proxy.
++    if (audit) {
+         cv::Mat emission(ph, pw, CV_32F, result.glow.data());
+-        const auto background = gaussian_blur_downsampled_gray(emission,
+-            std::max(4, std::min(pw, ph) / 8), 256);
+-        for (int y = 0; y < ph; ++y) {
+-            float* row = emission.ptr<float>(y);
+-            const float* local = background.ptr<float>(y);
+-            for (int x = 0; x < pw; ++x) {
+-                const float contrast = row[x] / (local[x] + .01F);
+-                row[x] *= smoothstep01((contrast - 2.0F) / 1.0F);
++        const auto save_audit = [&](const char* name, const cv::Mat& values) {
++            if (!cv::imwrite((std::filesystem::path(audit_dir) / name).string(), values,
++                {cv::IMWRITE_TIFF_COMPRESSION, 1})) {
++                throw std::runtime_error("cannot write halation diagnostic map");
+             }
++        };
++        save_audit("energy.tif", audit_energy);
++        save_audit("luminance.tif", audit_luminance);
++        save_audit("channel_balance.tif", audit_balance);
++        save_audit("before_gate.tif", emission);
++        // Keep comparable diagnostic names: the rejected contrast gate is now
++        // identity, not a hidden source classifier. No background blur is run.
++        save_audit("background.tif", cv::Mat::zeros(ph, pw, CV_32F));
++        save_audit("gate.tif", cv::Mat::ones(ph, pw, CV_32F));
++        save_audit("after_gate.tif", emission);
++        if (audit) {
++            std::ofstream metadata(std::filesystem::path(audit_dir) / "source.txt");
++            metadata.exceptions(std::ios::failbit | std::ios::badbit);
++            metadata << "image_width=" << full_w << "\nimage_height=" << full_h
++                << "\nproxy_width=" << pw << "\nproxy_height=" << ph
++                << "\nexposure_stops=" << film_exposure_stops << "\nthreshold=" << hal_thresh << '\n';
+         }
+     }
+     return result;
+@@ -2217,8 +2243,14 @@ Image FilmRenderer::apply_filmic_halation_bloom(
+             // Additive warm halation. The blur already localizes it around highlights; the
+             // receiver term biases the deposit toward the darker ring around a highlight (where
+             // a halo actually reads) without ever gating it to zero.
+-            const float core = halation_active ? sample_mat_gray(hal_tight, px, py) * halation_strength * hal_core_gain : 0.0F;
+-            const float fringe = halation_active ? sample_mat_gray(hal_wide, px, py) * halation_strength * hal_fringe_gain : 0.0F;
++            // Positive outward spill of a normalized scattering kernel. A flat
++            // exposure field has no edge spill; a large lamp keeps its boundary.
++            const auto spill = [&](const cv::Mat& field) {
++                const float blurred = sample_mat_gray(field, px, py);
++                return effects.halation_scene_response ? std::max(0.0F, blurred - source_here) : blurred;
++            };
++            const float core = halation_active ? spill(hal_tight) * halation_strength * hal_core_gain : 0.0F;
++            const float fringe = halation_active ? spill(hal_wide) * halation_strength * hal_fringe_gain : 0.0F;
+             const float receiver = 0.35F + 0.65F * clamp01(1.0F - lum);
+             for (int channel = 0; channel < 3; ++channel) {
+                 float add = (core * warm_core[static_cast<std::size_t>(channel)] +
+diff --git a/cpp_engine/tests/test_spatial.cpp b/cpp_engine/tests/test_spatial.cpp
+index cbc99ed..0e6f2b4 100644
+--- a/cpp_engine/tests/test_spatial.cpp
++++ b/cpp_engine/tests/test_spatial.cpp
+@@ -215,8 +215,14 @@ void test_scene_halation_response() {
+         "over-white exposure must keep increasing halation below a smooth finite ceiling");
+     dfee::Image diffuse(64, 64, 3);
+     std::fill(diffuse.pixels.begin(), diffuse.pixels.end(), 4);
+-    require(peak(renderer.build_filmic_halation_source(diffuse, 0, effects)) == 0,
+-        "uniform bright exposure must not generate a blanket red veil");
++    auto halation_only = effects;
++    halation_only.bloom_strength = 0;
++    const auto diffuse_source = renderer.build_filmic_halation_source(diffuse, 0, halation_only);
++    require(peak(diffuse_source) > 0, "bright uniform exposure must not be rejected as a source");
++    const auto diffuse_render = renderer.apply_filmic_halation_bloom(
++        dfee::Image(64, 64, 3), diffuse_source, {}, {}, halation_only);
++    for (float value : diffuse_render.pixels)
++        require(std::abs(value) < 1e-6F, "a uniform exposure has no outward edge spill");
+     const auto baseline = dfee::apply_raw_baseline_develop(scene);
+     auto alternative = scene;
+     std::fill(alternative.pixels.begin(), alternative.pixels.end(), 8);
+@@ -234,8 +240,11 @@ void test_scene_halation_response() {
+         "stocks without scene response must ignore the new source and remain exact");
+     std::fill(scene.pixels.begin(), scene.pixels.end(), 0);
+     scene.at(32, 32, 0) = 1;
++    require(peak(renderer.build_filmic_halation_source(scene, 0, effects)) == 0,
++        "red appearance alone must not promote a sub-threshold surface to an emitter");
++    scene.at(32, 32, 0) = 4;
+     const auto red = renderer.build_filmic_halation_source(scene, 0, effects);
+-    require(peak(red) > 0, "bright saturated red must generate halation despite low photopic luminance");
++    require(peak(red) > 0, "sufficient red exposure can exceed the same brightness threshold");
+     scene.at(32, 32, 0) = 0;
+     scene.at(32, 32, 2) = 1;
+     require(peak(renderer.build_filmic_halation_source(scene, 0, effects)) == 0,
+@@ -254,6 +263,53 @@ void test_scene_halation_response() {
+         "emitter proxy pooling must retain an isolated over-white light");
+ }
+ 
++void test_halation_source_selection_and_size() {
++    const dfee::FilmRenderer renderer;
++    dfee::MaterialEffectsPlan effects;
++    effects.halation_scene_response = true;
++    effects.halation_exposure_gain = 3;
++    effects.halation_strength = 1;
++    effects.halation_threshold = .68F;
++    effects.halation_radius_outer = 80;
++    effects.bloom_strength = 0;
++    // Equal exposure must not become a weaker source just because its area grows.
++    double previous_energy = 0;
++    for (int radius : {6, 24, 64}) {
++        dfee::Image image(512, 512, 3);
++        std::fill(image.pixels.begin(), image.pixels.end(), .02F);
++        for (int y = 0; y < 512; ++y)
++            for (int x = 0; x < 512; ++x)
++                if ((x - 256) * (x - 256) + (y - 256) * (y - 256) <= radius * radius)
++                    for (int c = 0; c < 3; ++c) image.at(x, y, c) = 1.2F;
++        const auto source = renderer.build_filmic_halation_source(image, 0, effects);
++        const float center = source.glow[256 * 512 + 256];
++        require(center > 0, "a broad white lamp must retain its emitter core");
++        double total = 0;
++        for (float value : source.glow) total += value;
++        require(total > previous_energy, "larger equal-exposure sources carry more total exposure");
++        previous_energy = total;
++        const auto baseline = dfee::apply_raw_baseline_develop(image);
++        const auto output = renderer.apply_filmic_halation_bloom(baseline, source, {}, {}, effects);
++        require(output.at(258 + radius, 256, 0) > baseline.at(258 + radius, 256, 0) + .005F,
++            "small and large lamps both need measurable outward red spill");
++        auto lower = effects;
++        lower.halation_threshold = .51F;
++        const auto easier = renderer.build_filmic_halation_source(image, 0, lower);
++        for (std::size_t i = 0; i < source.glow.size(); ++i)
++            require(easier.glow[i] >= source.glow[i], "lower threshold must not reject previously accepted exposure");
++    }
++    dfee::Image colored_surface(64, 64, 3);
++    for (int y = 0; y < 64; ++y)
++        for (int x = 0; x < 64; ++x) {
++            colored_surface.at(x, y, 0) = 1;
++            colored_surface.at(x, y, 1) = .4F;
++            colored_surface.at(x, y, 2) = .15F;
++        }
++    const auto surface = renderer.build_filmic_halation_source(colored_surface, 0, effects);
++    for (float value : surface.glow)
++        require(value == 0, "a sub-threshold orange surface must not emit because of its red channel");
++}
++
+ #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+ #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+ void test_grain_structure_boundaries() {
+@@ -662,6 +718,7 @@ int main(int argc, char** argv) {
+         test_halation_locality();
+         test_halation_color_controls();
+         test_scene_halation_response();
++        test_halation_source_selection_and_size();
+ #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+         test_grain_field();
+         test_grain_projection();
+diff --git a/profiles/stocks/cinestill_800t.yaml b/profiles/stocks/cinestill_800t.yaml
+index 80331a5..4b5796b 100644
+--- a/profiles/stocks/cinestill_800t.yaml
++++ b/profiles/stocks/cinestill_800t.yaml
+@@ -68,10 +68,10 @@ halation:
+   trigger: specular_only
+   # Rem-jet removal makes clipped practicals bloom readily. Keep the onset below
+   # display white, but retain a specular-only response rather than glowing skies.
+-  strength: 0.40
++  strength: 1.00
+   threshold: 0.68
+   radius_inner: 5
+-  radius_outer: 48
++  radius_outer: 80
+   # Measure emitters before RAW display shaping; keep the response bounded.
+   scene_response: 1
+   exposure_gain: 3.0

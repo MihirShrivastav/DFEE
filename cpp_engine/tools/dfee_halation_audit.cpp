@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -25,7 +26,7 @@ namespace {
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
-void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export) {
+void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export, bool maps = false) {
     if (!fs::create_directory(output)) throw std::runtime_error("stock audit output must be new");
     Json report{{"schema", "dfee.stock-halation.v1"}, {"status", "running"},
         {"raw", raw.string()}, {"stock", "cinestill_800t"}, {"renders", Json::array()}};
@@ -59,6 +60,16 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
             request.look.bloom = name == "extra_bloom" ? 100 : 0;
             request.look.halation_saturation = name == "desaturated" ? 0 : name == "saturated" || name == "red_extreme" ? 200 : 100;
             request.look.halation_color = name == "red" || name == "red_extreme" ? -100 : name == "amber" ? 100 : 0;
+            const auto map_dir = output / (name + "_maps");
+            const bool capture_maps = maps && (name == "stock_default" || name == "red_extreme");
+            if (capture_maps && !fs::create_directory(map_dir)) throw std::runtime_error("map directory must be new");
+#if defined(_WIN32)
+            if (_putenv_s("DFEE_HALATION_AUDIT_DIR", capture_maps ? map_dir.string().c_str() : "") != 0)
+                throw std::runtime_error("cannot configure emitter diagnostics");
+#else
+            if (setenv("DFEE_HALATION_AUDIT_DIR", capture_maps ? map_dir.string().c_str() : "", 1) != 0)
+                throw std::runtime_error("cannot configure emitter diagnostics");
+#endif
             const auto rendered = session.render_look_proxy(request);
             if (!rendered.ok) throw std::runtime_error("stock look: " + rendered.error.detail);
             cv::Mat rgb(rendered.height, rendered.width, CV_8UC3,
@@ -286,13 +297,13 @@ void run(const fs::path& output) {
 int main(int argc, char** argv) {
     cv::setNumThreads(1);
     try {
-        if (argc == 5 && (std::string(argv[1]) == "--stock-look" || std::string(argv[1]) == "--stock-export"))
+        if (argc == 5 && (std::string(argv[1]) == "--stock-look" || std::string(argv[1]) == "--stock-export" || std::string(argv[1]) == "--stock-maps"))
             stock_look_audit(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]),
-                std::string(argv[1]) == "--stock-export");
+                std::string(argv[1]) == "--stock-export", std::string(argv[1]) == "--stock-maps");
         else if (argc == 4 && std::string(argv[1]) == "--post-bloom")
             post_bloom_audit(fs::absolute(argv[2]), fs::absolute(argv[3]));
         else if (argc == 2) run(fs::absolute(argv[1]));
-        else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT | --stock-look ROOT RAW NEW_OUTPUT | --stock-export ROOT RAW NEW_OUTPUT");
+        else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT | --stock-look ROOT RAW NEW_OUTPUT | --stock-export ROOT RAW NEW_OUTPUT | --stock-maps ROOT RAW NEW_OUTPUT");
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "halation audit failed: " << error.what() << '\n';

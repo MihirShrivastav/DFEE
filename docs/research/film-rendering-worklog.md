@@ -7,7 +7,31 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: HAL-02C Stronger CineStill Emitter Response
+## Current Goal: HAL-02D Diagnose Rejected Halation Before Further Tuning
+
+HAL-02C is user-rejected, NOT visually accepted. The actual night RAW proves
+the local-contrast gate discards 98.16% of the lamp-core source at extreme controls
+while retaining 97.06% of the no-entry-sign region. Red-channel promotion also
+selects a sign with luminance below onset. Lowering the threshold worsens lamp
+rejection. [Diagnostic evidence and proposed next work](2026-11-25-halation-source-diagnosis.md).
+
+Opt-in native intermediate maps and an offline inspector are implemented. An
+outward-spill candidate passes source-size/threshold tests and reduces the sign
+wash, but remains visually insufficient; a stronger/wider candidate adds purple
+spill. Neither candidate is promoted. Code/tests are preserved in a research patch;
+actual images/reports remain under `test-outputs/hal02d-*`. Production rendering,
+stock defaults, grain, app executable, goldens and installer remain unchanged.
+Final checkpoint: nine Release CTests and eight inspector tests pass; all nine
+fresh diagnostic PNGs match the prior production captures exactly. Explicitly
+build the audit target after core changes; it is excluded from the default build.
+
+Next proposed work, for review: compare exposure-stage scattering against the
+late screen composite with identical source fields, inspect RAW/TIFF lamp-edge
+cross-sections and portrait/reflective controls, then integrate only a visually
+successful, bounded-memory candidate. No more blind gain/radius tuning. Existing
+small-emitter preview loss and post-film Bloom knee remain separate open issues.
+
+## HAL-02C Stronger CineStill Emitter Response (User Rejected)
 
 User rejected the remaining pale/weak result at maximum controls and approved
 the emitter-response work. [Implementation and bounded scope](2026-11-25-halation-emitter-response.md):
@@ -23,7 +47,7 @@ CTests pass (36.01s), Film Exposure red spill grows at 0/+1/+2 EV, and all non-8
 reference output is unchanged from HAL-02B. Full default/extreme-red night exports
 complete at 4894x3264 RGB16 without guard overrides. Final RAW and TIFF app
 control/persistence/reset smoke checks pass with zero failures. Implementation
-complete; next is user visual review. Separate v3 references leave
+complete at that checkpoint; subsequent user visual review rejected it. Separate v3 references leave
 all historical goldens and tolerances intact.
 Stop after final regression/export/app validation and user visual review; do not
 keep increasing gains. Existing pale flare, upstream small-emitter preview loss,

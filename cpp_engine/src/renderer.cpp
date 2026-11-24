@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <cstdint>
 #include <limits>
 #include <numbers>
@@ -17,6 +19,7 @@
 #include <vector>
 
 #include <opencv2/imgproc.hpp>
+#include <opencv2/imgcodecs.hpp>
 
 namespace dfee {
 
@@ -2011,6 +2014,15 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     result.height = ph;
     result.glow.assign(static_cast<std::size_t>(pw) * static_cast<std::size_t>(ph), 0.0F);
     result.bloom_rgb.assign(result.glow.size() * 3U, 0.0F);
+    // Follow production peak pooling; diagnostic planes stay at proxy resolution.
+    const char* audit_dir = std::getenv("DFEE_HALATION_AUDIT_DIR");
+    const bool audit = audit_dir && *audit_dir && effects.halation_scene_response && effects.halation_strength > 0;
+    cv::Mat audit_energy, audit_luminance, audit_balance;
+    if (audit) {
+        audit_energy = cv::Mat::zeros(ph, pw, CV_32F);
+        audit_luminance = cv::Mat::zeros(ph, pw, CV_32F);
+        audit_balance = cv::Mat::zeros(ph, pw, CV_32F);
+    }
 
     // The source is scene/exposure-referred. A stock shoulder belongs in the output
     // image, not in the emitter measurement: halation is created by excess exposure
@@ -2054,6 +2066,12 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                     // Retain over-white exposure response with a smooth finite ceiling.
                     const float irradiance = excess_energy * effects.halation_exposure_gain;
                     const float deposit = irradiance / (1.0F + irradiance / 6.0F);
+                    if (audit && deposit > result.glow[pixel]) {
+                        audit_energy.at<float>(proxy_y, proxy_x) = energy;
+                        audit_luminance.at<float>(proxy_y, proxy_x) = luminance;
+                        audit_balance.at<float>(proxy_y, proxy_x) = std::min({er, eg, eb}) /
+                            std::max(1e-8F, std::max({er, eg, eb}));
+                    }
                     result.glow[pixel] = std::max(result.glow[pixel], deposit);
                 }
 
@@ -2073,18 +2091,43 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     }
 
     if (effects.halation_scene_response && effects.halation_strength > 0) {
-        // Reject broad, nearly uniform exposure (skin/sky/walls), not compact
-        // practical lights. All extra work planes are bounded by the proxy.
         cv::Mat emission(ph, pw, CV_32F, result.glow.data());
         const auto background = gaussian_blur_downsampled_gray(emission,
             std::max(4, std::min(pw, ph) / 8), 256);
+        cv::Mat audit_before, audit_gate;
+        if (audit) {
+            audit_before = emission.clone();
+            audit_gate = cv::Mat::zeros(ph, pw, CV_32F);
+        }
         for (int y = 0; y < ph; ++y) {
             float* row = emission.ptr<float>(y);
             const float* local = background.ptr<float>(y);
             for (int x = 0; x < pw; ++x) {
                 const float contrast = row[x] / (local[x] + .01F);
-                row[x] *= smoothstep01((contrast - 2.0F) / 1.0F);
+                const float gate = smoothstep01((contrast - 2.0F) / 1.0F);
+                if (audit) audit_gate.at<float>(y, x) = gate;
+                row[x] *= gate;
             }
+        }
+        if (audit) {
+            const auto save_audit = [&](const char* name, const cv::Mat& values) {
+                if (!cv::imwrite((std::filesystem::path(audit_dir) / name).string(), values,
+                    {cv::IMWRITE_TIFF_COMPRESSION, 1})) {
+                    throw std::runtime_error("cannot write halation diagnostic map");
+                }
+            };
+            save_audit("energy.tif", audit_energy);
+            save_audit("luminance.tif", audit_luminance);
+            save_audit("channel_balance.tif", audit_balance);
+            save_audit("before_gate.tif", audit_before);
+            save_audit("background.tif", background);
+            save_audit("gate.tif", audit_gate);
+            save_audit("after_gate.tif", emission);
+            std::ofstream metadata(std::filesystem::path(audit_dir) / "source.txt");
+            metadata.exceptions(std::ios::failbit | std::ios::badbit);
+            metadata << "image_width=" << full_w << "\nimage_height=" << full_h
+                << "\nproxy_width=" << pw << "\nproxy_height=" << ph
+                << "\nexposure_stops=" << film_exposure_stops << "\nthreshold=" << hal_thresh << '\n';
         }
     }
     return result;

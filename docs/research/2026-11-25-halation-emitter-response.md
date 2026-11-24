@@ -1,5 +1,10 @@
 # HAL-02C: CineStill Emitter Response
 
+**Status: user-rejected.** The historical implementation/test record below is not
+visual acceptance. HAL-02D found that the contrast gate rejects the brightest
+lamp and red-channel promotion admits warm surfaces. See the
+[measured diagnosis and next proposal](2026-11-25-halation-source-diagnosis.md).
+
 ## Goal And Stop Condition
 
 User rejects the weak/pale 800T result even at Strength 200, Threshold 0,

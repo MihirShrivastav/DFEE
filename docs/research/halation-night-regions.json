@@ -1,0 +1,13 @@
+{
+  "source_filename": "4592278954.raf",
+  "note": "Manual normalized ROIs for this specific night RAW, not ground-truth light-source annotations.",
+  "regions": {
+    "lamp_core": [0.665, 0.060, 0.735, 0.170],
+    "lamp_surround": [0.620, 0.015, 0.780, 0.240],
+    "bike_sign": [0.645, 0.335, 0.755, 0.550],
+    "no_entry_sign": [0.490, 0.260, 0.615, 0.490],
+    "upper_signal": [0.345, 0.440, 0.455, 0.590],
+    "red_signal": [0.550, 0.610, 0.620, 0.710],
+    "blue_sky": [0.050, 0.050, 0.300, 0.350]
+  }
+}
