@@ -135,6 +135,71 @@ void test_grain_structure_boundaries() {
     require(epsilon_difference < 0.001F, "roughness must be continuous at zero after cache eviction");
     require(endpoint_difference > 0.001F, "roughness endpoints must not be identical");
 }
+
+void test_grain_control_response() {
+    const dfee::FilmRenderer renderer;
+    for (const std::uint32_t seed : {918273U, 184275U, 722119U}) {
+        dfee::MaterialEffectsPlan effects;
+        effects.grain_size = 1;
+        effects.grain_roughness = .5F;
+        effects.grain_strength = .6F;
+        const dfee::GrainFieldIdentity identity{dfee::GrainIdentityPolicy::Legacy, seed, 0};
+        const auto field = renderer.prepare_filmic_grain_field(2048, 384, identity, effects);
+        dfee::Image flat(512, 256, 3);
+        double previous = 0;
+        for (const float tone : {.02F, .18F, .6F}) {
+            std::fill(flat.pixels.begin(), flat.pixels.end(), tone);
+            previous = 0;
+            for (const float strength : {.6F, 1.0F, 1.5F, 2.0F}) {
+                effects.grain_strength = strength;
+                require(field.shares_storage_with(renderer.prepare_filmic_grain_field(2048, 384,
+                    identity, effects)), "strength changes must reuse the existing field");
+                const auto output = renderer.apply_filmic_grain_region(flat, field, 200, 40, effects);
+                double sum = 0, squares = 0;
+                for (std::size_t i = 0; i < output.pixels.size(); i += 3) {
+                    const double residual = output.pixels[i] - tone;
+                    require(std::isfinite(residual), "grain output must stay finite");
+                    sum += residual;
+                    squares += residual * residual;
+                }
+                const double count = flat.width * flat.height;
+                const double mean = sum / count;
+                const double deviation = std::sqrt(squares / count - mean * mean);
+                require(previous == 0 || deviation > previous * 1.15,
+                    "upper strength steps must not flatten across shadow, midtone and highlight");
+                require(std::abs(mean) < .002, "grain controls must not substantially shift a flat tone");
+                previous = deviation;
+            }
+        }
+        const auto measure = [&](float size, float roughness) {
+            effects.grain_size = size;
+            effects.grain_roughness = roughness;
+            const auto shaped = renderer.prepare_filmic_grain_field(2048, 384, identity, effects);
+            double square = 0, fourth = 0, lag = 0;
+            for (int y = 40; y < 296; ++y)
+                for (int x = 200; x < 712; ++x) {
+                    const double v = shaped.sample(x, y)[0];
+                    square += v * v;
+                    fourth += v * v * v * v;
+                    // At this 2048px reference width the fine endpoint is
+                    // subpixel, so adjacent-pixel correlation measures scale.
+                    lag += v * shaped.sample(x + 1, y)[0];
+                }
+            const double count = 512 * 256;
+            return std::array<double, 3>{square / count, fourth * count / (square * square), lag / square};
+        };
+        const auto fine = measure(.65F, .5F);
+        const auto large = measure(2, .5F);
+        require(large[2] > fine[2] + .25, "size must visibly broaden grain correlation");
+        const auto smooth = measure(1, 0);
+        const auto rough = measure(1, 1);
+        require(rough[1] > smooth[1] + .5, "roughness must change normalized texture distribution");
+        require(std::abs(rough[0] - smooth[0]) < .08, "roughness must not act as another strength knob");
+        require(field.sample(300, 100) == renderer.prepare_filmic_grain_field(2048, 384,
+            identity, dfee::MaterialEffectsPlan{.grain_strength = .6F, .grain_size = 1,
+                .grain_roughness = .5F}).sample(300, 100), "control changes must retain deterministic seeds");
+    }
+}
 #endif
 
 template <class F> void rejects(F&& operation) {
@@ -440,6 +505,7 @@ int main(int argc, char** argv) {
         test_grain_projection();
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
         test_grain_structure_boundaries();
+        test_grain_control_response();
 #endif
 #endif
         std::cout << "Spatial material tests passed\n";

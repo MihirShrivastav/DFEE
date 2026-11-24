@@ -198,6 +198,155 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 }
 
 struct Probe { const char* name; float strength, size, roughness; };
+
+// Regrain an existing grain-off export to isolate control response from tone/RAW
+// development. These are diagnostic crops, not full-pipeline export parity tests.
+void control_sweep(const fs::path& root, const fs::path& input, const fs::path& output) {
+    require(fs::create_directory(output), "control sweep output must be new");
+    Json report{{"schema", "dfee.grain-controls.v1"}, {"status", "running"},
+        {"control_response", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01f_anchored_v1" : "legacy"},
+        {"input", fs::absolute(input).string()}, {"seed", 918273},
+        {"scope", "post-export regrain; source-coordinate crops and projected detail"},
+        {"probes", Json::array()}};
+    try {
+        auto off = cv::imread(input.string(), cv::IMREAD_UNCHANGED);
+        require(off.type() == CV_16UC3 && off.cols >= 1200 && off.rows >= 1200,
+                "control sweep needs a large 16-bit grain-off TIFF");
+        const int width = off.cols, height = off.rows;
+        const cv::Rect roi(width / 2 - 300, height / 4, 600, 600);
+        const auto crop = decode_crop(off(roi));
+        save_image(output / "crop_off.png", crop);
+        cv::Mat detail_bgr;
+        const double scale = 2048.0 / std::max(width, height);
+        cv::resize(off, detail_bgr, cv::Size(std::lround(width * scale), std::lround(height * scale)),
+                   0, 0, cv::INTER_AREA);
+        const auto detail = decode_crop(detail_bgr);
+        off.release();
+        detail_bgr.release();
+        save_image(output / "detail_off.png", detail);
+        const std::array<Probe, 13> sweep{{
+            {"default", .34F, .48F, .5F},
+            {"strength_060", .6F, 1, .5F}, {"strength_100", 1, 1, .5F},
+            {"strength_150", 1.5F, 1, .5F}, {"strength_200", 2, 1, .5F},
+            {"size_048", .6F, .48F, .5F}, {"size_060", .6F, .6F, .5F},
+            {"size_100", .6F, 1, .5F}, {"size_150", .6F, 1.5F, .5F},
+            {"size_200", .6F, 2, .5F},
+            {"roughness_000", .6F, 1, 0}, {"roughness_100", .6F, 1, 1},
+            {"maximum", 2, 2, 1},
+        }};
+        const dfee::FilmRenderer renderer;
+        for (const auto& probe : sweep) {
+            auto effects = authored_grain(root);
+            effects.grain_strength = probe.strength;
+            effects.grain_size = probe.size;
+            effects.grain_roughness = probe.roughness;
+            const auto start = Clock::now();
+            const auto field = renderer.prepare_filmic_grain_field(width, height,
+                {dfee::GrainIdentityPolicy::Legacy, 918273, 0}, effects);
+            cv::Mat noise(512, 512, CV_32F);
+            double fourth = 0;
+            for (int y = 0; y < 512; ++y)
+                for (int x = 0; x < 512; ++x) {
+                    const float n = field.sample(roi.x + x, roi.y + y)[1];
+                    noise.at<float>(y, x) = n;
+                    fourth += double(n) * n * n * n;
+                }
+            Json row{{"name", probe.name}, {"strength", probe.strength},
+                {"size", probe.size}, {"roughness", probe.roughness},
+                {"field", structure(noise)}, {"field_fourth_moment", fourth / noise.total()},
+                {"storage_bytes", field.info().unique_storage_bytes}};
+            row["tones"] = Json::array();
+            for (const float tone : {.02F, .18F, .6F}) {
+                dfee::Image flat(512, 512, 3);
+                std::fill(flat.pixels.begin(), flat.pixels.end(), tone);
+                const auto rendered = renderer.apply_filmic_grain_region(flat, field, roi.x, roi.y, effects);
+                cv::Mat residual(512, 512, CV_32F);
+                for (int y = 0; y < 512; ++y)
+                    for (int x = 0; x < 512; ++x)
+                        residual.at<float>(y, x) = rendered.at(x, y, 1) - tone;
+                row["tones"].push_back({{"linear_tone", tone}, {"residual", structure(residual)}});
+            }
+            save_image(output / (std::string("crop_") + probe.name + ".png"),
+                renderer.apply_filmic_grain_region(crop, field, roi.x, roi.y, effects));
+            const auto view = renderer.project_filmic_grain_field(field, detail.width, detail.height);
+            save_image(output / (std::string("detail_") + probe.name + ".png"),
+                renderer.apply_filmic_grain_region(detail, view, 0, 0, effects));
+            row["seconds"] = std::chrono::duration<double>(Clock::now() - start).count();
+            report["probes"].push_back(row);
+            save_report(output, report);
+            std::cout << "control sweep complete " << probe.name << std::endl;
+        }
+        report["status"] = "complete";
+        save_report(output, report);
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save_report(output, report);
+        throw;
+    }
+}
+
+void control_renders(const fs::path& root, const fs::path& raw, const fs::path& output) {
+    require(fs::is_regular_file(raw), "RAW source must exist");
+    require(fs::create_directory(output), "control renders output must be new");
+    Json report{{"schema", "dfee.grain-control-renders.v1"}, {"status", "running"},
+        {"control_response", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01f_anchored_v1" : "legacy"},
+        {"input", fs::absolute(raw).string()}, {"renders", Json::array()}};
+    try {
+        dfee::EngineSession session(root);
+        const auto selected = session.select_file({raw.string()});
+        require(selected.ok, "select RAW: " + selected.error.detail);
+        report["input_kind"] = selected.metadata.input_kind;
+        const std::array<Probe, 3> settings{{
+            {"default", -1, -1, -1}, {"middle", 1, 1, .5F}, {"maximum", 2, 2, 1},
+        }};
+        for (const auto& setting : settings) {
+            dfee::NativeExportRequest request;
+            request.filename = raw.string();
+            request.stock = "portra_800";
+            request.effect_pipeline_version = "filmic_v4";
+            request.scene_analysis_version = 2;
+            request.export_format = "tiff";
+            request.embed_metadata = false;
+            request.write_report = false;
+            request.output_path = output / (std::string("raw_") + setting.name + ".tif");
+            request.grain_strength = setting.strength;
+            request.grain_size = setting.size;
+            request.grain_roughness = setting.roughness;
+            if (setting.strength >= 0) request.grain = "Custom";
+            std::cout << "control export start " << setting.name << std::endl;
+            const auto start = Clock::now();
+            const auto exported = session.export_image(request);
+            require(exported.ok, "control export: " + exported.error.code + " " + exported.error.detail);
+            dfee::NativeLookProxyRequest preview;
+            preview.look = request;
+            preview.max_edge = 2048;
+            preview.include_grain = true;
+            preview.use_draft_source = true;
+            const auto detail = session.render_look_proxy(preview);
+            require(detail.ok, "control detail: " + detail.error.detail);
+            cv::Mat rgb(detail.height, detail.width, CV_8UC3,
+                const_cast<std::uint8_t*>(detail.rgb8.data()));
+            cv::Mat bgr;
+            cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+            require(cv::imwrite((output / (std::string("detail_") + setting.name + ".png")).string(), bgr),
+                "cannot save control detail");
+            report["renders"].push_back({{"name", setting.name},
+                {"seconds", std::chrono::duration<double>(Clock::now() - start).count()},
+                {"detail_width", detail.width}, {"detail_height", detail.height}});
+            save_report(output, report);
+            std::cout << "control export complete " << setting.name << std::endl;
+        }
+        report["status"] = "complete";
+        save_report(output, report);
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save_report(output, report);
+        throw;
+    }
+}
+
 const std::array<Probe, 8> probes{{
     {"base", 0.3F, 1.0F, 0.5F},
     {"strength_015", 0.15F, 1.0F, 0.5F},
@@ -245,7 +394,7 @@ void run(const fs::path& root, const fs::path& raw, const fs::path& output, bool
     const auto authored = authored_grain(root);
     require(fs::create_directory(output), "output must be a NEW directory");
     Json report{{"schema", "dfee.grain-structure.v1"}, {"status", "running"},
-        {"grain_model", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01c_candidate" : "legacy_field"},
+        {"grain_model", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01f_anchored_v1" : "legacy_field"},
         {"exports_only", exports_only},
         {"raw", fs::absolute(raw).string()}, {"opencv_threads", cv::getNumThreads()},
         {"pipeline", "filmic_v4"}, {"scene_analysis_version", 2},
@@ -411,6 +560,10 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 5 && std::string(argv[1]) == "--control-sweep")
+            control_sweep(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
+        else if (argc == 5 && std::string(argv[1]) == "--control-renders")
+            control_renders(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
         else if (argc == 3 && std::string(argv[1]) == "--projection-audit") projection_audit(fs::absolute(argv[2]));
         else if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--check-source-extent") {
             dfee::NativeRawDecodeRequest request;
@@ -433,7 +586,8 @@ int main(int argc, char** argv) {
         }
         else {
             require(argc == 4 || (argc == 5 && std::string(argv[4]) == "--exports-only"),
-                    "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT [--exports-only] | --self-test");
+                    "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT [--exports-only] | "
+                    "--control-sweep ROOT GRAIN_OFF_TIFF NEW_OUTPUT | --control-renders ROOT RAW NEW_OUTPUT | --self-test");
             run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]), argc == 5);
         }
         return 0;

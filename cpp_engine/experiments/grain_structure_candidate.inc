@@ -2,10 +2,16 @@
 // Fine minus coarse retains small structure; a bounded coarse term prevents a
 // hard high-pass appearance. Combine the terms before filtering to avoid extra planes.
 [[nodiscard]] static cv::Mat grain_structure_kernel(float size, float scale, float roughness) {
-    const float root_size = std::sqrt(std::clamp(size, 0.05F, 2.0F));
+    const float bounded_size = std::clamp(size, 0.05F, 2.0F);
+    const float root_size = std::sqrt(bounded_size);
+    // Preserve authored stock sizes; reserve the upper slider for clearly
+    // coarser structure without introducing a separate low-frequency noise layer.
+    const float upper_size = std::max(0.0F, bounded_size - 0.65F);
     const float fine_sigma = std::clamp(
-        (0.24F + 0.16F * root_size) * std::max(scale, 0.35F), 0.30F, 1.80F);
-    const float coarse_sigma = std::min(fine_sigma * (1.60F + 0.35F * root_size), 3.20F);
+        (0.24F + 0.16F * root_size + 0.35F * upper_size * upper_size) *
+            std::max(scale, 0.35F), 0.30F, 1.80F + 2.0F * upper_size);
+    const float coarse_sigma = std::min(fine_sigma * (1.60F + 0.35F * root_size),
+        3.20F + 3.5F * upper_size);
     const int radius = static_cast<int>(std::ceil(3.0F * coarse_sigma));
     cv::Mat fine(2 * radius + 1, 2 * radius + 1, CV_32F);
     cv::Mat coarse(fine.size(), CV_32F);

@@ -7,14 +7,27 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01E Preview Grain Inspection Fix
+## Current Goal: TEX-01F Grain Control Response
+
+User approved the control-response work after maximum-settings inspection.
+[Implementation and evidence](2026-11-24-grain-control-response-results.md) records
+the exactly flat baseline upper-strength response, anchored upper-range strength
+and size expansion, and energy-normalized roughness distribution shaping. First
+size expansion was visually rejected as too broad and reduced before integration.
+All nine native tests, 38 Python tests and 24 unchanged preview goldens pass.
+Desktop rebuilt; independent-control RAW UI captures pass and show useful response.
+Full portrait defaults remain byte-identical to TEX-01D. Original outdoor full
+exports still in progress. No timing veto, preview-only boost, new persistent field
+planes or pipeline-ID migration. Saved manual extremes intentionally change.
+
+## TEX-01E Preview Grain Inspection Fix
 
 Follow-up user inspection rejects the weak response at maximum strength/size/
 roughness. The [control-response review and proposed work](2026-11-24-grain-control-response-plan.md)
 identifies strength compression/capping, narrow size mapping and weak roughness
 mixture range. TEX-01E is a bounded display fix, NOT acceptance of control range.
-Rendering changes await review of the proposed parameter sweep and anchored
-mapping correction; no new kernel/strength retuning has been implemented yet.
+The user subsequently approved implementation; see TEX-01F above. The proposal
+remains a historical review, not a reason to repeat the investigation.
 
 User reports invisible grain even at maximum settings. The previous Fit smoke
 proved nonzero differences, not usable zoomed grain inspection. The

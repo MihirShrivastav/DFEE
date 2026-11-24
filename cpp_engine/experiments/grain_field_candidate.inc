@@ -127,8 +127,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         // Fine, resolution-scaled grain: grain_size drives a small blur setting the physical
         // grain cell; roughness shapes particle hardness. No sparse-impulse clumps (those
         // produced the "blurred oil-blotch" look).
-        // Gentler size response: allow the full slider range and grow grain size more slowly
-        // so low/mid sizes are subtle and the top is not oversized.
+        // The structure path anchors authored sizes and expands only the upper range.
         const float roughness = std::clamp(effects.grain_roughness, 0.0F, 1.0F);
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
         const cv::Mat disc_kernel = grain_structure_kernel(effects.grain_size, scale_factor, roughness);
@@ -175,7 +174,24 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
                 cv::filter2D(m, m, -1, disc_kernel, cv::Point(-1, -1), 0.0, cv::BORDER_REFLECT101);
             }
             normalize_zero_mean_unit_variance(m);
-#if !DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+            // Keep the stock-default band unchanged. Outside it, reshape the
+            // distribution rather than conflating roughness with size/amplitude.
+            const float texture_shape = roughness < 0.35F ? (roughness - 0.35F) / 0.35F
+                : roughness > 0.65F ? (roughness - 0.65F) / 0.35F : 0.0F;
+            if (texture_shape != 0.0F) {
+                for (int yy = 0; yy < m.rows; ++yy) {
+                    float* row = m.ptr<float>(yy);
+                    for (int xx = 0; xx < m.cols; ++xx) {
+                        const float v = row[xx];
+                        const float energy = v * v;
+                        row[xx] = v * (1.0F + 0.9F * texture_shape *
+                            (energy / (1.0F + energy) - 0.5F));
+                    }
+                }
+                normalize_zero_mean_unit_variance(m);
+            }
+#else
             if (roughness > 0.0F) {
                 const float p = 1.0F / (0.70F + roughness * 0.55F);
                 for (int yy = 0; yy < m.rows; ++yy) {
@@ -375,7 +391,19 @@ Image FilmRenderer::apply_filmic_grain_region(
     // Spatially uniform: no receptivity / texture-detail term (that spatial
     // gating caused the blotches). Modulated only by each pixel's smooth tone response.
     const float gs = std::max(0.0F, effects.grain_strength);
-    const float strength_shaped = gs / (1.0F + 0.6F * gs);   // 0.5->0.38, 1.0->0.63, 2.0->0.91
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+    // Preserve the authored range, then continue its slope instead of letting
+    // the same fixed density ceiling erase the upper half of the slider.
+    const float bounded_strength = std::min(gs, 2.0F);
+    const float upper_strength = std::max(0.0F, bounded_strength - 0.6F);
+    const float strength_shaped = bounded_strength <= 0.6F
+        ? bounded_strength / (1.0F + 0.6F * bounded_strength)
+        : 0.6F / 1.36F + upper_strength / (1.36F * 1.36F);
+    const float max_sigma = kGrainMaxSigma + 0.13F * upper_strength;
+#else
+    const float strength_shaped = gs / (1.0F + 0.6F * gs);
+    const float max_sigma = kGrainMaxSigma;
+#endif
     const float sigma_base = strength_shaped * kGrainDensitySigma * stock_visibility;
     static const auto kGammaEncodeLut = build_power_lut(1.0F / 2.2F);
     static const auto kDensityFromLinearLut = build_density_from_linear_lut();
@@ -458,7 +486,7 @@ Image FilmRenderer::apply_filmic_grain_region(
             const float clear_highlight_taper = smoothstep01(0.16F, 0.60F, luma_density);
             const float blocked_shadow_taper = 1.0F - smoothstep01(3.00F, 5.00F, luma_density);
             const float sigma_luma = std::min(
-                kGrainMaxSigma,
+                max_sigma,
                 sigma_base * std::max(0.0F, density_mod) *
                     clear_highlight_taper * blocked_shadow_taper);
 

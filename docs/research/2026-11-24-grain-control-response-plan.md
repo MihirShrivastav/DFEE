@@ -2,6 +2,11 @@
 
 Status: investigated; rendering changes proposed for review, not implemented.
 
+Superseded: user approved implementation. See
+[TEX-01F results](2026-11-24-grain-control-response-results.md) for actual changes,
+evidence, compatibility decision and remaining work; the text below is the original
+proposal, not current implementation status.
+
 ## Report And Findings
 
 The user's portrait at strength 2, size 2 and roughness 1 shows fine grain but
