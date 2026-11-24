@@ -1,0 +1,323 @@
+// Offline diagnosis only: shipping RAW exports and separately labeled fixed-seed probes.
+#include "dfee/profile.hpp"
+#include "dfee/renderer.hpp"
+#include "dfee/session.hpp"
+
+#include <nlohmann/json.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+using Json = nlohmann::json;
+using Clock = std::chrono::steady_clock;
+namespace fs = std::filesystem;
+
+void require(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+void save_report(const fs::path& output, const Json& report) {
+    std::ofstream stream(output / "report.json");
+    stream.exceptions(std::ios::failbit | std::ios::badbit);
+    stream << report.dump(2) << '\n';
+}
+
+double variance(const cv::Mat& image) {
+    cv::Scalar mean, deviation;
+    cv::meanStdDev(image, mean, deviation);
+    return deviation[0] * deviation[0];
+}
+
+double correlation(const cv::Mat& a, const cv::Mat& b) {
+    cv::Scalar ma, sa, mb, sb;
+    cv::meanStdDev(a, ma, sa);
+    cv::meanStdDev(b, mb, sb);
+    if (sa[0] * sb[0] < 1e-12) return 0.0;
+    const cv::Mat centered_a = a - ma[0];
+    const cv::Mat centered_b = b - mb[0];
+    return centered_a.dot(centered_b) / (static_cast<double>(a.total()) * sa[0] * sb[0]);
+}
+
+Json structure(const cv::Mat& noise) {
+    require(noise.type() == CV_32FC1 && noise.rows >= 128 && noise.cols >= 128,
+            "structure requires a float noise patch at least 128 square");
+    cv::Scalar mean, deviation;
+    cv::meanStdDev(noise, mean, deviation);
+    Json result{{"mean", mean[0]}, {"stddev", deviation[0]}};
+    for (int lag : {1, 2, 4, 8, 16}) {
+        const double horizontal = correlation(noise(cv::Rect(0, 0, noise.cols - lag, noise.rows)),
+            noise(cv::Rect(lag, 0, noise.cols - lag, noise.rows)));
+        const double vertical = correlation(noise(cv::Rect(0, 0, noise.cols, noise.rows - lag)),
+            noise(cv::Rect(0, lag, noise.cols, noise.rows - lag)));
+        result["correlation_lag_" + std::to_string(lag)] = (horizontal + vertical) * 0.5;
+    }
+    const cv::Rect interior(32, 32, noise.cols - 64, noise.rows - 64);
+    const double original_variance = variance(noise(interior));
+    for (int sigma : {4, 8}) {
+        cv::Mat smooth;
+        cv::GaussianBlur(noise, smooth, cv::Size(), sigma, sigma, cv::BORDER_REFLECT_101);
+        result["blur_sigma_" + std::to_string(sigma) + "_variance_ratio"] =
+            original_variance > 1e-12 ? variance(smooth(interior)) / original_variance : 0.0;
+    }
+    return result;
+}
+
+float decode_srgb(float value) {
+    return value <= 0.04045F ? value / 12.92F : std::pow((value + 0.055F) / 1.055F, 2.4F);
+}
+
+float encode_srgb(float value) {
+    value = std::clamp(value, 0.0F, 1.0F);
+    return value <= 0.0031308F ? value * 12.92F : 1.055F * std::pow(value, 1.0F / 2.4F) - 0.055F;
+}
+
+dfee::Image decode_crop(const cv::Mat& bgr16) {
+    require(bgr16.type() == CV_16UC3, "expected 16-bit RGB export");
+    dfee::Image image(bgr16.cols, bgr16.rows, 3);
+    for (int y = 0; y < image.height; ++y)
+        for (int x = 0; x < image.width; ++x)
+            for (int c = 0; c < 3; ++c)
+                image.at(x, y, c) = decode_srgb(bgr16.at<cv::Vec3w>(y, x)[2 - c] / 65535.0F);
+    return image;
+}
+
+void save_image(const fs::path& path, const dfee::Image& image) {
+    cv::Mat encoded(image.height, image.width, CV_16UC3);
+    for (int y = 0; y < image.height; ++y)
+        for (int x = 0; x < image.width; ++x)
+            for (int c = 0; c < 3; ++c)
+                encoded.at<cv::Vec3w>(y, x)[2 - c] = static_cast<std::uint16_t>(
+                    std::lround(encode_srgb(image.at(x, y, c)) * 65535.0F));
+    require(cv::imwrite(path.string(), encoded), "cannot write " + path.string());
+}
+
+dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
+    const auto profile = dfee::load_film_stock_profile(root / "profiles/stocks/portra_800.yaml");
+    auto get = [&](const char* key) { return profile.numeric_values.at(std::string("grain.") + key); };
+    dfee::MaterialEffectsPlan effects;
+    effects.grain_strength = get("strength");
+    effects.grain_size = get("size");
+    effects.grain_roughness = 0.5F;
+    effects.grain_chroma_strength = get("chroma_strength");
+    effects.grain_target_pgi = get("target_pgi_35mm_4x6");
+    effects.grain_clumpiness = get("clumpiness");
+    effects.grain_micro_grit = get("micro_grit");
+    effects.grain_layer_correlation = get("layer_correlation");
+    effects.grain_shadow_response = get("shadow_response");
+    effects.grain_midtone_response = get("midtone_response");
+    effects.grain_highlight_response = get("highlight_response");
+    effects.grain_underexposure_coarsening = get("underexposure_coarsening");
+    effects.grain_overexposure_smoothing = get("overexposure_smoothing");
+    effects.grain_peak_zone = profile.string_values.at("grain.peak_zone");
+    return effects;
+}
+
+struct Probe { const char* name; float strength, size, roughness; };
+const std::array<Probe, 8> probes{{
+    {"base", 0.3F, 1.0F, 0.5F},
+    {"strength_015", 0.15F, 1.0F, 0.5F},
+    {"strength_060", 0.6F, 1.0F, 0.5F},
+    {"size_048", 0.3F, 0.48F, 0.5F},
+    {"size_150", 0.3F, 1.5F, 0.5F},
+    {"roughness_000", 0.3F, 1.0F, 0.0F},
+    {"roughness_100", 0.3F, 1.0F, 1.0F},
+    {"authored_default", 0.34F, 0.48F, 0.5F},
+}};
+
+void self_test() {
+    cv::Mat noise(256, 256, CV_32F);
+    cv::RNG rng(918273);
+    rng.fill(noise, cv::RNG::NORMAL, 0.0, 1.0);
+    const auto white = structure(noise);
+    require(std::abs(white.at("correlation_lag_1").get<double>()) < 0.03, "white-noise correlation");
+    cv::Mat blurred;
+    cv::GaussianBlur(noise, blurred, cv::Size(), 4.0);
+    require(structure(blurred).at("blur_sigma_4_variance_ratio").get<double>() >
+            white.at("blur_sigma_4_variance_ratio").get<double>(), "broadness metric ordering");
+    require(structure(cv::Mat::zeros(256, 256, CV_32F)).at("blur_sigma_4_variance_ratio") == 0.0,
+            "constant patches must not produce NaN");
+    for (float value : {0.0F, 0.001F, 0.02F, 0.18F, 0.75F, 1.0F})
+        require(std::abs(decode_srgb(encode_srgb(value)) - value) < 1e-6F, "sRGB roundtrip");
+    auto effects = dfee::MaterialEffectsPlan();
+    effects.grain_strength = 0.3F;
+    effects.grain_size = 1.0F;
+    const dfee::FilmRenderer renderer;
+    const auto field = renderer.prepare_filmic_grain_field(256, 256,
+        {dfee::GrainIdentityPolicy::Legacy, 918273, 0}, effects);
+    dfee::Image image(128, 128, 3);
+    std::fill(image.pixels.begin(), image.pixels.end(), 0.18F);
+    const auto output = renderer.apply_filmic_grain_region(image, field, 32, 32, effects);
+    require(output.pixels == renderer.apply_filmic_grain_region(image, field, 32, 32, effects).pixels,
+            "fixed-seed application must repeat exactly");
+    effects.grain_strength = 0.0F;
+    require(image.pixels == renderer.apply_filmic_grain_region(image, field, 32, 32, effects).pixels,
+            "grain off must be exact");
+    std::cout << "grain structure self-test passed\n";
+}
+
+void run(const fs::path& root, const fs::path& raw, const fs::path& output) {
+    require(fs::is_regular_file(raw), "RAW source does not exist");
+    const auto authored = authored_grain(root);
+    require(fs::create_directory(output), "output must be a NEW directory");
+    Json report{{"schema", "dfee.grain-structure.v1"}, {"status", "running"},
+        {"raw", fs::absolute(raw).string()}, {"opencv_threads", cv::getNumThreads()},
+        {"pipeline", "filmic_v4"}, {"scene_analysis_version", 2},
+        {"exports", Json::array()}, {"probes", Json::array()},
+        {"limitations", {"No shipping renderer change or physical calibration.",
+            "Shipping exports keep legacy reseeding; only isolated probes fix the seed.",
+            "Portrait probes regrain the final grain-off export, not the original grain stage.",
+            "Blurred variance ratios describe spatial broadness, not a calibrated film metric.",
+            "Timings are observations, not a comparative performance qualification."}}};
+    try {
+        save_report(output, report);
+        {
+            dfee::EngineSession session(root);
+            const auto selected = session.select_file({raw.string()});
+            require(selected.ok, "select: " + selected.error.code + " " + selected.error.detail);
+            report["input_kind"] = selected.metadata.input_kind;
+            report["developer_profile"] = selected.metadata.developer_profile;
+            require(selected.metadata.input_kind == "raw" || selected.metadata.input_kind == "developed_raw",
+                    "expected a RAW source, not an imported rendered image");
+            dfee::NativePreviewRenderRequest preview;
+            preview.filename = raw.string();
+            preview.stock = "portra_800";
+            preview.effect_pipeline_version = "filmic_v4";
+            preview.scene_analysis_version = 2;
+            const auto automatic = session.resolve_auto_grain(preview);
+            require(automatic.ok, "auto grain: " + automatic.error.detail);
+            report["resolved_auto_controls"] = {{"strength", automatic.grain_strength},
+                {"size", automatic.grain_size}, {"roughness", automatic.grain_roughness}};
+            for (const auto& name : {"off", "default", "size_100", "size_150"}) {
+                dfee::NativeExportRequest request;
+                static_cast<dfee::NativePreviewRenderRequest&>(request) = preview;
+                request.export_format = "tiff";
+                request.embed_metadata = false;
+                request.write_report = false;
+                request.output_path = fs::absolute(output / (std::string("raw_") + name + ".tif"));
+                if (std::string(name) == "off") request.grain = "Off";
+                else if (std::string(name) != "default") {
+                    request.grain = "Custom";
+                    request.grain_strength = 0.3F;
+                    request.grain_size = std::string(name) == "size_100" ? 1.0F : 1.5F;
+                    request.grain_roughness = 0.5F;
+                }
+                std::cout << "export start " << name << std::endl;
+                const auto start = Clock::now();
+                const auto exported = session.export_image(request);
+                require(exported.ok, "export " + std::string(name) + ": " + exported.error.code + " " + exported.error.detail);
+                Json timings = Json::array();
+                for (const auto& timing : exported.engine.timings)
+                    timings.push_back({{"stage", timing.stage}, {"milliseconds", timing.milliseconds}});
+                report["exports"].push_back({{"name", name}, {"path", exported.output_path.string()},
+                    {"seconds", std::chrono::duration<double>(Clock::now() - start).count()}, {"timings", timings}});
+                save_report(output, report);
+                std::cout << "export complete " << name << std::endl;
+            }
+        }
+
+        // Only small ROIs survive loading. No additional full-frame float buffers.
+        auto off = cv::imread((output / "raw_off.tif").string(), cv::IMREAD_UNCHANGED);
+        require(off.type() == CV_16UC3 && off.cols == 4320 && off.rows == 6480,
+                "portrait assay expects a 4320x6480 16-bit export; do not silently change ROI locations");
+        const std::array<std::pair<const char*, cv::Rect>, 3> regions{{
+            {"forehead", {1850, 700, 600, 600}}, {"background", {3400, 1100, 600, 600}},
+            {"cheek", {2100, 1700, 600, 600}},
+        }};
+        std::vector<dfee::Image> crops;
+        for (const auto& [name, rect] : regions) {
+            crops.push_back(decode_crop(off(rect)));
+            save_image(output / (std::string("probe_off_") + name + ".png"), crops.back());
+        }
+        const int full_width = off.cols, full_height = off.rows;
+        off.release();
+        report["probe_authored_parameters"] = {{"chroma", authored.grain_chroma_strength},
+            {"pgi", authored.grain_target_pgi}, {"layer_correlation", authored.grain_layer_correlation},
+            {"shadow_response", authored.grain_shadow_response}, {"midtone_response", authored.grain_midtone_response},
+            {"highlight_response", authored.grain_highlight_response}, {"peak_zone", authored.grain_peak_zone}};
+        const dfee::FilmRenderer renderer;
+        for (std::uint32_t seed : {918273U, 184275U, 722119U}) {
+            cv::Mat base_noise;
+            for (const auto& probe : probes) {
+                auto effects = authored;
+                effects.grain_strength = probe.strength;
+                effects.grain_size = probe.size;
+                effects.grain_roughness = probe.roughness;
+                const auto start = Clock::now();
+                const auto field = renderer.prepare_filmic_grain_field(full_width, full_height,
+                    {dfee::GrainIdentityPolicy::Legacy, seed, 0}, effects);
+                cv::Mat noise(512, 512, CV_32F);
+                for (int y = 0; y < noise.rows; ++y)
+                    for (int x = 0; x < noise.cols; ++x)
+                        noise.at<float>(y, x) = field.sample(3400 + x, 1100 + y)[1];
+                auto measurement = structure(noise);
+                measurement["name"] = probe.name;
+                measurement["seed"] = seed;
+                measurement["strength"] = probe.strength;
+                measurement["size"] = probe.size;
+                measurement["roughness"] = probe.roughness;
+                measurement["field_storage_bytes"] = field.info().unique_storage_bytes;
+                if (std::string(probe.name) == "base") base_noise = noise.clone();
+                if (std::string(probe.name).starts_with("strength_"))
+                    require(cv::norm(base_noise, noise, cv::NORM_INF) == 0.0,
+                            "strength-only change unexpectedly altered the fixed-seed field");
+                dfee::Image flat(512, 512, 3);
+                std::fill(flat.pixels.begin(), flat.pixels.end(), 0.18F);
+                const auto flat_rendered = renderer.apply_filmic_grain_region(flat, field, 3400, 1100, effects);
+                cv::Mat residual(512, 512, CV_32F);
+                for (int y = 0; y < 512; ++y)
+                    for (int x = 0; x < 512; ++x)
+                        residual.at<float>(y, x) = 0.2126F * flat_rendered.at(x, y, 0) +
+                            0.7152F * flat_rendered.at(x, y, 1) + 0.0722F * flat_rendered.at(x, y, 2) - 0.18F;
+                measurement["flat_linear_luma_residual"] = structure(residual);
+                if (seed == 918273U) {
+                    for (std::size_t i = 0; i < regions.size(); ++i) {
+                        const auto& [name, rect] = regions[i];
+                        const auto rendered = renderer.apply_filmic_grain_region(crops[i], field, rect.x, rect.y, effects);
+                        save_image(output / (std::string("probe_") + probe.name + "_" + name + ".png"), rendered);
+                    }
+                    save_image(output / (std::string("flat_") + probe.name + ".png"),
+                        flat_rendered);
+                }
+                measurement["seconds"] = std::chrono::duration<double>(Clock::now() - start).count();
+                report["probes"].push_back(measurement);
+                save_report(output, report);
+                std::cout << "probe complete " << seed << ' ' << probe.name << std::endl;
+            }
+        }
+        report["status"] = "complete";
+        save_report(output, report);
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save_report(output, report);
+        throw;
+    }
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        cv::setNumThreads(1);
+        if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else {
+            require(argc == 4, "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT | --self-test");
+            run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]));
+        }
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "grain structure assay failed: " << error.what() << '\n';
+        return 1;
+    }
+}
