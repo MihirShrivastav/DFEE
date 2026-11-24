@@ -167,11 +167,13 @@ void self_test() {
     std::cout << "grain structure self-test passed\n";
 }
 
-void run(const fs::path& root, const fs::path& raw, const fs::path& output) {
+void run(const fs::path& root, const fs::path& raw, const fs::path& output, bool exports_only) {
     require(fs::is_regular_file(raw), "RAW source does not exist");
     const auto authored = authored_grain(root);
     require(fs::create_directory(output), "output must be a NEW directory");
     Json report{{"schema", "dfee.grain-structure.v1"}, {"status", "running"},
+        {"grain_model", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01c_candidate" : "legacy_field"},
+        {"exports_only", exports_only},
         {"raw", fs::absolute(raw).string()}, {"opencv_threads", cv::getNumThreads()},
         {"pipeline", "filmic_v4"}, {"scene_analysis_version", 2},
         {"exports", Json::array()}, {"probes", Json::array()},
@@ -222,9 +224,23 @@ void run(const fs::path& root, const fs::path& raw, const fs::path& output) {
                     timings.push_back({{"stage", timing.stage}, {"milliseconds", timing.milliseconds}});
                 report["exports"].push_back({{"name", name}, {"path", exported.output_path.string()},
                     {"seconds", std::chrono::duration<double>(Clock::now() - start).count()}, {"timings", timings}});
+                const auto rendered_preview = session.render_preview(request);
+                require(rendered_preview.ok, "preview " + std::string(name) + ": " + rendered_preview.error.detail);
+                const auto preview_name = std::string("preview_") + name + ".jpg";
+                std::ofstream preview_file(output / preview_name, std::ios::binary);
+                preview_file.exceptions(std::ios::failbit | std::ios::badbit);
+                preview_file.write(reinterpret_cast<const char*>(rendered_preview.jpeg_bytes.data()),
+                    static_cast<std::streamsize>(rendered_preview.jpeg_bytes.size()));
+                report["exports"].back()["preview"] = preview_name;
                 save_report(output, report);
                 std::cout << "export complete " << name << std::endl;
             }
+        }
+
+        if (exports_only) {
+            report["status"] = "complete";
+            save_report(output, report);
+            return;
         }
 
         // Only small ROIs survive loading. No additional full-frame float buffers.
@@ -312,8 +328,9 @@ int main(int argc, char** argv) {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
         else {
-            require(argc == 4, "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT | --self-test");
-            run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]));
+            require(argc == 4 || (argc == 5 && std::string(argv[4]) == "--exports-only"),
+                    "usage: dfee_grain_structure_assay ROOT RAW NEW_OUTPUT [--exports-only] | --self-test");
+            run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]), argc == 5);
         }
         return 0;
     } catch (const std::exception& error) {

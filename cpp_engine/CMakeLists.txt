@@ -14,6 +14,10 @@ option(DFEE_REQUIRE_LIBRAW "Fail configure if LibRaw is not discoverable" OFF)
 option(DFEE_ENABLE_OPENCV "Enable OpenCV integration when the library is discoverable" ON)
 option(DFEE_BUILD_EXPERIMENTS "Build standalone research spikes under experiments/" OFF)
 option(DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT "Enable reusable grain field (OFF restores legacy implementation)" ON)
+option(DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT "Enable unqualified TEX-01C grain structure candidate" OFF)
+if(DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT AND NOT DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT)
+    message(FATAL_ERROR "Grain structure candidate requires the reusable grain field")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -115,6 +119,7 @@ target_include_directories(dfee_core
 
 target_compile_features(dfee_core PUBLIC cxx_std_20)
 target_compile_definitions(dfee_core PUBLIC DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT=$<BOOL:${DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT}>)
+target_compile_definitions(dfee_core PUBLIC DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT=$<BOOL:${DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT}>)
 
 if(MSVC)
     target_compile_options(dfee_core PRIVATE /W4 /permissive-)

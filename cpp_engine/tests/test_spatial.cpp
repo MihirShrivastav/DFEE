@@ -96,6 +96,47 @@ void test_halation_controls() {
 }
 
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+void test_grain_structure_boundaries() {
+    const dfee::FilmRenderer renderer;
+    dfee::MaterialEffectsPlan effects;
+    effects.grain_size = 1.0F;
+    const auto samples_at = [&](float roughness) {
+        effects.grain_roughness = roughness;
+        // Evict first: the retained 0.001 cache quantization must not hide the
+        // actual zero/epsilon mapping when the generator is rebuilt.
+        (void)renderer.prepare_filmic_grain_field(256, 160,
+            {dfee::GrainIdentityPolicy::Legacy, 918274, 0}, effects);
+        const auto field = renderer.prepare_filmic_grain_field(256, 160,
+            {dfee::GrainIdentityPolicy::Legacy, 918273, 0}, effects);
+        std::vector<float> values;
+        double sum = 0, squares = 0;
+        for (int y = 0; y < 160; ++y) {
+            for (int x = 0; x < 256; ++x) {
+                const float value = field.sample(x, y)[0];
+                require(std::isfinite(value), "candidate field must be finite");
+                values.push_back(value);
+                sum += value;
+                squares += value * value;
+            }
+        }
+        require(std::abs(sum / values.size()) < 1e-5, "candidate field mean must remain zero");
+        require(std::abs(squares / values.size() - 1.0) < 1e-4, "candidate field variance must remain one");
+        return values;
+    };
+    const auto zero = samples_at(0);
+    const auto epsilon = samples_at(0.0001F);
+    const auto one = samples_at(1);
+    float epsilon_difference = 0, endpoint_difference = 0;
+    for (std::size_t i = 0; i < zero.size(); ++i) {
+        epsilon_difference = std::max(epsilon_difference, std::abs(zero[i] - epsilon[i]));
+        endpoint_difference = std::max(endpoint_difference, std::abs(zero[i] - one[i]));
+    }
+    require(epsilon_difference < 0.001F, "roughness must be continuous at zero after cache eviction");
+    require(endpoint_difference > 0.001F, "roughness endpoints must not be identical");
+}
+#endif
+
 template <class F> void rejects(F&& operation) {
     bool rejected = false;
     try { operation(); }
@@ -340,6 +381,9 @@ int main(int argc, char** argv) {
         test_halation_controls();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
         test_grain_field();
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+        test_grain_structure_boundaries();
+#endif
 #endif
         std::cout << "Spatial material tests passed\n";
         return 0;

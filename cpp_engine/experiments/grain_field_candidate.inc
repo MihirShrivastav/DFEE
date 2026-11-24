@@ -1,5 +1,8 @@
 // TEX-01A: enabled after explicit user acceptance of the documented timing miss.
 // Included inside namespace dfee in renderer.cpp to reuse existing private math.
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+#include "grain_structure_candidate.inc"
+#endif
 GrainFieldInfo GrainField::info() const {
     if (!data_) throw std::invalid_argument("empty grain field");
     auto result = data_->info;
@@ -126,8 +129,12 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         // produced the "blurred oil-blotch" look).
         // Gentler size response: allow the full slider range and grow grain size more slowly
         // so low/mid sizes are subtle and the top is not oversized.
-        const float grain_cell = std::clamp(effects.grain_size, 0.05F, 2.0F) * std::max(scale_factor, 0.35F);
         const float roughness = std::clamp(effects.grain_roughness, 0.0F, 1.0F);
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+        const cv::Mat disc_kernel = grain_structure_kernel(effects.grain_size, scale_factor, roughness);
+        const int grain_kr = disc_kernel.rows / 2;
+#else
+        const float grain_cell = std::clamp(effects.grain_size, 0.05F, 2.0F) * std::max(scale_factor, 0.35F);
         // Newson locally-Gaussian grain: correlate the noise with the grain's DISC
         // autocorrelation (white noise convolved with a filled disc of radius = grain
         // size), NOT a Gaussian blur. A Gaussian over-smooths -> soft, structureless
@@ -148,6 +155,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
             }
             disc_kernel /= std::sqrt(static_cast<float>(std::max(1, cnt)));  // unit-variance output
         }
+#endif
 
         // Generate one grain tile: white noise convolved with the disc kernel. On the tiled
         // path the convolution is wrap-padded so the tile stays periodic; otherwise it runs
@@ -167,6 +175,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
                 cv::filter2D(m, m, -1, disc_kernel, cv::Point(-1, -1), 0.0, cv::BORDER_REFLECT101);
             }
             normalize_zero_mean_unit_variance(m);
+#if !DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
             if (roughness > 0.0F) {
                 const float p = 1.0F / (0.70F + roughness * 0.55F);
                 for (int yy = 0; yy < m.rows; ++yy) {
@@ -178,6 +187,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
                 }
                 normalize_zero_mean_unit_variance(m);
             }
+#endif
             return m;
         };
 

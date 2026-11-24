@@ -7,7 +7,13 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: TEX-01B Grain Structure Diagnosis
+## Current Goal: TEX-01C Isolated Structural Candidate
+
+TEX-01C approved by "right, lets go" after the diagnostic proposal. The
+[frozen candidate contract](grain-structure-candidate-v1-contract.md) defines one
+fine/coarse kernel and continuous roughness mapping behind a default-OFF build
+flag. Preserve current shipping appearance; qualify fixed-seed visuals and complete
+cost/memory evidence before any enablement. No density adapter or stock retuning.
 
 The user supplied grain-off/default/custom portrait renders and approved fixed-seed
 diagnosis, including running exports ourselves. The

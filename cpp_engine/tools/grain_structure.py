@@ -40,7 +40,7 @@ def check_metrics(values):
         raise ValueError("invalid correlation")
 
 
-def validate_report(report):
+def validate_report(report, exports_only=False):
     if report["schema"] != "dfee.grain-structure.v1" or report["status"] != "complete":
         raise ValueError("native report is not complete")
     if report["input_kind"] not in ("raw", "developed_raw") or report["scene_analysis_version"] != 2:
@@ -48,6 +48,16 @@ def validate_report(report):
     if len(report["exports"]) != 4 or {r["name"] for r in report["exports"]} != {
             "off", "default", "size_100", "size_150"}:
         raise ValueError("incomplete RAW exports")
+    if report.get("exports_only", False) != exports_only:
+        raise ValueError("requested diagnostic scope changed")
+    for row in report["exports"] + report["probes"]:
+        seconds = row["seconds"]
+        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("invalid elapsed time")
+    if exports_only:
+        if report["probes"]:
+            raise ValueError("unexpected probes in export-only run")
+        return
     expected = {(seed, name) for seed in SEEDS for name in PROBES}
     actual = {(r["seed"], r["name"]) for r in report["probes"]}
     if len(report["probes"]) != len(expected) or actual != expected:
@@ -62,20 +72,30 @@ def validate_report(report):
         for name in ("strength_015", "strength_060"):
             if any(rows[name][key] != rows["base"][key] for key in METRICS):
                 raise ValueError("strength-only change altered field statistics")
-    for row in report["exports"] + report["probes"]:
-        seconds = row["seconds"]
-        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
-            raise ValueError("invalid elapsed time")
 
 
-def validate_images(output):
+def validate_images(output, exports_only=False):
     paths = []
+    geometry = None
     for name in ("off", "default", "size_100", "size_150"):
         path = output / f"raw_{name}.tif"
         with Image.open(path) as image:
-            if image.size != (4320, 6480) or tuple(image.tag_v2[258]) != (16, 16, 16):
+            if geometry is None:
+                geometry = image.size
+            expected = geometry if exports_only else (4320, 6480)
+            if image.size != expected or tuple(image.tag_v2[258]) != (16, 16, 16):
                 raise ValueError(f"wrong TIFF geometry/precision: {path}")
         paths.append(path)
+    previews = []
+    for name in ("off", "default", "size_100", "size_150"):
+        path = output / f"preview_{name}.jpg"
+        if exports_only or path.exists():
+            with Image.open(path) as image:
+                if image.format != "JPEG" or max(image.size) != 1024:
+                    raise ValueError(f"unexpected preview format/geometry: {path}")
+            previews.append(path)
+    if exports_only:
+        return {path.name: digest(path) for path in paths + previews}
     for region in REGIONS:
         paths.append(output / f"probe_off_{region}.png")
         paths.extend(output / f"probe_{name}_{region}.png" for name in PROBES)
@@ -89,7 +109,7 @@ def validate_images(output):
             size = (512, 512) if path.name.startswith("flat_") else (600, 600)
             if image.size != size:
                 raise ValueError(f"wrong crop geometry: {path}")
-    return {path.name: digest(path) for path in paths}
+    return {path.name: digest(path) for path in paths + previews}
 
 
 def review_sheets(output):
@@ -112,7 +132,7 @@ def review_sheets(output):
             sheet.save(review / f"{region}_{group}.png")
 
 
-def run(binary, root, raw, output, timeout):
+def run(binary, root, raw, output, timeout, exports_only=False):
     manifest_path = output.with_name(output.name + ".run.json")
     stdout_path = output.with_name(output.name + ".stdout.log")
     stderr_path = output.with_name(output.name + ".stderr.log")
@@ -121,12 +141,16 @@ def run(binary, root, raw, output, timeout):
     if not binary.is_file() or not raw.is_file():
         raise ValueError("binary and RAW must exist")
     command = [str(binary), str(root), str(raw), str(output)]
+    if exports_only:
+        command.append("--exports-only")
     manifest = {"status": "running", "command": command, "timeout_seconds": timeout,
                 "binary_sha256": digest(binary), "raw_sha256": digest(raw),
                 "native_threads": os.environ.get("DFEE_NATIVE_THREADS", "default"),
                 "sources": {name: digest(root / name) for name in (
                     "cpp_engine/tools/dfee_grain_structure_assay.cpp",
-                    "cpp_engine/tools/grain_structure.py", "profiles/stocks/portra_800.yaml")}}
+                    "cpp_engine/tools/grain_structure.py", "profiles/stocks/portra_800.yaml",
+                    "cpp_engine/experiments/grain_field_candidate.inc",
+                    "cpp_engine/experiments/grain_structure_candidate.inc", "cpp_engine/CMakeLists.txt")}}
     start = time.monotonic()
     with manifest_path.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(manifest, indent=2) + "\n")
@@ -137,10 +161,11 @@ def run(binary, root, raw, output, timeout):
         if completed.returncode:
             raise ValueError(f"native assay failed: exit {completed.returncode}; see {stderr_path}")
         report = json.loads((output / "report.json").read_text(encoding="utf-8"))
-        validate_report(report)
-        manifest["images"] = validate_images(output)
+        validate_report(report, exports_only)
+        manifest["images"] = validate_images(output, exports_only)
         manifest["report_sha256"] = digest(output / "report.json")
-        review_sheets(output)
+        if not exports_only:
+            review_sheets(output)
         manifest["status"] = "complete"
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         manifest["status"] = "failed"
@@ -159,11 +184,12 @@ def main():
     parser.add_argument("--raw", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--timeout-seconds", type=int, default=900)
+    parser.add_argument("--exports-only", action="store_true", help="RAW exports/previews without portrait-specific ROIs")
     args = parser.parse_args()
     if not 1 <= args.timeout_seconds <= 86400:
         parser.error("timeout must be 1..86400 seconds")
     result = run(args.binary.resolve(), args.root.resolve(), args.raw.resolve(),
-                 args.output.resolve(), args.timeout_seconds)
+                 args.output.resolve(), args.timeout_seconds, args.exports_only)
     print(json.dumps({key: result[key] for key in ("status", "native_exit_code", "seconds")}))
 
 

@@ -35,6 +35,14 @@ class GrainStructureRunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.validate_report(report)
 
+    def test_export_only_scope_requires_explicit_validation(self):
+        report = complete_report()
+        report["exports_only"] = True
+        report["probes"] = []
+        with self.assertRaises(ValueError):
+            runner.validate_report(report)
+        runner.validate_report(report, exports_only=True)
+
     def test_duplicate_or_missing_probe_is_rejected(self):
         report = complete_report()
         report["probes"][-1] = report["probes"][0]
