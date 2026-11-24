@@ -876,7 +876,8 @@ RenderPlan RenderPlanSolver::solve(
     const GrainFamilyDefaults grain_defaults = grain_family_defaults(grain_family);
 
     float halation_strength = get_numeric(stock_profile.numeric_values, "halation.strength", 0.0F);
-    float bloom_strength = 0.10F;
+    float bloom_strength = std::clamp(
+        get_numeric(stock_profile.numeric_values, "halation.bloom_strength", 0.10F), 0.0F, 1.0F);
     if (controls.halation_amount == "Off") {
         halation_strength = 0.0F;
         bloom_strength = 0.0F;
@@ -935,6 +936,10 @@ RenderPlan RenderPlanSolver::solve(
         .halation_radius_outer = get_numeric(stock_profile.numeric_values, "halation.radius_outer", 20.0F),
         .halation_warm_core = get_array3(stock_profile.numeric_arrays, "halation.warm_core", {1.0F, 0.22F, 0.08F}),
         .halation_red_fringe = get_array3(stock_profile.numeric_arrays, "halation.red_fringe", {1.0F, 0.16F, 0.045F}),
+        .halation_core_weight = std::clamp(get_numeric(stock_profile.numeric_values, "halation.core_weight", 1.0F), 0.0F, 2.0F),
+        .halation_fringe_weight = std::clamp(get_numeric(stock_profile.numeric_values, "halation.fringe_weight", 1.0F), 0.0F, 2.0F),
+        .halation_saturation = std::clamp(controls.halation_saturation, 0.0F, 200.0F),
+        .halation_color = std::clamp(controls.halation_color, -100.0F, 100.0F),
         .bloom_strength = bloom_strength,
         .edge_softening = clampf(0.15F, 0.05F, 0.35F) * 0.5F,
         .sharpness = controls.sharpness,

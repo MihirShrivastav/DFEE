@@ -1,13 +1,29 @@
 # Film Rendering Worklog
 
-Branch: `scene-analysis-v2`. Updated: 2026-11-24.
+Branch: `scene-analysis-v2`. Updated: 2026-11-25.
 
 This is the current task/decision register. Read it before starting another film
 rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: HAL-02 Halation And Bloom Review
+## Current Goal: HAL-02B Halation Color And 800T Defaults
+
+User approved halation Saturation and red/amber Color controls and a bounded
+800T-only default change. [Implementation, API and evidence](2026-11-25-halation-color-controls.md):
+controls affect only deposited halation, with two RGB transforms per frame and
+no extra image passes. 800T redistributes core to red fringe and reduces material
+bloom; strength/onset unchanged. Grain remains parked. Native session tests pass
+for preview/proxy/export control propagation; actual night RAW full exports pass.
+Other-stock regression output unchanged from HAL-02A. Separate 800T references
+preserve old goldens and unchanged tolerances. Next: user visual review, then
+small-emitter preview preservation and the separate post-film Bloom knee issue.
+All nine Release CTests pass; final spatial fallback/clamp checks pass. Desktop
+RAW UI row/control/persistence/reset checks pass with zero failures and both new
+slider rows visually inspected. Full default/red night TIFF exports complete.
+No physical calibration claim, HTTP exposure, installer update or further grain work.
+
+## HAL-02A Halation Locality And Bloom Memory (Completed)
 
 HAL-02A and BLOOM-01 implementation approved and completed, including the full
 24MP RAW export check. [Result and limits](2026-11-24-halation-locality-bloom-memory-result.md):

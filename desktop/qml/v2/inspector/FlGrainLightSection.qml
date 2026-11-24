@@ -47,6 +47,16 @@ FlInspectorSection {
         from: 0; to: 100; neutral: 50
         tip: "How bright an area must be before it starts to halate — higher restricts the glow to the brightest highlights."
     }
+    FlFilmSlider {
+        controlKey: "halation_saturation"; label: "Saturation"
+        from: 0; to: 200; neutral: 100
+        tip: "Color intensity of the halation only. 100 preserves the film stock's color."
+    }
+    FlFilmSlider {
+        controlKey: "halation_color"; label: "Color"
+        from: -100; to: 100; neutral: 0
+        tip: "Shift the halo toward red on the left or amber on the right. Zero preserves the stock color."
+    }
     FlGroupLabel { text: "Bloom" }
     FlFilmSlider {
         controlKey: "bloom"; label: "Amount"

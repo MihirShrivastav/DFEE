@@ -61,6 +61,15 @@ void test_halation_controls() {
         "lower UI threshold must make halation easier, not harder, to trigger");
     require(std::fabs(normal.halation_threshold - 0.68F) < 1e-6F,
         "neutral threshold must preserve stock onset");
+    const auto defaults = solver.solve(input, stock, controls).material_effects;
+    require(defaults.halation_saturation == 100 && defaults.halation_color == 0 &&
+        defaults.halation_core_weight == 1 && defaults.halation_fringe_weight == 1 &&
+        defaults.bloom_strength == .10F, "missing new profile/control fields retain neutral defaults");
+    controls.halation_saturation = 400;
+    controls.halation_color = -400;
+    const auto clamped = solver.solve(input, stock, controls).material_effects;
+    require(clamped.halation_saturation == 200 && clamped.halation_color == -100,
+        "solver clamps new halation controls");
 
     dfee::Image scene(160, 160, 3);
     std::fill(scene.pixels.begin(), scene.pixels.end(), 0.08F);
@@ -137,6 +146,47 @@ void test_halation_locality() {
         require(std::abs(tiny.at(189, 256, 0) - scene.at(189, 256, 0)) < 1e-6F,
             "vanishing scattered light must not cause a discontinuous color change");
     }
+}
+
+void test_halation_color_controls() {
+    const dfee::FilmRenderer renderer;
+    dfee::Image scene(512, 512, 3);
+    std::fill(scene.pixels.begin(), scene.pixels.end(), .04F);
+    for (int y = 190; y < 322; ++y)
+        for (int x = 190; x < 322; ++x)
+            for (int c = 0; c < 3; ++c) scene.at(x, y, c) = .95F;
+    dfee::MaterialEffectsPlan effects;
+    effects.halation_strength = .4F;
+    effects.halation_threshold = .55F;
+    effects.bloom_strength = 0;
+    const auto source = renderer.build_filmic_halation_source(scene, 0, effects);
+    const auto render = [&] { return renderer.apply_filmic_halation_bloom(scene, source, {}, {}, effects); };
+    const auto stock = render();
+    effects.halation_saturation = 0;
+    const auto neutral = render();
+    for (int c = 1; c < 3; ++c)
+        require(std::abs(neutral.at(189, 256, c) - neutral.at(189, 256, 0)) < 1e-6,
+            "zero saturation must make only the halo neutral on a neutral background");
+    effects.halation_saturation = 200;
+    const auto saturated = render();
+    require(saturated.at(189, 256, 0) - saturated.at(189, 256, 1) >
+        stock.at(189, 256, 0) - stock.at(189, 256, 1), "saturation must increase halo color separation");
+    effects.halation_saturation = 100;
+    effects.halation_color = -100;
+    const auto red = render();
+    effects.halation_color = 100;
+    const auto amber = render();
+    require(amber.at(189, 256, 1) > red.at(189, 256, 1), "color must move from red toward amber");
+    require(amber.at(189, 256, 0) == red.at(189, 256, 0), "color shift must preserve the red anchor");
+    effects.halation_strength = 0;
+    effects.bloom_strength = .2F;
+    const auto bloom_tinted_controls = render();
+    effects.halation_saturation = 100;
+    effects.halation_color = 0;
+    require(render().pixels == bloom_tinted_controls.pixels, "halation color controls must never recolor bloom");
+    effects.bloom_strength = 0;
+    effects.halation_strength = .4F;
+    require(render().pixels == stock.pixels, "neutral control defaults must exactly preserve stock colors");
 }
 
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
@@ -545,6 +595,7 @@ int main(int argc, char** argv) {
         require(argc == 1, "usage: dfee_spatial_tests [--grain-baseline NEW_DIRECTORY [--timeout-seconds SECONDS]]");
         test_halation_controls();
         test_halation_locality();
+        test_halation_color_controls();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
         test_grain_field();
         test_grain_projection();

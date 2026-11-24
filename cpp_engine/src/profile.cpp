@@ -246,6 +246,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "grain.shadow_response", "grain.midtone_response", "grain.highlight_response",
         "grain.underexposure_coarsening", "grain.overexposure_smoothing",
         "halation.strength", "halation.threshold", "halation.radius_inner", "halation.radius_outer",
+        "halation.core_weight", "halation.fringe_weight", "halation.bloom_strength",
         "chroma_coupling.hi_rolloff_start", "chroma_coupling.hi_rolloff_rate", "chroma_coupling.hi_compression",
         "chroma_coupling.sh_rolloff_start", "chroma_coupling.sh_compression", "chroma_coupling.hi_hue_conv_rad",
         "chroma_coupling.hi_hue_conv_str",

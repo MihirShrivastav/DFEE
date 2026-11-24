@@ -140,6 +140,8 @@ QVariantMap EngineController::defaultFilmControls()
         {"grain_roughness", -1.0},
         {"halation_strength", 100.0},
         {"halation_threshold", 50.0},
+        {"halation_saturation", 100.0},
+        {"halation_color", 0.0},
         {"bloom", 0.0},
         // Basic tone/colour (generic grade on top of the film response)
         {"exposure", 0.0},
@@ -378,6 +380,8 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
         {"grain_roughness", {0.0, 1.0}},
         {"halation_strength", {0.0, 200.0}},
         {"halation_threshold", {0.0, 100.0}},
+        {"halation_saturation", {0.0, 200.0}},
+        {"halation_color", {-100.0, 100.0}},
         {"bloom", {0.0, 100.0}},
         // Rendered-input handling (TIFF/already-developed files only)
         {"rendered_input", {0.0, 100.0}},
@@ -528,7 +532,7 @@ const QHash<QString, QStringList>& controlGroups()
         return keys;
     }();
     static const QStringList grainLight = {"grain_auto", "grain_strength", "grain_size",
-        "grain_roughness", "halation_strength", "halation_threshold", "bloom"};
+        "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom"};
     static const QStringList print = {"print_stock", "print_strength", "print_c", "print_m",
         "print_y", "print_contrast", "print_black_point"};
     static const QHash<QString, QStringList> groups = {
@@ -836,6 +840,8 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.halation = "Auto";
     request.halation_strength = static_cast<float>(filmControls_.value("halation_strength").toDouble());
     request.halation_threshold = static_cast<float>(filmControls_.value("halation_threshold").toDouble());
+    request.halation_saturation = static_cast<float>(filmControls_.value("halation_saturation").toDouble());
+    request.halation_color = static_cast<float>(filmControls_.value("halation_color").toDouble());
     request.bloom = static_cast<float>(filmControls_.value("bloom").toDouble());
 
     // Shorthand: pull a numeric film control as float.
@@ -1267,6 +1273,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"shadow_color_retention", "Shadow saturation"}, {"grain_strength", "Grain strength"},
         {"grain_size", "Grain size"}, {"grain_roughness", "Grain roughness"},
         {"halation_strength", "Halation strength"}, {"halation_threshold", "Halation threshold"},
+        {"halation_saturation", "Halation saturation"}, {"halation_color", "Halation color"},
         {"bloom", "Bloom"}, {"exposure", "Exposure"}, {"contrast", "Contrast"},
         {"highlights", "Highlights"}, {"shadows", "Shadows"}, {"whites", "Whites"},
         {"blacks", "Blacks"}, {"midtones", "Midtones"}, {"temp", "Temperature"},

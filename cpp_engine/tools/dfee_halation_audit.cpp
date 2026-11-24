@@ -25,6 +25,67 @@ namespace {
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
+void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export) {
+    if (!fs::create_directory(output)) throw std::runtime_error("stock audit output must be new");
+    Json report{{"schema", "dfee.stock-halation.v1"}, {"status", "running"},
+        {"raw", raw.string()}, {"stock", "cinestill_800t"}, {"renders", Json::array()}};
+    const auto save = [&] {
+        std::ofstream stream(output / "report.json");
+        stream.exceptions(std::ios::failbit | std::ios::badbit);
+        stream << report.dump(2) << '\n';
+    };
+    save();
+    try {
+        dfee::EngineSession session(root);
+        dfee::NativeLookProxyRequest request;
+        request.look.filename = raw.string();
+        request.look.stock = "cinestill_800t";
+        request.look.effect_pipeline_version = "filmic_v4";
+        request.look.scene_analysis_version = 2;
+        request.look.grain_strength = 0;
+        request.max_edge = 2048;
+        request.use_draft_source = true;
+        for (const std::string name : {"halation_zero", "stock_default", "strong_halation", "extra_bloom",
+                                      "desaturated", "saturated", "red", "amber"}) {
+            request.look.halation_strength = name == "halation_zero" || name == "extra_bloom" ? 0 :
+                name == "strong_halation" ? 200 : 100;
+            request.look.halation_threshold = name == "strong_halation" ? 0 : 50;
+            request.look.bloom = name == "extra_bloom" ? 100 : 0;
+            request.look.halation_saturation = name == "desaturated" ? 0 : name == "saturated" ? 200 : 100;
+            request.look.halation_color = name == "red" ? -100 : name == "amber" ? 100 : 0;
+            const auto rendered = session.render_look_proxy(request);
+            if (!rendered.ok) throw std::runtime_error("stock look: " + rendered.error.detail);
+            cv::Mat rgb(rendered.height, rendered.width, CV_8UC3,
+                const_cast<std::uint8_t*>(rendered.rgb8.data()));
+            cv::Mat bgr;
+            cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+            if (!cv::imwrite((output / (name + ".png")).string(), bgr))
+                throw std::runtime_error("cannot save stock look");
+            if (full_export && (name == "stock_default" || name == "red")) {
+                dfee::NativeExportRequest export_request;
+                static_cast<dfee::NativePreviewRenderRequest&>(export_request) = request.look;
+                export_request.export_format = "tiff";
+                export_request.output_path = output / (name + "_export.tif");
+                export_request.embed_metadata = false;
+                export_request.write_report = false;
+                const auto exported = session.export_image(export_request);
+                if (!exported.ok) throw std::runtime_error("stock export: " + exported.error.detail);
+                report["exports"].push_back(export_request.output_path.string());
+            }
+            report["renders"].push_back({{"name", name}, {"width", rendered.width}, {"height", rendered.height}});
+            save();
+            std::cout << "stock look complete " << name << std::endl;
+        }
+        report["status"] = "complete";
+        save();
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        save();
+        throw;
+    }
+}
+
 Json memory_snapshot() {
 #if defined(_WIN32)
     PROCESS_MEMORY_COUNTERS_EX memory{};
@@ -214,10 +275,13 @@ void run(const fs::path& output) {
 int main(int argc, char** argv) {
     cv::setNumThreads(1);
     try {
-        if (argc == 4 && std::string(argv[1]) == "--post-bloom")
+        if (argc == 5 && (std::string(argv[1]) == "--stock-look" || std::string(argv[1]) == "--stock-export"))
+            stock_look_audit(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]),
+                std::string(argv[1]) == "--stock-export");
+        else if (argc == 4 && std::string(argv[1]) == "--post-bloom")
             post_bloom_audit(fs::absolute(argv[2]), fs::absolute(argv[3]));
         else if (argc == 2) run(fs::absolute(argv[1]));
-        else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT");
+        else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT | --stock-look ROOT RAW NEW_OUTPUT | --stock-export ROOT RAW NEW_OUTPUT");
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "halation audit failed: " << error.what() << '\n';

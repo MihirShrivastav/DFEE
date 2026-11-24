@@ -54,6 +54,8 @@ struct SolverControls {
     bool scene_analysis_v2 = false;
     float halation_strength = 100.0F;  // 0..200, 100 = stock default (0 = off)
     float halation_threshold = 50.0F;  // 0..100, lower = more highlights bloom
+    float halation_saturation = 100.0F;
+    float halation_color = 0.0F;
     float shadow_lift = 0.0F;          // -100..100 bipolar; 0 = stock's natural base-fog floor
     float print_strength = 1.0F;
     float print_c = 0.0F;
@@ -198,6 +200,10 @@ struct MaterialEffectsPlan {
     float halation_radius_outer = 20.0F;
     std::array<float, 3> halation_warm_core{1.0F, 0.22F, 0.08F};
     std::array<float, 3> halation_red_fringe{1.0F, 0.16F, 0.045F};
+    float halation_core_weight = 1.0F;
+    float halation_fringe_weight = 1.0F;
+    float halation_saturation = 100.0F;
+    float halation_color = 0.0F;
     float bloom_strength = 0.0F;
     float edge_softening = 0.0F;
     float sharpness = 0.0F;

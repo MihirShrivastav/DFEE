@@ -287,6 +287,8 @@ struct NativePreviewRenderRequest {
     bool adaptive = true;
     float halation_strength = 100.0F;
     float halation_threshold = 50.0F;
+    float halation_saturation = 100.0F; // 0..200; 100 preserves stock color
+    float halation_color = 0.0F; // -100 red, 0 stock color, +100 amber
     float shadow_lift = 0.0F;  // -100..100 bipolar; 0 = stock's natural base-fog floor
     std::string print_stock = "none";
     float print_strength = 1.0F;

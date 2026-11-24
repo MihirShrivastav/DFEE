@@ -2118,12 +2118,31 @@ Image FilmRenderer::apply_filmic_halation_bloom(
     const float halation_strength = std::max(0.0F, effects.halation_strength);
     const float bloom_strength = std::max(0.0F, effects.bloom_strength);
     const float combined_strength = std::clamp(halation_strength + bloom_strength, 0.0F, 2.0F);
-    // Calibrated so the stock's authored strength manifests film-accurately: a subtle warm halo
-    // at ~0.1-0.3 (Portra/Gold), minimal at ~0.05 (slide/B&W with good anti-halation) and a
-    // strong red halation at ~0.6 (CineStill 800T). Additive (screen) -- halation adds light.
-    const float hal_core_gain = 1.15F;
-    const float hal_fringe_gain = 0.55F;
+    // Authored stock gains, not a physical calibration. Screen blending adds light;
+    // stock weights redistribute it between the tight core and wider fringe.
+    const float hal_core_gain = 1.15F * effects.halation_core_weight;
+    const float hal_fringe_gain = 0.55F * effects.halation_fringe_weight;
     const float bloom_gain = bloom_strength * 0.22F;
+    // Artist controls affect only deposited halation, never the bloom source.
+    // Resolve two RGB triplets once per frame, not once per pixel.
+    const auto halo_color = [&](std::array<float, 3> color) {
+        const float shift = std::clamp(effects.halation_color / 100.0F, -1.0F, 1.0F);
+        const std::array<float, 3> target = shift < 0
+            ? std::array<float, 3>{1.0F, 0.015F, 0.0F}
+            : std::array<float, 3>{1.0F, 0.5F, 0.03F};
+        if (shift != 0) {
+            const float t = std::abs(shift);
+            for (int c = 0; c < 3; ++c) color[c] += t * (target[c] - color[c]);
+        }
+        const float saturation = std::clamp(effects.halation_saturation / 100.0F, 0.0F, 2.0F);
+        if (saturation != 1.0F) {
+            const float y = .2126F * color[0] + .7152F * color[1] + .0722F * color[2];
+            for (float& value : color) value = clamp01(y + saturation * (value - y));
+        }
+        return color;
+    };
+    const auto warm_core = halo_color(effects.halation_warm_core);
+    const auto red_fringe = halo_color(effects.halation_red_fringe);
 
     const float sx = static_cast<float>(pw) / static_cast<float>(full_w);
     const float sy = static_cast<float>(ph) / static_cast<float>(full_h);
@@ -2151,8 +2170,8 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             const float fringe = halation_active ? sample_mat_gray(hal_wide, px, py) * halation_strength * hal_fringe_gain : 0.0F;
             const float receiver = 0.35F + 0.65F * clamp01(1.0F - lum);
             for (int channel = 0; channel < 3; ++channel) {
-                const float add = (core * effects.halation_warm_core[static_cast<std::size_t>(channel)] +
-                                   fringe * effects.halation_red_fringe[static_cast<std::size_t>(channel)]) *
+                const float add = (core * warm_core[static_cast<std::size_t>(channel)] +
+                                   fringe * red_fringe[static_cast<std::size_t>(channel)]) *
                                   receiver;
                 // Screen blend: keeps bright cores from hard-clipping while still adding light.
                 pixel[channel] = pixel[channel] + add - pixel[channel] * add;

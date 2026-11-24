@@ -182,7 +182,7 @@ const std::vector<Scene>& golden_scenes() {
 
 // Renders every scene × recipe and either records the decoded preview as the
 // reference PNG or compares against it. Returns the number of bit-exact matches.
-int run_golden(dfee::EngineSession& session, bool record) {
+int run_golden(dfee::EngineSession& session, bool record, const std::filesystem::path& audit = {}) {
     std::filesystem::create_directories(kGoldenDir);
     int exact = 0;
     int total = 0;
@@ -192,9 +192,14 @@ int run_golden(dfee::EngineSession& session, bool record) {
             const auto response = session.render_preview(recipe_request(file, recipe));
             expect(response.ok, "render " + scene.name + "/" + recipe.name + ": " + response.error.detail);
             const cv::Mat image = decode_jpeg(response.jpeg_bytes);
-            const auto ref_path = kGoldenDir / (scene.name + "__" + recipe.name + ".png");
+            const auto filename = scene.name + "__" + recipe.name + ".png";
+            const bool updated_800t = DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT && recipe.stock == "cinestill_800t";
+            const auto reference_dir = updated_800t && audit.empty()
+                ? kRepoRoot / "cpp_engine/tests/golden/preview_800t_halation_v2" : kGoldenDir;
+            const auto ref_path = reference_dir / filename;
             ++total;
             if (record) {
+                std::filesystem::create_directories(reference_dir);
                 expect(cv::imwrite(ref_path.string(), image), "write reference " + ref_path.string());
                 ++exact;
                 continue;
@@ -203,7 +208,11 @@ int run_golden(dfee::EngineSession& session, bool record) {
                 + " (record with DFEE_GOLDEN_RECORD=1)");
             const cv::Mat reference = cv::imread(ref_path.string(), cv::IMREAD_COLOR);
             const auto d = compare_images(image, reference);
-            expect(d.max_abs <= 8 && d.mean_abs <= 0.5,
+            if (!audit.empty()) {
+                expect(cv::imwrite((audit / filename).string(), image), "save audit candidate");
+                std::cout << "  audit " << filename << ": max " << d.max_abs << ", mean " << d.mean_abs << "\n";
+            }
+            expect((!audit.empty() && updated_800t) || (d.max_abs <= 8 && d.mean_abs <= 0.5),
                    scene.name + "/" + recipe.name + " drifted from its reference (max " +
                    std::to_string(d.max_abs) + ", mean " + std::to_string(d.mean_abs) + ")");
             if (d.exact) ++exact;
@@ -844,12 +853,52 @@ void test_halation_desktop_control_path() {
     const auto hard_red = cv::sum(hard)[2];
     std::cout << "  desktop halation low/high threshold red sums: " << easy_red << '/' << hard_red << '\n';
     expect(easy_red > hard_red + 20, "lower halation threshold must visibly increase red halo through session");
+
+    cv::Mat red;
+    cv::Mat amber;
+    for (const float color : {-100.0F, 100.0F}) {
+        proxy_request_v2.look.halation_color = color;
+        proxy_request_v2.look.halation_saturation = 150;
+        const auto response = session.render_look_proxy(proxy_request_v2);
+        expect(response.ok, "colored halation proxy");
+        const auto proxy = proxy_to_bgr(response);
+        if (color < 0) red = proxy;
+        else amber = proxy;
+        const auto preview = preview_at(session, proxy_request_v2.look, {160, 160});
+        expect(compare_images(preview, proxy).mean_abs < 1.0, "halation color reaches preview");
+        dfee::NativeExportRequest request;
+        static_cast<dfee::NativePreviewRenderRequest&>(request) = proxy_request_v2.look;
+        request.export_format = "png16";
+        request.output_path = output;
+        const auto exported = session.export_image(request);
+        expect(exported.ok, "colored halation export: " + exported.error.detail);
+        cleanup.paths.push_back(exported.report_path);
+        cv::Mat exported8;
+        cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+        const auto difference = compare_images(proxy, exported8);
+        expect(difference.mean_abs < 1.0 && difference.max_abs <= 8, "halation color export parity");
+        std::ifstream stream(exported.report_path);
+        const auto json = nlohmann::json::parse(stream);
+        const auto& material = json.at("render_plan").at("material_effects");
+        expect(material.at("halation_color").get<float>() == color &&
+               material.at("halation_saturation").get<float>() == 150, "report retains halation controls");
+        expect(std::fabs(material.at("halation_fringe_weight").get<float>() - 1.70F) < 1e-5F,
+               "800T stock fringe default reaches export");
+    }
+    expect(!compare_images(red, amber).exact, "red and amber halation must differ through session");
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string(argv[1]) == "--800t-golden-audit") {
+            expect(DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT, "800T audit requires current grain structure");
+            expect(std::filesystem::create_directory(argv[2]), "audit directory must be new");
+            dfee::EngineSession session(kRepoRoot);
+            run_golden(session, false, argv[2]);
+            return 0;
+        }
         if (argc == 3 && std::string(argv[1]) == "--halation-golden-audit") {
             audit_halation_goldens(argv[2]);
             return 0;

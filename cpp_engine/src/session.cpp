@@ -1027,6 +1027,8 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.film_exposure_ev = request.film_exposure_ev;
     controls.halation_strength = request.halation_strength;
     controls.halation_threshold = request.halation_threshold;
+    controls.halation_saturation = request.halation_saturation;
+    controls.halation_color = request.halation_color;
     controls.shadow_lift = request.shadow_lift;
     controls.print_strength = request.print_strength;
     controls.print_c = request.print_c;
@@ -1966,6 +1968,10 @@ std::string serialize_feature_report_json(
         << "\"grain_texture_masking\": " << json_number(render_plan.material_effects.grain_texture_masking) << ","
         << "\"halation_strength\": " << json_number(render_plan.material_effects.halation_strength) << ","
         << "\"halation_threshold\": " << json_number(render_plan.material_effects.halation_threshold) << ","
+        << "\"halation_saturation\": " << json_number(render_plan.material_effects.halation_saturation) << ","
+        << "\"halation_color\": " << json_number(render_plan.material_effects.halation_color) << ","
+        << "\"halation_core_weight\": " << json_number(render_plan.material_effects.halation_core_weight) << ","
+        << "\"halation_fringe_weight\": " << json_number(render_plan.material_effects.halation_fringe_weight) << ","
         << "\"halation_trigger\": \"" << escape_json_string(render_plan.material_effects.halation_trigger) << "\","
         << "\"halation_radius_inner\": " << json_number(render_plan.material_effects.halation_radius_inner) << ","
         << "\"halation_radius_outer\": " << json_number(render_plan.material_effects.halation_radius_outer) << ","
@@ -2822,6 +2828,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.film_exposure_ev = request.film_exposure_ev;
         controls.halation_strength = request.halation_strength;
         controls.halation_threshold = request.halation_threshold;
+        controls.halation_saturation = request.halation_saturation;
+        controls.halation_color = request.halation_color;
         controls.shadow_lift = request.shadow_lift;
         controls.print_strength = request.print_strength;
         controls.print_c = request.print_c;

@@ -63,6 +63,8 @@ QtObject {
     // shows what moving that way does: positive temperature warms (OKLab +b) and
     // positive tint adds magenta (OKLab +a), as in Lightroom.
     function colorTrackPalette(key) {
+        if (key === "halation_saturation") return { start: "#696969", middle: "#a85144", end: "#f04432" };
+        if (key === "halation_color") return { start: "#bd3434", middle: "#c2663b", end: "#cda14f" };
         if (key === "temp") return { start: "#4d94b2", middle: "#6e6e6e", end: "#bd842f" };
         if (key === "tint") return { start: "#2e9c68", middle: "#6e6e6e", end: "#ad4b9b" };
         if (key === "print_c") return { start: "#b45d4b", middle: "#6e6e6e", end: "#348fa7" };
