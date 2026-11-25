@@ -7,7 +7,19 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: HAL-03 Offline Exposure-First Reference (Implemented; Integration Held)
+## Current Review: BASE-01 Scene-Referred RAW Foundation
+
+User direction: a controlled baseline beyond Lightroom-parity development, useful
+for negative / slide film and correctly staged spatial effects. The
+[current-system and industry review](2026-11-25-scene-referred-baseline-review.md)
+compares approaches, preserves earlier failures and proposes BASE-01A (zero-film
+baseline/reference view) before film-record/readout qualification and integration.
+This is a proposal for review, not an implemented renderer or approved all-stock
+rewrite. Reuse the technical decoder and existing density/benchmark infrastructure;
+do not restart the rejected matrix or parked spectral solver. Grain stays parked.
+No new app behavior or research render artifacts were generated for this review.
+
+## HAL-03 Offline Exposure-First Reference (Implemented; Integration Held)
 
 Approved contract: [exposure-first reference v1](halation-reference-v1-contract.md).
 The isolated native RAW adapter and Python reference implement bounded direct /
