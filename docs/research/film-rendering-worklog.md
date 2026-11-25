@@ -7,7 +7,35 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: BASE-01A Complete; Exposure Placement / Reliability Gate Next
+## Current Goal: Exposure Audit Complete; Headroom Candidate Review Next
+
+The [exposure placement/reliability audit](raw-exposure-reference-v1.md) is complete.
+Read-only, opt-in LibRaw stage observation and a reports-only paired runner reuse
+the active decoder; no automatic brightness correction or production behavior changed.
+Four full-size RAW pairs have matching camera fingerprints, geometry, technical
+statistics and existing context. Full means/extrema also match earlier BASE-01A.
+
+The portrait sRAW reports pre-scale data maximum 17002 against scale maximum
+16383, with 62 green output-ceiling samples: a processing-headroom warning, not
+proof of sensor saturation or the cause of global darkness. Night plateau and
+magenta-core uncertainty remain unresolved; retained lamp/forehead crops were
+reopened and inspected, not rebaselined or cosmetically whitened.
+
+11 new audit tests, 21 baseline tests, 44 related Python regressions and all nine
+rebuilt Release CTests pass (44.75s final native run). Accepted corpus report:
+`test-outputs/base01-exposure-final/report.json`; failed initial validator report
+is explicitly excluded. Only compact JSON/logs were produced: 74755-byte final
+session peak under a 16 MiB guard; aggregate 123.75 MiB and D: free 20.69 GiB.
+
+Decision: accept the observer and explicitly recorded relative units; HOLD
+calibrated camera placement, photographic defaults and film integration. Next
+review is ONE separately versioned fixed-normalization/headroom candidate, with
+demosaic/precision, linearity, clipping, geometry and real-image gates. Do not fit
+frame brightness to Lightroom, infer absolute exposure from EXIF, or silently
+disable scaling in the app. Known-light calibration remains unavailable; do not
+repeat uncontrolled calibration fits. Grain and spectral recovery stay parked.
+
+## BASE-01A Completed Viewing Reference
 
 The approved offline baseline is implemented and evaluated.
 [Contract and commands](raw-baseline-reference-v1-contract.md);
