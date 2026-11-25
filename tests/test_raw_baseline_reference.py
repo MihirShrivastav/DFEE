@@ -68,6 +68,15 @@ class RawBaselineTests(unittest.TestCase):
                 expected[y, x] = np.linalg.solve(baseline.AP0_TO_XYZ, adapted_xyz)
         np.testing.assert_allclose(pixels @ self.view.to_ap0.T, expected, rtol=1e-13, atol=1e-13)
 
+    def test_ap0_matrix_matches_published_primaries_and_white(self):
+        # Reconstruct from published xy values, independently of the matrix literals.
+        xy = np.array([[.7347, .2653], [0, 1], [.0001, -.077]])
+        primaries = np.stack((xy[:, 0] / xy[:, 1], np.ones(3),
+                              (1 - xy.sum(axis=1)) / xy[:, 1]))
+        white = np.array([.32168 / .33767, 1, (1 - .32168 - .33767) / .33767])
+        derived = primaries @ np.diag(np.linalg.solve(primaries, white))
+        np.testing.assert_allclose(baseline.AP0_TO_XYZ, derived, atol=5e-10, rtol=0)
+
     def test_round_trip_preserves_signed_colors(self):
         colors = self.rng.uniform(-.5, 16, (24, 36, 3))
         restored = colors @ self.view.to_ap0.T @ np.linalg.inv(self.view.to_ap0).T
@@ -155,6 +164,14 @@ class RawBaselineTests(unittest.TestCase):
             image = cv2.imread(str(path))[:, :, ::-1]
             np.testing.assert_array_equal(image, np.rint(encoded * 255).astype(np.uint8))
             self.assertEqual(report["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+
+    def test_annotations_support_opencv5_without_quantizing_image_samples(self):
+        left = np.full((12, 100, 3), .123456789)
+        right = np.full_like(left, .7654321)
+        pair = baseline.annotated_pair(left, right, 0)
+        self.assertEqual(pair.shape, (36, 200, 3))
+        np.testing.assert_array_equal(pair[24:, :100], left)
+        np.testing.assert_array_equal(pair[24:, 100:], right)
 
     def make_input(self, root):
         directory = root / "case/input"

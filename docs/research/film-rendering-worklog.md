@@ -7,17 +7,43 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Review: BASE-01 Scene-Referred RAW Foundation
+## Current Goal: BASE-01A Complete; Exposure Placement / Reliability Gate Next
+
+The approved offline baseline is implemented and evaluated.
+[Contract and commands](raw-baseline-reference-v1-contract.md);
+[findings and explicit decision](raw-baseline-reference-v1-findings.md).
+Accept the controlled offline reference, HOLD a finished photographic default and
+app/film integration. The exact pinned ACES view is not camera exposure calibration.
+
+21 new baseline tests, 44 related Python regressions and all nine Release CTests
+pass. Four full-decode RAW cases plus night 2048px convergence complete; scene
+buffers remain unchanged by viewing. Actual overviews/crops were opened and
+inspected. Zero-EV views still look dark; the clipped lamp remains magenta before
+and after ACES. Neither is repaired with a compensating film curve or whitening.
+
+Next bounded work is camera exposure placement and clipping reliability, using
+the existing RAW/DNG metadata and normalization evidence, BEFORE film-record
+conversion. Do not restart spectral recovery, tune stock curves against an
+uncalibrated placement, or mistake an attractive view for calibrated material.
+Grain stays parked; the app renderer, defaults, saved edits and installer are unchanged.
+
+Eight reviewed PNGs are retained under `test-outputs/_retained/base01-reviewed`.
+Reports, metadata, commands and retention manifests remain. Generated proxies
+and redundant PNGs were pruned after validation/review; historical report paths
+must not be mistaken for currently available maps. Research storage: 123.66 MiB;
+shared offline OCIO install: 12.73 MiB inside the active build, no global Python changes.
+
+## BASE-01 Foundation Review (Approved For BASE-01A; Historical)
 
 User direction: a controlled baseline beyond Lightroom-parity development, useful
 for negative / slide film and correctly staged spatial effects. The
 [current-system and industry review](2026-11-25-scene-referred-baseline-review.md)
 compares approaches, preserves earlier failures and proposes BASE-01A (zero-film
 baseline/reference view) before film-record/readout qualification and integration.
-This is a proposal for review, not an implemented renderer or approved all-stock
-rewrite. Reuse the technical decoder and existing density/benchmark infrastructure;
+That review approved BASE-01A, now implemented above, not an all-stock rewrite.
+Reuse the technical decoder and existing density/benchmark infrastructure;
 do not restart the rejected matrix or parked spectral solver. Grain stays parked.
-No new app behavior or research render artifacts were generated for this review.
+The review itself generated no app behavior or research render artifacts.
 
 ## HAL-03 Offline Exposure-First Reference (Implemented; Integration Held)
 

@@ -1,6 +1,7 @@
 # Controlled RAW Baseline V1
 
-Status: BASE-01A viewing implementation tested; real-image review pending.
+Status: BASE-01A implemented and evaluated. Accept offline reference; hold the
+photographic default / production integration. [Findings](raw-baseline-reference-v1-findings.md).
 Offline only. No film or app changes.
 Approved review: [scene-referred foundation](2026-11-25-scene-referred-baseline-review.md).
 
@@ -65,6 +66,8 @@ python tools/install_baseline_reference.py
 & 'C:/Program Files/CMake/bin/cmake.exe' --build cpp_engine/out/build/windows-msvc-vcpkg --config Release --target dfee_halation_reference_input
 python tools/research_storage.py status
 python tools/research_storage.py run --output test-outputs/base01-reference --limit-mib 192 -- python tools/raw_baseline_reference.py --corpus baseline_smoke_v1 --output test-outputs/base01-reference
+python tools/research_storage.py run --output test-outputs/base01-tests --limit-mib 4 -- python tests/test_raw_baseline_reference.py --output test-outputs/base01-tests
+python tools/research_storage.py status
 ```
 
 All output directories must be new. A single RAW uses `--raw PATH` instead of

@@ -160,14 +160,16 @@ def annotated_pair(left, right, ev, overview=False):
         size = (max(1, round(w * scale)), max(1, round(h * scale)))
         left, right = [cv2.resize(image, size, interpolation=cv2.INTER_AREA) for image in (left, right)]
     pair = np.hstack((left, right))
-    pair = cv2.copyMakeBorder(pair, 24, 0, 0, 0, cv2.BORDER_CONSTANT, value=(.075, .075, .075))
+    # OpenCV 5 text drawing requires uint8. Draw only the caption strip there;
+    # keep the actual encoded image samples in float until final quantization.
+    header = np.full((24, pair.shape[1], 3), 19, dtype=np.uint8)
     for x, label in ((5, "Clipped technical sRGB"), (left.shape[1] + 5, "ACES reference")):
         # Crop labels may not fit at narrow native scale; use a bounded font size.
         text = f"{label} {ev:+g} EV"
         width = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, .4, 1)[0][0]
         font = min(.4, .4 * max(1, left.shape[1] - 10) / width)
-        cv2.putText(pair, text, (x, 16), cv2.FONT_HERSHEY_SIMPLEX, font, (.85, .85, .85), 1, cv2.LINE_AA)
-    return pair
+        cv2.putText(header, text, (x, 16), cv2.FONT_HERSHEY_SIMPLEX, font, (217, 217, 217), 1, cv2.LINE_AA)
+    return np.vstack((header.astype(pair.dtype) / 255., pair))
 
 
 def read_input(directory):

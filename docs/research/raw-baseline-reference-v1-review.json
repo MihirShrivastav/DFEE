@@ -1,0 +1,21 @@
+{
+  "schema": "dfee.raw-baseline-review.v1",
+  "date": "2026-11-25",
+  "numerical_report": "test-outputs/base01-reference-final/report.json",
+  "unit_report": "test-outputs/base01-unit-release/report.json",
+  "review_method": "Codex opened actual generated comparisons with image inspection tools",
+  "implementation_decision": "accept_offline_reference",
+  "photographic_default_decision": "hold_exposure_placement_and_input_reliability",
+  "production_integration": false,
+  "film_conversion_implemented": false,
+  "tests": {"baseline_python_passed": 21, "existing_python_passed": 44, "release_ctest_passed": 9},
+  "visual_observations": {
+    "night": "Flat magenta core persists in technical and ACES views; no reconstruction accepted.",
+    "portrait": "Orientation/detail inspected; zero-EV viewing remains dark, not a photographic default.",
+    "reflective": "Chrome detail/viewing behavior inspected; no calibrated color accuracy claimed.",
+    "lighthouse": "Geometry and sky/tower detail inspected; exposure convention unresolved."
+  },
+  "retained_comparisons": "test-outputs/_retained/base01-reviewed/retention.json",
+  "original_proxies_and_png_paths_pruned": true,
+  "next_gate": "Audit camera exposure placement and clipping reliability before qualifying film-layer conversion."
+}
