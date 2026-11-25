@@ -7,7 +7,26 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Qualify Established Highlight Reconstruction
+## Current Goal: Review The Next Established Highlight Method
+
+**LibRaw qualification closed:** [cause, evidence and commands](highlight-rebuild-qualification-20261125.md).
+Actual shared decoder now has explicit offline WB-before-demosaic modes 1/5,
+undoing gains before unchanged DCP characterization. Five RAWs plus 22 authored
+Bayer cases evaluated. Early WB alone does not solve purple. Crucially, rebuild
+changes known valid .99 camera samples: four uniform controls fail across two WBs,
+including magenta blue .99 -> 1.19. Pinned implementation starts below nominal
+ceiling and falls back to neutral ratios. **REJECT unmasked automatic rebuild**;
+this supersedes the preliminary candidate recommendation below. No app promotion,
+custom solver or compensating whitening. Retain harness/known-failure tests.
+Inspected all fifteen real sheets; colored boundary remnants remain. Canon sRAW
+portrait is not Bayer evidence; native selected crops show garment/beads, not skin.
+Next: evaluate an existing inpaint-opposed implementation's domain/masks/license
+against these controls. Stop mode-5 parameter tuning; camera-to-film remains paused.
+104 Python checks, nine native CTests, exposure/kernel/headroom/qualification
+self-tests pass. Main evidence 48.35 MiB retained; 60 PFMs pruned with manifests;
+77.39 MiB peak under deliberate 96 MiB cap, no build/environment/source clones.
+
+## Completed Preliminary Screen
 
 **Quick method screen completed at user request:**
 [findings, decisions and startup commands](highlight-method-screen-20261125.md).

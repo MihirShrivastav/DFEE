@@ -2,6 +2,9 @@
 
 Date: 2026-11-25. Branch: `scene-analysis-v2`.
 Decision: **advance LibRaw rebuild for qualification; HOLD app promotion**.
+Subsequent [qualification](highlight-rebuild-qualification-20261125.md) found
+near-ceiling valid-color failures and rejects unmasked automatic rebuild. The
+screening result below is historical, not a current promotion recommendation.
 No custom solver, rendering defaults, saved edits or spatial effects changed.
 
 ## Reuse And Contract
