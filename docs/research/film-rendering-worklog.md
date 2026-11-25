@@ -9,6 +9,12 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Review General Highlight Reliability Before Implementation
 
+**Standing user directive:** research online first for established engineering
+problems, then reuse proven capabilities/algorithms. This is now recorded in
+root `AGENTS.md`, not restricted to highlights. REL-01C is revised to evaluate
+established methods; no custom estimator/solver is authorized. Document concrete
+reuse gaps and obtain explicit review before proposing novel solver work.
+
 **Online research completed:** [primary-source notes](highlight-handling-online-research-20261125.md).
 darktable explicitly documents scene-referred chroma preservation exposing clipped
 false colors that older tone handling hid; LibRaw separately documents maximum-level
@@ -36,7 +42,7 @@ one RAW. The [REL-01 design](raw-highlight-reliability-v1-plan.md) is now writte
 for review after auditing the existing decoder/test contracts and primary sources.
 Proposed first implementation: observation-only evidence plus known-truth/corpus
 qualification (REL-01A/B). No REL implementation or new command exists yet.
-One partial-clipping estimator (C) follows only after A/B findings are reviewed;
+Evaluation of established methods (C) follows only after A/B findings are reviewed;
 fully clipped appearance and film-energy treatment remain separate decisions.
 
 Important gates: modifying samples can alter global auto-normalization; X-Trans

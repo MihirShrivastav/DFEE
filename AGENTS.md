@@ -1,3 +1,16 @@
+# Research Before Reinvention
+
+- For engineering problems with established techniques, research online before
+  choosing or implementing a solution. Prefer official documentation, maintained
+  implementations and primary research; also inspect the existing codebase.
+- Prefer existing library capabilities or established algorithms over custom
+  solvers. Check integration assumptions, correctness, licensing and CPU/memory
+  costs rather than assuming a published method is a drop-in replacement.
+- Record relevant sources and the reuse decision. If existing approaches are
+  unsuitable, document the concrete gap and tradeoffs before proposing custom
+  work. A novel solver requires explicit user review and approval; it is not the
+  default next step for a known problem.
+
 # Research Artifact Storage
 
 These rules supplement the user's engineering instructions.

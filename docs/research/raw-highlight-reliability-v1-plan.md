@@ -3,6 +3,11 @@
 Date: 2026-11-25. Branch: `scene-analysis-v2`.
 Status: **design for review; implementation not started**.
 
+User directive: research online first for this and analogous engineering problems.
+Use established highlight-handling methods rather than invent a custom solver.
+The online findings and integration caveats are recorded in
+[the primary-source research note](highlight-handling-online-research-20261125.md).
+
 ## Objective And Boundaries
 
 Develop a general input-reliability process, not a purple-lamp correction. The
@@ -61,9 +66,10 @@ can affect nearby decoded pixels even if their own CFA site was not changed.
 | Heavy multiscale reconstruction | Later comparison if simpler evidence supports it | Cost and layout assumptions must be qualified; do not directly transplant a Bayer-only implementation to X-Trans. |
 | Highlight rendering fallback | Separate eventual appearance policy | Cannot manufacture measured scene exposure; not a RAW reliability classifier. |
 
-Recommended order: evidence qualification, known-truth evaluation, then ONE
-constrained partial-clipping candidate. Do not tune a full-core whitening/glow
-policy in parallel. Fully clipped fallback requires a separate design review.
+Recommended order: evidence qualification, known-truth evaluation, then evaluate
+established highlight-handling implementations and select one compatible method.
+Do not invent a custom estimator or tune a full-core whitening/glow policy in
+parallel. Fully clipped fallback requires a separate design review.
 
 ## REL-01A: Observation-Only Evidence Contract
 
@@ -130,13 +136,18 @@ their usage. Prefer a prospective frozen evaluation split; disclose prior use.
 Missing camera/scene coverage is an open gate, not a reason to tune on the lamp.
 Existing Lightroom TIFFs are appearance comparisons, never unclipped scene truth.
 
-## REL-01C: One Partial-Clipping Candidate, After A/B Review
+## REL-01C: Evaluate Established Methods, After A/B Review
 
-Prototype a constrained local channel-relation estimator on authored data first.
-Use only supported surviving channels and trustworthy neighbors; estimate a
-missing camera component, not a display-space hue. Test robust local fitting
-against an uncorrected control and simple ratio interpolation; select one method
-using the frozen synthetic criteria, not the lamp's appearance.
+Evaluate existing library capabilities and maintained RAW-processor methods
+identified by the online research. Check input domain, white-balance order, CFA
+layout, license and CPU/memory requirements before choosing a reusable implementation
+or faithful adaptation. Do not assume changing LibRaw's highlight flag is sufficient.
+No custom channel-relation estimator or new reconstruction solver is authorized.
+
+Test compatible established methods against authored truth and an uncorrected
+control. Select one using frozen criteria and the multi-camera corpus, not the
+lamp's appearance. If the existing options fail, document the specific gap and
+request review before proposing any custom work; do not silently start a solver.
 
 Reject inconsistent support, crossing-color neighborhoods, near-zero/noisy donor
 channels and fully unsupported cores. Report every refusal. Require explicit
