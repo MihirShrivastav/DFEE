@@ -7,7 +7,27 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Review The Next Established Highlight Method
+## Current Goal: Review A Full-Mosaic Adapter For The Conditional Candidate
+
+**Inpaint-opposed upstream screen completed:**
+[source/license, findings and commands](inpaint-opposed-screen-20261125.md).
+Pinned darktable 5.6.0 CPU CFA functions run unmodified in an isolated GPL research
+EXE, not linked to the app/core or packaged. 60 authored RGGB conditions cover the
+prior controls, edge phases, ramps and mixed lights; no new real-RAW rendering.
+At known synthetic ceiling 1.0, all tested valid sites remain untouched; default
+.987 alters known-valid .99 equal-code samples. Nominal clipping is NOT calibrated
+sensor saturation for real RAWs. Partial neutral recovery improves, but is WB-
+dependent; fully clipped brightness remains unknown. Remote colored clipped light
+changes another light's estimate, confirming global chroma coupling. Inspected ramp
+chart also shows plateaus/outer-border behavior. **Conditional candidate, HOLD
+integration**, not another automatic-default promotion.
+Next: factual pre-demosaic CFA/level adapter with full-image processing and explicit
+float/headroom handling through demosaicing. No crop-only or post-demosaic substitute,
+new solver or giant map dump. X-Trans and actual photo inspection remain open.
+113 focused Python checks and nine native CTests pass. Final evidence <.4 MiB,
+shared verified source/license/include cache <.1 MiB; app/defaults/installer unchanged.
+
+## Closed LibRaw Qualification
 
 **LibRaw qualification closed:** [cause, evidence and commands](highlight-rebuild-qualification-20261125.md).
 Actual shared decoder now has explicit offline WB-before-demosaic modes 1/5,
