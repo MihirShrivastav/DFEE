@@ -7,7 +7,24 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Review General Highlight Reliability Before Implementation
+## Current Goal: Qualify Established Highlight Reconstruction
+
+**Quick method screen completed at user request:**
+[findings, decisions and startup commands](highlight-method-screen-20261125.md).
+Actual installed LibRaw 0.22.1 blend/rebuild CPU kernels compared to shared,
+WB-staged quantized control on Fuji night plus the three new Bayer RAWs. This is
+a kernel screen, not end-to-end decoder-mode parity or completion of REL-01A/B.
+Both reduce false-purple cores. Reject blend as a general default: it damages
+known valid red/blue/magenta controls. Rebuild is the stronger candidate, but
+non-ceiling changes and fine colored fringes remain; **HOLD app promotion**.
+Expanded clipped-color controls also show rebuild cannot recover missing colored
+truth. No custom solver or app changes. Next: qualify WB/ceilings/demosaicing and
+valid-color/boundary controls, keeping estimates separate from measured exposure.
+Do not restart lamp-only tuning. 64 Python checks, nine native CTests and actual
+kernel controls pass. Retained eight sheets/reports (20.53 MiB); 24 PFMs pruned
+with manifests. Four-photo peak 37.14 MiB under 64 MiB; no build/environment clones.
+
+## General Reliability Roadmap
 
 **Standing user directive:** research online first for established engineering
 problems, then reuse proven capabilities/algorithms. This is now recorded in
@@ -21,7 +38,8 @@ false colors that older tone handling hid; LibRaw separately documents maximum-l
 errors. RawTherapee, vkdt and published research provide established reconstruction
 approaches and limits. Benchmark conservative existing methods before any custom
 solver. Our unity-LibRaw/later-DCP-WB order must be qualified before simply changing
-LibRaw highlight modes. No rendering changes or new photo runs during this research.
+LibRaw highlight modes. That literature-only phase made no rendering changes or
+new photo runs; the subsequent user-authorized preliminary screen is above.
 
 **New user-supplied RAW test completed:** [three-camera findings and commands](new-clipped-highlights-20261125-findings.md).
 Nikon Z 9, Sony ILCE-7M3 and Panasonic DC-S5M2X are all Bayer, not X-Trans.

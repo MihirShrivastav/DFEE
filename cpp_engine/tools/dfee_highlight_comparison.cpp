@@ -1,12 +1,15 @@
 // Offline comparison only: unchanged technical and Adobe-compatible developers.
 #include "dfee/dcp_developer.hpp"
 #include "research_storage.hpp"
+#include <libraw/libraw.h>
 #include <nlohmann/json.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -152,6 +155,7 @@ void run(const fs::path& root, const fs::path& source, const fs::path& output) {
     stream << report.dump(2) << '\n'; stream.close();
     require(bool(stream), "comparison report write failed");
 }
+#include "libraw_highlight_methods.hpp"
 } // namespace
 
 int main(int argc, char** argv) {
@@ -168,8 +172,17 @@ int main(int argc, char** argv) {
             const auto no_clip = select(image);
             require(!no_clip.any && no_clip.points.size() == 1, "unclipped selection failed");
             std::cout << "highlight comparison deterministic selection tests passed\n";
+            method_eval::self_test();
+        } else if (argc == 3 && std::string(argv[1]) == "--methods-self-test") {
+            const auto output = fs::absolute(argv[2]);
+            require(!fs::exists(output), "synthetic output exists");
+            dfee::research::check_storage(output);
+            require(fs::create_directory(output), "cannot create synthetic output");
+            method_eval::save(output / "report.json", method_eval::self_test());
+        } else if (argc == 5 && std::string(argv[4]) == "--methods") {
+            method_eval::run(fs::absolute(argv[2]), fs::absolute(argv[3]));
         } else {
-            require(argc == 4, "usage: dfee_highlight_comparison ROOT RAW NEW_OUTPUT | --self-test");
+            require(argc == 4, "usage: dfee_highlight_comparison ROOT RAW NEW_OUTPUT [--methods] | --self-test | --methods-self-test NEW_OUTPUT");
             run(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]));
         }
         return 0;
