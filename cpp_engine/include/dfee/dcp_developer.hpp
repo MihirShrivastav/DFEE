@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,7 +66,7 @@ struct Profile {
                                                                        const std::string& version = {});
 
 struct RawInput {
-    cv::Mat camera;                    // CV_32FC3 camera RGB in R,G,B order, NOT white balanced, [0,1]
+    cv::Mat camera;                    // Nonnegative CV_32FC3 RGB; default [0,1], research may exceed one.
     std::array<double, 3> neutral{};   // as-shot camera neutral (1 / white-balance multipliers)
     float baseline_exposure = 0.0F;    // DNG BaselineExposure tag (0 for proprietary RAWs)
     bool has_baseline_exposure = false;
@@ -84,6 +85,14 @@ struct RawInput {
 // Offline observation only. Read-only progress snapshots; default callers install no handler.
 [[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,
                                                  std::string& error, bool audit_normalization);
+
+// Explicit offline modes. Never selected by shipping preview/export requests.
+enum class RawReferenceMode { Existing, FixedScaledV1, DeferredNormalizationV1 };
+[[nodiscard]] std::optional<RawInput> decode_raw_reference(const std::filesystem::path& path,
+    RawReferenceMode mode, std::string& error);
+// Authored synthetic RGGB codes through the SAME processing implementation; no file fixtures.
+[[nodiscard]] std::optional<RawInput> decode_bayer_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black, RawReferenceMode mode, std::string& error);
 
 // A Camera Raw "look" profile (e.g. Adobe Raw/Adobe Color.xmp): it names the camera's
 // Adobe Standard DCP as its base and carries its own look table plus a PV2012 point

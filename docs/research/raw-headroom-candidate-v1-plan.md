@@ -1,7 +1,8 @@
 # RAW Headroom Candidate V1: Review Plan
 
 Date: 2026-11-25. Branch: `scene-analysis-v2`.
-Status: **proposed for review; not implemented or qualified**.
+Status: **approved; implemented offline, qualification/review recorded separately**.
+See the [implemented contract and commands](raw-headroom-reference-v1-contract.md).
 
 ## Goal
 
@@ -141,5 +142,5 @@ into a parameter sweep or compensate with tone curves/halation. Lack of absolute
 calibration remains a declared limit; do not repeat uncontrolled fitting exercises.
 
 App behavior, saved edits, defaults, grain, bloom and halation stay unchanged.
-Implementation/startup commands will be added when the reviewed research mode
-exists; this document does not advertise an unimplemented CLI.
+Implementation/startup commands are in the separately versioned contract linked
+above. This plan preserves the approved experiment and its stop rules.

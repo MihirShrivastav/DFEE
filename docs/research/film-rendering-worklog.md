@@ -7,7 +7,15 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Exposure Audit Complete; Headroom Candidate Review Next
+## Current Goal: Approved Headroom Experiment; Qualification In Progress
+
+The headroom design was approved and is now implemented offline through the same
+decoder, with unchanged existing callers. [Contract and startup commands](raw-headroom-reference-v1-contract.md).
+Completed: synthetic actual-LibRaw Bayer checks and numerical four-RAW evaluation.
+In progress: stage-attribution/visual review and final native/Python regressions.
+Pending: explicit accept/revise/hold and final evidence retention record.
+Do not promote based on fewer ceiling codes: real portrait headroom and mosaic
+interpolation overshoot must be distinguished. App behavior remains unchanged.
 
 The [one-candidate experiment design](raw-headroom-candidate-v1-plan.md) is now
 written for review, not implemented. It compares existing and fixed/scaled controls

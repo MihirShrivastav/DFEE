@@ -721,6 +721,12 @@ std::optional<fs::path> find_adobe_standard(const std::string& unique_camera_mod
     return std::nullopt;
 }
 
+namespace {
+std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
+    bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode,
+    unsigned synthetic_white = 0);
+}
+
 std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error) {
     return decode_raw(path, half_size, error, false);
 }
@@ -730,6 +736,46 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     auto proc = std::make_unique<LibRaw>();
     if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
         error = "LibRaw cannot open file";
+        return std::nullopt;
+    }
+    return decode_opened_raw(std::move(proc), path, half_size, error, audit_normalization, RawReferenceMode::Existing);
+}
+
+std::optional<RawInput> decode_raw_reference(const fs::path& path, RawReferenceMode mode, std::string& error) {
+    auto proc = std::make_unique<LibRaw>();
+    if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open reference file";
+        return std::nullopt;
+    }
+    return decode_opened_raw(std::move(proc), path, false, error, true, mode);
+}
+
+std::optional<RawInput> decode_bayer_reference(std::span<const std::uint16_t> codes, int width, int height,
+    unsigned nominal_white, unsigned black, RawReferenceMode mode, std::string& error) {
+    if (width < 32 || height < 32 || width > 1024 || height > 1024 || width % 2 || height % 2
+        || codes.size() != std::size_t(width) * height || nominal_white <= black || nominal_white > 65535) {
+        error = "Invalid authored Bayer fixture";
+        return std::nullopt;
+    }
+    auto proc = std::make_unique<LibRaw>();
+    // 16-bit little-endian RGGB. open_bayer owns its stream, not the supplied code buffer.
+    if (proc->open_bayer(reinterpret_cast<const unsigned char*>(codes.data()),
+            static_cast<unsigned>(codes.size_bytes()), static_cast<ushort>(width), static_cast<ushort>(height),
+            0, 0, 0, 0, 0, 0x94, 0, 0, black) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open authored Bayer fixture";
+        return std::nullopt;
+    }
+    for (float& value : proc->imgdata.color.cam_mul) value = 1.0F;
+    return decode_opened_raw(std::move(proc), "synthetic-rggb", false, error, true, mode, nominal_white);
+}
+
+namespace {
+std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
+    bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode, unsigned synthetic_white) {
+    const bool fixed = mode != RawReferenceMode::Existing;
+    const bool deferred = mode == RawReferenceMode::DeferredNormalizationV1;
+    if (mode != RawReferenceMode::Existing && mode != RawReferenceMode::FixedScaledV1 && !deferred) {
+        error = "Unknown RAW reference mode";
         return std::nullopt;
     }
     auto& prm = proc->imgdata.params;
@@ -742,6 +788,8 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     prm.output_bps = 16;
     prm.gamm[0] = prm.gamm[1] = 1.0;
     prm.highlight = 0;
+    if (fixed) prm.adjust_maximum_thr = 0;
+    if (deferred) prm.no_auto_scale = 1;
     const nlohmann::json requested_decode{
         {"half_size", half_size}, {"output_color", prm.output_color},
         {"requested_output_bits", prm.output_bps}, {"use_camera_wb", prm.use_camera_wb},
@@ -776,8 +824,14 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
         error = "LibRaw unpack failed";
         return std::nullopt;
     }
+    // Only authored in-memory tests override the nominal white; real RAW levels are never replaced.
+    if (synthetic_white) {
+        proc->imgdata.color.maximum = synthetic_white;
+        proc->imgdata.rawdata.color.maximum = synthetic_white;
+    }
     struct LevelAudit {
         LibRaw* decoder;
+        bool inspect_pre_interpolate = false;
         nlohmann::json stages = nlohmann::json::object();
         static nlohmann::json levels(const LibRaw& decoder) {
             const auto& c = decoder.imgdata.color;
@@ -787,22 +841,43 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
                 {"pre_mul", {c.pre_mul[0], c.pre_mul[1], c.pre_mul[2], c.pre_mul[3]}}};
         }
         static int observe(void* context, LibRaw_progress stage, int iteration, int) {
-            if (stage != LIBRAW_PROGRESS_SCALE_COLORS || (iteration != 0 && iteration != 1)) return 0;
             auto& audit = *static_cast<LevelAudit*>(context);
+            const bool pre_interpolate = audit.inspect_pre_interpolate
+                && stage == LIBRAW_PROGRESS_PRE_INTERPOLATE && iteration == 0;
+            if (!pre_interpolate && (stage != LIBRAW_PROGRESS_SCALE_COLORS || (iteration != 0 && iteration != 1))) return 0;
             try {
-                audit.stages[iteration == 0 ? "before_scale_colors" : "after_scale_colors"] = levels(*audit.decoder);
+                if (pre_interpolate) {
+                    auto snapshot = levels(*audit.decoder);
+                    const auto& data = audit.decoder->imgdata;
+                    std::array<unsigned, 4> maxima{};
+                    if (!data.image || !data.sizes.iwidth || !data.sizes.iheight) return 1;
+                    for (std::size_t i = 0; i < std::size_t(data.sizes.iwidth) * data.sizes.iheight; ++i)
+                        for (int c = 0; c < 4; ++c) maxima[c] = std::max(maxima[c], unsigned(data.image[i][c]));
+                    snapshot["actual_integer_channel_maxima"] = maxima;
+                    snapshot["extent"] = {data.sizes.iwidth, data.sizes.iheight};
+                    audit.stages["before_pre_interpolate"] = std::move(snapshot);
+                } else {
+                    audit.stages[iteration == 0 ? "before_scale_colors" : "after_scale_colors"] = levels(*audit.decoder);
+                }
                 return 0;
             } catch (...) {
                 return 1; // Cancel rather than propagate an exception through a library callback.
             }
         }
-    } audit{proc.get()};
+    } audit{proc.get(), fixed};
     if (audit_normalization) {
         audit.stages["after_unpack"] = LevelAudit::levels(*proc);
         proc->set_progress_handler(LevelAudit::observe, &audit);
     }
     if (proc->dcraw_process() != LIBRAW_SUCCESS) {
         error = "LibRaw process failed";
+        return std::nullopt;
+    }
+    const auto& col = proc->imgdata.color;
+    if (fixed && (col.as_shot_wb_applied || col.black != 0
+        || std::any_of(std::begin(col.cblack), std::end(col.cblack), [](unsigned value) { return value != 0; })
+        || col.maximum == 0 || col.maximum > 65535 || std::string(LibRaw::version()) != "0.22.1-Release")) {
+        error = "Unqualified reference decode: version, residual black, white level or prior WB";
         return std::nullopt;
     }
     int err = 0;
@@ -812,11 +887,18 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
         if (img) LibRaw::dcraw_clear_mem(img);
         return std::nullopt;
     }
+    std::uint64_t lut_mismatches = 0;
+    for (unsigned i = 0; i < 65536; ++i) lut_mismatches += col.curve[i] != i;
+    if (fixed && (lut_mismatches || img->bits != 16)) {
+        LibRaw::dcraw_clear_mem(img);
+        error = "Reference output LUT is not identity or output is not 16-bit";
+        return std::nullopt;
+    }
     RawInput out;
     const int decoded_bits = img->bits;
     std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
     out.camera.create(img->height, img->width, CV_32FC3);
-    const double scale = img->bits == 16 ? 1.0 / 65535.0 : 1.0 / 255.0;
+    const double scale = deferred ? 1.0 / col.maximum : (img->bits == 16 ? 1.0 / 65535.0 : 1.0 / 255.0);
     for (int y = 0; y < img->height; ++y) {
         auto* row = out.camera.ptr<cv::Vec3f>(y);
         for (int x = 0; x < img->width; ++x) {
@@ -831,7 +913,6 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
         }
     }
     LibRaw::dcraw_clear_mem(img);
-    const auto& col = proc->imgdata.color;
     for (int c = 0; c < 3; ++c)
         out.white_balance_fallback |= !std::isfinite(col.cam_mul[c]) || col.cam_mul[c] <= 0;
     const double g = col.cam_mul[1] > 0 ? col.cam_mul[1] : 1.0;
@@ -901,9 +982,17 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
             {"is_sraw", proc->is_sraw() != 0}, {"filters", proc->imgdata.idata.filters},
             {"sensor_saturation_verified", false}, {"absolute_exposure_calibrated", false}};
     }
+    if (fixed) {
+        context["reference_decode"] = {{"schema", "dfee.raw-reference-decode.v1"},
+            {"mode", deferred ? "deferred_normalization_v1" : "fixed_scaled_v1"},
+            {"normalization_denominator", col.maximum}, {"output_lut_identity", lut_mismatches == 0},
+            {"synthetic_nominal_white_override", synthetic_white},
+            {"above_one_is_storage_clipping", false}, {"absolute_exposure_calibrated", false}};
+    }
     out.decode_context_json = context.dump();
     return out;
 }
+} // namespace
 
 cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOptions& options, std::string* log) {
     const Spec spec = make_spec(profile);
