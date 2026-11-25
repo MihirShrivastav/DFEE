@@ -171,6 +171,10 @@ endif()
 
 if(DFEE_BUILD_TESTS)
     enable_testing()
+    # GPL upstream research is isolated; this executable is never linked or installed with the app.
+    add_executable(dfee_opposed_reference EXCLUDE_FROM_ALL tools/opposed_reference.cpp)
+    target_include_directories(dfee_opposed_reference PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/research-vendor/darktable-opposed")
     add_executable(dfee_tests tests/test_core.cpp)
     target_link_libraries(dfee_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
