@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -105,6 +106,20 @@ struct HighlightReference {
 [[nodiscard]] std::optional<RawInput> decode_bayer_highlight_reference(std::span<const std::uint16_t> codes,
     int width, int height, unsigned nominal_white, unsigned black,
     const HighlightReference& settings, std::string& error);
+
+// Offline full-CFA transport experiment. The processor receives WB-balanced
+// exposure and factual geometry/levels, and returns a separate estimate buffer.
+// No reconstruction algorithm is linked into the decoder or selected by default.
+struct MosaicReference {
+    std::array<double, 3> camera_white{1, 1, 1};
+    double codes_per_balanced_unit = 4096;
+    std::function<cv::Mat(const cv::Mat&, const std::string&)> process;
+};
+[[nodiscard]] std::optional<RawInput> decode_raw_mosaic_reference(const std::filesystem::path& path,
+    const MosaicReference& settings, std::string& error);
+[[nodiscard]] std::optional<RawInput> decode_bayer_mosaic_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black,
+    const MosaicReference& settings, std::string& error);
 
 // A Camera Raw "look" profile (e.g. Adobe Raw/Adobe Color.xmp): it names the camera's
 // Adobe Standard DCP as its base and carries its own look table plus a PV2012 point
