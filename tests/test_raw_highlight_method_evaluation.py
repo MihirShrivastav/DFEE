@@ -12,6 +12,57 @@ class IdentityView:
 
 
 class MethodEvaluationTests(unittest.TestCase):
+    def qualification_fixture(self):
+        decode = {"postprocess_maximum": 4095, "source_wb_already_applied": False,
+                  "postprocess_pre_mul": [1, .5, 5/6, .5],
+                  "settings": {"highlight": 1, "output_color": 0},
+                  "highlight_reference": {"camera_white": [.5, 1, .6], "rebuild": False,
+                      "wb_before_demosaic": True, "returned_camera_wb_undone": True,
+                      "output_lut_identity": True}}
+        rebuild = copy.deepcopy(decode)
+        rebuild["settings"]["highlight"] = 5
+        rebuild["highlight_reference"]["rebuild"] = True
+        return {"schema": "dfee.highlight-qualification-input.v1", "status": "complete",
+                "app_changed": False, "scene_ev": 0, "control_decode": decode, "rebuild_decode": rebuild,
+                "methods": {method: {"artifacts": {role: f"{method}_{role}.pfm"
+                    for role in ("overview", "highlight", "changed_non_ceiling")}}
+                    for method in evaluation.QUALIFICATION_METHODS}}
+
+    def test_qualification_wb_order_and_owned_files(self):
+        evaluation.validate_qualification(self.qualification_fixture())
+        for section, key, value in (("settings", "highlight", 0),
+                ("highlight_reference", "wb_before_demosaic", False),
+                ("highlight_reference", "returned_camera_wb_undone", False),
+                ("highlight_reference", "output_lut_identity", False)):
+            metadata = self.qualification_fixture()
+            metadata["rebuild_decode"][section][key] = value
+            with self.assertRaises(ValueError):
+                evaluation.validate_qualification(metadata)
+        metadata = self.qualification_fixture()
+        metadata["methods"]["early_rebuild"]["artifacts"]["highlight"] = "../unowned.pfm"
+        with self.assertRaises(ValueError):
+            evaluation.validate_qualification(metadata)
+
+    def test_qualification_normalization_gain_and_setting_mismatch(self):
+        for key, value in (("postprocess_maximum", 4094), ("source_wb_already_applied", True)):
+            metadata = self.qualification_fixture()
+            metadata["rebuild_decode"][key] = value
+            with self.assertRaises(ValueError):
+                evaluation.validate_qualification(metadata)
+        metadata = self.qualification_fixture()
+        metadata["rebuild_decode"]["settings"]["output_color"] = 1
+        with self.assertRaises(ValueError):
+            evaluation.validate_qualification(metadata)
+        metadata = self.qualification_fixture()
+        metadata["rebuild_decode"]["postprocess_pre_mul"][0] = .9
+        with self.assertRaises(AssertionError):
+            evaluation.validate_qualification(metadata)
+
+    def test_qualification_four_column_view(self):
+        fields = [np.zeros((384,384,3), np.float32) for _ in range(4)]
+        self.assertEqual(evaluation.comparison(fields, IdentityView(), evaluation.QUALIFICATION_LABELS).shape,
+                         (1242,1536,3))
+
     def fixture(self):
         return {"schema": "dfee.libraw-highlight-kernel-input.v1", "status": "complete",
                 "app_changed": False, "end_to_end_libraw_mode_comparison": False,

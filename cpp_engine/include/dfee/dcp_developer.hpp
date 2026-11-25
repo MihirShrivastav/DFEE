@@ -94,6 +94,18 @@ enum class RawReferenceMode { Existing, FixedScaledV1, DeferredNormalizationV1 }
 [[nodiscard]] std::optional<RawInput> decode_bayer_reference(std::span<const std::uint16_t> codes,
     int width, int height, unsigned nominal_white, unsigned black, RawReferenceMode mode, std::string& error);
 
+// Offline LibRaw qualification: WB before demosaicing, optional existing rebuild,
+// then undo WB gains in returned camera coordinates. Never a shipping default.
+struct HighlightReference {
+    std::array<double, 3> camera_white{};
+    bool rebuild = false;
+};
+[[nodiscard]] std::optional<RawInput> decode_raw_highlight_reference(const std::filesystem::path& path,
+    const HighlightReference& settings, std::string& error);
+[[nodiscard]] std::optional<RawInput> decode_bayer_highlight_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black,
+    const HighlightReference& settings, std::string& error);
+
 // A Camera Raw "look" profile (e.g. Adobe Raw/Adobe Color.xmp): it names the camera's
 // Adobe Standard DCP as its base and carries its own look table plus a PV2012 point
 // curve (0..255 input/output pairs). Measured against Lightroom Adobe Color exports

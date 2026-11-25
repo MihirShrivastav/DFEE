@@ -722,9 +722,28 @@ std::optional<fs::path> find_adobe_standard(const std::string& unique_camera_mod
 }
 
 namespace {
+std::unique_ptr<LibRaw> open_authored_bayer(std::span<const std::uint16_t> codes, int width, int height,
+    unsigned nominal_white, unsigned black, std::string& error) {
+    if (width < 32 || height < 32 || width > 1024 || height > 1024 || width % 2 || height % 2
+        || codes.size() != std::size_t(width) * height || nominal_white <= black || nominal_white > 65535) {
+        error = "Invalid authored Bayer fixture";
+        return nullptr;
+    }
+    auto proc = std::make_unique<LibRaw>();
+    // 16-bit little-endian RGGB. open_bayer owns its stream, not the supplied code buffer.
+    if (proc->open_bayer(reinterpret_cast<const unsigned char*>(codes.data()),
+            static_cast<unsigned>(codes.size_bytes()), static_cast<ushort>(width), static_cast<ushort>(height),
+            0, 0, 0, 0, 0, 0x94, 0, 0, black) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open authored Bayer fixture";
+        return nullptr;
+    }
+    for (float& value : proc->imgdata.color.cam_mul) value = 1.0F;
+    return proc;
+}
+
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
     bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode,
-    unsigned synthetic_white = 0);
+    unsigned synthetic_white = 0, const HighlightReference* highlight = nullptr);
 }
 
 std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error) {
@@ -752,26 +771,35 @@ std::optional<RawInput> decode_raw_reference(const fs::path& path, RawReferenceM
 
 std::optional<RawInput> decode_bayer_reference(std::span<const std::uint16_t> codes, int width, int height,
     unsigned nominal_white, unsigned black, RawReferenceMode mode, std::string& error) {
-    if (width < 32 || height < 32 || width > 1024 || height > 1024 || width % 2 || height % 2
-        || codes.size() != std::size_t(width) * height || nominal_white <= black || nominal_white > 65535) {
-        error = "Invalid authored Bayer fixture";
-        return std::nullopt;
-    }
-    auto proc = std::make_unique<LibRaw>();
-    // 16-bit little-endian RGGB. open_bayer owns its stream, not the supplied code buffer.
-    if (proc->open_bayer(reinterpret_cast<const unsigned char*>(codes.data()),
-            static_cast<unsigned>(codes.size_bytes()), static_cast<ushort>(width), static_cast<ushort>(height),
-            0, 0, 0, 0, 0, 0x94, 0, 0, black) != LIBRAW_SUCCESS) {
-        error = "LibRaw cannot open authored Bayer fixture";
-        return std::nullopt;
-    }
-    for (float& value : proc->imgdata.color.cam_mul) value = 1.0F;
+    auto proc = open_authored_bayer(codes,width,height,nominal_white,black,error);
+    if (!proc) return std::nullopt;
     return decode_opened_raw(std::move(proc), "synthetic-rggb", false, error, true, mode, nominal_white);
+}
+
+std::optional<RawInput> decode_raw_highlight_reference(const fs::path& path,
+    const HighlightReference& settings, std::string& error) {
+    auto proc = std::make_unique<LibRaw>();
+    if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open highlight reference";
+        return std::nullopt;
+    }
+    return decode_opened_raw(std::move(proc), path, false, error, true,
+        RawReferenceMode::Existing, 0, &settings);
+}
+
+std::optional<RawInput> decode_bayer_highlight_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black,
+    const HighlightReference& settings, std::string& error) {
+    auto proc = open_authored_bayer(codes,width,height,nominal_white,black,error);
+    if (!proc) return std::nullopt;
+    return decode_opened_raw(std::move(proc), "synthetic-rggb-highlight", false, error, true,
+        RawReferenceMode::FixedScaledV1, nominal_white, &settings);
 }
 
 namespace {
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
-    bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode, unsigned synthetic_white) {
+    bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode, unsigned synthetic_white,
+    const HighlightReference* highlight) {
     const bool fixed = mode != RawReferenceMode::Existing;
     const bool deferred = mode == RawReferenceMode::DeferredNormalizationV1;
     if (mode != RawReferenceMode::Existing && mode != RawReferenceMode::FixedScaledV1 && !deferred) {
@@ -788,9 +816,21 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     prm.output_bps = 16;
     prm.gamm[0] = prm.gamm[1] = 1.0;
     prm.highlight = 0;
+    if (highlight) {
+        const auto& white = highlight->camera_white;
+        if (deferred || std::string(LibRaw::version()) != "0.22.1-Release"
+            || std::any_of(white.begin(), white.end(), [](double v) { return !std::isfinite(v) || v < .001 || v > 1; })
+            || std::abs(*std::max_element(white.begin(), white.end()) - 1) > 1e-6) {
+            error = "Unqualified highlight reference version, mode or normalized camera white";
+            return std::nullopt;
+        }
+        for (int c = 0; c < 3; ++c) prm.user_mul[c] = static_cast<float>(1 / white[c]);
+        prm.user_mul[3] = prm.user_mul[1];
+        prm.highlight = highlight->rebuild ? 5 : 1;
+    }
     if (fixed) prm.adjust_maximum_thr = 0;
     if (deferred) prm.no_auto_scale = 1;
-    const nlohmann::json requested_decode{
+    nlohmann::json requested_decode{
         {"half_size", half_size}, {"output_color", prm.output_color},
         {"requested_output_bits", prm.output_bps}, {"use_camera_wb", prm.use_camera_wb},
         {"use_auto_wb", prm.use_auto_wb}, {"user_multipliers", {1, 1, 1, 1}},
@@ -798,6 +838,8 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         {"adjust_maximum_thr", prm.adjust_maximum_thr}, {"highlight", prm.highlight},
         {"gamma", {prm.gamm[0], prm.gamm[1]}}
     };
+    if (highlight) requested_decode["user_multipliers"] =
+        {prm.user_mul[0],prm.user_mul[1],prm.user_mul[2],prm.user_mul[3]};
     // Apply the DNG DefaultCrop, as Lightroom does (LibRaw does not). Same rule as the
     // legacy decoder in raw_decode.cpp: cropbox is relative to the visible area.
     {
@@ -864,7 +906,7 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
                 return 1; // Cancel rather than propagate an exception through a library callback.
             }
         }
-    } audit{proc.get(), fixed};
+    } audit{proc.get(), fixed || highlight != nullptr};
     if (audit_normalization) {
         audit.stages["after_unpack"] = LevelAudit::levels(*proc);
         proc->set_progress_handler(LevelAudit::observe, &audit);
@@ -874,7 +916,13 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         return std::nullopt;
     }
     const auto& col = proc->imgdata.color;
-    if (fixed && (col.as_shot_wb_applied || col.black != 0
+    if (highlight && (col.as_shot_wb_applied || proc->imgdata.idata.colors != 3
+        || std::any_of(std::begin(col.pre_mul), std::end(col.pre_mul),
+            [](float v) { return !std::isfinite(v) || v <= 0 || v > 1.000001F; }))) {
+        error = "Highlight reference has unsupported prior WB, colors or scaling";
+        return std::nullopt;
+    }
+    if ((fixed || highlight) && (col.as_shot_wb_applied || col.black != 0
         || std::any_of(std::begin(col.cblack), std::end(col.cblack), [](unsigned value) { return value != 0; })
         || col.maximum == 0 || col.maximum > 65535 || std::string(LibRaw::version()) != "0.22.1-Release")) {
         error = "Unqualified reference decode: version, residual black, white level or prior WB";
@@ -889,7 +937,7 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     }
     std::uint64_t lut_mismatches = 0;
     for (unsigned i = 0; i < 65536; ++i) lut_mismatches += col.curve[i] != i;
-    if (fixed && (lut_mismatches || img->bits != 16)) {
+    if ((fixed || highlight) && (lut_mismatches || img->bits != 16)) {
         LibRaw::dcraw_clear_mem(img);
         error = "Reference output LUT is not identity or output is not 16-bit";
         return std::nullopt;
@@ -899,6 +947,8 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
     out.camera.create(img->height, img->width, CV_32FC3);
     const double scale = deferred ? 1.0 / col.maximum : (img->bits == 16 ? 1.0 / 65535.0 : 1.0 / 255.0);
+    std::array<double,3> channel_scale{scale,scale,scale};
+    if (highlight) for (int c = 0; c < 3; ++c) channel_scale[c] /= col.pre_mul[c];
     for (int y = 0; y < img->height; ++y) {
         auto* row = out.camera.ptr<cv::Vec3f>(y);
         for (int x = 0; x < img->width; ++x) {
@@ -906,7 +956,7 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             for (int c = 0; c < 3; ++c) {
                 const double v = img->bits == 16 ? reinterpret_cast<const std::uint16_t*>(img->data)[i + c]
                                                  : img->data[i + c];
-                row[x][c] = static_cast<float>(v * scale);
+                row[x][c] = static_cast<float>(v * channel_scale[c]);
                 zero_codes[c] += v == 0;
                 maximum_codes[c] += v == (img->bits == 16 ? 65535 : 255);
             }
@@ -988,6 +1038,12 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             {"normalization_denominator", col.maximum}, {"output_lut_identity", lut_mismatches == 0},
             {"synthetic_nominal_white_override", synthetic_white},
             {"above_one_is_storage_clipping", false}, {"absolute_exposure_calibrated", false}};
+    }
+    if (highlight) {
+        context["highlight_reference"] = {{"schema", "dfee.raw-highlight-decode.v1"},
+            {"camera_white", highlight->camera_white}, {"rebuild", highlight->rebuild},
+            {"wb_before_demosaic", true}, {"returned_camera_wb_undone", true},
+            {"output_lut_identity", lut_mismatches == 0}, {"estimated_not_measured", highlight->rebuild}};
     }
     out.decode_context_json = context.dump();
     return out;

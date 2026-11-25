@@ -140,6 +140,37 @@ void test_context_and_profile_provenance() {
     require(parsed && parsed->source_bytes == bytes.size() && parsed->source_fnv1a64.size() == 16, "Fingerprint includes exact DCP bytes");
     require(parsed->source_file == std::filesystem::absolute(path).string(), "Profile path provenance");
 }
+
+void test_offline_highlight_decode_isolation() {
+    constexpr int size = 64;
+    std::vector<std::uint16_t> codes(size * size);
+    for (int y = 0; y < size; ++y) for (int x = 0; x < size; ++x) {
+        const int c = y % 2 ? (x % 2 ? 2 : 1) : (x % 2 ? 1 : 0);
+        codes[y * size + x] = c == 1 ? 205 : 4054;
+    }
+    const auto unchanged = codes;
+    std::string error;
+    using namespace dfee::dcp;
+    auto before = decode_bayer_reference(codes,size,size,4095,0,RawReferenceMode::Existing,error);
+    require(before.has_value(),error.c_str());
+    auto control = decode_bayer_highlight_reference(codes,size,size,4095,0,{{.5,1,.6},false},error);
+    require(control.has_value(),error.c_str());
+    auto rebuild = decode_bayer_highlight_reference(codes,size,size,4095,0,{{.5,1,.6},true},error);
+    require(rebuild.has_value(),error.c_str());
+    const cv::Rect interior(12,12,40,40);
+    const auto a = cv::mean(control->camera(interior)), b = cv::mean(rebuild->camera(interior));
+    require(std::abs(a[2]-4054./4095) < .001, "Control must preserve known unclipped blue");
+    // Keep the discovered limitation visible; this is not approval of the estimator.
+    require(b[2]-a[2] > .19, "Pinned LibRaw near-ceiling counterexample unexpectedly changed");
+    auto after = decode_bayer_reference(codes,size,size,4095,0,RawReferenceMode::Existing,error);
+    require(after.has_value(),error.c_str());
+    require(cv::norm(before->camera,after->camera,cv::NORM_INF) == 0
+        && before->decode_context_json == after->decode_context_json, "Offline mode leaked into default decode");
+    require(codes == unchanged, "Authored source codes changed");
+    for (const auto white : {std::array<double,3>{0,1,.6}, {NAN,1,.6}, {.5,.9,.6}, {.5,1,2}})
+        require(!decode_bayer_highlight_reference(codes,size,size,4095,0,{white,true},error),
+            "Malformed highlight white accepted");
+}
 }
 
 int main(int argc, char** argv) {
@@ -148,6 +179,7 @@ int main(int argc, char** argv) {
         test_linearity_headroom_and_look_independence();
         test_signed_gamut_and_validation();
         test_context_and_profile_provenance();
+        test_offline_highlight_decode_isolation();
         if (argc == 3) {
             if (std::string(argv[1]) != "--raw") throw std::invalid_argument("Expected --raw");
             std::string error;
