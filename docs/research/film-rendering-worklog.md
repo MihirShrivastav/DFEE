@@ -9,6 +9,18 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Resolve Float Transport Before Reconstruction Integration
 
+**Float implementation review completed (no decoder changes):**
+[options and proposed slices](float-demosaic-options-20261126.md).
+Source audit distinguishes float storage from actual headroom: librtprocess RCD
+clamps normalized input to one; OpenCV 4.12 demosaic accepts integer depths only.
+Recommend qualifying the existing pinned darktable CPU RCD/PPG Bayer path, then
+its float Markesteijn X-Trans path, within the isolated GPL research executable.
+No claim of unbounded/scale-neutral behavior from a float signature alone.
+Proposed gates: synthetic worker first, capture-only shared technical CFA without
+integer round-trip second, exact X-Trans and opposed arbitrary-size audit before
+reconstruction-on real-photo comparisons. Implementation proposal awaits review;
+no new build/dependency install, render or benchmark performed in this review.
+
 **Full-CFA hook and integer bridge qualification completed:**
 [contract, findings, commands and retention](mosaic-bridge-qualification-20261126.md).
 The shared decoder now exposes an explicit offline RGGB processor after black and
