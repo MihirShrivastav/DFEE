@@ -1,13 +1,36 @@
 # Film Rendering Worklog
 
-Branch: `scene-analysis-v2`. Updated: 2026-11-25.
+Branch: `scene-analysis-v2`. Updated: 2026-11-26.
 
 This is the current task/decision register. Read it before starting another film
 rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Review A Full-Mosaic Adapter For The Conditional Candidate
+## Current Goal: Resolve Float Transport Before Reconstruction Integration
+
+**Full-CFA hook and integer bridge qualification completed:**
+[contract, findings, commands and retention](mosaic-bridge-qualification-20261126.md).
+The shared decoder now exposes an explicit offline RGGB processor after black and
+green preparation but before demosaicing. Original observations remain separate;
+levels, geometry, WB, packing error and uncertainty are recorded. Fixed explicit
+scaling preserves authored above-one samples; invalid/mutating processors and
+integer ceilings fail rather than clamp. No GPL reconstruction linked into core.
+
+Three Bayer RAWs compared with reconstruction OFF at Q4096 vs Q16384, unchanged
+DCP and pinned ACES at -2/0/+2 view EV. Nine sheets inspected. Mean camera error
+is small (.000169-.000336) but maxima .195-.525 show localized changes. An exact-
+packing texture also differs after demosaicing: reversible packing does NOT prove
+scale-neutral demosaicing. Pink/violet clipped highlights remain; no repair claimed.
+**Retain audit hook, HOLD integer bridge neutrality and app integration.**
+No actual full-mosaic opposed RAW run yet. Next: research established float
+demosaicing route and upstream arbitrary-dimension/X-Trans handling; do not silently
+pad/crop, tune integer scale around the lamp, or write a custom demosaicer.
+119 Python checks, nine native CTests and native exposure/headroom/selection
+self-tests pass. Retain 19.95 MiB real evidence; 18 PFMs pruned with hashes;
+41.39 MiB peak under 64 MiB. Aggregate 292.88 MiB, 20.37 GiB free. App unchanged.
+
+## Previous Gate: Full-Mosaic Adapter Prerequisites
 
 **Inpaint-opposed upstream screen completed:**
 [source/license, findings and commands](inpaint-opposed-screen-20261125.md).
