@@ -7,7 +7,32 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Headroom Experiment Complete; General Promotion Held
+## Current Goal: Lamp Diagnosis Complete; Correction Requires Review
+
+Accepted the [diagnosis](clipped-highlight-diagnosis-v1-findings.md), not the
+photographic baseline or a correction. [Contract/startup](clipped-highlight-diagnosis-v1.md)
+and [separate manual decision](clipped-highlight-diagnosis-v1-review.json).
+The opt-in exposure trace verifies all 15,974,016 cropped CFA sites and every
+decoded camera channel exactly, with no phase/replay mismatches. All 22 historical
+audit stage statistics match exactly. At the core, original CFA 4094 becomes 3839
+after black correction, then camera [1,1,1]; the WB-containing matrix maps this to
+ProPhoto [1.6056,.7289,1.8797] BEFORE viewing. Known authored clipping reproduces
+the purple without demosaicing. Neither the source plateau nor processing ceilings
+prove physical sensor saturation; original lamp radiance/spectrum remain unknown.
+Manual review of all seven comparisons confirms the technical flat-purple failure.
+The old camera-white cap neutralizes it but also damages a known-unclipped authored
+colored exposure and changes non-ceiling signal pixels. Do not adopt that blanket cap.
+92 Python checks, all nine Release native CTests and the extended native audit
+self-test pass. Final run peak 49.40 MiB under 64 MiB; aggregate 162.22 MiB,
+D: free 20.62 GiB. Retained compact reports/seven PNGs; owned PFMs and duplicate
+earlier PNGs pruned with retention records. A failed report-sharing attempt is
+documented; bounded atomic-replacement retries added to the offline audit only.
+No whitening, reconstruction, application defaults, source photos or visual
+references changed. Camera-to-film remains paused. NEXT: review a scoped
+unreliable-highlight handling design before correction implementation; do not
+reopen the diagnosis as an unbounded strength/white-balance/halation sweep.
+
+## Headroom Experiment Complete; General Promotion Held
 
 The headroom design was approved and is now implemented offline through the same
 decoder, with unchanged existing callers. [Contract and startup commands](raw-headroom-reference-v1-contract.md).

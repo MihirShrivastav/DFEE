@@ -1,0 +1,78 @@
+{
+  "schema": "dfee.clipped-highlight-diagnosis-review.v1",
+  "date": "2026-11-25",
+  "branch": "scene-analysis-v2",
+  "decision": "accept_diagnosis_hold_rendering_and_correction",
+  "evidence_directory": "test-outputs/lamp-diagnosis-reviewed-20261125",
+  "evidence_report_sha256": "57f4c606c28fc84762a4561af3af6f949ac866705b9129ee369ad7f410352d30",
+  "native_report_sha256": "599df3e08494c68d0e05fba452b81d3213215f1861c3b6cec2ded9820524471b",
+  "native_executable_sha256": "2ba9efacd92d38ecc2fbc5985001a3a93e3ed539fe53dc1742641a76c3e3a713",
+  "raw_sha256": "2b917dfcfdb07e206fabbee64c32ba176474f74d25804744647c0dbc3a361695",
+  "profile_sha256": "a107205a2d1561b03ac2dcbba9d4bb3f3e7243870101b7fb17ef856de3d5bce7",
+  "confirmed": {
+    "registered_cfa_sites": 15974016,
+    "cfa_code_mismatches": 0,
+    "cfa_phase_mismatches": 0,
+    "camera_replay_channels": 47922048,
+    "camera_replay_changed_channels": 0,
+    "historical_audit_stage_statistics_exact": 22,
+    "authored_clipping_pairs": 52,
+    "authored_unclipped_pairs_exact": 36,
+    "independently_verified_ratio_distorted_pairs": 16,
+    "unclipped_neutral_max_abs_error": 0.000247955322265625,
+    "matrix_max_l2_error": 0.0000005765429350530019,
+    "sensor_saturation_verified": false,
+    "output_lut_mismatches": 0,
+    "source_wb_already_applied": false
+  },
+  "manual_review": {
+    "status": "completed_separately_from_numeric_producer",
+    "comparisons_opened": [
+      "lamp_core_all_ceiling.png",
+      "lamp_boundary_partial_ceiling.png",
+      "lamp_light_unclipped.png",
+      "red_signal_control.png",
+      "red_sign_control.png",
+      "blue_sky_control.png",
+      "synthetic_ramps.png"
+    ],
+    "scale": "native pixels, no crop resizing; fixed view EV -2,0,+2",
+    "authoritative_pngs_hash_identical_to_opened_pre_review_run": true,
+    "photographic_failures": [
+      "technical lamp is flat purple at all three view exposures",
+      "cap-only lamp is neutral but still flat; no radiance or detail recovered",
+      "colored boundary transitions remain around lamp occlusion and metal",
+      "blanket cap changes red-signal bright markings and known-unclipped authored color"
+    ],
+    "visual_baselines_updated": false,
+    "producer_pending_review_field_superseded_by_this_separate_review": true
+  },
+  "tests": {
+    "python": 92,
+    "native_ctest": 9,
+    "native_ctest_seconds": 48.07,
+    "exposure_audit_self_test": "passed including authored clipping, neutral, matrix and tone independence",
+    "final_real_run_seconds": 89.92755850000049
+  },
+  "storage": {
+    "session_limit_bytes": 67108864,
+    "peak_session_bytes": 51801738,
+    "final_generated_mib": 162.22,
+    "final_workspace_free_gib": 20.62,
+    "retained_comparisons": 7,
+    "authoritative_owned_float_crops_pruned": 24,
+    "authoritative_pruned_bytes": 42467664,
+    "failed_attempt": "lamp-diagnosis-20261125; report sharing violation; compact reports retained, 24 owned PFMs pruned",
+    "superseded_attempt": "lamp-diagnosis-final-20261125; compact reports retained; 7 duplicate PNGs pruned after hash equality"
+  },
+  "boundaries": {
+    "application_behavior_changed": false,
+    "correction_implemented": false,
+    "source_photos_changed": false,
+    "absolute_exposure_recovered": false,
+    "spectrum_recovered": false,
+    "clipped_detail_recovered": false,
+    "camera_to_film_work": "paused_pending_reviewed_highlight_handling"
+  },
+  "next_gate": "review a scoped unreliable-highlight handling design before any correction implementation"
+}

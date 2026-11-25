@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -242,8 +243,10 @@ Json sensor_codes(const fs::path& raw, const Json& regions, cv::Size developed_e
     return result;
 }
 
+#include "clipped_highlight_trace.hpp"
+
 void run(const fs::path& root, const fs::path& raw_path, const fs::path& manifest_path, const fs::path& output,
-         bool dump_evidence) {
+         bool dump_evidence, bool trace_highlight) {
     require(fs::is_regular_file(raw_path), "RAW input must be an existing file");
     Json manifest;
     { std::ifstream stream(manifest_path); stream >> manifest; }
@@ -264,14 +267,22 @@ void run(const fs::path& root, const fs::path& raw_path, const fs::path& manifes
         stream.exceptions(std::ios::failbit | std::ios::badbit);
         stream << report.dump(2) << '\n';
         stream.close();
-        fs::rename(temporary, output / "report.json");
+        // Windows readers/virus scanners can briefly deny an atomic replacement.
+        std::error_code rename_error;
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            fs::rename(temporary, output / "report.json", rename_error);
+            if (!rename_error) break;
+            if (rename_error != std::errc::permission_denied) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        }
+        if (rename_error) throw fs::filesystem_error("audit report replacement failed", temporary, rename_error);
     };
     save();
     try {
         for (bool half : {false, true}) {
             const std::string prefix = half ? "half_" : "full_";
             std::string error;
-            auto camera = dfee::dcp::decode_raw(raw_path, half, error);
+            auto camera = dfee::dcp::decode_raw(raw_path, half, error, trace_highlight);
             require(camera.has_value(), error);
             if (!half) { report["sensor_codes"] = sensor_codes(raw_path, regions, camera->camera.size()); save(); }
             auto path = dfee::dcp::find_adobe_standard(camera->unique_camera_model, camera->make, camera->model, nullptr, "v2");
@@ -289,6 +300,10 @@ void run(const fs::path& root, const fs::path& raw_path, const fs::path& manifes
             report[prefix + "technical_context"] = context;
             const auto white = context.at("camera_white_applied").get<std::array<double, 3>>();
             const auto m = technical.camera_to_working;
+            if (!half && trace_highlight) {
+                report["clipped_highlight_trace"] = highlight_trace::run(raw_path, *camera, *profile, technical, regions, output);
+                save();
+            }
             report["stages"][prefix + "white_balanced_camera"] = measure(camera->camera.cols, camera->camera.rows,
                 [&](int x, int y) { auto p = camera->camera.at<cv::Vec3f>(y, x);
                     for (int c = 0; c < 3; ++c) p[c] = static_cast<float>(p[c] / white[c]); return p; },
@@ -324,6 +339,16 @@ void run(const fs::path& root, const fs::path& raw_path, const fs::path& manifes
                 auto image = std::move(decoded.decoded.rgb_linear);
                 cv::Mat view(image.height, image.width, CV_32FC3, image.pixels.data());
                 record(developer + "_production", view, kSrgbY);
+                if (!half && trace_highlight && developer == "adobe") {
+                    for (auto& [label, crop] : report["clipped_highlight_trace"]["crops"].items()) {
+                        const auto r = crop.at("output_rect_xywh").get<std::array<int, 4>>();
+                        require(view.cols == report["stages"]["full_camera_rgb"]["width"] &&
+                            view.rows == report["stages"]["full_camera_rgb"]["height"], "production comparison geometry mismatch");
+                        crop["adobe_production_linear_srgb"] = label + "_adobe.pfm";
+                        highlight_trace::write_crop(output, label + "_adobe.pfm", view(cv::Rect(r[0],r[1],r[2],r[3])));
+                    }
+                    save();
+                }
                 // Controlled normalization assays, not a claim to replay arbitrary saved recipes.
                 dfee::ZoneMasks zero_masks;
                 for (auto& zone : zero_masks.zones) zone = dfee::LuminanceImage(1, 1);
@@ -368,7 +393,21 @@ void self_test() {
     const auto normalized = dfee::FilmRenderer{}.apply_pre_film_normalization(image, zero_masks, {});
     require(std::abs(normalized.at(0, 0, 0) - .2F) < 1e-5 && normalized.at(1, 0, 0) <= 1,
         "normalization assay did not preserve mids or demonstrate its highlight clamp");
+    dfee::dcp::RawInput authored;
+    authored.camera = cv::Mat::zeros(1, 1, CV_32FC3);
+    authored.neutral = {.5, 1, .6};
+    dfee::dcp::Profile profile;
+    profile.name = "authored diagnostic, not measured chemistry";
+    profile.illuminant1 = 21;
+    profile.color1 = {1,0,0,0,1,0,0,0,1};
+    profile.has_forward1 = true;
+    profile.forward1 = {.7977,.1352,.0313,.2880,.7119,.0001,0,0,.8249};
+    const auto linear = dfee::dcp::develop_scene_linear(authored, profile);
+    const auto white = Json::parse(linear.context_json).at("camera_white_applied").get<std::array<double,3>>();
+    const auto ramps = highlight_trace::synthetic(authored, profile, white, linear.camera_to_working);
+    require(ramps.at("samples").size() == 52, "missing clipping-ramp samples");
     std::cout << "exposure audit scalar/domain/region/normalization self-tests passed\n";
+    std::cout << "highlight trace authored clipping/neutral/matrix/tone-independence tests passed\n";
 }
 } // namespace
 
@@ -376,9 +415,16 @@ int main(int argc, char** argv) {
     cv::setNumThreads(1);
     try {
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
-        else if (argc == 5 || (argc == 6 && std::string(argv[5]) == "--dump-evidence"))
-            run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argc == 6);
-        else throw std::invalid_argument("usage: dfee_exposure_audit ROOT RAW REGIONS_JSON NEW_OUTPUT [--dump-evidence] | --self-test");
+        else if (argc >= 5 && argc <= 7) {
+            bool dump = false, trace = false;
+            for (int i = 5; i < argc; ++i) {
+                const std::string flag(argv[i]);
+                if (flag == "--dump-evidence" && !dump) dump = true;
+                else if (flag == "--trace-clipped-highlight" && !trace) trace = true;
+                else throw std::invalid_argument("unknown or duplicate audit flag: " + flag);
+            }
+            run(fs::absolute(argv[1]), fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), dump, trace);
+        } else throw std::invalid_argument("usage: dfee_exposure_audit ROOT RAW REGIONS_JSON NEW_OUTPUT [--dump-evidence] [--trace-clipped-highlight] | --self-test");
         return 0;
     } catch (const std::exception& e) { std::cerr << "exposure_audit:failed: " << e.what() << '\n'; return 1; }
 }
