@@ -9,6 +9,14 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Review General Highlight Reliability Before Implementation
 
+**Online research completed:** [primary-source notes](highlight-handling-online-research-20261125.md).
+darktable explicitly documents scene-referred chroma preservation exposing clipped
+false colors that older tone handling hid; LibRaw separately documents maximum-level
+errors. RawTherapee, vkdt and published research provide established reconstruction
+approaches and limits. Benchmark conservative existing methods before any custom
+solver. Our unity-LibRaw/later-DCP-WB order must be qualified before simply changing
+LibRaw highlight modes. No rendering changes or new photo runs during this research.
+
 **New user-supplied RAW test completed:** [three-camera findings and commands](new-clipped-highlights-20261125-findings.md).
 Nikon Z 9, Sony ILCE-7M3 and Panasonic DC-S5M2X are all Bayer, not X-Trans.
 All reproduce non-neutral clipped cores before viewing/film: respectively pink,
