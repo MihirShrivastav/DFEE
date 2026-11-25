@@ -1,6 +1,7 @@
 # Controlled RAW Baseline V1
 
-Status: BASE-01A implementation in progress; offline only. No film or app changes.
+Status: BASE-01A viewing implementation tested; real-image review pending.
+Offline only. No film or app changes.
 Approved review: [scene-referred foundation](2026-11-25-scene-referred-baseline-review.md).
 
 ## Input And Dependency
@@ -48,6 +49,14 @@ table, tone/look tables, film curves, spectral recovery, reconstruction or white
 OCIO returns encoded display RGB: quantize once, with no second sRGB transfer.
 The legacy diagnostic comparison instead clips technical linear sRGB and encodes
 sRGB once. Neither displayed image is fed back to the source/material domain.
+ACES tone/color-volume handling may change a highlight's displayed chroma; that
+is not reconstruction or evidence that its clipped source color was recovered.
+At view-control limits, comparison offsets outside [-16,16] are reported as
+omitted, not silently clamped. The selected view itself is always evaluated.
+
+Colorimetric matrix source: [ACES2065-1/AP0 specification](https://docs.acescentral.com/encodings/aces2065-1/).
+The exact native PCS coefficients and resulting adopted white are recorded in
+every case; Bradford adaptation is explicit, not an extra hidden D65 adaptation.
 
 ## Execution And Output
 
