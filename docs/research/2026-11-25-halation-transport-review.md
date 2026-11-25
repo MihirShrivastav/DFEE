@@ -29,9 +29,11 @@ Primary references:
 
 ## Newly Verified Pipeline Constraint
 
-`cpp_engine/src/raw_decode.cpp` configures linear-gamma 16-bit sRGB output,
-`highlight = 0`, and converts samples to floats clamped to [0,1]. These are
-linearized working RGB values, NOT an unbounded scene-exposure field. Capture
+Correction after the exposure audit: the DEFAULT RAW path uses the Adobe/DCP
+developer, including tone/display rendering, then linearizes its limited output.
+The separate LEGACY path in `cpp_engine/src/raw_decode.cpp` configures
+linear-gamma 16-bit sRGB output, `highlight = 0`, and converts samples to floats
+clamped to [0,1]. Neither path is an unbounded scene-exposure field. Capture
 ahead of film normalization/baseline avoids additional clipping but cannot undo
 clipping already introduced at RAW decode/color conversion.
 

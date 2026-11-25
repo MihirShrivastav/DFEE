@@ -7,7 +7,32 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: HAL-02D Diagnose Rejected Halation Before Further Tuning
+## Current Goal: HAL-03 Offline Exposure-First Reference (Implemented; Integration Held)
+
+Approved contract: [exposure-first reference v1](halation-reference-v1-contract.md).
+The isolated native RAW adapter and Python reference implement bounded direct /
+transmitted / returned exposure, normalized physical-scale scattering, and joint
+development through independent authored layer curves. No production renderer,
+stock defaults, saved edits, goldens, grain or bloom are changed.
+
+Completed: analytical tests, full-decode RAW evaluations for night / portrait /
+reflective highlights, fixed-EV visual inspection and a 1536-versus-2048 night
+proxy convergence check. [Findings and integration decision](halation-reference-v1-findings.md)
+are the acceptance record; numerical success is NOT visual/physical calibration.
+
+Next work is NOT another radius/gain sweep. The remaining gate is a defensible
+camera-band -> effective-film-layer / dye-readout model with explicit RAW ceiling
+uncertainty. The technical night baseline itself has a flat magenta lamp core;
+the synthetic curves also produce purple casts before halation. These are not
+fixed by transport and must not be hidden by automatic whitening. No claim of
+recovering saturated radiance or exact CineStill calibration is supported.
+
+Storage: old duplicate build trees and full-resolution research dumps were pruned
+under the guarded cleanup. Historical reports may reference unavailable maps;
+the cleanup manifest is under `test-outputs/_retained/cleanup-20261125-021927-949`.
+New runs use the existing active build and read-only original RAWs.
+
+## HAL-02D Diagnose Rejected Halation (Historical; Superseded By HAL-03)
 
 HAL-02C is user-rejected, NOT visually accepted. The actual night RAW proves
 the local-contrast gate discards 98.16% of the lamp-core source at extreme controls
@@ -27,10 +52,12 @@ build the audit target after core changes; it is excluded from the default build
 
 The user's follow-up rejects the color-heuristic premise. The
 [transport review](2026-11-25-halation-transport-review.md) supersedes the immediate
-next step below: audit RAW decode headroom first. Decode currently uses clipped
-16-bit linear sRGB output; pre-film capture is not unbounded scene exposure.
+next step below: audit RAW decode headroom first. The legacy path uses clipped
+16-bit linear sRGB output; the DEFAULT Adobe path is already developed/display
+rendered. Neither pre-film capture is unbounded scene exposure.
 Proposed model is bounded band-selective return exposure developed with direct
-exposure, not semantic emitter classification. This is a proposal, not implemented.
+exposure, not semantic emitter classification. The offline HAL-03 reference now
+implements this proposal; the app still uses the rejected HAL-02C behavior.
 
 Earlier proposed work, retained for context: compare exposure-stage scattering against the
 late screen composite with identical source fields, inspect RAW/TIFF lamp-edge

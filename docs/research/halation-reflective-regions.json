@@ -1,0 +1,7 @@
+{
+  "source_filename": "0905196799.nef",
+  "note": "Whole-frame reflective-highlight control. No semantic emitter labels or inferred exposure measurements.",
+  "regions": {
+    "whole_frame": [0, 0, 1, 1]
+  }
+}
