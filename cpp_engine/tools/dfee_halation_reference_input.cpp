@@ -9,24 +9,33 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 
 int main(int argc, char** argv) {
     namespace fs = std::filesystem;
     using Json = nlohmann::json;
     try {
-        if (argc != 4) throw std::invalid_argument(
-            "Usage: dfee_halation_reference_input INPUT_RAW NEW_OUTPUT LONG_EDGE (256..2048)");
+        if (argc < 4 || argc > 6) throw std::invalid_argument(
+            "Usage: dfee_halation_reference_input INPUT_RAW NEW_OUTPUT LONG_EDGE (256..2048) [--reports-only] [--audit-levels]");
+        bool reports_only = false, audit_levels = false;
+        for (int i = 4; i < argc; ++i) {
+            const std::string option = argv[i];
+            if (option == "--reports-only" && !reports_only) reports_only = true;
+            else if (option == "--audit-levels" && !audit_levels) audit_levels = true;
+            else throw std::invalid_argument("Unknown or duplicate option");
+        }
         const fs::path output = fs::absolute(argv[2]);
         std::size_t consumed = 0;
         const int edge = std::stoi(argv[3], &consumed);
         if (consumed != std::string(argv[3]).size() || edge < 256 || edge > 2048 || fs::exists(output))
             throw std::invalid_argument("Invalid size or existing output");
         fs::create_directory(output);
-        dfee::research::check_storage(output, 64ULL * 1024 * 1024);
+        dfee::research::check_storage(output, reports_only ? 1024 * 1024 : 64ULL * 1024 * 1024);
         std::clog << "halation_reference_input:decode:start\n";
         std::string error;
-        auto raw = dfee::dcp::decode_raw(argv[1], false, error);
+        auto raw = dfee::dcp::decode_raw(argv[1], false, error, audit_levels);
         if (!raw) throw std::runtime_error(error);
         std::optional<dfee::dcp::Profile> profile;
         if (const auto path = dfee::dcp::find_adobe_standard(
@@ -43,6 +52,35 @@ int main(int argc, char** argv) {
             {"above_one_channels", technical.above_one_channels},
             {"mean_rgb", {technical_mean[0], technical_mean[1], technical_mean[2]}}};
         technical.rgb.release(); // Only the signed display transform/context is needed here.
+        if (reports_only) {
+            // Fingerprint every output byte without writing a second image or retaining another buffer.
+            std::uint64_t hash = 14695981039346656037ULL;
+            for (int y = 0; y < raw->camera.rows; ++y) {
+                const auto* bytes = raw->camera.ptr<unsigned char>(y);
+                for (std::size_t i = 0; i < raw->camera.cols * raw->camera.elemSize(); ++i) {
+                    hash ^= bytes[i];
+                    hash *= 1099511628211ULL;
+                }
+            }
+            std::ostringstream fingerprint;
+            fingerprint << std::hex << std::setfill('0') << std::setw(16) << hash;
+            const auto mean = cv::mean(raw->camera);
+            const Json report{
+                {"schema", "dfee.raw-exposure-input.v1"}, {"status", "complete"},
+                {"source", fs::absolute(argv[1]).string()}, {"full_width", raw->camera.cols},
+                {"full_height", raw->camera.rows}, {"camera_float32_fnv1a64", fingerprint.str()},
+                {"full_camera_mean_rgb", {mean[0], mean[1], mean[2]}},
+                {"camera_to_prophoto_d50", technical.camera_to_working},
+                {"technical_full_resolution", technical_summary},
+                {"technical_context", Json::parse(technical.context_json)},
+                {"reports_only", true}, {"image_artifacts_written", false}};
+            std::ofstream stream(output / "input.json");
+            stream << report.dump(2) << '\n';
+            stream.close();
+            if (!stream) throw std::runtime_error("Exposure input report write failed");
+            std::clog << "halation_reference_input:reports_only:complete\n";
+            return 0;
+        }
         const double scale = std::min(1.0, double(edge) / std::max(raw->camera.cols, raw->camera.rows));
         const cv::Size size(std::max(1, int(std::lround(raw->camera.cols * scale))),
                             std::max(1, int(std::lround(raw->camera.rows * scale))));

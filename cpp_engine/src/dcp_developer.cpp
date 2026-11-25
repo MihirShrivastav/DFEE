@@ -722,6 +722,11 @@ std::optional<fs::path> find_adobe_standard(const std::string& unique_camera_mod
 }
 
 std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error) {
+    return decode_raw(path, half_size, error, false);
+}
+
+std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error,
+                                 bool audit_normalization) {
     auto proc = std::make_unique<LibRaw>();
     if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
         error = "LibRaw cannot open file";
@@ -770,6 +775,31 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     if (proc->unpack() != LIBRAW_SUCCESS) {
         error = "LibRaw unpack failed";
         return std::nullopt;
+    }
+    struct LevelAudit {
+        LibRaw* decoder;
+        nlohmann::json stages = nlohmann::json::object();
+        static nlohmann::json levels(const LibRaw& decoder) {
+            const auto& c = decoder.imgdata.color;
+            return {{"black", c.black}, {"maximum", c.maximum}, {"data_maximum", c.data_maximum},
+                {"cblack_prefix", {c.cblack[0], c.cblack[1], c.cblack[2], c.cblack[3], c.cblack[4], c.cblack[5]}},
+                {"linear_max", {c.linear_max[0], c.linear_max[1], c.linear_max[2], c.linear_max[3]}},
+                {"pre_mul", {c.pre_mul[0], c.pre_mul[1], c.pre_mul[2], c.pre_mul[3]}}};
+        }
+        static int observe(void* context, LibRaw_progress stage, int iteration, int) {
+            if (stage != LIBRAW_PROGRESS_SCALE_COLORS || (iteration != 0 && iteration != 1)) return 0;
+            auto& audit = *static_cast<LevelAudit*>(context);
+            try {
+                audit.stages[iteration == 0 ? "before_scale_colors" : "after_scale_colors"] = levels(*audit.decoder);
+                return 0;
+            } catch (...) {
+                return 1; // Cancel rather than propagate an exception through a library callback.
+            }
+        }
+    } audit{proc.get()};
+    if (audit_normalization) {
+        audit.stages["after_unpack"] = LevelAudit::levels(*proc);
+        proc->set_progress_handler(LevelAudit::observe, &audit);
     }
     if (proc->dcraw_process() != LIBRAW_SUCCESS) {
         error = "LibRaw process failed";
@@ -845,7 +875,7 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
     out.make = proc->imgdata.idata.normalized_make;
     out.model = proc->imgdata.idata.normalized_model;
     out.unique_camera_model = col.UniqueCameraModel;
-    out.decode_context_json = nlohmann::json{
+    nlohmann::json context{
         {"schema_version", 1}, {"source", "LibRaw_processed_camera_integer"},
         {"libraw_version", LibRaw::version()}, {"settings", requested_decode},
         {"actual_output_bits", decoded_bits}, {"integer_to_float_scale", scale},
@@ -856,7 +886,22 @@ std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::st
         {"postprocess_black", col.black}, {"postprocess_maximum", col.maximum},
         {"postprocess_pre_mul", {col.pre_mul[0], col.pre_mul[1], col.pre_mul[2], col.pre_mul[3]}},
         {"source_path", fs::absolute(path).string()}
-    }.dump();
+    };
+    if (audit_normalization) {
+        audit.stages["after_process"] = LevelAudit::levels(*proc);
+        const auto& other = proc->imgdata.other;
+        context["normalization_audit"] = {
+            {"schema", "dfee.raw-normalization-observation.v1"}, {"stages", audit.stages},
+            {"capture", {{"iso", other.iso_speed}, {"shutter_seconds", other.shutter},
+                         {"aperture_fnumber", other.aperture}, {"focal_length_mm", other.focal_len}}},
+            {"camera_multipliers", {col.cam_mul[0], col.cam_mul[1], col.cam_mul[2], col.cam_mul[3]}},
+            {"dng_version", proc->imgdata.idata.dng_version},
+            {"dng_baseline_exposure_present", out.has_baseline_exposure},
+            {"dng_baseline_exposure_ev", out.has_baseline_exposure ? nlohmann::json(out.baseline_exposure) : nlohmann::json(nullptr)},
+            {"is_sraw", proc->is_sraw() != 0}, {"filters", proc->imgdata.idata.filters},
+            {"sensor_saturation_verified", false}, {"absolute_exposure_calibrated", false}};
+    }
+    out.decode_context_json = context.dump();
     return out;
 }
 

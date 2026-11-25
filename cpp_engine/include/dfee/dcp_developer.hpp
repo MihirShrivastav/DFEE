@@ -81,6 +81,10 @@ struct RawInput {
 [[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,
                                                  std::string& error);
 
+// Offline observation only. Read-only progress snapshots; default callers install no handler.
+[[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,
+                                                 std::string& error, bool audit_normalization);
+
 // A Camera Raw "look" profile (e.g. Adobe Raw/Adobe Color.xmp): it names the camera's
 // Adobe Standard DCP as its base and carries its own look table plus a PV2012 point
 // curve (0..255 input/output pairs). Measured against Lightroom Adobe Color exports
