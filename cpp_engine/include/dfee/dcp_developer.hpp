@@ -115,6 +115,17 @@ struct MosaicReference {
     double codes_per_balanced_unit = 4096;
     std::function<cv::Mat(const cv::Mat&, const std::string&)> process;
 };
+// Offline float transport. Called after shared black correction/green merge;
+// input is unbalanced relative camera CFA, output is unbalanced RGB at that
+// same origin. No reconstructed samples pass back through LibRaw integers.
+struct FloatMosaicReference {
+    std::function<cv::Mat(const cv::Mat&, const std::string&)> process;
+};
+[[nodiscard]] std::optional<RawInput> decode_raw_float_reference(const std::filesystem::path& path,
+    const FloatMosaicReference& settings, std::string& error);
+[[nodiscard]] std::optional<RawInput> decode_bayer_float_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black,
+    const FloatMosaicReference& settings, std::string& error);
 [[nodiscard]] std::optional<RawInput> decode_raw_mosaic_reference(const std::filesystem::path& path,
     const MosaicReference& settings, std::string& error);
 [[nodiscard]] std::optional<RawInput> decode_bayer_mosaic_reference(std::span<const std::uint16_t> codes,

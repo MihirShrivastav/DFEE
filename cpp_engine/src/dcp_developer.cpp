@@ -744,7 +744,7 @@ std::unique_ptr<LibRaw> open_authored_bayer(std::span<const std::uint16_t> codes
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
     bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode,
     unsigned synthetic_white = 0, const HighlightReference* highlight = nullptr,
-    const MosaicReference* mosaic = nullptr);
+    const MosaicReference* mosaic = nullptr, const FloatMosaicReference* floating = nullptr);
 }
 
 std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error) {
@@ -817,10 +817,30 @@ std::optional<RawInput> decode_bayer_mosaic_reference(std::span<const std::uint1
         RawReferenceMode::DeferredNormalizationV1,nominal_white,nullptr,&settings);
 }
 
+std::optional<RawInput> decode_raw_float_reference(const fs::path& path,
+    const FloatMosaicReference& settings, std::string& error) {
+    auto proc = std::make_unique<LibRaw>();
+    if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open float reference file";
+        return std::nullopt;
+    }
+    return decode_opened_raw(std::move(proc),path,false,error,true,
+        RawReferenceMode::DeferredNormalizationV1,0,nullptr,nullptr,&settings);
+}
+
+std::optional<RawInput> decode_bayer_float_reference(std::span<const std::uint16_t> codes,
+    int width, int height, unsigned nominal_white, unsigned black,
+    const FloatMosaicReference& settings, std::string& error) {
+    auto proc = open_authored_bayer(codes,width,height,nominal_white,black,error);
+    if (!proc) return std::nullopt;
+    return decode_opened_raw(std::move(proc),"synthetic-rggb-float",false,error,true,
+        RawReferenceMode::DeferredNormalizationV1,nominal_white,nullptr,nullptr,&settings);
+}
+
 namespace {
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
     bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode, unsigned synthetic_white,
-    const HighlightReference* highlight, const MosaicReference* mosaic) {
+    const HighlightReference* highlight, const MosaicReference* mosaic, const FloatMosaicReference* floating) {
     const bool fixed = mode != RawReferenceMode::Existing;
     const bool deferred = mode == RawReferenceMode::DeferredNormalizationV1;
     if (mode != RawReferenceMode::Existing && mode != RawReferenceMode::FixedScaledV1 && !deferred) {
@@ -851,6 +871,10 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     }
     if (fixed) prm.adjust_maximum_thr = 0;
     if (deferred) prm.no_auto_scale = 1;
+    if (floating && (!deferred || half_size || mosaic || highlight || !floating->process)) {
+        error = "Invalid float mosaic reference mode or processor";
+        return std::nullopt;
+    }
     if (mosaic) {
         const auto& white = mosaic->camera_white;
         if (highlight || !deferred || half_size || !mosaic->process
@@ -914,6 +938,74 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         std::array<double,3> gains{};
         std::string failure;
         bool mosaic_processed = false;
+        const FloatMosaicReference* floating = nullptr;
+        cv::Mat float_rgb;
+        nlohmann::json float_context;
+        bool float_completed = false;
+        std::unique_ptr<libraw_data_t> captured_metadata;
+        void float_transport() {
+            auto& d = decoder->imgdata;
+            if (!d.image || decoder->is_sraw() || !d.idata.filters || d.idata.colors != 3
+                || d.color.as_shot_wb_applied || !d.color.maximum || d.color.black
+                || d.sizes.iwidth != d.sizes.width || d.sizes.iheight != d.sizes.height
+                || std::string(LibRaw::version()) != "0.22.1-Release"
+                || std::any_of(std::begin(d.color.cblack), std::end(d.color.cblack), [](unsigned v) { return v != 0; }))
+                throw std::runtime_error("Unsupported float CFA capture: layout, residual black, prior WB or decoder version");
+            const bool xtrans = d.idata.filters == 9;
+            if ((!xtrans && d.idata.filters != 0x94949494u && d.idata.filters != 0x61616161u
+                    && d.idata.filters != 0x49494949u && d.idata.filters != 0x16161616u)
+                || std::abs(d.sizes.pixel_aspect - 1.0) > 1e-6
+                || std::size_t(d.sizes.iwidth) * d.sizes.iheight > 64000000)
+                throw std::runtime_error("Unsupported float CFA pattern, nonsquare geometry or size");
+            const int period = xtrans ? 6 : 2;
+            nlohmann::json tile = nlohmann::json::array();
+            for (int y = 0; y < period; ++y) {
+                auto row = nlohmann::json::array();
+                for (int x = 0; x < period; ++x) {
+                    const int c = xtrans ? d.idata.xtrans[y][x]
+                        : ((d.idata.filters >> ((((y << 1) & 14) + (x & 1)) << 1)) & 3);
+                    if (c > 2) throw std::runtime_error("Unsupported float CFA channel");
+                    row.push_back(c);
+                }
+                tile.push_back(row);
+            }
+            cv::Mat cfa(d.sizes.iheight, d.sizes.iwidth, CV_32F);
+            std::array<unsigned, 3> maxima{};
+            std::array<std::uint64_t, 3> ceilings{};
+            for (int y = 0; y < cfa.rows; ++y) for (int x = 0; x < cfa.cols; ++x) {
+                const int c = tile[y % period][x % period];
+                const unsigned code = d.image[std::size_t(y) * cfa.cols + x][c];
+                maxima[c] = std::max(maxima[c], code);
+                ceilings[c] += code >= d.color.maximum;
+                cfa.at<float>(y, x) = static_cast<float>(double(code) / d.color.maximum);
+            }
+            float_context = {{"schema", "dfee.raw-float-cfa.v1"}, {"width", cfa.cols}, {"height", cfa.rows},
+                {"stage", "after_black_green_merge_before_demosaic"}, {"filters", d.idata.filters},
+                {"cfa_tile_rgb", tile}, {"raw_margins", {d.sizes.left_margin, d.sizes.top_margin}},
+                {"raw_extent", {d.sizes.raw_width, d.sizes.raw_height}},
+                {"cropbox", {d.params.cropbox[0], d.params.cropbox[1], d.params.cropbox[2], d.params.cropbox[3]}},
+                {"output_flip", d.sizes.flip}, {"normalization_denominator", d.color.maximum},
+                {"corrected_channel_maxima", maxima}, {"at_processing_ceiling_sites", ceilings},
+                {"ceiling_is_verified_sensor_saturation", false}, {"source_wb_applied", false},
+                {"camera_multipliers", {d.color.cam_mul[0], d.color.cam_mul[1], d.color.cam_mul[2]}},
+                {"make", d.idata.normalized_make}, {"model", d.idata.normalized_model},
+                {"unique_camera_model", d.color.UniqueCameraModel}};
+            const auto original = cfa.clone();
+            float_rgb = floating->process(cfa, float_context.dump());
+            if (std::memcmp(original.data, cfa.data, cfa.total() * sizeof(float)))
+                throw std::runtime_error("Float processor changed original CFA observations");
+            if (float_rgb.type() != CV_32FC3 || float_rgb.size() != cfa.size())
+                throw std::runtime_error("Float RGB shape/type mismatch");
+            for (int y = 0; y < float_rgb.rows; ++y) for (int x = 0; x < float_rgb.cols * 3; ++x) {
+                const float v = float_rgb.ptr<float>(y)[x];
+                if (!std::isfinite(v) || v < 0) throw std::runtime_error("Invalid float camera RGB");
+            }
+            float_rgb = float_rgb.clone(); // The callback must not retain mutable ownership of returned pixels.
+            // LibRaw recycles its metadata when a progress handler cancels. Keep
+            // value fields before stopping; never dereference the copied image pointers.
+            captured_metadata = std::make_unique<libraw_data_t>(d);
+            float_completed = true;
+        }
         void transport() {
             auto& d = decoder->imgdata;
             if (mosaic_processed || !d.image || decoder->is_sraw() || d.idata.filters != 0x94949494u
@@ -989,10 +1081,14 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             auto& audit = *static_cast<LevelAudit*>(context);
             const bool pre_interpolate = audit.inspect_pre_interpolate
                 && stage == LIBRAW_PROGRESS_PRE_INTERPOLATE && iteration == 0;
+            const bool float_transport = audit.floating && stage == LIBRAW_PROGRESS_PRE_INTERPOLATE && iteration == 1;
             const bool transport = audit.mosaic && stage == LIBRAW_PROGRESS_PRE_INTERPOLATE && iteration == 1;
-            if (!transport && !pre_interpolate && (stage != LIBRAW_PROGRESS_SCALE_COLORS || (iteration != 0 && iteration != 1))) return 0;
+            if (!float_transport && !transport && !pre_interpolate && (stage != LIBRAW_PROGRESS_SCALE_COLORS || (iteration != 0 && iteration != 1))) return 0;
             try {
-                if (transport) {
+                if (float_transport) {
+                    audit.float_transport();
+                    return 1; // Intentional stop: do not run LibRaw's integer demosaic/output path.
+                } else if (transport) {
                     audit.transport(); // pre_interpolate has merged the two green slots; demosaic has not run.
                 } else if (pre_interpolate) {
                     auto snapshot = levels(*audit.decoder);
@@ -1018,11 +1114,15 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         }
     } audit{proc.get(), fixed || highlight != nullptr};
     audit.mosaic = mosaic;
+    audit.floating = floating;
     if (audit_normalization) {
         audit.stages["after_unpack"] = LevelAudit::levels(*proc);
         proc->set_progress_handler(LevelAudit::observe, &audit);
     }
-    if (proc->dcraw_process() != LIBRAW_SUCCESS) {
+    const int process_result = proc->dcraw_process();
+    const bool intentional_stop = floating && audit.float_completed && audit.failure.empty()
+        && process_result == LIBRAW_CANCELLED_BY_CALLBACK;
+    if (process_result != LIBRAW_SUCCESS && !intentional_stop) {
         error = audit.failure.empty() ? "LibRaw process failed" : audit.failure;
         return std::nullopt;
     }
@@ -1030,7 +1130,12 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         error = "Mosaic callback was not executed";
         return std::nullopt;
     }
-    const auto& col = proc->imgdata.color;
+    const auto& metadata = intentional_stop ? *audit.captured_metadata : proc->imgdata;
+    const auto& col = metadata.color;
+    if (floating && !intentional_stop) {
+        error = "Float callback did not stop at the qualified capture stage";
+        return std::nullopt;
+    }
     if (highlight && (col.as_shot_wb_applied || proc->imgdata.idata.colors != 3
         || std::any_of(std::begin(col.pre_mul), std::end(col.pre_mul),
             [](float v) { return !std::isfinite(v) || v <= 0 || v > 1.000001F; }))) {
@@ -1043,54 +1148,85 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         error = "Unqualified reference decode: version, residual black, white level or prior WB";
         return std::nullopt;
     }
-    int err = 0;
-    libraw_processed_image_t* img = proc->dcraw_make_mem_image(&err);
-    if (!img || img->colors != 3) {
-        error = "LibRaw produced no RGB image";
-        if (img) LibRaw::dcraw_clear_mem(img);
-        return std::nullopt;
-    }
+    RawInput out;
+    int decoded_bits = 0;
     std::uint64_t lut_mismatches = 0;
-    for (unsigned i = 0; i < 65536; ++i) lut_mismatches += col.curve[i] != i;
-    if ((fixed || highlight) && (lut_mismatches || img->bits != 16)) {
+    std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
+    double scale = deferred ? 1.0 / col.maximum : 1.0 / 65535.0;
+    std::array<double,3> channel_scale{scale,scale,scale};
+    if (floating) {
+        const int flip = metadata.sizes.flip;
+        if (flip < 0 || flip > 7) {
+            error = "Unsupported float output orientation";
+            return std::nullopt;
+        }
+        // Same transpose/vertical/horizontal bit convention as LibRaw flip_index.
+        out.camera = audit.float_rgb;
+        if (flip & 2) cv::flip(out.camera, out.camera, 0);
+        if (flip & 1) cv::flip(out.camera, out.camera, 1);
+        if (flip & 4) cv::transpose(out.camera, out.camera);
+    } else {
+      int err = 0;
+      libraw_processed_image_t *img = proc->dcraw_make_mem_image(&err);
+      if (!img || img->colors != 3) {
+        error = "LibRaw produced no RGB image";
+        if (img)
+          LibRaw::dcraw_clear_mem(img);
+        return std::nullopt;
+      }
+      for (unsigned i = 0; i < 65536; ++i)
+        lut_mismatches += col.curve[i] != i;
+      if ((fixed || highlight) && (lut_mismatches || img->bits != 16)) {
         LibRaw::dcraw_clear_mem(img);
         error = "Reference output LUT is not identity or output is not 16-bit";
         return std::nullopt;
-    }
-    RawInput out;
-    const int decoded_bits = img->bits;
-    std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
-    out.camera.create(img->height, img->width, CV_32FC3);
-    const double scale = deferred ? 1.0 / col.maximum : (img->bits == 16 ? 1.0 / 65535.0 : 1.0 / 255.0);
-    std::array<double,3> channel_scale{scale,scale,scale};
-    if (highlight) for (int c = 0; c < 3; ++c) channel_scale[c] /= col.pre_mul[c];
-    if (mosaic) for (int c = 0; c < 3; ++c)
-        channel_scale[c] = 1 / (mosaic->codes_per_balanced_unit * audit.gains[c]);
-    for (int y = 0; y < img->height; ++y) {
-        auto* row = out.camera.ptr<cv::Vec3f>(y);
+      }
+      decoded_bits = img->bits;
+      out.camera.create(img->height, img->width, CV_32FC3);
+      if (!deferred && img->bits != 16) {
+        scale = 1.0 / 255.0;
+        channel_scale.fill(scale);
+      }
+      if (highlight)
+        for (int c = 0; c < 3; ++c)
+          channel_scale[c] /= col.pre_mul[c];
+      if (mosaic)
+        for (int c = 0; c < 3; ++c)
+          channel_scale[c] =
+              1 / (mosaic->codes_per_balanced_unit * audit.gains[c]);
+      for (int y = 0; y < img->height; ++y) {
+        auto *row = out.camera.ptr<cv::Vec3f>(y);
         for (int x = 0; x < img->width; ++x) {
-            const std::size_t i = (static_cast<std::size_t>(y) * img->width + x) * 3;
-            for (int c = 0; c < 3; ++c) {
-                const double v = img->bits == 16 ? reinterpret_cast<const std::uint16_t*>(img->data)[i + c]
-                                                 : img->data[i + c];
-                row[x][c] = static_cast<float>(v * channel_scale[c]);
-                zero_codes[c] += v == 0;
-                maximum_codes[c] += v == (img->bits == 16 ? 65535 : 255);
-            }
+          const std::size_t i =
+              (static_cast<std::size_t>(y) * img->width + x) * 3;
+          for (int c = 0; c < 3; ++c) {
+            const double v =
+                img->bits == 16
+                    ? reinterpret_cast<const std::uint16_t *>(img->data)[i + c]
+                    : img->data[i + c];
+            row[x][c] = static_cast<float>(v * channel_scale[c]);
+            zero_codes[c] += v == 0;
+            maximum_codes[c] += v == (img->bits == 16 ? 65535 : 255);
+          }
         }
-    }
-    LibRaw::dcraw_clear_mem(img);
-    if (mosaic && std::any_of(maximum_codes.begin(),maximum_codes.end(),[](std::uint64_t count) { return count != 0; })) {
-        error = "Mosaic demosaic/output reached integer ceiling; repeat matched controls at a lower explicit scale";
+      }
+      LibRaw::dcraw_clear_mem(img);
+      if (mosaic &&
+          std::any_of(maximum_codes.begin(), maximum_codes.end(),
+                      [](std::uint64_t count) { return count != 0; })) {
+        error = "Mosaic demosaic/output reached integer ceiling; repeat "
+                "matched controls at a lower explicit scale";
         return std::nullopt;
+      }
     }
     for (int c = 0; c < 3; ++c)
-        out.white_balance_fallback |= !std::isfinite(col.cam_mul[c]) || col.cam_mul[c] <= 0;
+      out.white_balance_fallback |=
+          !std::isfinite(col.cam_mul[c]) || col.cam_mul[c] <= 0;
     const double g = col.cam_mul[1] > 0 ? col.cam_mul[1] : 1.0;
     for (int c = 0; c < 3; ++c) out.neutral[c] = col.cam_mul[c] > 0 ? g / col.cam_mul[c] : 1.0;
     // LibRaw reports -999 when the file carries no BaselineExposure tag.
     const float be = col.dng_levels.baseline_exposure;
-    out.has_baseline_exposure = proc->imgdata.idata.dng_version != 0 && be > -100.0F;
+    out.has_baseline_exposure = metadata.idata.dng_version != 0 && be > -100.0F;
     out.baseline_exposure = out.has_baseline_exposure ? be : 0.0F;
     // Fallback colour profile from the file itself.
     {
@@ -1099,7 +1235,7 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         auto nonzero = [](const Mat3& m) { return std::any_of(m.begin(), m.end(), [](double v) { return v != 0.0; }); };
         const auto& d0 = col.dng_color[0];
         const auto& d1 = col.dng_color[1];
-        if (proc->imgdata.idata.dng_version != 0 && (d0.parsedfields & LIBRAW_DNGFM_COLORMATRIX)) {
+        if (metadata.idata.dng_version != 0 && (d0.parsedfields & LIBRAW_DNGFM_COLORMATRIX)) {
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j) {
                     fb.color1[i * 3 + j] = d0.colormatrix[i][j];   // XYZ -> camera
@@ -1124,8 +1260,8 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             }
         }
     }
-    out.make = proc->imgdata.idata.normalized_make;
-    out.model = proc->imgdata.idata.normalized_model;
+    out.make = metadata.idata.normalized_make;
+    out.model = metadata.idata.normalized_model;
     out.unique_camera_model = col.UniqueCameraModel;
     nlohmann::json context{
         {"schema_version", 1}, {"source", "LibRaw_processed_camera_integer"},
@@ -1133,24 +1269,24 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         {"actual_output_bits", decoded_bits}, {"integer_to_float_scale", scale},
         {"decoded_zero_codes", zero_codes}, {"decoded_maximum_codes", maximum_codes},
         {"code_counts_are_sensor_clipping", false}, {"sensor_headroom_known", false},
-        {"process_warnings", proc->imgdata.process_warnings},
+        {"process_warnings", metadata.process_warnings},
         {"source_wb_already_applied", col.as_shot_wb_applied != 0},
         {"postprocess_black", col.black}, {"postprocess_maximum", col.maximum},
         {"postprocess_pre_mul", {col.pre_mul[0], col.pre_mul[1], col.pre_mul[2], col.pre_mul[3]}},
         {"source_path", fs::absolute(path).string()}
     };
     if (audit_normalization) {
-        audit.stages["after_process"] = LevelAudit::levels(*proc);
-        const auto& other = proc->imgdata.other;
+        if (!floating) audit.stages["after_process"] = LevelAudit::levels(*proc);
+        const auto& other = metadata.other;
         context["normalization_audit"] = {
             {"schema", "dfee.raw-normalization-observation.v1"}, {"stages", audit.stages},
             {"capture", {{"iso", other.iso_speed}, {"shutter_seconds", other.shutter},
                          {"aperture_fnumber", other.aperture}, {"focal_length_mm", other.focal_len}}},
             {"camera_multipliers", {col.cam_mul[0], col.cam_mul[1], col.cam_mul[2], col.cam_mul[3]}},
-            {"dng_version", proc->imgdata.idata.dng_version},
+            {"dng_version", metadata.idata.dng_version},
             {"dng_baseline_exposure_present", out.has_baseline_exposure},
             {"dng_baseline_exposure_ev", out.has_baseline_exposure ? nlohmann::json(out.baseline_exposure) : nlohmann::json(nullptr)},
-            {"is_sraw", proc->is_sraw() != 0}, {"filters", proc->imgdata.idata.filters},
+            {"is_sraw", floating ? false : proc->is_sraw() != 0}, {"filters", metadata.idata.filters},
             {"sensor_saturation_verified", false}, {"absolute_exposure_calibrated", false}};
     }
     if (fixed) {
@@ -1174,6 +1310,17 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         context["channel_integer_to_float_scale"] = channel_scale;
         context["integer_to_float_scale"] = nullptr; // This path has an explicit per-channel inverse scale.
         context["source"] = "LibRaw_explicit_balanced_mosaic_integer";
+    }
+    if (floating) {
+        context["source"] = "shared_decoder_float_cfa_external_demosaic";
+        context["float_reference"] = audit.float_context;
+        context["integer_to_float_scale"] = nullptr;
+        context["actual_output_bits"] = 32;
+        context["decoded_zero_codes"] = nullptr;
+        context["decoded_maximum_codes"] = nullptr;
+        context["reference_decode"]["output_lut_identity"] = nullptr;
+        context["normalization_audit"]["stages"].erase("after_process");
+        context["float_reference"]["integer_demosaic_skipped"] = true;
     }
     out.decode_context_json = context.dump();
     return out;
