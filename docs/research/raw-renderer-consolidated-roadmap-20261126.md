@@ -4,6 +4,14 @@ Date: 2026-11-26. Branch: `scene-analysis-v2`.
 User direction: batch meaningful implementation and evaluation together; stop
 fragmenting progress into repeated synthetic-only milestones.
 
+Implementation checkpoint: [integrated Bayer findings](float-raw-integrated-20261126.md).
+Shared float CFA capture, full-size Bayer RCD, opposed OFF/ON and five actual
+photo comparisons are now implemented/reviewed. Do not repeat those prerequisites.
+Full cross-sensor acceptance remains held: Markesteijn integration is incomplete,
+Fuji's coarse-mask/plateau handling needs a reviewed upstream follow-up, and the
+Canon sRAW is not a CFA skin test. Resume camera-to-film records on supported
+inputs while tracking those explicit gaps, rather than restarting method surveys.
+
 ## Method Decision
 
 Select **pinned darktable inpaint-opposed** as the working highlight-repair method

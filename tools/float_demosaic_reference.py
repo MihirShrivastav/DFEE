@@ -132,9 +132,11 @@ def fnv(data):
     return f"{value:016x}"
 
 
-def run_kernel(field, phase="RGGB", scale=1, poison=True, fail_allocation=0):
+def run_kernel(field, phase="RGGB", scale=1, poison=True, fail_allocation=0, full_frame=False):
     field = np.asarray(field)
-    if (field.ndim != 2 or any(n < 32 or n > 2048 for n in field.shape)
+    if (type(full_frame) is not bool or field.ndim != 2
+            or any(n < 32 or n > (16384 if full_frame else 2048) for n in field.shape)
+            or field.size > 64000000
             or field.dtype.kind not in "fiu" or not np.isfinite(field).all()
             or np.any(field < 0) or np.any(field > 64) or phase not in PHASES
             or not isinstance(scale, (int, float, np.integer, np.floating)) or isinstance(scale, (bool, np.bool_))
@@ -146,6 +148,8 @@ def run_kernel(field, phase="RGGB", scale=1, poison=True, fail_allocation=0):
     payload = source.tobytes()
     command = [str(EXE), PROTOCOL, str(source.shape[1]), str(source.shape[0]), phase,
                str(float(scale)), str(int(poison)), str(fail_allocation)]
+    if full_frame:
+        command.append("full-frame-v1")
     result = subprocess.run(command, input=payload, capture_output=True, check=True)
     if len(result.stdout) != source.size * 3 * 4:
         raise ValueError("Float RGB protocol length mismatch")

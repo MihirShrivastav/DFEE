@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using gboolean = int;
@@ -54,7 +55,8 @@ static void dt_iop_copy_image_roi(float* out,const float* in,int,const dt_iop_ro
     std::memcpy(out,in,size_t(a->width)*a->height*sizeof(float));
 }
 static int fcol(int row,int col,uint32_t filters,const uint8_t (*)[6]) {
-    if(filters!=0x94949494u) throw std::runtime_error("only authored RGGB is qualified");
+    if(filters!=0x94949494u && filters!=0x61616161u && filters!=0x49494949u && filters!=0x16161616u)
+        throw std::runtime_error("only four Bayer phases supported");
     return (filters >> (((row&7)*2+(col&1))*2))&3;
 }
 static dt_aligned_pixel_t img_oppchroma{};
@@ -62,11 +64,11 @@ static gboolean img_oppclipped = TRUE;
 static dt_hash_t img_opphash = ULLONG_MAX;
 #include "pinned_opposed.inc"
 
-static int integer(const char* value) {
+static int integer(const char* value,bool full_frame) {
     char* end=nullptr;
     const auto result=std::strtol(value,&end,10);
-    if(!end || *end || result<36 || result>1024 || result%6)
-        throw std::runtime_error("dimensions must be multiples of six in [36,1024]");
+    if(!end || end==value || *end || result<36 || result>(full_frame ? 16384 : 1024) || (!full_frame && result%6))
+        throw std::runtime_error("invalid dimensions: legacy requires multiples of six in [36,1024]");
     return static_cast<int>(result);
 }
 static float positive(const char* value) {
@@ -78,8 +80,14 @@ static float positive(const char* value) {
 }
 int main(int argc,char** argv) {
     try {
-        if(argc!=7) throw std::runtime_error("usage: dfee_opposed_reference WIDTH HEIGHT THRESHOLD GAIN_R GAIN_G GAIN_B; binary float32 CFA stdin/stdout");
-        dt_iop_roi_t roi{0,0,integer(argv[1]),integer(argv[2])};
+        const bool full_frame=argc==9 && std::strcmp(argv[7],"full-frame-v1")==0;
+        if(argc!=7 && !full_frame) throw std::runtime_error("usage: dfee_opposed_reference WIDTH HEIGHT THRESHOLD GAIN_R GAIN_G GAIN_B [full-frame-v1 PHASE]; binary float32 CFA stdin/stdout");
+        dt_iop_roi_t roi{0,0,integer(argv[1],full_frame),integer(argv[2],full_frame)};
+        const size_t mwidth=roi.width/3, mheight=roi.height/3;
+        const size_t msize=dt_round_size(mwidth,4)*dt_round_size(mheight,4);
+        if(size_t(roi.width)*roi.height>64000000 || roi.width%3
+            || size_t((roi.height-1)/3)*mwidth+(roi.width-1)/3>=msize)
+            throw std::runtime_error("unsupported upstream coarse mask geometry; no padding, cropping or index patch applied");
         const float threshold=positive(argv[3]);
         ResearchDevelop dev{};
         dt_iop_module_t module{&dev};
@@ -92,6 +100,13 @@ int main(int argc,char** argv) {
         if(*std::min_element(gains,gains+3)<.001F || *std::max_element(gains,gains+3)!=1.F)
             throw std::runtime_error("WB gains must be normalized, with minimum .001 and maximum one");
         dt_dev_pixelpipe_iop_t piece{&settings,&module,&pipe,{},0x94949494u};
+        if(full_frame) {
+            const std::string phase=argv[8];
+            if(phase=="GRBG") piece.filters=0x61616161u;
+            else if(phase=="GBRG") piece.filters=0x49494949u;
+            else if(phase=="BGGR") piece.filters=0x16161616u;
+            else if(phase!="RGGB") throw std::runtime_error("unsupported Bayer phase");
+        }
         std::vector<float> input(size_t(roi.width)*roi.height), output(input.size());
         _setmode(_fileno(stdin),_O_BINARY);
         _setmode(_fileno(stdout),_O_BINARY);

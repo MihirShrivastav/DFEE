@@ -9,6 +9,32 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Integrated RAW Result, Then Camera-to-Film
 
+**Integrated Bayer photo batch completed:**
+[implementation, actual review, commands and remaining gaps](float-raw-integrated-20261126.md).
+Shared technical CFA capture now stops before integer demosaicing/output; original
+observations and cancellation-safe metadata stay separate from float estimates.
+Five actual Bayer RAWs ran opposed OFF/ON -> full-size RCD -> technical DCP ->
+pinned ACES at fixed -2/0/+2 view EV. All 15 sheets inspected. Sony's pink sky and
+Nikon's pink sun core improve; Panasonic practical/reflective highlights improve
+locally. Lighthouse is effectively unchanged. Zero below-ceiling CFA sites changed.
+
+**Accept restricted Bayer offline transport; REVISE/HOLD complete RAW/app use.**
+Fuji X-Trans is explicitly unsupported, not rendered with Bayer; opposed's 4894-wide
+mask geometry also needs a reviewed upstream correction. A later maintained
+upstream bounds fix was located, not silently adopted. The Canon portrait is sRAW,
+not a CFA skin qualification. Thin reflective fringes, clipped plateaus and global
+chroma uncertainty remain; no promise of recovered brightness/color/detail.
+136 Python checks, nine native CTests and existing native audit/headroom/bridge
+self-tests pass. Retain 31.76 MiB, peak 53.90/64 MiB; thirty regenerable PFMs
+(113.79 MiB) pruned with hashes. Aggregate 325.86 MiB, 20.31 GiB free.
+
+Next: bounded upstream/X-Trans follow-up and genuine CFA skin control, while
+resuming the camera-to-film effective-record contract on supported inputs. Do not
+make all film development wait on perfect recovery of an absent clipped signal.
+No app/default/stock/saved-edit/installer promotion. Earlier prerequisite entries
+below describe their historical scope; the actual photo batch above supersedes
+their statements that no opposed RAW photo had yet run.
+
 **User requested larger batches and a method decision, not more isolated tests.**
 [Consolidated direction and execution roadmap](raw-renderer-consolidated-roadmap-20261126.md).
 Select inpaint-opposed as the working repair method; use factual clipping evidence,

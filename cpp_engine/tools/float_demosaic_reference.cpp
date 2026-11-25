@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Isolated research worker. No dfee_core, shipping library or image-file dependency.
+// Isolated research worker. No dfee_core, shipping library or image-file
+// dependency.
 #include <array>
 #include <bit>
 #include <cerrno>
@@ -9,8 +10,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
-#include <iomanip>
 #include <io.h>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <malloc.h>
@@ -92,15 +93,19 @@ int main(int argc, char **argv) {
     try {
         static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
         static_assert(std::endian::native == std::endian::little);
-        require(argc == 8 && std::string(argv[1]) == kProtocol,
-                "usage: dfee_float_demosaic_reference dfee.float-demosaic.v1 WIDTH HEIGHT PHASE SCALE POISON "
+        const bool full_frame = argc == 9 && std::string(argv[8]) == "full-frame-v1";
+        require((argc == 8 || full_frame) && std::string(argv[1]) == kProtocol,
+                "usage: dfee_float_demosaic_reference dfee.float-demosaic.v1 WIDTH "
+                "HEIGHT PHASE SCALE POISON "
                 "FAIL_ALLOCATION; float32 CFA stdin / RGB stdout");
-        const int width = integer(argv[2], 32, 2048), height = integer(argv[3], 32, 2048);
+        const int maximum = full_frame ? 16384 : 2048;
+        const int width = integer(argv[2], 32, maximum), height = integer(argv[3], 32, maximum);
         const std::string phase = argv[4];
         const auto cfa = filters(phase);
         const float scale = scale_value(argv[5]);
         const int poison = integer(argv[6], 0, 1), failure = integer(argv[7], 0, 32);
         const std::size_t pixels = std::size_t(width) * height;
+        require(pixels <= 64000000, "full-frame research limit is 64 million sites");
         GuardedFloats input(pixels), output(pixels * 4);
         _setmode(_fileno(stdin), _O_BINARY);
         _setmode(_fileno(stdout), _O_BINARY);
@@ -115,12 +120,11 @@ int main(int argc, char **argv) {
         input.check();
         output.check();
         require(!std::memcmp(original.data(), input.data(), pixels * sizeof(float)), "upstream modified source CFA");
-        std::vector<float> rgb(pixels * 3);
+        std::vector<float> rgb(std::size_t(width) * 3);
         for (std::size_t i = 0; i < pixels; ++i)
             for (int c = 0; c < 3; ++c) {
                 const float value = output.data()[i * 4 + c];
                 require(std::isfinite(value) && value >= 0, "upstream returned nonfinite, unwritten or negative RGB");
-                rgb[i * 3 + c] = value;
             }
         std::cerr << "{\"protocol\":\"" << kProtocol << "\",\"width\":" << width << ",\"height\":" << height
                   << ",\"phase\":\"" << phase << "\",\"scale\":" << std::setprecision(9) << scale
@@ -128,8 +132,13 @@ int main(int argc, char **argv) {
                   << ",\"source_unchanged\":true,\"buffer_guards_intact\":true"
                   << ",\"compiler_msc_full_ver\":" << _MSC_FULL_VER << ",\"source_fnv1a64\":\"" << std::hex
                   << std::setfill('0') << std::setw(16) << hash << "\"}\n";
-        require(std::fwrite(rgb.data(), sizeof(float), rgb.size(), stdout) == rgb.size() && !std::fflush(stdout),
-                "RGB protocol write failed");
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x)
+                for (int c = 0; c < 3; ++c)
+                    rgb[std::size_t(x) * 3 + c] = output.data()[(std::size_t(y) * width + x) * 4 + c];
+            require(std::fwrite(rgb.data(), sizeof(float), rgb.size(), stdout) == rgb.size(), "RGB row write failed");
+        }
+        require(!std::fflush(stdout), "RGB protocol flush failed");
         return 0;
     } catch (const std::exception &error) {
         std::cerr << "float_demosaic_reference: " << error.what() << '\n';
