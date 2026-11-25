@@ -35,6 +35,13 @@ int main(int argc, char** argv) {
         if (!profile) profile = raw->fallback_profile;
         if (!profile) throw std::runtime_error("No technical camera profile available");
         auto technical = dfee::dcp::develop_scene_linear(*raw, *profile);
+        const auto technical_mean = cv::mean(technical.rgb);
+        const Json technical_summary{
+            {"working_space", "linear_prophoto_d50"}, {"exposure_ev", technical.exposure_ev},
+            {"minimum", technical.minimum}, {"maximum", technical.maximum},
+            {"negative_channels", technical.negative_channels},
+            {"above_one_channels", technical.above_one_channels},
+            {"mean_rgb", {technical_mean[0], technical_mean[1], technical_mean[2]}}};
         technical.rgb.release(); // Only the signed display transform/context is needed here.
         const double scale = std::min(1.0, double(edge) / std::max(raw->camera.cols, raw->camera.rows));
         const cv::Size size(std::max(1, int(std::lround(raw->camera.cols * scale))),
@@ -86,6 +93,7 @@ int main(int argc, char** argv) {
             {"full_camera_mean_rgb", {full_mean[0], full_mean[1], full_mean[2]}},
             {"incident_proxy", "unbalanced_decoded_camera_RGB_nonnegative_not_spectral_energy"},
             {"camera_to_prophoto_d50", technical.camera_to_working},
+            {"technical_full_resolution", technical_summary},
             {"technical_context", Json::parse(technical.context_json)},
             {"processing_ceiling_flag_threshold", .999}, {"sensor_saturation_verified", false},
             {"sensor_headroom_known", false}, {"highlight_reconstruction", false}};
