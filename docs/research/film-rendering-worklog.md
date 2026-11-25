@@ -9,6 +9,20 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Review General Highlight Reliability Before Implementation
 
+**New user-supplied RAW test completed:** [three-camera findings and commands](new-clipped-highlights-20261125-findings.md).
+Nikon Z 9, Sony ILCE-7M3 and Panasonic DC-S5M2X are all Bayer, not X-Trans.
+All reproduce non-neutral clipped cores before viewing/film: respectively pink,
+pink/mauve and blue/violet. Full-resolution all-channel output-ceiling counts are
+47,207 / 997 / 66,844. Processing ceilings are not physical saturation evidence.
+An excluded offline comparison tool reuses unchanged full-size developers and
+the pinned view, with no correction or app API changes. Reviewed actual overviews
+and native crops, verified independent matrix expectations and source/PNG hashes.
+97 Python tests, comparison selection checks and nine native CTests pass.
+Retained 12 comparison sheets and reports; 24 owned floats (82,207,062 bytes)
+pruned with manifests. Session peak 61.14 MiB under 64 MiB. This closes the
+"is it X-Trans-specific?" question for the observed failure: it is not. Do not
+restart lamp-only tuning or claim that every RAW camera is now qualified.
+
 The user requires a general input-handling process, not a renderer designed around
 one RAW. The [REL-01 design](raw-highlight-reliability-v1-plan.md) is now written
 for review after auditing the existing decoder/test contracts and primary sources.
