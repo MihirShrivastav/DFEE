@@ -11,9 +11,10 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 The headroom design was approved and is now implemented offline through the same
 decoder, with unchanged existing callers. [Contract and startup commands](raw-headroom-reference-v1-contract.md).
-Completed: synthetic actual-LibRaw Bayer checks and numerical four-RAW evaluation.
-In progress: stage-attribution/visual review and final native/Python regressions.
-Pending: explicit accept/revise/hold and final evidence retention record.
+Completed: synthetic actual-LibRaw Bayer checks, numerical four-RAW evaluation,
+read-only pre-interpolation attribution, actual overviews/native crops, 84 Python
+tests and all nine rebuilt Release native CTests (38.54 seconds).
+Pending: final written decision and evidence retention record.
 Do not promote based on fewer ceiling codes: real portrait headroom and mosaic
 interpolation overshoot must be distinguished. App behavior remains unchanged.
 

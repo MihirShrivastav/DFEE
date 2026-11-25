@@ -130,6 +130,10 @@ Json self_test() {
         require(codes == unchanged, "Decoder mutated supplied Bayer codes");
         const auto meta = Json::parse(candidate.decode_context_json);
         require(meta["reference_decode"]["normalization_denominator"] == 4095, "Synthetic white override not honored");
+        const auto observed = meta["normalization_audit"]["stages"]["before_pre_interpolate"]
+            ["actual_integer_channel_maxima"].get<std::array<unsigned, 4>>();
+        require(*std::max_element(observed.begin(), observed.end()) == unsigned(std::max({rgb[0], rgb[1], rgb[2]})),
+            "Read-only pre-interpolation observer does not measure actual fixture codes");
         const auto mean = cv::mean(candidate.camera(interior));
         for (int c = 0; c < 3; ++c)
             require(std::abs(mean[c] - rgb[c] / 4095.0) <= 2.0 / 4095 + 2.0 / 65535,
