@@ -7,7 +7,26 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Resolve Float Transport Before Reconstruction Integration
+## Current Goal: Integrated RAW Result, Then Camera-to-Film
+
+**User requested larger batches and a method decision, not more isolated tests.**
+[Consolidated direction and execution roadmap](raw-renderer-consolidated-roadmap-20261126.md).
+Select inpaint-opposed as the working repair method; use factual clipping evidence,
+not universal .987. Use RCD/Markesteijn float routes for Bayer/X-Trans, respectively.
+This selects a direction, NOT a production-approved repair. Retain known global-
+chroma, border and demosaic edge risks. LibRaw rebuild and integer packing remain
+closed/parked; do not restart method surveys or tune the Fuji lamp in isolation.
+
+Next meaningful milestone bundles technical CFA capture, selected full-size float
+routes, repair OFF/ON and a fixed real-RAW corpus into one end-to-end offline
+comparison/decision. Exact X-Trans/partial-mask geometry and original-vs-estimated
+data remain mandatory; no silent kernel patch, padding, cropping or whitening.
+After the integrated input decision, resume camera-to-film effective records and
+separate negative/reversal development. Do not require missing camera calibration
+or perfect recovery of absent RAW information before progressing on supported data.
+No experiments were rerun and no rendering behavior changed for this consolidation.
+
+## Completed Float Transport Prerequisites
 
 **FLOAT-01A worker implemented and qualified on authored Bayer data:**
 [contract, findings, commands and retention](float-demosaic-worker-20261126.md).
