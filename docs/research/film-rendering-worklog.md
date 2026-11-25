@@ -32,6 +32,52 @@ under the guarded cleanup. Historical reports may reference unavailable maps;
 the cleanup manifest is under `test-outputs/_retained/cleanup-20261125-021927-949`.
 New runs use the existing active build and read-only original RAWs.
 
+## User Observation And Next Review: Camera Input Versus Film Response
+
+2026-11-25: user found the experimental RAW views visually similar to flat/log
+profiles and sees value in using the less-rendered input for controlled film
+emulation. They also found them too dark / contrasty for that appearance. Preserve
+this direction for a future controlled RAW foundation / diagnostic viewing mode;
+it is an observation and product opportunity, NOT acceptance of the current color
+rendering, proof of log encoding, or permission to conceal clipping with a look.
+
+Verified distinction: HAL-03 identity views transform decoded camera RGB through
+the technical camera matrix and apply fixed-EV clipped sRGB display encoding.
+They are NOT log encoded. The alternate synthetic-layer views apply authored
+nonlinear curves and are not an unrendered/log input either. Flat-looking output
+alone does not establish retained dynamic range or correct exposure placement.
+Changing only a diagnostic view must not change the underlying film exposure.
+
+The next task crosses two boundaries, not one: RAW preparation / technical color
+characterization, then effective film-layer exposure and film development. A
+camera-to-common-space transform does not identify film sensitivities. Retain
+the existing scene-linear decoder, density material/output separation and
+COL-01A benchmark. The rejected constrained matrix remains rejected; the
+spectral recovery route remains parked. Do not start another equivalent fit or
+solver cycle under the new halation task name.
+
+Proposed bounded sequence, for review before model implementation:
+
+1. Audit and specify the zero-return camera input / exposure placement / diagnostic
+   view using the existing technical RAW path. Test neutral and colored exposure
+   ramps, signed coordinates, WB conventions and clipping uncertainty. Explain
+   darkness / contrast by stage, not by an arbitrary global contrast correction.
+2. Review viable effective film-record mappings against the existing benchmark
+   and prior failures. Declare illumination assumptions, nonnegative transport
+   representation and film-layer / dye-readout limits before choosing a candidate.
+   Preserve measured density curves separately from an authored positive view;
+   do not use the rejected HAL-03 synthetic curves as photographic ground truth.
+3. Only a reviewed candidate earns an offline implementation and fixed-scale RAW
+   comparisons with halation off first, then the unchanged HAL-03 transport.
+   Keep camera-specific preparation separate from stock-specific behavior and
+   display rendering. No app integration or new spectral-recovery work is approved
+   merely by recording this roadmap.
+
+The input-versus-view distinction is consistent with the separation of camera
+input characterization and output rendering in the
+[ACES input-transform documentation](https://docs.acescentral.com/system-components/input-transforms/).
+This is architectural guidance, not a decision to migrate this project to ACES.
+
 ## HAL-02D Diagnose Rejected Halation (Historical; Superseded By HAL-03)
 
 HAL-02C is user-rejected, NOT visually accepted. The actual night RAW proves
