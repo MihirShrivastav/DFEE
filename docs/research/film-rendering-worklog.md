@@ -9,6 +9,13 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Exposure Audit Complete; Headroom Candidate Review Next
 
+The [one-candidate experiment design](raw-headroom-candidate-v1-plan.md) is now
+written for review, not implemented. It compares existing and fixed/scaled controls
+against deferred normalization through the same LibRaw decoder. Key new gates:
+verify the output LUT, isolate demosaic precision/range changes, and distinguish
+above-reference-white values from actual integer clipping. This follows the
+project requirement to review a concrete upgrade roadmap before changing behavior.
+
 The [exposure placement/reliability audit](raw-exposure-reference-v1.md) is complete.
 Read-only, opt-in LibRaw stage observation and a reports-only paired runner reuse
 the active decoder; no automatic brightness correction or production behavior changed.
