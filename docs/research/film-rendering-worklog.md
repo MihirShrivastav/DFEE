@@ -7,7 +7,28 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Lamp Diagnosis Complete; Correction Requires Review
+## Current Goal: Review General Highlight Reliability Before Implementation
+
+The user requires a general input-handling process, not a renderer designed around
+one RAW. The [REL-01 design](raw-highlight-reliability-v1-plan.md) is now written
+for review after auditing the existing decoder/test contracts and primary sources.
+Proposed first implementation: observation-only evidence plus known-truth/corpus
+qualification (REL-01A/B). No REL implementation or new command exists yet.
+One partial-clipping estimator (C) follows only after A/B findings are reviewed;
+fully clipped appearance and film-energy treatment remain separate decisions.
+
+Important gates: modifying samples can alter global auto-normalization; X-Trans
+support is data-dependent, so an arbitrary mask radius cannot prove preservation.
+Missing CFA/threshold/support evidence means unknown, not "reliable". Preserve
+measured camera samples separately from estimated values and displayed appearance.
+The 22 available RAWs span seven extensions, not seven verified sensor layouts;
+scene/layout coverage and a prospective frozen validation split remain open work.
+No photo-name/object/hue special cases, valid-color bleaching, inferred radiance
+passed as measured halation energy, or silent promotion of the held headroom mode.
+Current application/default behavior remains unchanged. Diagnosis below is closed,
+not a request for another lamp-only parameter sweep.
+
+## Lamp Diagnosis Complete; Correction Requires Review
 
 Accepted the [diagnosis](clipped-highlight-diagnosis-v1-findings.md), not the
 photographic baseline or a correction. [Contract/startup](clipped-highlight-diagnosis-v1.md)
