@@ -1,0 +1,103 @@
+// Offline RAW adapter only; no shipping renderer or stock defaults are changed.
+#include "dfee/dcp_developer.hpp"
+#include "research_storage.hpp"
+#include <nlohmann/json.hpp>
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+int main(int argc, char** argv) {
+    namespace fs = std::filesystem;
+    using Json = nlohmann::json;
+    try {
+        if (argc != 4) throw std::invalid_argument(
+            "Usage: dfee_halation_reference_input INPUT_RAW NEW_OUTPUT LONG_EDGE (256..2048)");
+        const fs::path output = fs::absolute(argv[2]);
+        std::size_t consumed = 0;
+        const int edge = std::stoi(argv[3], &consumed);
+        if (consumed != std::string(argv[3]).size() || edge < 256 || edge > 2048 || fs::exists(output))
+            throw std::invalid_argument("Invalid size or existing output");
+        fs::create_directory(output);
+        dfee::research::check_storage(output, 64ULL * 1024 * 1024);
+        std::clog << "halation_reference_input:decode:start\n";
+        std::string error;
+        auto raw = dfee::dcp::decode_raw(argv[1], false, error);
+        if (!raw) throw std::runtime_error(error);
+        std::optional<dfee::dcp::Profile> profile;
+        if (const auto path = dfee::dcp::find_adobe_standard(
+                raw->unique_camera_model, raw->make, raw->model, nullptr, "v2"))
+            profile = dfee::dcp::load_dcp(*path);
+        if (!profile) profile = raw->fallback_profile;
+        if (!profile) throw std::runtime_error("No technical camera profile available");
+        auto technical = dfee::dcp::develop_scene_linear(*raw, *profile);
+        technical.rgb.release(); // Only the signed display transform/context is needed here.
+        const double scale = std::min(1.0, double(edge) / std::max(raw->camera.cols, raw->camera.rows));
+        const cv::Size size(std::max(1, int(std::lround(raw->camera.cols * scale))),
+                            std::max(1, int(std::lround(raw->camera.rows * scale))));
+        cv::Mat proxy;
+        cv::resize(raw->camera, proxy, size, 0, 0, cv::INTER_AREA);
+        const auto full_mean = cv::mean(raw->camera);
+        const auto proxy_mean = cv::mean(proxy);
+        Json mean_errors = Json::array();
+        for (int c = 0; c < 3; ++c) {
+            mean_errors.push_back(std::abs(full_mean[c] - proxy_mean[c]));
+            if (std::abs(full_mean[c] - proxy_mean[c]) > 2e-6)
+                throw std::runtime_error("Area reduction changed integrated exposure");
+        }
+        auto write_rgb = [&](const char* name, const cv::Mat& rgb) {
+            dfee::research::check_storage(output, rgb.total() * rgb.elemSize());
+            cv::Mat bgr;
+            cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+            const std::vector<int> options = fs::path(name).extension() == ".tif"
+                ? std::vector<int>{cv::IMWRITE_TIFF_COMPRESSION, 8} : std::vector<int>{};
+            if (!cv::imwrite((output / name).string(), bgr, options)) throw std::runtime_error("Float write failed");
+            const auto restored = cv::imread((output / name).string(), cv::IMREAD_UNCHANGED);
+            if (restored.type() != bgr.type() || restored.size() != bgr.size()
+                    || cv::norm(restored, bgr, cv::NORM_INF) != 0)
+                throw std::runtime_error("Float RGB round-trip changed samples");
+        };
+        write_rgb("camera.pfm", proxy);
+        proxy.release();
+        // A processing-ceiling flag, NOT evidence that a sensor site saturated.
+        // The existing CFA audit separately records the night RAW's 4094 plateau.
+        cv::Mat ceiling(raw->camera.size(), CV_32FC3);
+        for (int y = 0; y < ceiling.rows; ++y) {
+            const auto* src = raw->camera.ptr<cv::Vec3f>(y);
+            auto* dst = ceiling.ptr<cv::Vec3f>(y);
+            for (int x = 0; x < ceiling.cols; ++x)
+                for (int c = 0; c < 3; ++c) dst[x][c] = src[x][c] >= .999F ? 1.F : 0.F;
+        }
+        cv::resize(ceiling, proxy, size, 0, 0, cv::INTER_AREA);
+        write_rgb("ceiling_fraction.tif", proxy);
+        const Json report{
+            {"schema", "dfee.halation-reference-input.v1"}, {"status", "complete"},
+            {"source", fs::absolute(argv[1]).string()}, {"full_width", raw->camera.cols},
+            {"full_height", raw->camera.rows}, {"width", size.width}, {"height", size.height},
+            {"camera_rgb", "camera.pfm"}, {"ceiling_fraction", "ceiling_fraction.tif"},
+            {"storage", "float32_RGB_PFM_and_TIFF"}, {"tiff_compression_requested", 8},
+            {"tiff_compression_verified", false},
+            {"float_roundtrip_verified_exact", true}, {"reduction", "full_decode_then_area_mean"},
+            {"area_mean_absolute_errors", mean_errors},
+            {"full_camera_mean_rgb", {full_mean[0], full_mean[1], full_mean[2]}},
+            {"incident_proxy", "unbalanced_decoded_camera_RGB_nonnegative_not_spectral_energy"},
+            {"camera_to_prophoto_d50", technical.camera_to_working},
+            {"technical_context", Json::parse(technical.context_json)},
+            {"processing_ceiling_flag_threshold", .999}, {"sensor_saturation_verified", false},
+            {"sensor_headroom_known", false}, {"highlight_reconstruction", false}};
+        std::ofstream stream(output / "input.json");
+        stream << report.dump(2) << '\n';
+        stream.close();
+        if (!stream) throw std::runtime_error("Input report write failed");
+        std::clog << "halation_reference_input:complete\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << Json{{"stage", "halation_reference_input"}, {"status", "failed"},
+                          {"error", error.what()}}.dump() << '\n';
+        return 1;
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "source_filename": "Free Raw Files - Tag @signatureeditsco 0J5A9961.cr2",
+  "note": "Manual normalized regions inspected on the upright portrait; not semantic or radiometric ground truth.",
+  "regions": {
+    "forehead": [0.40, 0.10, 0.60, 0.19],
+    "cheek": [0.50, 0.27, 0.60, 0.33],
+    "red_background": [0.05, 0.05, 0.18, 0.35],
+    "red_fabric": [0.05, 0.60, 0.25, 0.75]
+  }
+}

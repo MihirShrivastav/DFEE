@@ -1,6 +1,7 @@
 // Offline observations of the shipping spatial stage; no alternate renderer.
 #include "dfee/renderer.hpp"
 #include "dfee/session.hpp"
+#include "research_storage.hpp"
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -27,6 +28,7 @@ using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
 void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export, bool maps = false) {
+    dfee::research::check_storage(output);
     if (!fs::create_directory(output)) throw std::runtime_error("stock audit output must be new");
     Json report{{"schema", "dfee.stock-halation.v1"}, {"status", "running"},
         {"raw", raw.string()}, {"stock", "cinestill_800t"}, {"renders", Json::array()}};
@@ -54,6 +56,7 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
         request.use_draft_source = true;
         for (const std::string name : {"halation_zero", "stock_default", "strong_halation", "extra_bloom",
                                       "desaturated", "saturated", "red", "amber", "red_extreme"}) {
+            dfee::research::check_storage(output, 32ULL * 1024 * 1024);
             request.look.halation_strength = name == "halation_zero" || name == "extra_bloom" ? 0 :
                 name == "strong_halation" || name == "red_extreme" ? 200 : 100;
             request.look.halation_threshold = name == "strong_halation" || name == "red_extreme" ? 0 : 50;
@@ -79,6 +82,7 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
             if (!cv::imwrite((output / (name + ".png")).string(), bgr))
                 throw std::runtime_error("cannot save stock look");
             if (full_export && (name == "stock_default" || name == "red_extreme")) {
+                dfee::research::check_storage(output, 192ULL * 1024 * 1024);
                 dfee::NativeExportRequest export_request;
                 static_cast<dfee::NativePreviewRenderRequest&>(export_request) = request.look;
                 export_request.export_format = "tiff";
