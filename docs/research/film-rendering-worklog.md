@@ -9,6 +9,25 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Resolve Float Transport Before Reconstruction Integration
 
+**FLOAT-01A worker implemented and qualified on authored Bayer data:**
+[contract, findings, commands and retention](float-demosaic-worker-20261126.md).
+Pinned unmodified darktable RCD/PPG/math run in a standalone C11/C++ research EXE,
+with exact source hashes, original-CFA checks, guarded/poisoned buffers and binary
+float protocol. No GPL core/app link, reconstruction, RAW photograph or default
+change. 124 conditions across four Bayer phases preserve observed sites exactly,
+black exactly zero and tested uniform headroom through 16; odd/partial/multiple
+tiles, impulse locality and allocation-failure checks pass. Normalization changes
+produce small but nonzero differences; no claim of strict scale covariance.
+
+**Accept synthetic worker/headroom contract; HOLD photographic quality/app use.**
+Inspected full profiles/error maps retain hard colored-edge excursions (~.263
+interior blue, up to ~1.07 at outer borders), not hidden by numerical passes.
+Next: capture-only technical RAW input without integer round-trip; qualify larger
+geometry/orientation and reconstruction-OFF photo comparisons before any repair.
+X-Trans and opposed's arbitrary-size handling remain open. 129 focused Python
+checks, nine native CTests pass. Final evidence <.5 MiB under 4 MiB; shared-source
+addition ~.15 MiB, no cloned build/environment. Aggregate 293.98 MiB.
+
 **Float implementation review completed (no decoder changes):**
 [options and proposed slices](float-demosaic-options-20261126.md).
 Source audit distinguishes float storage from actual headroom: librtprocess RCD
@@ -16,9 +35,9 @@ clamps normalized input to one; OpenCV 4.12 demosaic accepts integer depths only
 Recommend qualifying the existing pinned darktable CPU RCD/PPG Bayer path, then
 its float Markesteijn X-Trans path, within the isolated GPL research executable.
 No claim of unbounded/scale-neutral behavior from a float signature alone.
-Proposed gates: synthetic worker first, capture-only shared technical CFA without
+Proposed gates: synthetic worker first (now completed above), capture-only shared technical CFA without
 integer round-trip second, exact X-Trans and opposed arbitrary-size audit before
-reconstruction-on real-photo comparisons. Implementation proposal awaits review;
+reconstruction-on real-photo comparisons. This paragraph records the preceding review;
 no new build/dependency install, render or benchmark performed in this review.
 
 **Full-CFA hook and integer bridge qualification completed:**
