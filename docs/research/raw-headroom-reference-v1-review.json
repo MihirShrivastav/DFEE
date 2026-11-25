@@ -1,0 +1,30 @@
+{
+  "schema": "dfee.raw-headroom-review.v1",
+  "date": "2026-11-25",
+  "candidate": "deferred_normalization_v1",
+  "decision": "hold_general_raw_and_app_promotion",
+  "retain_offline_implementation_and_narrow_sraw_result": true,
+  "production_behavior_changed": false,
+  "numerical_corpus_complete": true,
+  "actual_images_inspected": true,
+  "portrait_decoded_green_samples_retained_above_reference_white": 62,
+  "portrait_maximum_green": 1.0377830266952515,
+  "portrait_gain_is_sensor_reconstruction": false,
+  "night_pre_interpolate_maximum_code": 3839,
+  "night_reference_denominator": 3840,
+  "night_post_interpolation_red_maximum_code": 5463,
+  "night_above_one_values_prove_recovered_source_exposure": false,
+  "night_lamp_color_failure_resolved": false,
+  "mosaic_interpolation_range_contract_qualified": false,
+  "absolute_camera_exposure_calibrated": false,
+  "tests": {
+    "python": 84,
+    "native_ctest_targets": 9,
+    "actual_decoder_synthetic_groups": 5,
+    "passed": true,
+    "passing_tests_are_photographic_acceptance": false
+  },
+  "stop_current_candidate_without_parameter_sweep": true,
+  "next_segment": "review_controlled_camera_to_film_effective_record_interface_with_explicit_input_reliability",
+  "findings": "raw-headroom-reference-v1-findings.md"
+}

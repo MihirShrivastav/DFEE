@@ -7,20 +7,34 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Approved Headroom Experiment; Qualification In Progress
+## Current Goal: Headroom Experiment Complete; General Promotion Held
 
 The headroom design was approved and is now implemented offline through the same
 decoder, with unchanged existing callers. [Contract and startup commands](raw-headroom-reference-v1-contract.md).
 Completed: synthetic actual-LibRaw Bayer checks, numerical four-RAW evaluation,
 read-only pre-interpolation attribution, actual overviews/native crops, 84 Python
 tests and all nine rebuilt Release native CTests (38.54 seconds).
-Pending: final written decision and evidence retention record.
+Completed: [written findings and retention](raw-headroom-reference-v1-findings.md)
+and [separate manual decision](raw-headroom-reference-v1-review.json).
+Result: 62 portrait sRAW green values genuinely retain decoded headroom to 1.0378,
+but night/car above-white outputs include interpolation overshoots, not recovered
+source exposure. A read-only pre-interpolation probe confirms night source max
+3839 versus output red equivalent 5463, with an unchanged candidate fingerprint.
+The flat purple lamp remains unresolved. No general RAW/app promotion.
+Keep the implementation and narrow benefit; stop this candidate without a sweep.
+Next major segment: review controlled camera-to-film effective records and
+separate negative/reversal readouts, carrying the established input reliability
+limits. A demosaic-aware headroom contract remains open, not silently solved.
+Reports/16 PNGs retained; generated PFM evidence pruned with manifests. Main peak
+90.09 MiB under 192 MiB; aggregate approximately 150.43 MiB and D: free 20.66 GiB.
 Do not promote based on fewer ceiling codes: real portrait headroom and mosaic
 interpolation overshoot must be distinguished. App behavior remains unchanged.
 
-The [one-candidate experiment design](raw-headroom-candidate-v1-plan.md) is now
-written for review, not implemented. It compares existing and fixed/scaled controls
-against deferred normalization through the same LibRaw decoder. Key new gates:
+## Exposure Audit And Pre-Implementation Review (Historical)
+
+The [one-candidate experiment design](raw-headroom-candidate-v1-plan.md) was written
+for review before the user approved implementation, now completed above. It compares
+existing and fixed/scaled controls against deferred normalization. Its key gates:
 verify the output LUT, isolate demosaic precision/range changes, and distinguish
 above-reference-white values from actual integer clipping. This follows the
 project requirement to review a concrete upgrade roadmap before changing behavior.
@@ -43,15 +57,15 @@ rebuilt Release CTests pass (44.75s final native run). Accepted corpus report:
 is explicitly excluded. Only compact JSON/logs were produced: 74755-byte final
 session peak under a 16 MiB guard; aggregate 123.75 MiB and D: free 20.69 GiB.
 
-Decision: accept the observer and explicitly recorded relative units; HOLD
-calibrated camera placement, photographic defaults and film integration. Next
-review is ONE separately versioned fixed-normalization/headroom candidate, with
+Decision at that gate: accept the observer and explicitly recorded relative units;
+HOLD calibrated camera placement, photographic defaults and film integration. The
+next review was ONE separately versioned fixed-normalization/headroom candidate, with
 demosaic/precision, linearity, clipping, geometry and real-image gates. Do not fit
 frame brightness to Lightroom, infer absolute exposure from EXIF, or silently
 disable scaling in the app. Known-light calibration remains unavailable; do not
 repeat uncontrolled calibration fits. Grain and spectral recovery stay parked.
 
-## BASE-01A Completed Viewing Reference
+## BASE-01A Completed Viewing Reference (Historical Gate)
 
 The approved offline baseline is implemented and evaluated.
 [Contract and commands](raw-baseline-reference-v1-contract.md);

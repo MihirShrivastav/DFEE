@@ -2,6 +2,7 @@
 
 Approved experiment: [design and gates](raw-headroom-candidate-v1-plan.md).
 This contract describes implemented research commands, not shipping APIs.
+[Findings and integration decision](raw-headroom-reference-v1-findings.md).
 
 ## Decoder Contract
 
