@@ -7,6 +7,11 @@ shipping behavior is unchanged. The next implementation scope is not yet approve
 
 ## Completed
 
+- F2 design drafts: [material contract](material-contract-v1-draft.md) separates
+  exposure input, independent effective-record response, typed state and readout;
+  [response space](film-response-space-v1-draft.md) defines observational zones and
+  pointers. No stock-relative definitions, nearest-stock data filling or implicit
+  inverse model. Draft interfaces/coordinates await review; no native API added.
 - F1B evidence slice: [stock evidence atlas 01](stock-evidence-atlas-01.md) audits
   all 33 profile identities and deeply compares CineStill/5219 and Portra/E100.
   Current 5219 undercoat construction is distinct from historical remjet; existing
@@ -45,14 +50,16 @@ shipping behavior is unchanged. The next implementation scope is not yet approve
 | C1: Review this contract | Review recommendations incorporated | Initial native types and metadata report implemented; material mapping remains a separate contract. |
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
 | F1: Research material approaches | Source review and comprehensive F1B design dossier documented | [Roadmap 01](emulation-roadmap-01.md), [stock atlas](stock-evidence-atlas-01.md), [behavior spec](film-behavior-spec-01.md) and [evaluation protocol](film-behavior-evaluation-01.md) separate evidence/proposals and define the next gate. No candidate qualification claimed. |
-| F2: Review film exposure/material contracts | Proposed M1/M2 batch, pending review | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
+| F2: Review film exposure/material contracts | Profile-independent material/response-space drafts available for review | Review [material boundaries](material-contract-v1-draft.md), coordinate/descriptor meaning and concrete evaluator scope before code; mapping qualification remains separate. |
 | F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
 
 ## Open Questions And Priority
 
 1. **Next gate F2 / candidate A:** Review concrete exposure/material/readout types,
-   curve controls and mapping-domain implementation scope using the F1B dossier.
+   curve controls and mapping-domain implementation scope using the F1B dossier
+   and F2 drafts. Descriptors characterize the operator, not the other way round;
+   anchor comparisons never define a stock's response or coordinate axes.
    Material-only atlas controls can proceed independently of camera mapping after
    implementation approval. Do not depend on rich analysis or more RAW tuning.
 2. **Required for F2:** Which established mapping can accept our signed/HDR input
@@ -81,6 +88,10 @@ shipping behavior is unchanged. The next implementation scope is not yet approve
   Record the reason; never swallow worker failures as policy ineligibility.
 - **Analysis:** compute signed Y before any floor; report negative/zero/positive
   counts and unavailable log statistics when appropriate. Rich analysis is optional.
+- **Material independence:** define each stock from its own declared data/conditions,
+  not comparative offsets from another film. Fixed response-space zones/pointers
+  are observational descriptors, not automatic unique film tags or inverse fitting
+  targets. Independent numeric output must survive anchor removal/profile renaming.
 
 These close design ambiguity and scoped handoff qualification, not every physical
 qualification gap. Camera normalization evidence, material mapping, richer optional

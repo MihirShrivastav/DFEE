@@ -20,6 +20,13 @@ The four anchor products span different questions: CineStill/5219 expose
 illumination/process/transport ambiguity; Portra/E100 expose negative/reversal and
 readout differences. Do not force all four into a common cinematic palette.
 
+**Profile independence:** no material is defined by another named stock's contrast,
+saturation or cast. Comparative review is commentary, not a rendering dependency.
+The [material contract draft](material-contract-v1-draft.md) separates the response
+operator from [fixed response-space descriptors](film-response-space-v1-draft.md).
+These zones/pointers characterize behavior under declared conditions; they neither
+uniquely recover chemistry nor substitute missing measurements with subjective tags.
+
 ## Quantities And Stage Ownership
 
 | Quantity | Meaning / owner | Must not be confused with |

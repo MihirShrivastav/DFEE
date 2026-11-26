@@ -9,6 +9,23 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**F2 draft contracts / profile-independent response space:**
+[Material draft](../scene-to-film/material-contract-v1-draft.md) and
+[descriptor draft](../scene-to-film/film-response-space-v1-draft.md) record the
+user's explicit rule: anchors are test cases, not reference stocks from which other
+profiles inherit subjective offsets. Fixed EV windows/record-ratio pointers describe
+response; they do not uniquely identify chemistry or reconstruct it. Missing
+features stay unknown/inapplicable; no similarity score or nearest-stock filling.
+Source audit found the old prototype mixes RGB normalization/log floors/material
+evaluation and viewing metadata; retain it as a historical control, not the new
+contract. Kodak H-740 and the official ISO 5-3 abstract inform characterization and
+measurement conventions; no standards implementation/compliance claim.
+Drafts await review before a concrete native implementation batch. No renderer,
+profile, CLI, dependencies, app defaults or new render artifacts changed.
+Documentation checks: 127 local links resolve, Markdown fences balance and both
+new drafts are ASCII. Scoped staged whitespace checks pass. Native/runtime tests
+were not rerun because this slice changes design documents only.
+
 **F1B documentation, slice 2:** [behavior specification
 01](../scene-to-film/film-behavior-spec-01.md) and [evaluation protocol
 01](../scene-to-film/film-behavior-evaluation-01.md) complete the dossier. Seven

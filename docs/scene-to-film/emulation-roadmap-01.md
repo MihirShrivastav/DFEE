@@ -28,6 +28,21 @@ proposals; the dossier makes their color-behavior questions and review gates exp
 No new implementation, photographic test or numerical model acceptance is implied
 by this addendum. See the evaluation protocol for proposed tolerances and commands.
 
+## F2 Contract Draft Addendum
+
+The [material contract draft](material-contract-v1-draft.md) and
+[response-space draft](film-response-space-v1-draft.md) make profile independence
+explicit: anchor products validate common interfaces, never define other stocks
+as relative contrast/color offsets. Fixed coordinate windows and sample pointers
+describe response under declared conditions. They are not unique fingerprints,
+automatic rendering rules or permission to infer missing chemistry.
+
+Review these boundaries before native implementation. First proposed batch:
+generic supported-domain independent curves and authored direction/count fixtures,
+then separately sourced Portra/E100 controls and compact material descriptors.
+Readout-conditioned appearance descriptors remain unavailable until their explicit
+readout is qualified. Existing prototype behavior/goldens remain untouched.
+
 ## Goal And Present Boundary
 
 Produce a useful, modular RAW-to-film renderer whose exposure, color, density and

@@ -97,6 +97,7 @@ Display-clipped differences cannot stand in for material-density differences.
 | Color separation | Track material finite differences and readout color distances for adjacent atlas controls. Report contraction/expansion, collapse counts and reversals by exposure/color, with absolute distances. No universal compression target. |
 | Neutral interpretation | Preserve reference material locus without forcing equal status records. Test fixed readout balance separately; do not force every neutral-ramp point to white. |
 | Content independence | Reuse identical patch pixels in different unrelated surrounds. With spatial/automatic readout effects disabled, local material output must be identical. |
+| Profile/anchor independence | Evaluate with anchors removed and unrelated profiles renamed/reordered. Numeric material output and descriptor axes must remain unchanged. Descriptors disabled must not change material output. |
 | Process separation | Exposure-only, process-only and readout-only changes retain distinct provenance and stage effects. Unsupported process combinations fail visibly. |
 | Source independence | Swapping object labels/metadata without changing qualified pixel inputs changes no local response. No semantic color protection or glow trigger. |
 | Source immutability | Viewing, atlas diagnostics and optional analysis do not mutate SceneInput or its revision. |

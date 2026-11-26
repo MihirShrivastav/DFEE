@@ -31,10 +31,17 @@ Read in order:
    color, compression, crossover, interaction and creative-model proposals.
 9. [Film behavior evaluation 01](film-behavior-evaluation-01.md): synthetic atlas,
    invariants, photographic review and implementation approval gates.
+10. [Material contract v1 draft](material-contract-v1-draft.md): profile-independent
+    exposure/material/readout boundaries and proposed independent-control batch.
+11. [Response-space v1 draft](film-response-space-v1-draft.md): fixed feature-space
+    zones/pointers, evidence/missingness and observational descriptor semantics.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
 Start with the evidence labels, then the behavior proposals and evaluation ladder.
+Items 10-11 are F2 design drafts, not implemented types or frozen schemas. Each
+material stands on its own declared conditions, never another stock's contrast
+or palette. Anchors test the contract; they do not define the coordinate system.
 
 ## Stage Boundaries
 
