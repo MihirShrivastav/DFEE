@@ -9,6 +9,16 @@ photographic promotion is held. Scoped optics/source audit is now implemented;
 the separate optical exposure handoff and printer controls are implemented.
 Exposure placement, output gamut and spectral provenance remain open.
 
+## Current Batch: Pipeline Assembly
+
+1. Exposure ledger: implement explicit scene/film/readout EV; zero defaults,
+   no image-statistics fitting or claim of calibrated film-plane exposure.
+2. Color-domain stages: qualify pinned upstream xy input compression and OkLch
+   output mapping, independently selectable from the strict reference. Preserve
+   original input/missingness and report remapping as authored, not chemistry.
+3. End-to-end runner: assemble the stages, qualify controls and inspect varied
+   RAW comparisons under the existing storage guard. App promotion stays separate.
+
 ## Completed
 
 - [Implementation 06](implementation-06.md): profile-bound optical exposure
