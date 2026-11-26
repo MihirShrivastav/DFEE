@@ -1532,3 +1532,24 @@ Failed B3 report SHA-256:
 `77e023bef3b8b86bd16dc9b55115428d57eade9f7187ee23cc45ad54314e9ff5`.
 Final post-implementation default render `col01b-default-final.png` also matches
 the original PNG hash recorded above; its JSON includes the final nested context.
+
+## 2026-11-26: Forward Mapper JIT Environment And Assay
+
+Resolved the global NumPy/Numba incompatibility using one hash-pinned, isolated
+research venv under the active build on D:. No global packages changed and no
+fallback/JIT bypass remains in the mapper. The original upstream compiled
+interpolation passes both fixed COL nominal/tail benchmark gates. Worst error
+still exceeds 2 EV; this is permission for offline photographic evaluation,
+not proof of calibrated film response or app promotion.
+
+Five new Python regression tests and all 11 tests in the active Release native
+build pass. Compared with the preliminary interpreted assay, maximum held-out
+prediction difference is 6.66134e-16 across six scenarios. Exposure scaling
+probe error is zero. See [Implementation 04A](../scene-to-film/implementation-04a.md)
+for findings, exact commands, dependencies, limitations and report paths.
+
+Research artifacts total 350.29 MiB of the 1 GiB budget; D: has 19.74 GiB free.
+The shared venv occupies 436.68 MiB within its explicit 768 MiB dependency budget;
+download scratch was removed. No new renders were produced for this repair.
+Next: complete independent material/readout diagnostics and actual RAW review.
+Their ongoing source changes are not represented as completed by this entry.

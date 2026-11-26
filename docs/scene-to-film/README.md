@@ -39,6 +39,8 @@ Read in order:
     controls, audited Portra/E100 fixtures, numerical results and startup commands.
 13. [Mapping/readout review 01](mapping-readout-review-01.md): next combined batch,
     candidate domain/dependency checks and explicit authored diagnostic readout.
+14. [Implementation 04A](implementation-04a.md): isolated research venv, actual
+    upstream JIT validation and forward-mapping benchmark results; RAW review pending.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

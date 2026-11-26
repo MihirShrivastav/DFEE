@@ -136,6 +136,13 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-26 mapping update: the pinned forward-mapping candidate passes the fixed
+nominal and tail-stress benchmark gates using the original upstream Numba JIT.
+One shared isolated venv resolves the NumPy/Numba conflict without modifying
+global Python or dropping validation. See [Implementation 04A](implementation-04a.md)
+for exact commands, numerical limitations and retention. Material/readout and
+photographic qualification remain the next gate, not app integration.
+
 Run from `D:\Codebases\DFEE` in PowerShell:
 
 ```powershell
