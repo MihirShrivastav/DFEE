@@ -27,6 +27,14 @@ Read in order:
    architecture and first implementation batch, pending user review.
 7. [Stock evidence atlas 01](stock-evidence-atlas-01.md): anchor-stock comparisons,
    generation/process distinctions and evidence gaps for all 33 current profiles.
+8. [Film behavior specification 01](film-behavior-spec-01.md): exposure-dependent
+   color, compression, crossover, interaction and creative-model proposals.
+9. [Film behavior evaluation 01](film-behavior-evaluation-01.md): synthetic atlas,
+   invariants, photographic review and implementation approval gates.
+
+Items 7-9 form the exposure-dependent film behavior dossier. They document the
+approved research scope, not an approved custom solver or completed new emulation.
+Start with the evidence labels, then the behavior proposals and evaluation ladder.
 
 ## Stage Boundaries
 

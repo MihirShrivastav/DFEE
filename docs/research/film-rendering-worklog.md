@@ -9,6 +9,22 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**F1B documentation, slice 2:** [behavior specification
+01](../scene-to-film/film-behavior-spec-01.md) and [evaluation protocol
+01](../scene-to-film/film-behavior-evaluation-01.md) complete the dossier. Seven
+behavior families distinguish exposure/hue/compression/cast, cross-record and
+spatial interaction, process/time and authored residuals. The proposed atlas has
+3,977 unique effective-record controls plus boundary cases; it has NOT been run.
+Next: review candidate A types/controls and mapping-domain scope (F2), not custom
+solver implementation. Coupling/creative equations need separate approval.
+Numerical tolerances are proposed engineering gates, not measured film accuracy.
+Only documentation changed; no new runtime/API, renders or bulk evidence.
+Documentation validation: all 33 stock IDs occur once in the matrix; 112 local
+links resolve across the scene-to-film folder and this worklog; new documents are
+ASCII; the deduplicated atlas count is correct; scoped `git diff --check` passes.
+No native/Python regression suite was rerun for this documentation-only change;
+no numerical or visual candidate passes are implied by these checks.
+
 **F1B documentation, slice 1:** [stock evidence atlas
 01](../scene-to-film/stock-evidence-atlas-01.md) records all 33 current IDs, four
 anchor studies, source status and generation/process/readout gaps. Canonical K19

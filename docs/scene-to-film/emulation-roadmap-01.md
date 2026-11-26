@@ -3,6 +3,31 @@
 2026-11-26. F1 source/architecture review. **Proposal for user review, not approval
 or implementation of a new rendering path.** No packages installed or code adopted.
 
+## F1B Design Dossier Addendum
+
+The user approved a documentation-only expansion, now recorded in the
+[stock evidence atlas](stock-evidence-atlas-01.md),
+[behavior specification](film-behavior-spec-01.md) and
+[evaluation protocol](film-behavior-evaluation-01.md). This does not approve a
+novel solver or promote a rendering candidate. The architecture/M1-M3 below remain
+proposals; the dossier makes their color-behavior questions and review gates explicit.
+
+- Detailed anchors are CineStill 800T/5219 and Portra 400/E100, with evidence gaps
+  for all 33 current stock IDs. Current 5219 undercoat and historical remjet are
+  separate generation assumptions, not interchangeable halation defaults.
+- Evaluate independent effective-record responses first, then a reviewed local
+  interaction candidate, then an optional named creative residual only if a
+  demonstrated gap remains. Unknown coefficients are not chemistry defaults.
+- Exposure-dependent hue, compression and cast are inspected in material and
+  readout stages separately. Preserve reference neutral curves without assuming
+  equal status records or forcing a neutral display at every exposure.
+- The effective-record atlas does not require qualified camera mapping; a complete
+  photographic renderer does. Spatial work and automatic stock adaptation are
+  not prerequisites for this local-material evaluation.
+
+No new implementation, photographic test or numerical model acceptance is implied
+by this addendum. See the evaluation protocol for proposed tolerances and commands.
+
 ## Goal And Present Boundary
 
 Produce a useful, modular RAW-to-film renderer whose exposure, color, density and

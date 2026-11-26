@@ -3,6 +3,9 @@
 2026-11-26. Documentation milestone F1B, evidence slice. No renderer or profile
 changes. This is a research inventory, not a stock calibration certificate.
 
+Companion documents: [behavior specification](film-behavior-spec-01.md) and
+[evaluation protocol](film-behavior-evaluation-01.md).
+
 ## Reading The Evidence
 
 The existing 33 YAML profiles identify products and contain authored rendering

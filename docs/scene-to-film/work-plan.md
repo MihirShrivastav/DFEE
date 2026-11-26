@@ -1,9 +1,9 @@
 # Work Plan And Decisions
 
-Updated: 2026-11-26. Goal: agree a clean scene-to-film contract before designing
-or implementing the next emulation model. Native boundary and scoped offline
-runner qualification delivered;
-shipping behavior is unchanged.
+Updated: 2026-11-26. Goal: progress from the qualified scene-input boundary to a
+source-reviewed material design and controlled implementation proposal. Native
+boundary, scoped offline runner qualification and F1B behavior dossier delivered;
+shipping behavior is unchanged. The next implementation scope is not yet approved.
 
 ## Completed
 
@@ -11,6 +11,11 @@ shipping behavior is unchanged.
   all 33 profile identities and deeply compares CineStill/5219 and Portra/E100.
   Current 5219 undercoat construction is distinct from historical remjet; existing
   crossover coefficients remain authored. This is documentation, not calibration.
+- F1B model/evaluation slice: [behavior specification](film-behavior-spec-01.md)
+  records seven behavior families with inputs, stage ownership, evidence, cost,
+  failures and tests. [Evaluation protocol](film-behavior-evaluation-01.md) defines
+  independent/coupled/creative candidates, compact atlas and review gates. These
+  are unimplemented proposals; no new image/benchmark evidence is claimed.
 - Audited current technical scene output, float RAW hook, analysis structures and
   key domain assumptions against source, not only historical reports.
 - Separated shipping developed-RAW behavior from offline scene-linear capability.
@@ -39,16 +44,17 @@ shipping behavior is unchanged.
 | --- | --- | --- |
 | C1: Review this contract | Review recommendations incorporated | Initial native types and metadata report implemented; material mapping remains a separate contract. |
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
-| F1: Research material approaches | Source review and F1B stock-evidence slice documented | [Roadmap 01](emulation-roadmap-01.md) and [stock atlas](stock-evidence-atlas-01.md) separate evidence from authored controls; model/evaluation dossier follows. No candidate qualification claimed. |
+| F1: Research material approaches | Source review and comprehensive F1B design dossier documented | [Roadmap 01](emulation-roadmap-01.md), [stock atlas](stock-evidence-atlas-01.md), [behavior spec](film-behavior-spec-01.md) and [evaluation protocol](film-behavior-evaluation-01.md) separate evidence/proposals and define the next gate. No candidate qualification claimed. |
 | F2: Review film exposure/material contracts | Proposed M1/M2 batch, pending review | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
 | F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
 
 ## Open Questions And Priority
 
-1. **Next gate F1:** Compare established material approaches against the available
-   contract and data; review a concrete recommendation before implementing mapping.
-   Do not make this depend on optional rich analysis or further RAW threshold tuning.
+1. **Next gate F2 / candidate A:** Review concrete exposure/material/readout types,
+   curve controls and mapping-domain implementation scope using the F1B dossier.
+   Material-only atlas controls can proceed independently of camera mapping after
+   implementation approval. Do not depend on rich analysis or more RAW tuning.
 2. **Required for F2:** Which established mapping can accept our signed/HDR input
    and provide useful effective film exposures without unsupported spectral claims?
 3. **Required for F2:** Which stock/process data are genuinely measured, and what
@@ -57,6 +63,9 @@ shipping behavior is unchanged.
    into aligned output maps without claiming calibrated uncertainty probabilities?
 5. **Before app promotion:** RAW-kind coverage (including sRAW), genuine CFA skin,
    licensing, preview consistency and versioned default/preset compatibility.
+6. **Before candidate B/C:** Select and approve interaction/residual equations,
+   evidence class, parameter bounds and neutral-reference preservation. No custom
+   model is implicitly approved by documenting creative possibilities.
 
 ## Review Decisions And Integration Status
 
