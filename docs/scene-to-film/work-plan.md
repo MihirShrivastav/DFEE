@@ -1,6 +1,6 @@
 # Work Plan And Decisions
 
-Updated: 2026-11-26. Goal: progress from the qualified scene-input boundary to a
+Updated: 2026-11-27. Goal: progress from the qualified scene-input boundary to a
 source-reviewed material design and controlled implementation proposal. Native
 boundary, scoped offline runner qualification and F1B behavior dossier delivered;
 shipping behavior is unchanged. Independent controls and the approved mapping/
@@ -10,7 +10,20 @@ the separate optical exposure handoff and printer controls are implemented.
 Exposure ownership and tested input/output domain handling are now assembled;
 calibrated exposure placement, material response and spectral provenance remain open.
 
-## Current Batch: Material Qualification
+## Current Direction: Practical Film Character
+
+The user clarified that convincing, attractive stock character is the objective,
+not literal chemical simulation. Authored behavior informed by research and
+photographs is legitimate; physical-data gaps must not indefinitely block it.
+[Film character roadmap 01](film-character-roadmap-01.md) records the verified
+implementation gaps, research/reuse choices and proposed COLOR-01..04 sequence.
+Runtime math remains unchanged pending roadmap review. Existing qualification
+limits remain relevant to physical claims, not prerequisites for an authored look.
+This direction supersedes the sequencing of the older qualification-only next
+gate below; those open issues are retained as comparator limitations, not a
+requirement to finish physical calibration before COLOR-01.
+
+### Previous Batch: Material Qualification
 
 The pipeline assembly and [08](implementation-08.md)'s optical response atlas are
 complete. [09](implementation-09.md) delivers a bounded, explicitly authored E100

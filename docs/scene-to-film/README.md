@@ -55,6 +55,9 @@ Read in order:
     separation of material/display effects and inherited plateau-curve diagnosis.
 21. [Implementation 09](implementation-09.md): bounded E100 correction, stock-specific
     Portra 800 negative/paper path and actual daylight/night/full-RAW portrait renders.
+22. [Film character roadmap 01](film-character-roadmap-01.md): practical authored
+    film looks, verified color-feature gaps, established techniques and the next
+    diagnosis/implementation batch, pending review.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
