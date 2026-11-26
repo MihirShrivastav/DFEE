@@ -168,7 +168,7 @@ class OpticalProfile:
                 "material_bridge": "unavailable_effective_Status_records_are_not_this_processed_basis"}
 
 
-def paper_chain(negative, paper, negative_state, gain=1.):
+def paper_chain(negative, paper, negative_state, gain=1., *, printer_light=None):
     if (negative.profile["info"]["support"] != "film" or negative.profile["info"]["type"] != "negative"
             or paper.profile["info"]["support"] != "paper" or negative.profile["info"]["target_print"] != paper.name):
         raise ValueError("Negative/paper identity mismatch")
@@ -176,7 +176,10 @@ def paper_chain(negative, paper, negative_state, gain=1.):
         raise ValueError("Invalid declared enlarger exposure")
     # Declared unfiltered D55 experimental enlarger, NOT the paper's TH-KG3 reference.
     mask = negative.window & np.isfinite(paper.sensitivity).all(axis=1)
-    light = negative.runtime.illuminant("D55")
+    light = (negative.runtime.illuminant("D55") if printer_light is None
+             else np.asarray(printer_light, float).copy())
+    if light.shape != (81,) or not np.isfinite(light).all() or np.any(light < 0) or not light.any():
+        raise ValueError("Expected finite nonnegative nonzero printer spectrum on the 81-bin grid")
     values = np.asarray(negative_state.values, float)
     if values.ndim != 2 or values.shape[1] != 3 or not len(values):
         raise ValueError("Expected nonempty negative amount rows")

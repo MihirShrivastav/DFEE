@@ -14,6 +14,11 @@ if str(REPO) not in sys.path:
 from tools import install_mapping_reference as mapping
 
 SOURCES = {
+    "model/color_filters.py": ("73849be82f7e32e21cd9bf3e116ba244a931188b", 14155),
+    "data/filters/heat_absorbing/schott/KG3.csv": ("83e70275273ac0b9466d2a9d97dd52facc264b26", 5609),
+    "runtime/stages/filming.py": ("b58759160dfa9dd45b5528b09b24ffafb5493b66", 7239),
+    "runtime/stages/printing.py": ("93859d705507276638653850338086dc64c6157c", 5721),
+    "profiles/io.py": ("0cee91f0df1229ef553be7a78cef4baf0d5ccd71", 14940),
     "model/develop.py": ("938ff7045c87ca77c0182f7608b66093ae87f421", 3408),
     "utils/conversions.py": ("2ca9cfc6138278a9fb8c32c0ca191e384b2cff6e", 2947),
     "utils/fast_interp.py": ("bddcef872b1280fab2d9b9a1157ecc943d990fb2", 7246),
