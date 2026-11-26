@@ -71,6 +71,8 @@ Read in order:
     controls; tone/readout and stock authoring remain open.
 27. [Implementation 12](implementation-12.md): separate film/readout exposure
     brackets, established OCIO tone grading and fixed four-scene evaluation.
+28. [Exposure placement review 01](exposure-placement-review-01.md): measured
+    metering tradeoffs, explicit placement policy and the proposed Portra batch.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

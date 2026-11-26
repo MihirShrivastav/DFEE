@@ -246,6 +246,12 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 placement review: whole-image median normalization would suggest +4.014
+EV for the night photograph. [Exposure placement review 01](exposure-placement-review-01.md)
+recommends explicit readout EV and optional user-selected area metering, not hidden
+normalization or the legacy Lightroom-fitted exposure table. The concrete offline
+placement/Portra batch is proposed for review; no rendering policy changed here.
+
 2026-11-27: [Implementation 12](implementation-12.md) adds the approved offline
 exposure/tone/readout comparison. Film exposure and downstream readout exposure
 are explicitly separate; existing ACES remains the sole display renderer. No
