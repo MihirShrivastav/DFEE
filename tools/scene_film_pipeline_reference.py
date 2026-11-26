@@ -26,6 +26,7 @@ from tools.clipped_highlight_reference import digest, load_crop, panel
 from tools.film_exposure_reference import ExposureLedger, scale_rows
 from tools.film_gamut_reference import GamutRuntime, rows
 from tools.halation_reference import save_json
+from tools.optical_curve_repair_reference import corrected_e100
 
 LOG = logging.getLogger("scene-film-pipeline")
 SCHEMA = "dfee.scene-film-pipeline-reference.v1"
@@ -42,12 +43,48 @@ class PipelineResult:
 
 
 class SceneFilmPipeline:
-    def __init__(self):
+    def __init__(self, stock="e100", *, curve_policy="original", allow_incomplete_print=False):
+        if stock not in ("e100", "portra800") or curve_policy not in ("original", "monotone"):
+            raise ValueError("Unknown stock or curve policy")
+        if type(allow_incomplete_print) is not bool:
+            raise ValueError("Incomplete print permission must be boolean")
+        if stock == "portra800" and (not allow_incomplete_print or curve_policy != "original"):
+            raise ValueError("Portra800 needs explicit incomplete-print permission and its own original curves")
         self.runtime = optical.OpticalRuntime()
         self.mapper = material.MappingRuntime()
-        self.profile = optical.OpticalProfile("kodak_ektachrome_100", self.runtime)
+        self.stock = stock
+        self.profile = optical.OpticalProfile("kodak_ektachrome_100" if stock == "e100" else "kodak_portra_800", self.runtime)
+        if curve_policy == "monotone":
+            self.profile = corrected_e100(self.profile)
         self.material = material.OpticalMaterial(self.profile, self.mapper)
         self.gamut = GamutRuntime(self.runtime)
+        self.readout_metadata = {"type": "reversal_transmission_D50_restricted", "stock": stock,
+                                 "curve_policy": curve_policy,
+                                 "curve_repair": getattr(self.profile, "repair_metadata", None)}
+        if stock == "portra800":
+            self.paper = optical.OpticalProfile("kodak_portra_endura", self.runtime)
+            filters = json.loads((optical.dependency.ROOT / "data/filters/neutral_print_filters.json").read_text())
+            cc = filters[self.paper.name]["TH-KG3"][self.profile.name]
+            self.printer_light = material.PrinterLight(self.runtime).spectrum("TH-KG3", cc)
+            reference = self.profile.develop(np.zeros((1, 3)))
+            _, paper_exposure = optical.paper_chain(self.profile, self.paper, reference, printer_light=self.printer_light)
+            self.print_gain = float(1/np.exp(np.mean(np.log(paper_exposure))))
+            known = paper_exposure[0]*self.print_gain
+            extra = self.printer_light[~self.profile.window] @ self.paper.sensitivity[~self.profile.window]*self.print_gain
+            self.readout_metadata.update(type="negative_to_paper_conditional_restricted_D50",
+                paper_basis=self.paper.basis, printer_source="TH-KG3", CMY_CC=cc,
+                filter_origin="pinned_upstream_per_stock_reference_not_measurement_or_image_fit",
+                fixed_scalar_print_gain=self.print_gain,
+                gain_reference="processed_negative_logH0_geometric_mean_not_per_image",
+                reference_paper_exposure=known.tolist(), unknown_bin_exposure_upper=extra.tolist(),
+                unknown_upper_to_known_reference_ratio=(extra/known).tolist(),
+                full_spectral_print_qualified=False, paper_surface="upstream_density_approximation_not_measured_BRDF")
+
+    def readout(self, state):
+        if self.stock == "portra800":
+            return optical.paper_chain(self.profile, self.paper, state, self.print_gain,
+                                       printer_light=self.printer_light)[0]
+        return self.profile.scan(state)
 
     def render(self, scene, ledger=ExposureLedger(), *, input_policy="strict", output_policy="clip",
                readout_rolloff=False):
@@ -64,7 +101,7 @@ class SceneFilmPipeline:
         display = np.full(scene.shape, [.8, 0., .8])
         output_stats = None
         if valid.any():
-            xyz[valid] = self.profile.scan(optical.OpticalAmounts(amounts.basis, amounts.values[valid]))
+            xyz[valid] = self.readout(optical.OpticalAmounts(amounts.basis, amounts.values[valid]))
             readout_xyz = scale_rows(xyz[valid], ledger.readout_ev)
             mapped, output_stats = self.gamut.output_rgb(readout_xyz, output_policy, readout_rolloff)
             display[valid] = self.gamut.encode(mapped)
@@ -75,6 +112,7 @@ class SceneFilmPipeline:
             raise ValueError("Pipeline mutated scene input")
         report = {"schema": SCHEMA, "exposure_ledger": ledger.report(),
                   "material_basis": self.profile.basis, "material_contract": exposure.convention,
+                  "readout": self.readout_metadata,
                   "input_policy": input_policy, "output_policy": output_policy,
                   "original_mapping_status": dict(Counter(prepared.original_status)),
                   "prepared_mapping_status": dict(Counter(prepared.prepared_status)),
@@ -123,7 +161,7 @@ def write_image(path, image):
         raise RuntimeError(f"Failed writing {path.name}")
 
 
-def evaluate_case(pipeline, output, case, ledger):
+def evaluate_case(pipeline, output, case, ledger, original=None):
     LOG.info("%s: decoding technical source", case)
     root = output / case
     root.mkdir()
@@ -149,6 +187,17 @@ def evaluate_case(pipeline, output, case, ledger):
                                       f"{case}/{name} | input {input_policy} | output {output_policy}"))
         write_image(root / (name+"-policies.png"), np.concatenate(comparisons, axis=1))
         entry["regions"].append({"name": name, "geometry": list(scene.shape), "policies": records})
+        if original is not None:
+            baseline = original.render(flat, ledger, input_policy="xy", output_policy="oklch")
+            np.testing.assert_array_equal(baseline.valid, result.valid)
+            entry["regions"][-1]["curve_comparison"] = {
+                "original": baseline.report,
+                "max_abs_readout_XYZ_change": float(np.nanmax(np.abs(result.material_xyz-baseline.material_xyz))),
+                "max_abs_encoded_change": float(np.max(np.abs(result.display-baseline.display))),
+                "support_unchanged": True}
+            write_image(root / (name+"-curve-comparison.png"), np.concatenate([
+                panel(baseline.display.reshape(scene.shape), "E100 original processed curves"),
+                panel(result.display.reshape(scene.shape), "E100 bounded monotone candidate")], axis=1))
         if name == "overview":
             brackets, bracket_records = [], []
             for step in (-2, 0, 2):
@@ -174,7 +223,7 @@ def evaluate_case(pipeline, output, case, ledger):
     return entry
 
 
-def run(output, cases=(), ledger=ExposureLedger()):
+def run(output, cases=(), ledger=ExposureLedger(), *, curve_policy="original"):
     if not isinstance(ledger, ExposureLedger):
         raise ValueError("Expected an ExposureLedger")
     if abs(ledger.film_ev) > 14:
@@ -183,16 +232,19 @@ def run(output, cases=(), ledger=ExposureLedger()):
         raise ValueError("Unknown or duplicate corpus case")
     output = research_storage.validate_output(REPO, output)
     started = time.perf_counter()
-    pipeline = SceneFilmPipeline()
+    pipeline = SceneFilmPipeline(curve_policy=curve_policy)
+    original = SceneFilmPipeline() if curve_policy == "monotone" else None
     producers = {p.name: digest(p) for p in (
         Path(__file__), REPO / "tools/film_exposure_reference.py", REPO / "tools/film_gamut_reference.py",
         REPO / "tools/optical_material_reference.py", REPO / "tools/optical_readout_reference.py",
-        REPO / "tools/forward_mapping_reference.py", REPO / "tools/film_material_reference.py")}
+        REPO / "tools/forward_mapping_reference.py", REPO / "tools/film_material_reference.py",
+        REPO / "tools/optical_curve_repair_reference.py")}
     report = {"schema": SCHEMA, "status": "running", "app_changed": False,
               "pin": optical.mapping.PIN, "sources": pipeline.runtime.sources,
               "producers_sha256": producers, "exposure_ledger": ledger.report(),
               "reuse": optical.dependency.POLICY, "controls": controls(pipeline), "cases": [],
               "scope": "restricted_band_processed_E100_with_authored_technical_gamut_policies",
+              "curve_policy": curve_policy,
               "limits": ["absolute_film_scale_unknown", "E100_sensitivity_provenance_unresolved",
                          "negative_paper_missing_spectra_parked", "no_spatial_or_grain_integration",
                          "no_material_tail_extrapolation_or_automatic_whitening"]}
@@ -200,7 +252,7 @@ def run(output, cases=(), ledger=ExposureLedger()):
     save_json(output / "report.json", report)
     try:
         for case in cases:
-            report["cases"].append(evaluate_case(pipeline, output, case, ledger))
+            report["cases"].append(evaluate_case(pipeline, output, case, ledger, original))
             save_json(output / "report.json", report)
         if any(digest(REPO / "tools" / name) != sha for name, sha in producers.items()):
             raise ValueError("Pipeline producer changed during execution")
@@ -226,6 +278,7 @@ if __name__ == "__main__":
     parser.add_argument("--scene-ev", type=float, default=0.)
     parser.add_argument("--film-ev", type=float, default=0.)
     parser.add_argument("--readout-ev", type=float, default=0.)
+    parser.add_argument("--curve-policy", choices=("original", "monotone"), default="original")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run(args.output, args.cases, ExposureLedger(args.scene_ev, args.film_ev, args.readout_ev))
+    run(args.output, args.cases, ExposureLedger(args.scene_ev, args.film_ev, args.readout_ev), curve_policy=args.curve_policy)

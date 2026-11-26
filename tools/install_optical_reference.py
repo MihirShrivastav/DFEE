@@ -14,6 +14,8 @@ if str(REPO) not in sys.path:
 from tools import install_mapping_reference as mapping
 
 SOURCES = {
+    "data/profiles/kodak_portra_800.json": ("c05fefb7940de296bf79e823073a2382f5c2a6d9", 206916),
+    "data/filters/neutral_print_filters.json": ("d6fb4ec4ed7ed51fa262f8e7520f46123eb51c28", 22195),
     "utils/gamut_compression.py": ("9783e7fcfc2909c4acdf2da53595c5404645dde9", 53504),
     "model/color_filters.py": ("73849be82f7e32e21cd9bf3e116ba244a931188b", 14155),
     "data/filters/heat_absorbing/schott/KG3.csv": ("83e70275273ac0b9466d2a9d97dd52facc264b26", 5609),

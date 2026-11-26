@@ -77,6 +77,15 @@ class SceneFilmPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pipeline.run(Path("test-outputs/never-created"), ledger=ExposureLedger(film_ev=16))
 
+    def test_curve_correction_is_explicit_not_default(self):
+        candidate = pipeline.SceneFilmPipeline(curve_policy="monotone")
+        self.assertEqual(self.pipeline.readout_metadata["curve_policy"], "original")
+        self.assertEqual(candidate.readout_metadata["curve_policy"], "monotone")
+        self.assertNotEqual(candidate.profile.basis, self.pipeline.profile.basis)
+        neutral = np.full((1, 3), .184)
+        np.testing.assert_allclose(candidate.render(neutral).material_xyz,
+                                   self.pipeline.render(neutral).material_xyz, atol=1e-12, rtol=0)
+
 
 if __name__ == "__main__":
     unittest.main()

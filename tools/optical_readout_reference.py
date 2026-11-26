@@ -24,6 +24,7 @@ from tools.clipped_highlight_reference import encode_srgb, panel
 from tools.halation_reference import save_json
 
 NAMES = ("kodak_ektachrome_100", "kodak_portra_400", "kodak_portra_endura")
+EXTRA_NAMES = ("kodak_portra_800",)
 SPECTRAL_CHUNK = 2048
 
 
@@ -78,7 +79,7 @@ class OpticalRuntime:
 
 class OpticalProfile:
     def __init__(self, name, runtime):
-        if name not in NAMES:
+        if name not in NAMES+EXTRA_NAMES:
             raise ValueError("Unknown pinned optical profile")
         path = dependency.ROOT / "data/profiles" / (name+".json")
         data = path.read_bytes()
