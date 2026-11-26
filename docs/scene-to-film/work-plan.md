@@ -17,16 +17,15 @@ not literal chemical simulation. Authored behavior informed by research and
 photographs is legitimate; physical-data gaps must not indefinitely block it.
 [Film character roadmap 01](film-character-roadmap-01.md) records the verified
 implementation gaps, research/reuse choices and proposed COLOR-01..04 sequence.
-Runtime math remains unchanged pending roadmap review. Existing qualification
+Film-character rendering remains unchanged. Existing qualification
 limits remain relevant to physical claims, not prerequisites for an authored look.
-The [analysis handoff audit](analysis-handoff-01.md) is complete. It verifies that
-rich analysis is not attached, distinguishes existing primitive tests from full
-qualification, and defines local/global/spatial capability and revision bindings.
-**Next: ANALYSIS-02 typed attachment and local signal qualification, then the
-ANALYSIS-03 consumer checkpoint, before Portra tuning.** Global adaptive controls
+The [analysis handoff audit](analysis-handoff-01.md) is complete. Its missing
+native attachment is now implemented in [10](implementation-10.md), with typed
+local/global/spatial features, explicit limitations and scoped controls.
+**Next: ANALYSIS-03 consumer checkpoint, before Portra tuning.** Global adaptive controls
 must be explicit; spatial/reliability maps are not required for local color work.
-Four relevant existing native Release targets pass; no runtime integration or
-rendered improvement is claimed by this documentation-only audit.
+Native/offline feature integration is implemented, but no rendered improvement
+or shipping-app feature integration is claimed before a film consumer uses it.
 
 This direction supersedes the sequencing of the older qualification-only next
 gate below; those open issues are retained as comparator limitations, not a
@@ -53,6 +52,12 @@ or new chemical coupling. Original source profiles and comparators remain intact
 
 ## Completed
 
+- [Implementation 10](implementation-10.md), code `d3bf051`: native immutable
+  feature bundle, typed summaries/local signals, padded-stride/orientation-safe
+  proxy and offline attachment. Four real RAW handoffs verified, 11 native /
+  184 Python reference / seven storage tests pass. Analysis took 0.17..0.29 seconds
+  per case; only compact reports retained. Film consumer and app integration remain
+  separate, and spatial/capture-reliability limits are explicit.
 - [Implementation 09](implementation-09.md): established anchored isotonic E100
   candidate removes reversals without shifting the reference or optical origin.
   Portra 800 uses its own source/filters and a declared conditional paper readout.

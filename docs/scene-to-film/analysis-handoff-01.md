@@ -4,6 +4,10 @@ Audited: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: source/report audit and proposed integration contract. No runtime
 attachment, rich-feature qualification or new color rendering is claimed here.
 
+Follow-up: [Implementation 10](implementation-10.md) implements the native bundle
+and offline attachment. The findings below describe the pre-implementation audit;
+portable content-hash/crop-cache binding and a film consumer remain incomplete.
+
 ## Finding And Scope
 
 The technical scene boundary is implemented. The rich analyzer exists and has

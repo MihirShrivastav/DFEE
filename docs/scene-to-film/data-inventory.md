@@ -3,10 +3,11 @@
 Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 
 2026-11-27 follow-up: [Analysis handoff 01](analysis-handoff-01.md) verifies these
-capabilities against code and a retained real-RAW report. The richer outputs are
-not yet attached to the new renderer. Its integration contract and ANALYSIS-02
-qualification now precede stock tuning; existing analysis tests do not establish
-a qualified combined new-path sidecar.
+capabilities against code and a retained real-RAW report. [Implementation 10](implementation-10.md)
+now provides the native rich bundle and offline report attachment. The film color
+renderer does not yet consume it; spatial descriptors remain proxy-scale estimates
+and capture reliability remains summary-only. These limits are not erased by the
+new attachment or scoped numerical controls.
 
 ## Availability
 
@@ -54,9 +55,9 @@ a qualified combined new-path sidecar.
   heuristic concerns chroma/lightness, not known capture-clipping provenance.
 - Existing distributions fold outliers into terminal bins. Without tail counts,
   a compact histogram cannot describe the true extent of very bright sources.
-- No common new-path sidecar currently binds all these measurements, geometry,
-  pixel revisions and reliability together. The initial native adapter binds basic
-  provenance/statistics only; richer color/spatial sidecars remain unqualified.
+- Implementation 10 now binds native rich measurements to immutable scene instances
+  and exports geometry/revision/reliability alongside them. This is not a portable
+  deserializable cache or qualification of spatial descriptors across resolutions.
 
 ## Missing: Required Before Qualified Material Evaluation
 

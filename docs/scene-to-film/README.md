@@ -57,10 +57,12 @@ Read in order:
     Portra 800 negative/paper path and actual daylight/night/full-RAW portrait renders.
 22. [Film character roadmap 01](film-character-roadmap-01.md): practical authored
     film looks, verified color-feature gaps, established techniques and the next
-    diagnosis/implementation batch, pending review.
+    diagnosis/implementation batch and color-design checkpoints.
 23. [Analysis handoff 01](analysis-handoff-01.md): source/report-verified feature
     inventory, compatibility findings and the prioritized analysis-to-renderer
-    contract. Rich runtime attachment remains the next implementation task.
+    contract, followed by the implementation below.
+24. [Implementation 10](implementation-10.md): native typed feature bundle,
+    local row signals, bounded rich summaries and real-RAW report attachment.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

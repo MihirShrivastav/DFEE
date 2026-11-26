@@ -1,7 +1,8 @@
 # Film Character Roadmap 01
 
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
-Status: researched implementation proposal; runtime changes pending review.
+Status: film-character implementation proposal; native analysis prerequisite
+implemented in [10](implementation-10.md), color-consumer math pending review.
 
 ## Goal And Updated Direction
 
@@ -106,7 +107,8 @@ bounded changes, and is tested separately for scene/preview stability.
 **Prerequisite ANALYSIS-01..03:** the [analysis handoff audit](analysis-handoff-01.md)
 now takes priority. Qualify and bind local exposure/color signals before stock
 tuning, with explicit global assistance and honest spatial/reliability capability
-states. Rich feature attachment is not already implemented. This supersedes the
+states. [Implementation 10](implementation-10.md) now supplies native/offline
+attachment; the film consumer is still pending. This supersedes the
 earlier ordering that postponed analysis integration until COLOR-04.
 
 1. **COLOR-01: diagnose and specify.** Instrument pre/post input mapping,
@@ -145,6 +147,6 @@ Future producers use the shared research venv, active build and guarded runner;
 Retain compact stage reports and selected comparisons, prune regenerable proxies.
 No service, endpoint or new startup command is introduced by this document.
 
-Next implementation: ANALYSIS-02 binding and signal qualification, followed by
-the ANALYSIS-03 consumer checkpoint and COLOR-01. Color math still needs its
+Next implementation: ANALYSIS-03 consumer checkpoint and COLOR-01. Native
+ANALYSIS-02 attachment is implemented in 10. Color math still needs its
 specific design review; no custom solver is implicitly authorized.
