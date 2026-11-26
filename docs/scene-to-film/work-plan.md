@@ -7,6 +7,10 @@ shipping behavior is unchanged.
 
 ## Completed
 
+- F1B evidence slice: [stock evidence atlas 01](stock-evidence-atlas-01.md) audits
+  all 33 profile identities and deeply compares CineStill/5219 and Portra/E100.
+  Current 5219 undercoat construction is distinct from historical remjet; existing
+  crossover coefficients remain authored. This is documentation, not calibration.
 - Audited current technical scene output, float RAW hook, analysis structures and
   key domain assumptions against source, not only historical reports.
 - Separated shipping developed-RAW behavior from offline scene-linear capability.
@@ -35,7 +39,7 @@ shipping behavior is unchanged.
 | --- | --- | --- |
 | C1: Review this contract | Review recommendations incorporated | Initial native types and metadata report implemented; material mapping remains a separate contract. |
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
-| F1: Research material approaches | Source review complete; proposal pending approval | [Roadmap 01](emulation-roadmap-01.md) audits existing material code, Kodak evidence and one pinned external reference; no candidate qualification claimed. |
+| F1: Research material approaches | Source review and F1B stock-evidence slice documented | [Roadmap 01](emulation-roadmap-01.md) and [stock atlas](stock-evidence-atlas-01.md) separate evidence from authored controls; model/evaluation dossier follows. No candidate qualification claimed. |
 | F2: Review film exposure/material contracts | Proposed M1/M2 batch, pending review | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
 | F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |

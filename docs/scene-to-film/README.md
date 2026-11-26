@@ -25,6 +25,8 @@ Read in order:
    real Bayer/X-Trans results, nominal fallback and retention decision.
 6. [Emulation roadmap 01](emulation-roadmap-01.md): source-reviewed material
    architecture and first implementation batch, pending user review.
+7. [Stock evidence atlas 01](stock-evidence-atlas-01.md): anchor-stock comparisons,
+   generation/process distinctions and evidence gaps for all 33 current profiles.
 
 ## Stage Boundaries
 

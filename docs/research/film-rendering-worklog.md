@@ -9,6 +9,13 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**F1B documentation, slice 1:** [stock evidence atlas
+01](../scene-to-film/stock-evidence-atlas-01.md) records all 33 current IDs, four
+anchor studies, source status and generation/process/readout gaps. Canonical K19
+fetch timed out; the manufacturer mirror identifies March 2026 anti-halation
+undercoat construction. Existing teal-orange assumptions are authored, not measured.
+No code/profile edits, new renders, dependencies or research artifacts.
+
 **F1 source review complete; implementation proposal awaits user review.**
 [Emulation roadmap 01](../scene-to-film/emulation-roadmap-01.md) recommends separate
 exposure mapping, negative/reversal material state and readout, starting with
