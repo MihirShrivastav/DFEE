@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from tools import exposure_placement as p
-from tools.portra_character_reference import display_statistics, parse_assignments, resolve_placement, variant_specs
+from tools.portra_character_reference import CASES, DEFAULT_CASES, display_statistics, parse_assignments, resolve_placement, variant_specs
 
 
 class PlacementTests(unittest.TestCase):
@@ -123,6 +123,10 @@ class PlacementTests(unittest.TestCase):
 
     def test_cli_explicit_controls_and_fixed_comparisons(self):
         self.assertEqual(parse_assignments(["night=1.5"]), {"night": 1.5})
+        self.assertEqual(parse_assignments(["flower=2"]), {"flower": 2.})
+        self.assertEqual(CASES["flower"], "9503186366.rw2")
+        self.assertNotIn("flower", DEFAULT_CASES)
+        self.assertEqual(len(DEFAULT_CASES), 4)
         self.assertEqual(len(parse_assignments(["portrait=0,0,1,1,0.18"], meter=True)["portrait"]), 5)
         for items in (["night=1", "night=2"], ["unknown=1"], ["night=nan"], ["night=1,2"]):
             with self.assertRaises(ValueError):

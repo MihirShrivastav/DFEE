@@ -246,6 +246,13 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 photographic expansion: [flower/pink portrait review](photographic-expansion-01.md).
+Flower rendered with unchanged Portra parameters; sky/foliage remain muted and
+palette review stays open. Pink portrait RAW is present but Canon sRAW, rejected
+by the fresh CFA-only adapter. Pending implementation support, not a missing-file
+request; no silent TIFF/legacy substitution. Review a LibRaw-based non-CFA adapter
+before implementing it rather than removing the existing safety check.
+
 2026-11-27: the user approved the placement policy and Portra batch.
 [Implementation 13](implementation-13.md) provides explicit/replayable readout
 placement, optional selected-area metering and a distinct native authored Portra

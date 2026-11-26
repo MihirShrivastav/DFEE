@@ -75,6 +75,8 @@ Read in order:
     metering tradeoffs, explicit placement policy and the proposed Portra batch.
 29. [Implementation 13](implementation-13.md): explicit placement ledger, optional
     area metering and a native authored Portra 800 color/tone candidate.
+30. [Photographic expansion 01](photographic-expansion-01.md): coastal flower
+    review and the confirmed pink-portrait sRAW input-support limitation.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

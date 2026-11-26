@@ -19,11 +19,13 @@ from tools import research_storage
 from tools.clipped_highlight_reference import digest, load_crop, panel
 from tools.film_character_reference import image_stats, verify_character, write_png
 from tools.halation_reference import save_json
-from tools.scene_analysis_reference import CASES
+from tools.scene_analysis_reference import CASES as BASE_CASES
 from tools.tone_readout_reference import Readout, prune_proxies
 
 LOG = logging.getLogger("portra-character-reference")
-REVIEW_EV = {"daylight": 2., "night": 1., "reflective": 2., "portrait": 1.}
+CASES = {**BASE_CASES, "flower": "9503186366.rw2"}
+DEFAULT_CASES = tuple(BASE_CASES)
+REVIEW_EV = {"daylight": 2., "night": 1., "reflective": 2., "portrait": 1., "flower": 2.}
 RECIPES = ("identity", "combined", "portra800-authored-v1")
 PLACEMENT_SET_SCHEMA = "dfee.readout-placement-set.v1"
 
@@ -179,7 +181,7 @@ def run(output, cases, manual=None, meters=None, accept=(), reused=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(DEFAULT_CASES))
     parser.add_argument("--readout", action="append", default=[], metavar="CASE=EV")
     parser.add_argument("--meter", action="append", default=[], metavar="CASE=L,T,R,B,Y")
     parser.add_argument("--accept-meter", action="append", default=[], choices=CASES)
