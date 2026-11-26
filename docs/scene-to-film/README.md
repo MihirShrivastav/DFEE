@@ -69,6 +69,8 @@ Read in order:
 26. [Implementation 11](implementation-11.md): native exposure-dependent color
     consumer, unclipped conversions, opt-in RAW adapter and authored photographic
     controls; tone/readout and stock authoring remain open.
+27. [Implementation 12](implementation-12.md): separate film/readout exposure
+    brackets, established OCIO tone grading and fixed four-scene evaluation.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
