@@ -971,11 +971,16 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             }
             cv::Mat cfa(d.sizes.iheight, d.sizes.iwidth, CV_32F);
             std::array<unsigned, 3> maxima{};
-            std::array<std::uint64_t, 3> ceilings{};
+            std::array<std::uint64_t, 3> ceilings{}, maximum_sites{};
             for (int y = 0; y < cfa.rows; ++y) for (int x = 0; x < cfa.cols; ++x) {
                 const int c = tile[y % period][x % period];
                 const unsigned code = d.image[std::size_t(y) * cfa.cols + x][c];
-                maxima[c] = std::max(maxima[c], code);
+                if (code > maxima[c]) {
+                    maxima[c] = code;
+                    maximum_sites[c] = 1;
+                } else if (code == maxima[c]) {
+                    ++maximum_sites[c];
+                }
                 ceilings[c] += code >= d.color.maximum;
                 cfa.at<float>(y, x) = static_cast<float>(double(code) / d.color.maximum);
             }
@@ -986,6 +991,7 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
                 {"cropbox", {d.params.cropbox[0], d.params.cropbox[1], d.params.cropbox[2], d.params.cropbox[3]}},
                 {"output_flip", d.sizes.flip}, {"normalization_denominator", d.color.maximum},
                 {"corrected_channel_maxima", maxima}, {"at_processing_ceiling_sites", ceilings},
+                {"at_observed_maximum_sites", maximum_sites},
                 {"ceiling_is_verified_sensor_saturation", false}, {"source_wb_applied", false},
                 {"camera_multipliers", {d.color.cam_mul[0], d.color.cam_mul[1], d.color.cam_mul[2]}},
                 {"make", d.idata.normalized_make}, {"model", d.idata.normalized_model},

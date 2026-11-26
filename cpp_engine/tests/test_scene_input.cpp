@@ -1,0 +1,293 @@
+#include "dfee/scene_input.hpp"
+#include "dfee/color_spaces.hpp"
+
+#include <cmath>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <nlohmann/json.hpp>
+#include <stdexcept>
+#include <type_traits>
+
+namespace {
+using Json = nlohmann::json;
+void require(bool value, const char* message) {
+    if (!value) throw std::runtime_error(message);
+}
+template<class Action> void rejected(Action action) {
+    bool failed = false;
+    try { action(); } catch (const std::invalid_argument&) { failed = true; }
+    require(failed, "Malformed input was accepted");
+}
+dfee::SceneInputDescriptor descriptor() {
+    dfee::SceneInputDescriptor value;
+    value.source_identity = "authored:scene-contract-fixture.v1";
+    value.producer_version = "authored-tests.v1";
+    value.pixel_revision = "authored:base.v1";
+    value.demosaic_id = "authored_rgb_control";
+    value.demosaic_version = "1";
+    return value;
+}
+dfee::dcp::Profile profile() {
+    dfee::dcp::Profile value;
+    value.name = "authored-identity";
+    value.illuminant1 = 23;
+    value.color1 = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    value.forward1 = {.7977, .1352, .0313, .2880, .7119, .0001, 0, 0, .8249};
+    value.has_forward1 = true;
+    return value;
+}
+Json capture() {
+    return {{"schema", "dfee.raw-float-cfa.v1"}, {"width", 96}, {"height", 96},
+        {"raw_margins", {0, 0}}, {"raw_extent", {96, 96}}, {"output_flip", 0},
+        {"cropbox", {0, 0, 96, 96}}, {"cfa_tile_rgb", {{0, 1}, {1, 2}}},
+        {"source_wb_applied", false}, {"ceiling_is_verified_sensor_saturation", false},
+        {"integer_demosaic_skipped", true}, {"normalization_denominator", 3840},
+        {"corrected_channel_maxima", {3839, 3839, 3839}},
+        {"at_observed_maximum_sites", {100, 200, 100}}, {"at_processing_ceiling_sites", {0, 0, 0}}};
+}
+dfee::dcp::SceneLinearRaw scene(float ev = 0) {
+    dfee::dcp::RawInput raw;
+    raw.neutral = {.9642, 1, .8249};
+    raw.make = "Authored";
+    raw.model = "contract-control";
+    raw.camera = cv::Mat(96, 96, CV_32FC3, cv::Scalar(.1, .2, .3));
+    raw.decode_context_json = Json{{"schema_version", 1},
+        {"source", "shared_decoder_float_cfa_external_demosaic"},
+        {"actual_output_bits", 32}, {"source_wb_already_applied", false},
+        {"libraw_version", "authored"}, {"settings", Json::object()}, {"float_reference", capture()}}.dump();
+    return dfee::dcp::develop_scene_linear(raw, profile(), ev);
+}
+void change_context(dfee::dcp::SceneLinearRaw& value, const std::function<void(Json&)>& edit) {
+    auto context = Json::parse(value.context_json);
+    edit(context);
+    value.context_json = context.dump();
+}
+
+void test_ownership_signed_pixels_and_statistics() {
+    static_assert(!std::is_copy_constructible_v<dfee::SceneInput>);
+    static_assert(std::is_same_v<decltype(std::declval<const dfee::SceneInput>().row(0)), std::span<const float>>);
+    auto value = scene();
+    value.rgb.setTo(cv::Scalar(0, 0, 0));
+    value.rgb.at<cv::Vec3f>(0, 0) = {-2, -1, 0};
+    value.rgb.at<cv::Vec3f>(0, 1) = {2, 3, 4};
+    value.rgb.at<cv::Vec3f>(0, 2) = {-1, 1, 0};
+    const auto* address = value.rgb.ptr<float>();
+    auto input = dfee::make_scene_input(std::move(value), descriptor());
+    require(value.rgb.empty() && input.row(0).data() == address, "Input must transfer without copying pixels");
+    const auto& s = input.statistics();
+    require(s.pixels == 9216 && s.negative_channels == 3 && s.above_one_channels == 3, "RGB counts");
+    require(s.negative_y == 1 && s.positive_y == 2 && s.zero_y == 9213, "Signed Y counts");
+    require(std::abs(s.minimum_y - (-2 * .288 - .7119)) < 1e-12, "Independent signed Y expectation");
+    require(s.minimum == -2 && s.maximum == 4 && input.row(0)[0] == -2, "Signs/headroom retained");
+    const auto report = Json::parse(input.report_json());
+    require(report["schema"] == "dfee.scene-input.v1" && report["scale"]["units"] == "decoder_relative", "Contract ID/units");
+    require(report["film_illumination"] == "unknown" && report["user_wb"] == "identity", "No inferred illumination/WB");
+    require(report["optional_analysis_attached"] == false && report["film_rendering_applied"] == false, "No hidden work");
+    const auto summary = input.exposure_summary();
+    require(summary.status == "available" && summary.positive_samples == 2 && summary.excluded_nonpositive == 9214, "Log validity");
+    require(summary.width == 96 && summary.height == 96 && summary.pixel_revision == descriptor().pixel_revision, "Analysis binding");
+    require(input.row(0)[0] == -2, "Optional analysis changed source");
+    bool bounds = false;
+    try { (void)input.row(96); } catch (const std::out_of_range&) { bounds = true; }
+    require(bounds, "Row bounds");
+}
+
+void test_zero_negative_and_legacy_y() {
+    for (float v : {0.0F, -1.0F}) {
+        auto value = scene();
+        value.rgb.setTo(cv::Scalar(v, v, v));
+        const auto input = dfee::make_scene_input(std::move(value), descriptor());
+        const auto summary = input.exposure_summary();
+        require(summary.status == "no_positive_luminance" && !summary.minimum_ev && !summary.mean_ev
+            && !summary.maximum_ev && summary.positive_samples == 0 && summary.excluded_nonpositive == 9216,
+            "No finite log exposure for zero/negative Y");
+        require(input.row(0)[0] == v, "Nonpositive pixels mutated");
+    }
+    dfee::Image legacy(1, 1);
+    legacy.pixels = {-1, -1, -1};
+    require(dfee::compute_working_luminance(legacy, dfee::WorkingRgbSpace::LinearProphotoD50).values[0] == 0,
+        "Legacy Y behavior changed");
+}
+
+void test_exposure_and_context_invariance() {
+    for (float ev : {-16.0F, 0.0F, 2.0F, 16.0F}) {
+        auto base = scene(), exposed = scene(ev);
+        const auto a = dfee::make_scene_input(std::move(base), descriptor());
+        auto d = descriptor();
+        d.pixel_revision += ":" + std::to_string(ev);
+        const auto b = dfee::make_scene_input(std::move(exposed), d);
+        for (int x = 0; x < 3; ++x)
+            require(std::abs(b.row(0)[x] - a.row(0)[x] * std::exp2(ev)) <= std::abs(b.row(0)[x]) * 1e-6,
+                "Adapter applied extra gain or WB");
+        require(std::abs(*b.exposure_summary().mean_ev - *a.exposure_summary().mean_ev - ev) < 1e-6,
+            "Exposure summary must retain explicit EV");
+        require(b.exposure_summary().scene_exposure_ev == ev, "Scene EV provenance");
+    }
+    auto raw = scene();
+    auto alias = raw.rgb;
+    rejected([&] { (void)dfee::make_scene_input(std::move(raw), descriptor()); });
+    require(!raw.rgb.empty(), "Failed validation consumed pixels");
+    alias.release();
+    (void)dfee::make_scene_input(std::move(raw), descriptor());
+}
+
+void test_noncontiguous_and_orientation() {
+    auto value = scene();
+    cv::Mat backing(96, 100, CV_32FC3, cv::Scalar(.2, .3, .4));
+    value.rgb = backing(cv::Rect(0, 0, 96, 96));
+    backing.release();
+    require(!value.rgb.isContinuous(), "Stride fixture");
+    const auto input = dfee::make_scene_input(std::move(value), descriptor());
+    require(input.row(95)[287] == .4F, "Row stride changed samples");
+    for (int flip = 0; flip < 8; ++flip) {
+        auto oriented = scene();
+        const int width = (flip & 4) ? 36 : 96, height = (flip & 4) ? 96 : 36;
+        oriented.rgb = cv::Mat(height, width, CV_32FC3, cv::Scalar(0, 0, 0));
+        change_context(oriented, [flip](Json& c) {
+            c["decode"]["float_reference"]["height"] = 36;
+            c["decode"]["float_reference"]["output_flip"] = flip;
+        });
+        const auto result = dfee::make_scene_input(std::move(oriented), descriptor());
+        require(result.width() == width && result.height() == height, "Orientation dimensions");
+    }
+    const Json tile = {{1, 0, 1, 1, 2, 1}, {2, 1, 2, 0, 1, 0},
+        {1, 0, 1, 1, 2, 1}, {1, 2, 1, 1, 0, 1},
+        {0, 1, 0, 2, 1, 2}, {1, 2, 1, 1, 0, 1}};
+    for (int dy = 0; dy < 6; ++dy) for (int dx = 0; dx < 6; ++dx) {
+        auto xtrans = scene();
+        xtrans.rgb = cv::Mat(39, 37, CV_32FC3, cv::Scalar(.2, .3, .4));
+        change_context(xtrans, [&](Json& c) {
+            auto& f = c["decode"]["float_reference"];
+            f["width"] = 37;
+            f["height"] = 39;
+            auto phase = tile;
+            for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x)
+                phase[y][x] = tile[(y + dy) % 6][(x + dx) % 6];
+            f["cfa_tile_rgb"] = phase;
+        });
+        const auto result = dfee::make_scene_input(std::move(xtrans), descriptor());
+        require(result.statistics().pixels == 37 * 39, "X-Trans partial-tile geometry");
+    }
+}
+
+void test_highlight_selector_and_applied_provenance() {
+    dfee::SceneCeilingEvidence evidence{3840, {3839, 3839, 3839}, {1000, 2000, 1000}, {100, 200, 100}};
+    auto selection = dfee::select_scene_highlight_policy(evidence);
+    require(selection.policy == dfee::SceneHighlightPolicy::ObservedPlateau
+        && selection.threshold == static_cast<float>(3839.0 / 3840), "Eligible float32 plateau");
+    require(dfee::select_scene_highlight_policy(evidence, dfee::SceneHighlightMode::Nominal).threshold == 1, "Explicit nominal");
+    for (int reason = 0; reason < 3; ++reason) {
+        auto ineligible = evidence;
+        if (reason == 0) ineligible.maxima[1] = 3838;
+        if (reason == 1) ineligible.maxima = {3000, 3000, 3000};
+        if (reason == 2) ineligible.maximum_sites[0] = 99;
+        selection = dfee::select_scene_highlight_policy(ineligible);
+        require(selection.policy == dfee::SceneHighlightPolicy::Nominal && selection.threshold == 1
+            && !selection.ineligibility_reasons.empty(), "Nominal fallback reason");
+        rejected([&] { (void)dfee::select_scene_highlight_policy(ineligible, dfee::SceneHighlightMode::ObservedPlateau); });
+    }
+    auto malformed = evidence;
+    malformed.nominal = 0;
+    rejected([&] { (void)dfee::select_scene_highlight_policy(malformed); });
+    malformed = evidence;
+    malformed.maximum_sites[0] = 1001;
+    rejected([&] { (void)dfee::select_scene_highlight_policy(malformed); });
+    auto d = descriptor();
+    d.reconstruction_applied = true;
+    d.reconstruction_version = "authored-worker.v1";
+    d.applied_policy = dfee::SceneHighlightPolicy::ObservedPlateau;
+    d.applied_threshold = static_cast<float>(3839.0 / 3840);
+    auto source = scene();
+    const auto result = dfee::make_scene_input(std::move(source), d);
+    require(Json::parse(result.report_json())["highlights"]["reconstruction_applied"] == true, "Applied state");
+    d.applied_threshold = 1.0F;
+    source = scene();
+    rejected([&] { (void)dfee::make_scene_input(std::move(source), d); });
+}
+
+void test_validation() {
+    for (const auto& edit : std::vector<std::function<void(Json&)>>{
+        [](Json& c) { c["schema_version"] = 99; },
+        [](Json& c) { c["baseline_exposure_applied"] = true; },
+        [](Json& c) { c["explicit_exposure_gain"] = 2; },
+        [](Json& c) { c["camera_to_working_matrix"][0] = 10; },
+        [](Json& c) { c["camera_to_working_matrix"].push_back(0); },
+        [](Json& c) { c["white_balance_fallback"] = true; },
+        [](Json& c) { c["selected_camera_neutral"][0] = 0; },
+        [](Json& c) { c["profile"] = Json::object(); },
+        [](Json& c) { c["profile"]["color1"][0] = nullptr; },
+        [](Json& c) { c["profile"]["color1"].push_back(0); },
+        [](Json& c) { c["decode"]["source"] = "LibRaw_processed_camera_integer"; },
+        [](Json& c) { c["decode"]["float_reference"]["width"] = 95; },
+        [](Json& c) { c["decode"]["float_reference"]["width"] = 96.5; },
+        [](Json& c) { c["decode"]["float_reference"]["raw_margins"] = {1, 0}; },
+        [](Json& c) { c["decode"]["float_reference"]["cfa_tile_rgb"] = {{0, 1}, {1, 3}}; },
+        [](Json& c) { c["decode"]["float_reference"]["at_processing_ceiling_sites"] = {1, 0, 0}; },
+        [](Json& c) { c["decode"]["float_reference"].erase("at_observed_maximum_sites"); }}) {
+        auto source = scene();
+        change_context(source, edit);
+        rejected([&] { (void)dfee::make_scene_input(std::move(source), descriptor()); });
+    }
+    for (float v : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+        auto source = scene();
+        source.rgb.at<cv::Vec3f>(0, 0)[0] = v;
+        rejected([&] { (void)dfee::make_scene_input(std::move(source), descriptor()); });
+    }
+    auto source = scene();
+    source.exposure_ev = std::numeric_limits<float>::quiet_NaN();
+    rejected([&] { (void)dfee::make_scene_input(std::move(source), descriptor()); });
+    source = scene();
+    source.context_json = "broken json";
+    rejected([&] { (void)dfee::make_scene_input(std::move(source), descriptor()); });
+    source = scene();
+    auto d = descriptor();
+    d.source_identity.clear();
+    rejected([&] { (void)dfee::make_scene_input(std::move(source), d); });
+}
+
+void test_shared_float_decoder_handoff() {
+    for (unsigned code : {0u, 4094u, 8190u}) {
+        std::vector<std::uint16_t> codes(96 * 96, static_cast<std::uint16_t>(code));
+        dfee::dcp::FloatMosaicReference settings;
+        settings.process = [](const cv::Mat& cfa, const std::string&) {
+            cv::Mat rgb;
+            cv::merge(std::vector<cv::Mat>{cfa, cfa, cfa}, rgb);
+            return rgb;
+        };
+        std::string error;
+        auto decoded = dfee::dcp::decode_bayer_float_reference(codes, 96, 96, 4095, 0, settings, error);
+        require(decoded.has_value(), error.c_str());
+        // Authored fixture uses the real decoder/characterizer, not a real camera calibration.
+        decoded->make = "Authored";
+        decoded->model = "float-control";
+        auto output = dfee::dcp::develop_scene_linear(*decoded, profile());
+        const auto input = dfee::make_scene_input(std::move(output), descriptor());
+        const auto report = Json::parse(input.report_json());
+        require(report["technical_context"]["decode"]["float_reference"]["at_observed_maximum_sites"]
+            == Json{2304, 4608, 2304}, "Observed maxima counts from shared capture");
+        if (code == 0) require(input.statistics().zero_y == 9216, "Exact decoder black");
+        if (code == 4094) require(input.highlight_selection().policy == dfee::SceneHighlightPolicy::ObservedPlateau,
+            "Near-ceiling path");
+        if (code == 8190) require(input.statistics().above_one_channels > 0
+            && input.highlight_selection().policy == dfee::SceneHighlightPolicy::Nominal, "Above-one fallback");
+    }
+}
+} // namespace
+
+int main() {
+    try {
+        test_ownership_signed_pixels_and_statistics();
+        test_zero_negative_and_legacy_y();
+        test_exposure_and_context_invariance();
+        test_noncontiguous_and_orientation();
+        test_highlight_selector_and_applied_provenance();
+        test_validation();
+        test_shared_float_decoder_handoff();
+        std::cout << "Scene input: seven test groups passed (authored controls, not visual qualification)\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Scene input failure: " << error.what() << '\n';
+        return 1;
+    }
+}
