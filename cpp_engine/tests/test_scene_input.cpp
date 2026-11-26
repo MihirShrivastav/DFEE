@@ -1,6 +1,7 @@
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
 #include "dfee/film_character.hpp"
+#include "dfee/monotone_response.hpp"
 #include "dfee/color_spaces.hpp"
 
 #include <cmath>
@@ -503,6 +504,107 @@ void test_character_neutral_cast_locality_and_geometry() {
     const auto left = wrapped(-1e-6), right = wrapped(1e-6);
     for (int c = 0; c < 3; ++c) require(std::abs(left[c] - right[c]) < 2e-6, "Circular hue continuity");
 }
+
+void test_response_curves_and_color_depth() {
+    const dfee::MonotoneResponse curve({{0, 0}, {.05, .07}, {.15, .22}, {.3, .36}, {.6, .53}, {1, .7}, {2, 1.4}});
+    double previous = -1;
+    for (int i = 0; i <= 4000; ++i) {
+        const double x = i * .001, y = curve(x);
+        require(y >= previous && std::isfinite(y), "PCHIP response monotonic including tails");
+        previous = y;
+    }
+    require(curve(.15) > .15 && curve(1) < 1, "Expansion and compression are independent of blanket desaturation");
+    for (double knot : {.05, .15, .3, .6, 1., 2.}) {
+        constexpr double step = 1e-7;
+        const double left = (curve(knot) - curve(knot - step)) / step;
+        const double right = (curve(knot + step) - curve(knot)) / step;
+        require(std::abs(left - right) < 1e-4, "Curve derivatives join continuously including tail");
+    }
+    rejected([] { (void)dfee::MonotoneResponse({{0, 0}, {1, .1}}, true); });
+    rejected([] { (void)dfee::MonotoneResponse({{0, 0}, {1, 1}, {1, 2}}); });
+    rejected([] { (void)dfee::MonotoneResponse({{0, 0}, {1, -1}}); });
+    rejected([] { (void)dfee::MonotoneResponse({{0, 0}, {1, NAN}}); });
+    dfee::CharacterProfile density;
+    for (auto& z : density.zones) z.hue_lightness_ev.fill(-.6);
+    density.validate();
+    const auto rgb = dfee::character_oklab_to_scene({.55, -.06, -.1});
+    std::array<float, 3> pixel{float(rgb[0]), float(rgb[1]), float(rgb[2])};
+    const auto trace = dfee::trace_character_sample(pixel, density);
+    const auto before = dfee::character_scene_to_oklab(trace.exposed);
+    const auto after = dfee::character_scene_to_oklab(trace.output);
+    require(std::abs(after[0] / before[0] - std::exp2(-.6 / 3)) < 2e-6, "Hue lightness deepens L independently");
+    require(std::abs(after[1] - before[1]) < 1e-6 && std::abs(after[2] - before[2]) < 1e-6,
+        "Density holds opponent chroma rather than fading it with L");
+    for (const auto neutral : {std::array<float, 3>{0, 0, 0}, {.18F, .18F, .18F}, {-1, -1, -1}}) {
+        const auto n = dfee::trace_character_sample(neutral, density);
+        for (int c = 0; c < 3; ++c) require(n.output[c] == neutral[c], "Selective lightness preserves neutral/black/signed bypass");
+    }
+    dfee::CharacterProfile response;
+    for (auto& z : response.zones) z.relative_chroma_curve = {{0, 0}, {.1, .15}, {.3, .36}, {1, .8}, {2, 1.5}};
+    const auto mapped = dfee::trace_character_sample(pixel, response);
+    require(mapped.toned == mapped.exposed && mapped.density_mapped == mapped.chroma_mapped,
+        "Only the requested chroma stage changes samples");
+    const auto mlab = dfee::character_scene_to_oklab(mapped.output);
+    require(std::abs(mlab[0] - before[0]) < 1e-6, "Chroma curve holds lightness");
+    const auto a = std::atan2(mlab[2], mlab[1]), b = std::atan2(before[2], before[1]);
+    require(std::abs(a - b) < 1e-5, "Chroma curve preserves hue");
+    response.zones[0].relative_chroma_curve = {{.01, .01}, {1, 1}};
+    rejected([&] { response.validate(); });
+    response = {}; response.zones[0].hue_lightness_ev[0] = 1.01;
+    rejected([&] { response.validate(); });
+    response = {}; response.tone_ev_curve = {{-4, -9}, {4, 4}};
+    rejected([&] { response.validate(); });
+}
+
+void test_scene_tone_trace_and_v2_invariants() {
+    dfee::CharacterProfile p;
+    p.tone_ev_curve = {{-12, -12}, {-8, -8.4}, {-4, -4.3}, {0, 0}, {4, 3.7}, {8, 7.6}, {12, 12}};
+    p.validate();
+    const dfee::MonotoneResponse tone(p.tone_ev_curve, true);
+    double previous_y = -1;
+    for (int i = 0; i <= 400; ++i) {
+        const double ev = -20 + i * .1;
+        const float value = float(.18 * std::exp2(ev));
+        const auto trace = dfee::trace_character_sample({value, value, value}, p);
+        const double output_y = .288 * trace.output[0] + .7119 * trace.output[1] + .0001 * trace.output[2];
+        require(output_y > previous_y, "Scene tone monotonic over HDR/near-black sweep");
+        require(std::abs(std::log2(output_y / .18) - tone(std::log2(double(value) / .18))) < 1e-5,
+            "Tone curve applied in Y-EV, not display gamma");
+        previous_y = output_y;
+    }
+    const auto black = dfee::trace_character_sample({0, 0, 0}, p);
+    require(black.output == black.input, "Tone exact black");
+    auto raw = scene(); raw.rgb.setTo(cv::Scalar(.2, .15, .1));
+    auto other = scene(); other.rgb.setTo(cv::Scalar(3, 3, 3));
+    other.rgb.at<cv::Vec3f>(20, 30) = {.2, .15, .1};
+    const auto s = dfee::make_scene_input(std::move(raw), descriptor());
+    const auto o = dfee::make_scene_input(std::move(other), descriptor());
+    const auto f = dfee::analyze_scene(s, {16, false}), of = dfee::analyze_scene(o, {16, false});
+    for (auto& z : p.zones) { z.hue_lightness_ev[8] = -.75; z.relative_chroma_curve = {{0, 0}, {.1, .14}, {.3, .35}, {1, .8}, {2, 1.5}}; }
+    const auto image = dfee::render_character(s, f, p), other_image = dfee::render_character(o, of, p);
+    const auto trace = dfee::trace_character_sample({.2F, .15F, .1F}, p);
+    for (int c = 0; c < 3; ++c) {
+        require(image.rgb.at(30, 20, c) == trace.output[c], "Trace and image share exact evaluator");
+        require(image.rgb.at(30, 20, c) == other_image.rgb.at(30, 20, c), "New responses remain composition independent");
+    }
+    const auto seam = [&](double hue) {
+        const auto rgb = dfee::character_oklab_to_scene({.55, .08 * std::cos(hue), .08 * std::sin(hue)});
+        return dfee::trace_character_sample({float(rgb[0]), float(rgb[1]), float(rgb[2])}, p).output;
+    };
+    const auto left = seam(-1e-6), right = seam(1e-6);
+    for (int c = 0; c < 3; ++c)
+        require(std::abs(left[c] - right[c]) < 2e-6, "Combined v2 response is continuous at hue wrap");
+    const auto gray = dfee::trace_character_sample({.18F, .18F, .18F}, p);
+    const auto gray_lab = dfee::character_scene_to_oklab(gray.output);
+    require(std::hypot(gray_lab[1], gray_lab[2]) < .0002, "Combined response keeps near-neutral error bounded");
+    p.enabled = false;
+    require(dfee::render_character(s, f, p).rgb.pixels == dfee::render_character(s, f, {}).rgb.pixels,
+        "Disabled new controls exact identity");
+    p = {}; p.tone_ev_curve = {{-8, -8}, {8, 8}};
+    for (auto& z : p.zones) z.relative_chroma_curve = {{0, 0}, {1, 1}};
+    require(p.identity() && dfee::render_character(s, f, p).rgb.pixels == dfee::render_character(s, f, {}).rgb.pixels,
+        "Explicit identity knots have exact no-op bypass");
+}
 } // namespace
 
 int main() {
@@ -518,7 +620,9 @@ int main() {
         test_rich_analysis_tails_exposure_and_locality();
         test_character_conversions_controls_and_binding();
         test_character_neutral_cast_locality_and_geometry();
-        std::cout << "Scene input: eleven test groups passed (authored controls, not visual qualification)\n";
+        test_response_curves_and_color_depth();
+        test_scene_tone_trace_and_v2_invariants();
+        std::cout << "Scene input: thirteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

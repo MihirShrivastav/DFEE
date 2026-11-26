@@ -162,9 +162,24 @@ Json self_test() {
     (void)dfee::make_scene_input(dfee::dcp::develop_scene_linear(authored, control), scene_descriptor(descriptor));
   } catch (const std::invalid_argument&) { rejected = true; }
   require(rejected, "IPC reconstruction threshold mismatch was accepted");
+  Json atlas = Json::array();
+  for (const auto& name : {"identity", "foundation-tone", "foundation-density", "foundation-chroma", "foundation-combined"}) {
+    const auto p = character_recipe(name);
+    for (double ev : {-4., 0., 4.}) for (double relative_c : {0., .05, .2, .5}) for (int h = 0; h < 12; ++h) {
+      if (relative_c == 0 && h != 0) continue;
+      const double lightness = .5 * std::exp2(ev / 3), angle = h * std::acos(-1.) / 6;
+      const auto rgb = dfee::character_oklab_to_scene({lightness, lightness * relative_c * std::cos(angle), lightness * relative_c * std::sin(angle)});
+      const auto t = dfee::trace_character_sample({float(rgb[0]), float(rgb[1]), float(rgb[2])}, p);
+      atlas.push_back({{"recipe", name}, {"authored_exposure_scale_ev", ev}, {"relative_chroma", relative_c},
+        {"hue_degrees", h * 30}, {"input", t.input}, {"exposed", t.exposed}, {"toned", t.toned},
+        {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped}, {"output", t.output},
+        {"unsupported_color_bypass", t.unsupported_color_bypass}});
+    }
+  }
   return {
       {"schema", "dfee.float-raw-controls.v1"},
       {"status", "complete"},
+      {"response_atlas_evidence", "authored_engine_controls_not_film_measurements"}, {"response_atlas", atlas},
       {"tests",
        {"above_one_without_integer_transport",
         "metadata_survives_intentional_cancel", "exact_cfa_phase",
@@ -184,6 +199,21 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "foundation-tone" || name == "foundation-density" || name == "foundation-chroma" || name == "foundation-combined") {
+    dfee::CharacterProfile p;
+    p.id = "authored:" + name + ".v1";
+    if (name == "foundation-tone" || name == "foundation-combined")
+      p.tone_ev_curve = {{-12,-12},{-8,-8.4},{-4,-4.3},{0,0},{4,3.7},{8,7.6},{12,12}};
+    for (auto& z : p.zones) {
+      if (name == "foundation-density" || name == "foundation-combined") {
+        z.hue_lightness_ev[0] = -.3; z.hue_lightness_ev[3] = -.4; z.hue_lightness_ev[8] = -.75;
+      }
+      if (name == "foundation-chroma" || name == "foundation-combined")
+        z.relative_chroma_curve = {{0,0},{.05,.07},{.15,.22},{.3,.36},{.6,.53},{1,.7},{2,1.4}};
+    }
+    p.validate();
+    return p;
+  }
   require(name == "identity" || name == "gain" || name == "hue" || name == "compression"
       || name == "cast" || name == "combined" || name == "portra800-authored-v1", "Unknown authored character recipe");
   dfee::CharacterProfile p;
@@ -226,18 +256,42 @@ dfee::CharacterProfile character_recipe(const std::string& name) {
 
 Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& analysis,
     const Json& request, const fs::path& output, const std::vector<std::array<int, 4>>& regions) {
-  const auto names = request.at("recipes").get<std::vector<std::string>>();
-  require(!names.empty() && names.size() <= 6, "Invalid character recipe count");
-  auto unique = names;
-  std::sort(unique.begin(), unique.end());
-  require(std::adjacent_find(unique.begin(), unique.end()) == unique.end(), "Duplicate character recipe");
+  struct Variant { std::string key, recipe, suffix; double ev; };
+  std::vector<Variant> variants;
+  const bool explicit_variants = request.contains("variants");
+  if (explicit_variants) {
+    require(!request.contains("recipes") && !request.contains("exposure_brackets") && !request.contains("film_ev"),
+        "Explicit variants cannot be combined with legacy recipe controls");
+    const auto& list = request.at("variants");
+    require(list.is_array() && !list.empty() && list.size() <= 6, "Invalid explicit variant count");
+    std::vector<std::string> keys;
+    for (const auto& item : list) {
+      const auto key = item.at("id").get<std::string>();
+      require(!key.empty() && key.size() <= 40 && std::ranges::all_of(key, [](unsigned char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; }), "Invalid variant ID");
+      require(std::find(keys.begin(), keys.end(), key) == keys.end(), "Duplicate variant ID");
+      keys.push_back(key);
+      variants.push_back({key, item.at("recipe").get<std::string>(), "", item.at("film_ev").get<double>()});
+    }
+  } else {
+    const auto names = request.at("recipes").get<std::vector<std::string>>();
+    require(!names.empty() && names.size() <= 6, "Invalid character recipe count");
+    auto unique = names;
+    std::sort(unique.begin(), unique.end());
+    require(std::adjacent_find(unique.begin(), unique.end()) == unique.end(), "Duplicate character recipe");
+    const bool brackets = request.value("exposure_brackets", false);
+    for (int b = 0; b < (brackets ? 3 : 1); ++b) for (const auto& name : names)
+      variants.push_back({name, name, brackets ? "-ev" + std::to_string(b) : "", request.value("film_ev", 0.) + b});
+  }
+  for (const auto& v : variants) {
+    require(std::isfinite(v.ev) && std::abs(v.ev) <= 16, "Invalid variant film EV");
+    character_recipe(v.recipe).validate();
+  }
   const int edge = request.value("long_edge", 768), crop_edge = request.value("crop_edge", 256);
   require(edge >= 16 && edge <= 1024 && crop_edge >= 16 && crop_edge <= 384, "Invalid offline character grid limit");
-  const double ev = request.value("film_ev", 0.);
-  const bool brackets = request.value("exposure_brackets", false);
   Json reports = Json::array();
-  for (int bracket = 0; bracket < (brackets ? 3 : 1); ++bracket) {
-    for (const auto& name : names) {
+    for (const auto& variant : variants) {
+      const auto& name = variant.recipe;
       const auto profile = character_recipe(name);
       for (std::size_t r = 0; r <= std::min<std::size_t>(2, regions.size()); ++r) {
         dfee::CharacterGrid grid;
@@ -248,18 +302,32 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
           grid = {box[0], box[1], box[2], box[3], crop_edge};
         }
         std::clog << "character:render:" << name << ":" << region << ":start\n";
-        auto result = dfee::render_character(scene, analysis, profile, grid, ev + bracket);
-        const auto filename = "character-" + name + "-" + region
-            + (brackets ? "-ev" + std::to_string(bracket) : "") + ".pfm";
+        auto result = dfee::render_character(scene, analysis, profile, grid, variant.ev);
+        const auto filename = "character-" + variant.key + "-" + region + variant.suffix + ".pfm";
         cv::Mat image(result.rgb.height, result.rgb.width, CV_32FC3, result.rgb.pixels.data());
         write_scene(output / filename, image);
         Json report = Json::parse(result.report_json);
         report["recipe"] = name; report["region"] = region; report["filename"] = filename;
+        if (explicit_variants) report["variant"] = variant.key;
+        if (r == 0 && request.value("trace_samples", false)) {
+          const auto source = dfee::render_character(scene, analysis, {}, grid, 0);
+          Json samples = Json::array();
+          for (double fy : {.2, .5, .8}) for (double fx : {.2, .5, .8}) {
+            const int x = int(std::lround(fx * (source.rgb.width - 1))), y = int(std::lround(fy * (source.rgb.height - 1)));
+            std::array<float, 3> pixel{};
+            for (int c = 0; c < 3; ++c) pixel[c] = source.rgb.at(x, y, c);
+            const auto t = dfee::trace_character_sample(pixel, profile, variant.ev);
+            for (int c = 0; c < 3; ++c) require(t.output[c] == result.rgb.at(x, y, c), "Trace/image mismatch");
+            samples.push_back({{"proxy_xy", {x,y}}, {"input", t.input}, {"exposed", t.exposed},
+              {"toned", t.toned}, {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped},
+              {"output", t.output}, {"unsupported_color_bypass", t.unsupported_color_bypass}});
+          }
+          report["sample_traces"] = samples;
+        }
         reports.push_back(report);
         std::clog << "character:render:" << name << ":" << region << ":done\n";
       }
     }
-  }
   return reports;
 }
 

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "dfee/scene_analysis.hpp"
+#include <array>
+#include <vector>
 
 namespace dfee {
 
@@ -8,6 +10,9 @@ struct CharacterZone {
     double chroma_gain = 1;
     std::array<double, 12> hue_chroma_gain = [] { std::array<double, 12> a; a.fill(1); return a; }();
     std::array<double, 12> hue_shift_degrees{};
+    // Hue-selective Oklab lightness change, in neutral-equivalent EV; C is held.
+    std::array<double, 12> hue_lightness_ev{};
+    std::vector<std::array<double, 2>> relative_chroma_curve;
     double compression_strength = 0, compression_threshold = .2;
     std::array<double, 2> cast_per_lightness{};
 };
@@ -16,6 +21,8 @@ struct CharacterProfile {
     std::string id = "authored:identity.v1";
     bool enabled = true;
     std::array<CharacterZone, 3> zones;
+    // Input/output exposure stops relative to Y=0.18. Empty means exact identity.
+    std::vector<std::array<double, 2>> tone_ev_curve;
     void validate() const;
     [[nodiscard]] bool identity() const;
 };
@@ -30,6 +37,15 @@ struct CharacterResult {
     Image rgb;
     std::string report_json;
 };
+
+struct CharacterSampleTrace {
+    std::array<double, 3> input, exposed, toned, chroma_mapped, density_mapped, output;
+    bool unsupported_color_bypass = false;
+};
+
+// Same evaluator as image rendering. Intermediate RGB remains signed scene linear.
+[[nodiscard]] CharacterSampleTrace trace_character_sample(const std::array<float, 3>& rgb,
+    const CharacterProfile& profile, double film_ev = 0);
 
 // Matched double-precision transforms, without gamut clipping or RGB floors.
 [[nodiscard]] std::array<double, 3> character_scene_to_oklab(const std::array<double, 3>& rgb);

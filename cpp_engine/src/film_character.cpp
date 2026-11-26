@@ -1,4 +1,5 @@
 #include "dfee/film_character.hpp"
+#include "dfee/monotone_response.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -47,10 +48,120 @@ Json profile_json(const CharacterProfile& p) {
     for (const auto& z : p.zones)
         zones.push_back({{"chroma_gain", z.chroma_gain}, {"hue_chroma_gain", z.hue_chroma_gain},
             {"hue_shift_degrees", z.hue_shift_degrees}, {"compression_strength", z.compression_strength},
+            {"hue_lightness_ev", z.hue_lightness_ev}, {"relative_chroma_curve", z.relative_chroma_curve},
             {"compression_threshold", z.compression_threshold}, {"cast_per_lightness", z.cast_per_lightness}});
     return {{"id", p.id}, {"enabled", p.enabled}, {"evidence", "authored_not_stock_calibration"},
         {"zones_shadow_mid_highlight", zones}, {"hue_nodes", "12_uniform_radian_centres_from_zero"},
-        {"hue_kernel", "normalized_periodic_exp_4_cos_minus_one"}};
+        {"hue_kernel", "normalized_periodic_exp_4_cos_minus_one"}, {"tone_ev_curve", p.tone_ev_curve},
+        {"response_revision", "local-response.v2"}};
+}
+
+struct CompiledCharacter {
+    const CharacterProfile& profile;
+    MonotoneResponse tone;
+    std::array<MonotoneResponse, 3> chroma;
+    bool selective_gain = false, hue_shift = false, compression = false, chroma_gain = false;
+    bool cast = false, density = false, chroma_curve = false, identity = false;
+
+    explicit CompiledCharacter(const CharacterProfile& p) : profile(p), tone(p.tone_ev_curve, true),
+        chroma{MonotoneResponse(p.zones[0].relative_chroma_curve),
+               MonotoneResponse(p.zones[1].relative_chroma_curve), MonotoneResponse(p.zones[2].relative_chroma_curve)} {
+        p.validate(); identity = p.identity();
+        for (int i = 0; i < 3; ++i) {
+            const auto& z = p.zones[i];
+            selective_gain |= std::ranges::any_of(z.hue_chroma_gain, [](double v) { return v != 1; });
+            hue_shift |= std::ranges::any_of(z.hue_shift_degrees, [](double v) { return v != 0; });
+            density |= std::ranges::any_of(z.hue_lightness_ev, [](double v) { return v != 0; });
+            chroma_curve |= !chroma[i].identity();
+            compression |= z.compression_strength != 0; chroma_gain |= z.chroma_gain != 1;
+            cast |= z.cast_per_lightness != std::array<double, 2>{};
+        }
+    }
+};
+
+std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, const CompiledCharacter& c,
+    bool& bypass, CharacterSampleTrace* trace = nullptr) {
+    std::array<double, 3> output{pixel[0], pixel[1], pixel[2]};
+    finite_color(output);
+    if (trace) trace->exposed = trace->toned = trace->chroma_mapped = trace->density_mapped = output;
+    if (c.identity) return output;
+    const auto features = analyze_scene_color_sample(pixel);
+    auto lab = character_scene_to_oklab(output);
+    if (!features.exposure_ev || lab[0] <= 0) {
+        bypass = true;
+        return output;
+    }
+    bool modified = false;
+    if (!c.tone.identity()) {
+        const double ev = *features.exposure_ev;
+        const double delta = c.tone(ev) - ev;
+        if (delta != 0) {
+            const double scale = std::exp2(delta / 3);
+            for (auto& v : lab) v *= scale;
+            modified = true;
+        }
+    }
+    if (trace && modified) trace->toned = character_oklab_to_scene(lab);
+    std::array<double, 12> hue_weights{};
+    double sum = 1;
+    const bool selective = c.selective_gain || c.hue_shift || c.density;
+    if (selective) {
+        sum = 0;
+        for (int h = 0; h < 12; ++h) {
+            hue_weights[h] = std::exp(4 * (std::cos(features.oklch[2] - h * pi / 6) - 1));
+            sum += hue_weights[h];
+        }
+    }
+    double gain = 0, rotation = 0, strength = 0, threshold = 0, cast_a = 0, cast_b = 0, density_ev = 0;
+    for (int z = 0; z < 3; ++z) {
+        const auto& control = c.profile.zones[z];
+        const double w = features.exposure_weights[z];
+        double selected_gain_delta = 0, selected_rotation = 0, selected_density = 0;
+        if (selective) for (int h = 0; h < 12; ++h) {
+            selected_gain_delta += hue_weights[h] / sum * (control.hue_chroma_gain[h] - 1);
+            selected_rotation += hue_weights[h] / sum * control.hue_shift_degrees[h];
+            selected_density += hue_weights[h] / sum * control.hue_lightness_ev[h];
+        }
+        gain += w * control.chroma_gain * (1 + features.hue_reliability * selected_gain_delta);
+        rotation += w * features.hue_reliability * selected_rotation * pi / 180;
+        density_ev += w * features.hue_reliability * selected_density;
+        strength += w * control.compression_strength; threshold += w * control.compression_threshold;
+        cast_a += w * control.cast_per_lightness[0]; cast_b += w * control.cast_per_lightness[1];
+    }
+    const double zone_sum = features.exposure_weights[0] + double(features.exposure_weights[1]) + features.exposure_weights[2];
+    gain /= zone_sum; rotation /= zone_sum; strength /= zone_sum;
+    threshold /= zone_sum; cast_a /= zone_sum; cast_b /= zone_sum; density_ev /= zone_sum;
+    strength = std::clamp(strength, 0., 4.); threshold = std::clamp(threshold, .02, .8);
+    const double chroma = std::hypot(lab[1], lab[2]);
+    double r = chroma * gain / lab[0];
+    double adjusted = chroma * gain;
+    if (c.chroma_curve) {
+        double mapped = 0;
+        for (int z = 0; z < 3; ++z) mapped += features.exposure_weights[z] * c.chroma[z](r);
+        r = mapped / zone_sum;
+        adjusted = r * lab[0];
+    }
+    if (strength > 0 && r > threshold)
+        adjusted = character_compress_chroma(r, threshold, strength) * lab[0];
+    if (adjusted != chroma || rotation != 0) {
+        const double scale_c = chroma > 0 ? adjusted / chroma : 0;
+        const double a = lab[1], b = lab[2];
+        lab[1] = scale_c * (a * std::cos(rotation) - b * std::sin(rotation));
+        lab[2] = scale_c * (a * std::sin(rotation) + b * std::cos(rotation));
+        modified = true;
+    }
+    if (trace) trace->chroma_mapped = modified ? character_oklab_to_scene(lab) : output;
+    if (density_ev != 0) {
+        lab[0] *= std::exp2(density_ev / 3);
+        modified = true;
+    }
+    if (trace) trace->density_mapped = modified ? character_oklab_to_scene(lab) : output;
+    if (cast_a != 0 || cast_b != 0) {
+        lab[1] += lab[0] * cast_a; lab[2] += lab[0] * cast_b;
+        modified = true;
+    }
+    if (modified) output = character_oklab_to_scene(lab);
+    return output;
 }
 } // namespace
 
@@ -81,11 +192,20 @@ double character_compress_chroma(double r, double t, double k) {
 void CharacterProfile::validate() const {
     if (id.empty() || id.size() > 128 || std::ranges::any_of(id, [](unsigned char c) { return c < 32; }))
         throw std::invalid_argument("Invalid character profile identity");
+    for (const auto& p : tone_ev_curve) {
+        bounded(p[0], -16, 16); bounded(p[1], -20, 20); bounded(p[1] - p[0], -4, 4);
+    }
+    (void)MonotoneResponse(tone_ev_curve, true);
     for (const auto& z : zones) {
         bounded(z.chroma_gain, 0, 2);
         bounded(z.compression_threshold, .02, .8); bounded(z.compression_strength, 0, 4);
         for (double g : z.hue_chroma_gain) { bounded(g, 0, 2); bounded(g * z.chroma_gain, 0, 2); }
         for (double h : z.hue_shift_degrees) bounded(h, -30, 30);
+        for (double ev : z.hue_lightness_ev) bounded(ev, -1, 1);
+        for (const auto& p : z.relative_chroma_curve) { bounded(p[0], 0, 4); bounded(p[1], 0, 4); }
+        if (!z.relative_chroma_curve.empty() && z.relative_chroma_curve.front() != std::array<double, 2>{0, 0})
+            throw std::invalid_argument("Chroma response must start at exact zero");
+        (void)MonotoneResponse(z.relative_chroma_curve);
         bounded(z.cast_per_lightness[0], -.05, .05); bounded(z.cast_per_lightness[1], -.05, .05);
         bounded(std::hypot(z.cast_per_lightness[0], z.cast_per_lightness[1]), 0, .05);
     }
@@ -93,11 +213,28 @@ void CharacterProfile::validate() const {
 
 bool CharacterProfile::identity() const {
     if (!enabled) return true;
+    if (!MonotoneResponse(tone_ev_curve, true).identity()) return false;
     for (const auto& z : zones)
         if (z.chroma_gain != 1 || z.compression_strength != 0 || z.cast_per_lightness != std::array<double, 2>{}
             || std::ranges::any_of(z.hue_chroma_gain, [](double v) { return v != 1; })
-            || std::ranges::any_of(z.hue_shift_degrees, [](double v) { return v != 0; })) return false;
+            || std::ranges::any_of(z.hue_shift_degrees, [](double v) { return v != 0; })
+            || std::ranges::any_of(z.hue_lightness_ev, [](double v) { return v != 0; })
+            || !MonotoneResponse(z.relative_chroma_curve).identity()) return false;
     return true;
+}
+
+CharacterSampleTrace trace_character_sample(const std::array<float, 3>& rgb, const CharacterProfile& profile, double film_ev) {
+    bounded(film_ev, -16, 16);
+    const CompiledCharacter compiled(profile);
+    CharacterSampleTrace trace;
+    std::array<float, 3> exposed{};
+    for (int c = 0; c < 3; ++c) {
+        trace.input[c] = rgb[c];
+        exposed[c] = static_cast<float>(rgb[c] * std::exp2(film_ev));
+    }
+    trace.output = evaluate_character(exposed, compiled, trace.unsupported_color_bypass, &trace);
+    for (auto& v : trace.output) v = static_cast<float>(v);
+    return trace;
 }
 
 CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& analysis,
@@ -119,14 +256,8 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
     cv::Mat proxy;
     cv::resize(source(cv::Rect(grid.left, grid.top, grid.width, grid.height)), proxy, {width, height}, 0, 0, cv::INTER_AREA);
     CharacterResult result{Image(width, height, 3), {}};
-    const bool identity = profile.identity();
-    bool selective_gain = false, hue_shift = false, compression = false, chroma_gain = false, cast = false;
-    for (const auto& z : profile.zones) {
-        selective_gain |= std::ranges::any_of(z.hue_chroma_gain, [](double v) { return v != 1; });
-        hue_shift |= std::ranges::any_of(z.hue_shift_degrees, [](double v) { return v != 0; });
-        compression |= z.compression_strength != 0; chroma_gain |= z.chroma_gain != 1;
-        cast |= z.cast_per_lightness != std::array<double, 2>{};
-    }
+    const CompiledCharacter compiled(profile);
+    const bool identity = compiled.identity;
     const double exposure_gain = std::exp2(film_ev);
     std::uint64_t bypass = 0, processed = 0, changed = 0, negative = 0, above = 0;
     double max_delta = 0, max_y_delta = 0;
@@ -135,59 +266,10 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
         for (int x = 0; x < width; ++x) {
             std::array<float, 3> pixel{};
             for (int c = 0; c < 3; ++c) pixel[c] = static_cast<float>(row[x * 3 + c] * exposure_gain);
-            std::array<double, 3> output{pixel[0], pixel[1], pixel[2]};
-            finite_color(output);
-            if (!identity) {
-                const auto features = analyze_scene_color_sample(pixel);
-                auto lab = character_scene_to_oklab(output);
-                if (!features.exposure_ev || lab[0] <= 0) {
-                    ++bypass;
-                } else {
-                    ++processed;
-                    std::array<double, 12> hue_weights{};
-                    double sum = 1;
-                    if (selective_gain || hue_shift) {
-                        sum = 0;
-                        for (int h = 0; h < 12; ++h) {
-                            hue_weights[h] = std::exp(4 * (std::cos(features.oklch[2] - h * pi / 6) - 1));
-                            sum += hue_weights[h];
-                        }
-                    }
-                    double gain = 0, rotation = 0, strength = 0, threshold = 0, cast_a = 0, cast_b = 0;
-                    for (int z = 0; z < 3; ++z) {
-                        const auto& control = profile.zones[z];
-                        const double w = features.exposure_weights[z];
-                        double selected_gain_delta = 0, selected_rotation = 0;
-                        if (selective_gain || hue_shift) for (int h = 0; h < 12; ++h) {
-                            selected_gain_delta += hue_weights[h] / sum * (control.hue_chroma_gain[h] - 1);
-                            selected_rotation += hue_weights[h] / sum * control.hue_shift_degrees[h];
-                        }
-                        gain += w * control.chroma_gain * (1 + features.hue_reliability * selected_gain_delta);
-                        rotation += w * features.hue_reliability * selected_rotation * pi / 180;
-                        strength += w * control.compression_strength;
-                        threshold += w * control.compression_threshold;
-                        cast_a += w * control.cast_per_lightness[0]; cast_b += w * control.cast_per_lightness[1];
-                    }
-                    // Normalized float zone weights may sum a few ulps off unity.
-                    const double zone_sum = features.exposure_weights[0] + double(features.exposure_weights[1]) + features.exposure_weights[2];
-                    gain /= zone_sum; rotation /= zone_sum; strength /= zone_sum;
-                    threshold /= zone_sum; cast_a /= zone_sum; cast_b /= zone_sum;
-                    strength = std::clamp(strength, 0., 4.);
-                    threshold = std::clamp(threshold, .02, .8);
-                    const double chroma = std::hypot(lab[1], lab[2]);
-                    const double r = chroma * gain / lab[0];
-                    double adjusted = chroma * gain;
-                    if (strength > 0 && r > threshold)
-                        adjusted = character_compress_chroma(r, threshold, strength) * lab[0];
-                    if (adjusted != chroma || rotation != 0 || cast_a != 0 || cast_b != 0) {
-                        const double scale_c = chroma > 0 ? adjusted / chroma : 0;
-                        const double a = lab[1], b = lab[2];
-                        lab[1] = scale_c * (a * std::cos(rotation) - b * std::sin(rotation)) + lab[0] * cast_a;
-                        lab[2] = scale_c * (a * std::sin(rotation) + b * std::cos(rotation)) + lab[0] * cast_b;
-                        output = character_oklab_to_scene(lab);
-                    }
-                }
-            }
+            bool pixel_bypass = false;
+            auto output = evaluate_character(pixel, compiled, pixel_bypass);
+            bypass += pixel_bypass;
+            processed += !identity && !pixel_bypass;
             bool different = false;
             for (int c = 0; c < 3; ++c) {
                 const float value = static_cast<float>(output[c]);
@@ -205,13 +287,16 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
     Json consumed = Json::array(), modules = Json::array();
     if (!identity) {
         consumed = {"local_exposure", "fixed_exposure_weights", "positive_lightness"};
-        if (chroma_gain || selective_gain || compression) consumed.push_back("chroma");
-        if (selective_gain || hue_shift) { consumed.push_back("hue"); consumed.push_back("hue_reliability"); }
-        if (compression) consumed.push_back("relative_chroma");
-        if (chroma_gain || selective_gain) modules.push_back("chroma_gain");
-        if (hue_shift) modules.push_back("hue_shift");
-        if (compression) modules.push_back("compression");
-        if (cast) modules.push_back("cast");
+        if (compiled.chroma_gain || compiled.selective_gain || compiled.compression || compiled.chroma_curve) consumed.push_back("chroma");
+        if (compiled.selective_gain || compiled.hue_shift || compiled.density) { consumed.push_back("hue"); consumed.push_back("hue_reliability"); }
+        if (compiled.compression || compiled.chroma_curve) consumed.push_back("relative_chroma");
+        if (compiled.chroma_gain || compiled.selective_gain) modules.push_back("chroma_gain");
+        if (compiled.hue_shift) modules.push_back("hue_shift");
+        if (compiled.compression) modules.push_back("compression");
+        if (compiled.cast) modules.push_back("cast");
+        if (compiled.density) modules.push_back("hue_lightness");
+        if (compiled.chroma_curve) modules.push_back("chroma_response");
+        if (!compiled.tone.identity()) modules.push_back("scene_tone");
     }
     result.report_json = Json{{"schema", "dfee.film-character-render.v1"}, {"profile", profile_json(profile)},
         {"source_identity", scene.descriptor().source_identity}, {"pixel_revision", scene.descriptor().pixel_revision},
@@ -222,11 +307,13 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
             {"pixel_footprint_xy", {double(grid.width) / width, double(grid.height) / height}}, {"sampling", "AREA_RGB_then_local_features"}}},
         {"consumed_capabilities", consumed}, {"active_modules", modules},
         {"unconsumed_capabilities", {"global_color_occupancy", "global_tonal_summary", "spatial_estimates", "capture_reliability_summary"}},
-        {"relative_chroma_consumption", !identity && compression ? "matched_double_color_pair_C_over_L" : "not_requested"},
+        {"relative_chroma_consumption", !identity && (compiled.compression || compiled.chroma_curve) ? "matched_double_color_pair_C_over_L" : "not_requested"},
+        {"control_selection", "once_from_exposed_input_not_recomputed_after_tone_or_density"},
+        {"density_semantics", "Oklab_L_times_exp2_EV_over_3_at_constant_C_not_physical_density"},
         {"pixels", result.rgb.pixel_count()}, {"processed_pixels", processed}, {"unsupported_color_bypass_pixels", bypass},
         {"color_changed_pixels", changed}, {"output_negative_channels", negative}, {"output_above_one_channels", above},
         {"maximum_color_channel_delta", max_delta}, {"maximum_Y_delta", max_y_delta},
-        {"clipping_applied", false}, {"tone_shaping", "identity_existing_view_only"}, {"stock_calibrated", false},
+        {"clipping_applied", false}, {"tone_shaping", !identity && !compiled.tone.identity() ? "scene_EV_PCHIP_before_view" : "identity_existing_view_only"}, {"stock_calibrated", false},
         {"seconds", std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count()}}.dump();
     return result;
 }
