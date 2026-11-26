@@ -410,7 +410,8 @@ void test_character_conversions_controls_and_binding() {
     require(std::abs(magnitude(glab) / magnitude(original) - 1.4) < 2e-6, "Chroma consumer uses authored gain");
     const auto report = Json::parse(gained.report_json);
     require(report["processed_pixels"] == 9216 && report["color_changed_pixels"] == 9216
-        && report["consumed_capabilities"].size() == 5 && report["clipping_applied"] == false, "Real consumption reporting");
+        && report["consumed_capabilities"].size() == 4 && report["clipping_applied"] == false, "Real consumption reporting");
+    require(report["active_modules"] == Json{"chroma_gain"}, "Inactive modules not reported consumed");
     profile.enabled = false;
     require(dfee::render_character(input, analysis, profile).rgb.pixels == identity.rgb.pixels, "Disabled exactness");
     const auto exposed = dfee::render_character(input, analysis, profile, {}, 1);
@@ -436,6 +437,33 @@ void test_character_conversions_controls_and_binding() {
     rejected([&] { profile.validate(); });
     profile = {}; profile.zones[0].cast_per_lightness[0] = NAN;
     rejected([&] { profile.validate(); });
+    for (int e : {-4, 0, 4}) {
+        auto raw_ev = scene();
+        const float g = std::exp2(float(e));
+        raw_ev.rgb.setTo(cv::Scalar(.2F * g, .15F * g, .1F * g));
+        const auto s = dfee::make_scene_input(std::move(raw_ev), descriptor());
+        const auto f = dfee::analyze_scene(s, {16, false});
+        dfee::CharacterProfile response;
+        response.zones[0].chroma_gain = .5; response.zones[1].chroma_gain = 1.5; response.zones[2].chroma_gain = .75;
+        const auto out = dfee::render_character(s, f, response);
+        const auto weights = dfee::analyze_scene_color_sample({.2F * g, .15F * g, .1F * g}).exposure_weights;
+        const double expected_gain = (.5 * weights[0] + 1.5 * weights[1] + .75 * weights[2])
+            / (weights[0] + double(weights[1]) + weights[2]);
+        const auto lab_in = dfee::character_scene_to_oklab({.2F * g, .15F * g, .1F * g});
+        const auto lab_out = dfee::character_scene_to_oklab({out.rgb.pixels[0], out.rgb.pixels[1], out.rgb.pixels[2]});
+        require(std::abs(magnitude(lab_out) / magnitude(lab_in) - expected_gain) < 2e-6, "Exposure-dependent consumer weights");
+    }
+    auto green = scene(); green.rgb.setTo(cv::Scalar(0, 1, 0));
+    const auto gs = dfee::make_scene_input(std::move(green), descriptor());
+    const auto ga = dfee::analyze_scene(gs, {16, false});
+    profile = {};
+    for (auto& z : profile.zones) { z.compression_strength = 1; z.compression_threshold = .8; }
+    const auto untouched = dfee::render_character(gs, ga, profile);
+    require(untouched.rgb.pixels[0] == 0 && untouched.rgb.pixels[1] == 1 && untouched.rgb.pixels[2] == 0,
+        "Inactive shoulder exact per-pixel bypass");
+    profile = {}; for (auto& z : profile.zones) z.chroma_gain = 1.8;
+    require(Json::parse(dfee::render_character(gs, ga, profile).report_json)["output_negative_channels"].get<int>() > 0,
+        "Active out-of-gamut scene RGB is not clipped");
 }
 
 void test_character_neutral_cast_locality_and_geometry() {

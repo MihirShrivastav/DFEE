@@ -120,6 +120,13 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
     cv::resize(source(cv::Rect(grid.left, grid.top, grid.width, grid.height)), proxy, {width, height}, 0, 0, cv::INTER_AREA);
     CharacterResult result{Image(width, height, 3), {}};
     const bool identity = profile.identity();
+    bool selective_gain = false, hue_shift = false, compression = false, chroma_gain = false, cast = false;
+    for (const auto& z : profile.zones) {
+        selective_gain |= std::ranges::any_of(z.hue_chroma_gain, [](double v) { return v != 1; });
+        hue_shift |= std::ranges::any_of(z.hue_shift_degrees, [](double v) { return v != 0; });
+        compression |= z.compression_strength != 0; chroma_gain |= z.chroma_gain != 1;
+        cast |= z.cast_per_lightness != std::array<double, 2>{};
+    }
     const double exposure_gain = std::exp2(film_ev);
     std::uint64_t bypass = 0, processed = 0, changed = 0, negative = 0, above = 0;
     double max_delta = 0, max_y_delta = 0;
@@ -138,21 +145,24 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
                 } else {
                     ++processed;
                     std::array<double, 12> hue_weights{};
-                    double sum = 0;
-                    for (int h = 0; h < 12; ++h) {
-                        hue_weights[h] = std::exp(4 * (std::cos(features.oklch[2] - h * pi / 6) - 1));
-                        sum += hue_weights[h];
+                    double sum = 1;
+                    if (selective_gain || hue_shift) {
+                        sum = 0;
+                        for (int h = 0; h < 12; ++h) {
+                            hue_weights[h] = std::exp(4 * (std::cos(features.oklch[2] - h * pi / 6) - 1));
+                            sum += hue_weights[h];
+                        }
                     }
                     double gain = 0, rotation = 0, strength = 0, threshold = 0, cast_a = 0, cast_b = 0;
                     for (int z = 0; z < 3; ++z) {
                         const auto& control = profile.zones[z];
                         const double w = features.exposure_weights[z];
-                        double selected_gain = 0, selected_rotation = 0;
-                        for (int h = 0; h < 12; ++h) {
-                            selected_gain += hue_weights[h] / sum * control.hue_chroma_gain[h];
+                        double selected_gain_delta = 0, selected_rotation = 0;
+                        if (selective_gain || hue_shift) for (int h = 0; h < 12; ++h) {
+                            selected_gain_delta += hue_weights[h] / sum * (control.hue_chroma_gain[h] - 1);
                             selected_rotation += hue_weights[h] / sum * control.hue_shift_degrees[h];
                         }
-                        gain += w * control.chroma_gain * (1 + features.hue_reliability * (selected_gain - 1));
+                        gain += w * control.chroma_gain * (1 + features.hue_reliability * selected_gain_delta);
                         rotation += w * features.hue_reliability * selected_rotation * pi / 180;
                         strength += w * control.compression_strength;
                         threshold += w * control.compression_threshold;
@@ -166,11 +176,16 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
                     threshold = std::clamp(threshold, .02, .8);
                     const double chroma = std::hypot(lab[1], lab[2]);
                     const double r = chroma * gain / lab[0];
-                    const double adjusted = character_compress_chroma(r, threshold, strength) * lab[0];
-                    const double hue = std::atan2(lab[2], lab[1]) + rotation;
-                    lab[1] = adjusted * std::cos(hue) + lab[0] * cast_a;
-                    lab[2] = adjusted * std::sin(hue) + lab[0] * cast_b;
-                    output = character_oklab_to_scene(lab);
+                    double adjusted = chroma * gain;
+                    if (strength > 0 && r > threshold)
+                        adjusted = character_compress_chroma(r, threshold, strength) * lab[0];
+                    if (adjusted != chroma || rotation != 0 || cast_a != 0 || cast_b != 0) {
+                        const double scale_c = chroma > 0 ? adjusted / chroma : 0;
+                        const double a = lab[1], b = lab[2];
+                        lab[1] = scale_c * (a * std::cos(rotation) - b * std::sin(rotation)) + lab[0] * cast_a;
+                        lab[2] = scale_c * (a * std::sin(rotation) + b * std::cos(rotation)) + lab[0] * cast_b;
+                        output = character_oklab_to_scene(lab);
+                    }
                 }
             }
             bool different = false;
@@ -180,11 +195,23 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
                 different |= value != pixel[c];
                 negative += value < 0; above += value > 1;
                 max_delta = std::max(max_delta, std::abs(double(value) - pixel[c]));
+                output[c] = value;
             }
             changed += different;
             const double dy = .288 * (output[0] - pixel[0]) + .7119 * (output[1] - pixel[1]) + .0001 * (output[2] - pixel[2]);
             max_y_delta = std::max(max_y_delta, std::abs(dy));
         }
+    }
+    Json consumed = Json::array(), modules = Json::array();
+    if (!identity) {
+        consumed = {"local_exposure", "fixed_exposure_weights", "positive_lightness"};
+        if (chroma_gain || selective_gain || compression) consumed.push_back("chroma");
+        if (selective_gain || hue_shift) { consumed.push_back("hue"); consumed.push_back("hue_reliability"); }
+        if (compression) consumed.push_back("relative_chroma");
+        if (chroma_gain || selective_gain) modules.push_back("chroma_gain");
+        if (hue_shift) modules.push_back("hue_shift");
+        if (compression) modules.push_back("compression");
+        if (cast) modules.push_back("cast");
     }
     result.report_json = Json{{"schema", "dfee.film-character-render.v1"}, {"profile", profile_json(profile)},
         {"source_identity", scene.descriptor().source_identity}, {"pixel_revision", scene.descriptor().pixel_revision},
@@ -193,9 +220,9 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
         {"view_ev_applied", false}, {"identity_color_bypass", identity},
         {"geometry", {{"crop_xywh", {grid.left, grid.top, grid.width, grid.height}}, {"render_wh", {width, height}},
             {"pixel_footprint_xy", {double(grid.width) / width, double(grid.height) / height}}, {"sampling", "AREA_RGB_then_local_features"}}},
-        {"consumed_capabilities", identity ? Json::array() : Json{"local_exposure", "fixed_exposure_weights", "hue", "relative_chroma", "hue_reliability"}},
+        {"consumed_capabilities", consumed}, {"active_modules", modules},
         {"unconsumed_capabilities", {"global_color_occupancy", "global_tonal_summary", "spatial_estimates", "capture_reliability_summary"}},
-        {"relative_chroma_consumption", "measured_from_matched_double_color_pair_C_over_L"},
+        {"relative_chroma_consumption", !identity && compression ? "matched_double_color_pair_C_over_L" : "not_requested"},
         {"pixels", result.rgb.pixel_count()}, {"processed_pixels", processed}, {"unsupported_color_bypass_pixels", bypass},
         {"color_changed_pixels", changed}, {"output_negative_channels", negative}, {"output_above_one_channels", above},
         {"maximum_color_channel_delta", max_delta}, {"maximum_Y_delta", max_y_delta},
