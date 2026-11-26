@@ -6,10 +6,16 @@ boundary, scoped offline runner qualification and F1B behavior dossier delivered
 shipping behavior is unchanged. Independent controls and the approved mapping/
 diagnostic-readout experiment are delivered. Numerical controls are accepted;
 photographic promotion is held. Scoped optics/source audit is now implemented;
-optical-material basis/provenance and print conditions are next.
+the separate optical exposure handoff and printer controls are implemented.
+Exposure placement, output gamut and spectral provenance remain open.
 
 ## Completed
 
+- [Implementation 06](implementation-06.md): profile-bound optical exposure
+  handoff and TH-KG3/CMY printer controls implemented. Three actual E100 RAW
+  comparisons reviewed; sRAW remains unsupported. No repeated white normalization
+  or Status-state relabeling. 146 Python reference, seven storage and 11 native
+  targets pass. Relative exposure/output gamut and full negative support held.
 - [Implementation 05](implementation-05.md): full source-vector audit and pinned
   optical/paper comparator implemented. Physics and basis/chunking tests pass;
   missing spectra have explicit passive bounds. The Status-to-optical bridge is
@@ -78,18 +84,21 @@ optical-material basis/provenance and print conditions are next.
 
 The approved [readout/support batch](readout-support-review-01.md) is implemented
 in [05](implementation-05.md). Optical math and source audit are accepted for scope;
-current material integration is held. Next is optical-material basis/provenance
-and printer illumination/spectral support, not a repeat of source coverage or
-neutral-curve tuning. Do not splice external spectra into current Status records.
+the separate processed optical handoff and explicit printer illumination/filtering
+are implemented in [06](implementation-06.md). Next is general exposure placement,
+output-domain policy and spectral provenance, not another neutral-ramp adjustment.
+Do not splice external spectra into current Status records.
 
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 optical material and print conditions:** Define compatible
-   optical outputs with qualified E100 provenance/normalization, then qualify
-   negative printer illumination/filtering and spectral support. Existing Status
-   records cannot be relabeled as dye amounts. Do not repeat the completed source
-   coverage audit or substitute stronger casts/RAW tuning for this qualification.
+1. **Next gate F2/F3 exposure and readout qualification:** Review explicit general
+   relative film exposure placement and output gamut/domain handling. The new
+   E100 optical path is functional but not photographically calibrated. Resolve
+   sensitivity provenance and negative spectral support before complete print
+   claims; park unqualifiable data rather than endlessly balancing it. Existing
+   Status records cannot be relabeled as dye amounts. Do not repeat the completed
+   source coverage audit or substitute stronger casts/RAW tuning for qualification.
    Descriptors remain observational; anchors never define another stock's axes.
 2. **Mapping limitations:** Retain the accepted reference candidate's strict
    domain, >2 EV worst benchmark error, uncalibrated film scale and explicit

@@ -182,6 +182,10 @@ probes are unavailable. No endpoint/service or shipping native dependency added.
 
 ## Next Gate
 
+Update: [Implementation 06](implementation-06.md) implements the separate optical
+exposure handoff and explicit printer controls described below. Its findings
+supersede this historical next gate; spectral provenance remains unresolved.
+
 Keep the verified optics. Review a versioned optical-material representation and
 its E100 provenance/normalization, rather than relabeling existing Status vectors.
 For negatives, qualify the printer illumination/filtering and relevant spectral

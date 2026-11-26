@@ -1622,3 +1622,23 @@ record, and kept research artifacts to 373.40 MiB (19.69 GiB free on D:).
 Next gate: optical-material basis/provenance and printer illumination/spectral
 support. Do not repeat the completed interpolation/coverage exercises or compensate
 for missing representation with contrast, casts, halation or automatic whitening.
+
+## 2026-11-26: Separate Optical Exposure Handoff And Printer Controls
+
+[Implementation 06](../scene-to-film/implementation-06.md) connects actual scene
+input to the pinned processed E100 optical basis, without relabeling Status
+records or applying the earlier independent-material white gains. The profile's
+own sensitivity maps 18.4% neutral to approximately unit exposure. Relative
+scaling/locality and passive TH-KG3/CMY filtration pass independent controls.
+
+Night, car and lighthouse comparisons were rendered at -2/0/+2 film EV with fixed
+zero view EV. The lamp is near-neutral; dark 0-EV output, unsupported lookup
+samples and negative display-gamut coordinates remain explicit. Portrait sRAW is
+still unsupported; no skin acceptance. The negative filtered ramp looks nearer
+neutral but missing-bin paper exposure bounds remain large, so no complete print
+claim or automatic balancing/default change.
+
+146 Python reference, seven storage and 11 active native tests pass. Eleven PFM
+proxies were pruned with hashes retained, keeping total artifacts to 384.00 MiB
+(19.68 GiB D: free). Next: general exposure placement/output-gamut policy and
+spectral provenance, not repeated ramp tuning. App and user edits untouched.
