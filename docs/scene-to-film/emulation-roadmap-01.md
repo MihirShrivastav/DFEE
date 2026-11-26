@@ -3,6 +3,12 @@
 2026-11-26. F1 source/architecture review. **Proposal for user review, not approval
 or implementation of a new rendering path.** No packages installed or code adopted.
 
+Execution update: the independent controls and approved mapping/readout experiment
+are now documented in [03](implementation-03.md), [04A](implementation-04a.md) and
+[04B](implementation-04b.md). These supersede the historical implementation status
+below, not its stage boundaries. Numerical diagnostics are accepted; photographic
+output is held pending positive-readout and curve-support review. No app promotion.
+
 ## F1B Design Dossier Addendum
 
 The user approved a documentation-only expansion, now recorded in the

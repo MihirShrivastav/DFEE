@@ -46,6 +46,7 @@ int main(int argc, char** argv) {
                     {"review_status", "numerical_control_only_not_photographic_acceptance"}};
         report["diagnostic_readout"] = {{"id", "authored_record_density_view_v1"},
             {"reference_positive", .18}, {"density_exponent", 1}, {"view_ev", 0},
+            {"direction_sign", p.records.front().direction == dfee::DensityDirection::Increasing ? 1 : -1},
             {"claim", "authored_record_coordinates_not_calibrated_scan_RGB"}};
         if (argc == 4) {
             if (std::filesystem::file_size(argv[3]) > 1024*1024) throw std::invalid_argument("Probe input exceeds 1 MiB");

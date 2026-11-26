@@ -1553,3 +1553,28 @@ The shared venv occupies 436.68 MiB within its explicit 768 MiB dependency budge
 download scratch was removed. No new renders were produced for this repair.
 Next: complete independent material/readout diagnostics and actual RAW review.
 Their ongoing source changes are not represented as completed by this entry.
+
+## 2026-11-26: Independent Readout And Real RAW Gate
+
+Completed the approved second implementation slice: generic checked mapping
+results, full-definition material/readout compatibility, explicit authored
+positive-record readout and an isolated RAW diagnostic runner. E100 uses its own
+audited sensitivity fixture, not Portra's. No shipping render/default changes.
+
+Ran a reports-only corpus pass followed by fixed -2/0/+2 Film EV comparisons for
+night, reflective car and lighthouse. Portrait float-CFA capture is unsupported.
+Inspected actual overviews and lamp/chrome detail. Numerical agreement passes,
+but photographic output is held: curve-support holes, flat negative diagnostics,
+overly steep/saturated reversal output and unresolved individual highlight/fringe
+attribution. Neutral drift and reference contrast have explicit numerical causes;
+no whitening, stronger glow or per-image fit was introduced to conceal them.
+
+[Implementation 04B](../scene-to-film/implementation-04b.md) is the manual findings,
+retention and reproduction record. 130 Python reference tests, seven storage
+tests and 11 active native test targets pass. Retained artifacts total 372.66 MiB;
+D: has 19.72 GiB free. Regenerable PFM proxies were pruned and their hashes/sizes
+retained; original photos and active builds remain untouched.
+
+Next reviewed segment: positive readout and curve-support policy, using established
+implementations and declared source-data requirements. No coupling, custom solver,
+photo-specific tuning, halation/grain work or automatic app promotion approved.

@@ -1,8 +1,11 @@
 # Mapping And Readout Review 01
 
 2026-11-26. Next-batch source/feasibility review after implementation 03.
-**Proposal for review; no mapper/readout code, dependency install or render in
-this delivery.** Existing app/defaults and material controls remain unchanged.
+Historical proposal, subsequently approved and executed. See
+[implementation 04A](implementation-04a.md) and [04B](implementation-04b.md) for
+the pinned venv/mapper and actual RAW/readout findings. Numerical controls are
+accepted; photographic acceptance and app promotion are held. The environment
+inventory below records the review-time state, not today's dependency installation.
 
 ## Verified Starting Point
 

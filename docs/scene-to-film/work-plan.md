@@ -3,11 +3,18 @@
 Updated: 2026-11-26. Goal: progress from the qualified scene-input boundary to a
 source-reviewed material design and controlled implementation proposal. Native
 boundary, scoped offline runner qualification and F1B behavior dossier delivered;
-shipping behavior is unchanged. Independent-control scope was approved and delivered;
-the mapping/readout implementation batch remains the next review gate.
+shipping behavior is unchanged. Independent controls and the approved mapping/
+diagnostic-readout experiment are delivered. Numerical controls are accepted;
+photographic promotion is held. Positive readout and curve-support policy are next.
 
 ## Completed
 
+- [Implementation 04A](implementation-04a.md) and [04B](implementation-04b.md):
+  pinned upstream JIT mapper passes fixed benchmark gates; typed boundary and
+  authored readout agree with native controls. Actual night/car/lighthouse views
+  expose support gaps, compressed negatives and steep/saturated reversal output.
+  130 reference Python, seven storage and 11 active native test targets pass.
+  sRAW/skin, physical readout and photographic acceptance remain unqualified.
 - [Implementation 03](implementation-03.md): independent supported-domain PCHIP
   controls for one/three records, either density direction, explicit unknown zero/
   tails, separate Portra/E100 source bindings and compact response-window reports.
@@ -58,22 +65,22 @@ the mapping/readout implementation batch remains the next review gate.
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
 | F1: Research material approaches | Source review and comprehensive F1B design dossier documented | [Roadmap 01](emulation-roadmap-01.md), [stock atlas](stock-evidence-atlas-01.md), [behavior spec](film-behavior-spec-01.md) and [evaluation protocol](film-behavior-evaluation-01.md) separate evidence/proposals and define the next gate. No candidate qualification claimed. |
 | F2: Review film exposure/material contracts | Sample-level independent controls delivered; full image/mapping/readout contracts still open | [Implementation 03](implementation-03.md) qualifies numerical controls and basic descriptor scope, not camera/film calibration. |
-| F3: Offline modular prototype | Independent numerical A control accepted; mapping/readout and photographs pending | Review mapping and readout next; preserve uncertainty/domain accounting before photographic acceptance. |
+| F3: Offline modular prototype | Numerical controls and scoped mapper accepted; authored photographic diagnostic held | Qualify positive readout and curve-support policy; preserve domain/missingness and do not retune individual photos. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
 
 ## Open Questions And Priority
 
-Concrete next-batch proposal: [mapping/readout review 01](mapping-readout-review-01.md).
-It distinguishes one isolated mapping evaluation from diagnostic readout and
-conditional RAW checks. No new mapper/readout code is implemented by that review.
+The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
+[04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 mapping and readout:** Numerical candidate A controls are
-   accepted for their scope. Review the bounded camera-to-film mapping/domain
-   evaluation and explicit readout implementation next. Do not substitute stronger
-   coupling/casts, rich analysis or further RAW tuning for these missing stages.
+1. **Next gate F2/F3 positive readout and support:** Compare established readout
+   implementations, required material data and defensible curve-support policies.
+   The implemented authored record view is not a physical print/scan/projection.
+   Do not substitute stronger coupling/casts or RAW tuning for this qualification.
    Descriptors remain observational; anchors never define another stock's axes.
-2. **Required for F2:** Which established mapping can accept our signed/HDR input
-   and provide useful effective film exposures without unsupported spectral claims?
+2. **Mapping limitations:** Retain the accepted reference candidate's strict
+   domain, >2 EV worst benchmark error, uncalibrated film scale and explicit
+   non-recovered spectra. Signed-domain repair requires separate reviewed evidence.
 3. **Required for F2:** Which stock/process data are genuinely measured, and what
    negative versus reversal outputs and readout assumptions are defensible?
 4. **Before spatial integration:** How to propagate observation/estimate support
@@ -140,8 +147,10 @@ deliberately the next segment after contract review, not an unbounded parallel t
 nominal and tail-stress benchmark gates using the original upstream Numba JIT.
 One shared isolated venv resolves the NumPy/Numba conflict without modifying
 global Python or dropping validation. See [Implementation 04A](implementation-04a.md)
-for exact commands, numerical limitations and retention. Material/readout and
-photographic qualification remain the next gate, not app integration.
+for exact commands, numerical limitations and retention. The material/readout
+experiment is complete in [Implementation 04B](implementation-04b.md): numerical
+controls accepted; photographic output held after actual RAW review. Next is a
+reviewed positive-readout and curve-support policy, not app integration or coupling.
 
 Run from `D:\Codebases\DFEE` in PowerShell:
 

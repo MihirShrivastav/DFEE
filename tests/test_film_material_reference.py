@@ -25,6 +25,8 @@ class FilmMaterialReferenceTests(unittest.TestCase):
                     samples.append(np.ones(3)*10.**(x-control.profile["reference_log_h"]))
             with self.subTest(stock=name), tempfile.TemporaryDirectory(dir=runner.REPO / "test-outputs") as scratch:
                 self.assertTrue(runner.verify_native(control, np.array(samples), Path(scratch))["passed"])
+                report = json.loads((Path(scratch) / "native-check.json").read_text())
+                self.assertEqual(report["diagnostic_readout"]["direction_sign"], control.sign)
 
     def test_view_exposure_independence_and_directions(self):
         for control in self.controls.values():
