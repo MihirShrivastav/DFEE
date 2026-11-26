@@ -3,6 +3,10 @@
 2026-11-26. Research/recommendation following [Implementation 04B](implementation-04b.md).
 **For user review before implementation. No rendering/default/profile changes.**
 
+Execution update: the user approved this batch; [Implementation 05](implementation-05.md)
+records implemented source/optical controls and stop-condition findings. It supersedes
+the implementation status below, not the separation of stages or evidence labels.
+
 ## Recommendation
 
 Keep the accepted numerical controls. Do not repair their appearance with a common

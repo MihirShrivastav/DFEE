@@ -5,10 +5,16 @@ source-reviewed material design and controlled implementation proposal. Native
 boundary, scoped offline runner qualification and F1B behavior dossier delivered;
 shipping behavior is unchanged. Independent controls and the approved mapping/
 diagnostic-readout experiment are delivered. Numerical controls are accepted;
-photographic promotion is held. Positive readout and curve-support policy are next.
+photographic promotion is held. Scoped optics/source audit is now implemented;
+optical-material basis/provenance and print conditions are next.
 
 ## Completed
 
+- [Implementation 05](implementation-05.md): full source-vector audit and pinned
+  optical/paper comparator implemented. Physics and basis/chunking tests pass;
+  missing spectra have explicit passive bounds. The Status-to-optical bridge is
+  rejected as incompatible, and negative print conditions remain unqualified.
+  140 reference Python, seven storage and 11 native targets pass. No app promotion.
 - [Implementation 04A](implementation-04a.md) and [04B](implementation-04b.md):
   pinned upstream JIT mapper passes fixed benchmark gates; typed boundary and
   authored readout agree with native controls. Actual night/car/lighthouse views
@@ -70,18 +76,20 @@ photographic promotion is held. Positive readout and curve-support policy are ne
 
 ## Open Questions And Priority
 
-The [readout/support review](readout-support-review-01.md) now compares established
-methods and proposes a bounded E100-first optical reference/source-coverage audit.
-Its implementation is pending review; do not splice external dye spectra into
-current status records or silently fill missing tails.
+The approved [readout/support batch](readout-support-review-01.md) is implemented
+in [05](implementation-05.md). Optical math and source audit are accepted for scope;
+current material integration is held. Next is optical-material basis/provenance
+and printer illumination/spectral support, not a repeat of source coverage or
+neutral-curve tuning. Do not splice external spectra into current Status records.
 
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 positive readout and support:** Compare established readout
-   implementations, required material data and defensible curve-support policies.
-   The implemented authored record view is not a physical print/scan/projection.
-   Do not substitute stronger coupling/casts or RAW tuning for this qualification.
+1. **Next gate F2/F3 optical material and print conditions:** Define compatible
+   optical outputs with qualified E100 provenance/normalization, then qualify
+   negative printer illumination/filtering and spectral support. Existing Status
+   records cannot be relabeled as dye amounts. Do not repeat the completed source
+   coverage audit or substitute stronger casts/RAW tuning for this qualification.
    Descriptors remain observational; anchors never define another stock's axes.
 2. **Mapping limitations:** Retain the accepted reference candidate's strict
    domain, >2 EV worst benchmark error, uncalibrated film scale and explicit

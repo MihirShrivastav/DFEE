@@ -45,6 +45,8 @@ Read in order:
     readout and real RAW findings; numerical controls accepted, photographic output held.
 16. [Readout/support review 01](readout-support-review-01.md): established optical
     and RGB-inversion approaches, source gaps and proposed next bounded batch.
+17. [Implementation 05](implementation-05.md): full-vector source audit, typed
+    optical controls, missing-spectrum bounds and the negative/paper qualification limit.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

@@ -1598,3 +1598,27 @@ Recommendation: E100-first optical reference, then one complete negative/paper
 reference, with compatibility gates before connecting our material. No inverse
 neutral flattening, new spectral solver or stronger color/glow compensation.
 This is a documentation/research milestone: no new renders or runtime test claims.
+
+## 2026-11-26: Optical Reference And Full Source Audit Implemented
+
+Implemented the approved batch in [Implementation 05](../scene-to-film/implementation-05.md).
+Full characteristic vectors add very little source range; E100 gains 0.11685 stop
+low / 0.04621 high. Retained real-image probes gain three night and one car E100
+sample, none for Portra; these are not full-pixel coverage statistics.
+
+Pinned six selective source/profile assets (634,989 bytes) in the shared vendor
+directory. Verified intact upstream optical functions and original JIT with known
+inputs, typed profile-bound amounts and chunked computation. No Status-record
+relabeling, new inverse solver, hidden tail fill or default change. E100's control
+ramp is visually near-neutral; an explicitly unfiltered D55 negative/paper test
+remains warm. Passive missing-spectrum bounds show why small luminance loss does
+not necessarily bound paper exposure tightly. Paper full-output uncertainty and
+proper print conditions remain open, not hidden with balancing.
+
+140 Python reference, seven storage and 11 native target tests pass. Reviewed
+source chart and neutral/color controls; no photographic/app acceptance claimed.
+Retained compact evidence, pruned two duplicate dense reports with a retention
+record, and kept research artifacts to 373.40 MiB (19.69 GiB free on D:).
+Next gate: optical-material basis/provenance and printer illumination/spectral
+support. Do not repeat the completed interpolation/coverage exercises or compensate
+for missing representation with contrast, casts, halation or automatic whitening.
