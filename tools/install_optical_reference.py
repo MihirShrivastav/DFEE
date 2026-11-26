@@ -14,6 +14,7 @@ if str(REPO) not in sys.path:
 from tools import install_mapping_reference as mapping
 
 SOURCES = {
+    "utils/gamut_compression.py": ("9783e7fcfc2909c4acdf2da53595c5404645dde9", 53504),
     "model/color_filters.py": ("73849be82f7e32e21cd9bf3e116ba244a931188b", 14155),
     "data/filters/heat_absorbing/schott/KG3.csv": ("83e70275273ac0b9466d2a9d97dd52facc264b26", 5609),
     "runtime/stages/filming.py": ("b58759160dfa9dd45b5528b09b24ffafb5493b66", 7239),
