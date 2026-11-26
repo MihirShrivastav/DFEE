@@ -22,14 +22,16 @@ limits remain relevant to physical claims, not prerequisites for an authored loo
 The [analysis handoff audit](analysis-handoff-01.md) is complete. Its missing
 native attachment is now implemented in [10](implementation-10.md), with typed
 local/global/spatial features, explicit limitations and scoped controls.
-**Next: ANALYSIS-03 consumer checkpoint, before Portra tuning.** Global adaptive controls
+**ANALYSIS-03 native consumer implemented in [11](implementation-11.md). Next:
+explicit tone/readout diagnosis and Portra character authoring.** Global adaptive controls
 must be explicit; spatial/reliability maps are not required for local color work.
-Native/offline feature integration is implemented, but no rendered improvement
-or shipping-app feature integration is claimed before a film consumer uses it.
+Native/offline feature integration and the local color consumer are implemented;
+authored controls now affect photos. No stock match or shipping-app promotion is claimed.
 [Character consumer review 01](character-consumer-review-01.md) now specifies that
 checkpoint: native scene-referred authored branch, unclipped conversions, explicit
-feature consumption, bounded conventional color controls and one photographic
-evaluation batch. Branch/math choices await review; no rendering code changed.
+feature consumption, bounded conventional color controls and photographic review.
+The user approved it; implementation/results are recorded in 11. No new rendering
+math approval is inferred for tone, automatic placement or stock parameter tuning.
 
 This direction supersedes the sequencing of the older qualification-only next
 gate below; those open issues are retained as comparator limitations, not a
@@ -56,6 +58,12 @@ or new chemical coupling. Original source profiles and comparators remain intact
 
 ## Completed
 
+- [Implementation 11](implementation-11.md), `3bae02d` / `a860736`: approved native
+  color consumer and matched unclipped conversion, opt-in adapter and six authored
+  controls rendered on four real RAWs. Manual overview/lamp/chrome/skin review;
+  11 native / 188 Python reference / seven storage tests pass. Local capabilities
+  are actually consumed; inactive controls bypass exactly. Tone/readout/Portra
+  authoring remain open, not hidden behind a generic combined recipe or saturation.
 - [Implementation 10](implementation-10.md), code `d3bf051`: native immutable
   feature bundle, typed summaries/local signals, padded-stride/orientation-safe
   proxy and offline attachment. Four real RAW handoffs verified, 11 native /

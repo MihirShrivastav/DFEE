@@ -1,7 +1,8 @@
 # Character Consumer Review 01
 
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
-Status: proposed ANALYSIS-03 implementation batch; review before rendering changes.
+Status: approved by the user and implemented in [11](implementation-11.md).
+This document preserves the reviewed design; see 11 for actual results/limits.
 
 ## Decision Requested
 

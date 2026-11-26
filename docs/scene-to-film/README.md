@@ -65,7 +65,10 @@ Read in order:
     local row signals, bounded rich summaries and real-RAW report attachment.
 25. [Character consumer review 01](character-consumer-review-01.md): native feature
     consumer, scene-referred branch choice, conventional color controls and batched
-    photographic evaluation proposed for review.
+    photographic evaluation approved for implementation.
+26. [Implementation 11](implementation-11.md): native exposure-dependent color
+    consumer, unclipped conversions, opt-in RAW adapter and authored photographic
+    controls; tone/readout and stock authoring remain open.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
