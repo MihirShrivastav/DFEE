@@ -21,6 +21,7 @@
 namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::json;
+dfee::CharacterProfile character_recipe(const std::string& name);
 void require(bool value, const std::string &message) {
   if (!value)
     throw std::runtime_error(message);
@@ -128,6 +129,30 @@ Json self_test() {
   const auto input_scene = dfee::make_scene_input(
       dfee::dcp::develop_scene_linear(authored, control), scene_descriptor(descriptor));
   require(input_scene.statistics().zero_y == 96 * 96, "Contract black handoff failed");
+  const auto portra = character_recipe("portra800-authored-v1");
+  portra.validate();
+  const auto black_analysis = dfee::analyze_scene(input_scene, {16, false});
+  const auto black_character = dfee::render_character(input_scene, black_analysis, portra);
+  require(std::ranges::all_of(black_character.rgb.pixels, [](float v) { return v == 0; }),
+      "Authored Portra changed exact black");
+  for (double ev : {-6., -2., 0., 2., 6.}) {
+    auto ramp = authored;
+    ramp.camera = cv::Mat(96, 96, CV_32FC3);
+    for (int y = 0; y < 96; ++y) {
+      auto* row = ramp.camera.ptr<cv::Vec3f>(y);
+      for (int x = 0; x < 96; ++x) {
+        const double hue = x * 2 * std::acos(-1.) / 96;
+        const auto rgb = dfee::character_oklab_to_scene({.55, .08 * std::cos(hue), .08 * std::sin(hue)});
+        row[x] = cv::Vec3f(float(rgb[0] * std::exp2(ev)), float(rgb[1] * std::exp2(ev)), float(rgb[2] * std::exp2(ev)));
+      }
+    }
+    const auto s = dfee::make_scene_input(dfee::dcp::develop_scene_linear(ramp, control), scene_descriptor(descriptor));
+    const auto a = dfee::analyze_scene(s, {16, false});
+    const auto result = dfee::render_character(s, a, portra);
+    require(std::ranges::all_of(result.rgb.pixels, [](float v) { return std::isfinite(v); }),
+        "Authored Portra exposure/hue sweep became nonfinite");
+    require(Json::parse(result.report_json)["profile"]["id"] == portra.id, "Wrong authored profile identity");
+  }
   descriptor["reconstruction_applied"] = true;
   descriptor["reconstruction_version"] = "authored:worker";
   descriptor["applied_policy"] = "nominal";
@@ -146,7 +171,8 @@ Json self_test() {
         "invalid_callback_rejected", "shape_rejected",
         "source_mutation_rejected", "negative_rejected", "nonfinite_rejected",
         "callback_exception_rejected", "shared_black_correction_exact",
-        "descriptor_parser_to_contract", "applied_threshold_mismatch_rejected"}}};
+        "descriptor_parser_to_contract", "applied_threshold_mismatch_rejected",
+        "authored_portra_black", "authored_portra_exposure_hue_sweep"}}};
 }
 void write_scene(const fs::path &path, const cv::Mat &rgb) {
   cv::Mat bgr;
@@ -159,8 +185,23 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
   require(name == "identity" || name == "gain" || name == "hue" || name == "compression"
-      || name == "cast" || name == "combined", "Unknown authored character recipe");
+      || name == "cast" || name == "combined" || name == "portra800-authored-v1", "Unknown authored character recipe");
   dfee::CharacterProfile p;
+  if (name == "portra800-authored-v1") {
+    // Authored photographic interpretation, not measured layer chemistry or a shipping preset.
+    p.id = "authored:portra800-character.v1";
+    for (int z = 0; z < 3; ++z) {
+      auto& c = p.zones[z];
+      c.chroma_gain = std::array<double, 3>{1.06, 1.16, 1.02}[z];
+      c.hue_chroma_gain = {1.02, 1.04, 1.02, .98, .92, .94, .98, 1.01, 1.04, 1.02, .98, 1.0};
+      c.hue_shift_degrees = {1., -1., 0., -2., -4., -3., -1., 0., -2., -2., 0., 1.};
+      c.compression_strength = std::array<double, 3>{.6, .9, 1.4}[z];
+      c.compression_threshold = std::array<double, 3>{.28, .26, .24}[z];
+      c.cast_per_lightness = std::array<std::array<double, 2>, 3>{{{-.001, -.001}, {.0015, .0035}, {.0005, .002}}}[z];
+    }
+    p.validate();
+    return p;
+  }
   p.id = "authored:control-" + name + ".v1";
   for (int z = 0; z < 3; ++z) {
     auto& c = p.zones[z];
