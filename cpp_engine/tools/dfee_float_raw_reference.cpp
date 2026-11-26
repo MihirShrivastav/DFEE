@@ -193,26 +193,30 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
   const int edge = request.value("long_edge", 768), crop_edge = request.value("crop_edge", 256);
   require(edge >= 16 && edge <= 1024 && crop_edge >= 16 && crop_edge <= 384, "Invalid offline character grid limit");
   const double ev = request.value("film_ev", 0.);
+  const bool brackets = request.value("exposure_brackets", false);
   Json reports = Json::array();
-  for (const auto& name : names) {
-    const auto profile = character_recipe(name);
-    for (std::size_t r = 0; r <= std::min<std::size_t>(2, regions.size()); ++r) {
-      dfee::CharacterGrid grid;
-      grid.max_edge = edge;
-      const std::string region = r == 0 ? "overview" : "crop" + std::to_string(r - 1);
-      if (r) {
-        const auto& box = regions[r - 1];
-        grid = {box[0], box[1], box[2], box[3], crop_edge};
+  for (int bracket = 0; bracket < (brackets ? 3 : 1); ++bracket) {
+    for (const auto& name : names) {
+      const auto profile = character_recipe(name);
+      for (std::size_t r = 0; r <= std::min<std::size_t>(2, regions.size()); ++r) {
+        dfee::CharacterGrid grid;
+        grid.max_edge = edge;
+        const std::string region = r == 0 ? "overview" : "crop" + std::to_string(r - 1);
+        if (r) {
+          const auto& box = regions[r - 1];
+          grid = {box[0], box[1], box[2], box[3], crop_edge};
+        }
+        std::clog << "character:render:" << name << ":" << region << ":start\n";
+        auto result = dfee::render_character(scene, analysis, profile, grid, ev + bracket);
+        const auto filename = "character-" + name + "-" + region
+            + (brackets ? "-ev" + std::to_string(bracket) : "") + ".pfm";
+        cv::Mat image(result.rgb.height, result.rgb.width, CV_32FC3, result.rgb.pixels.data());
+        write_scene(output / filename, image);
+        Json report = Json::parse(result.report_json);
+        report["recipe"] = name; report["region"] = region; report["filename"] = filename;
+        reports.push_back(report);
+        std::clog << "character:render:" << name << ":" << region << ":done\n";
       }
-      std::clog << "character:render:" << name << ":" << region << ":start\n";
-      auto result = dfee::render_character(scene, analysis, profile, grid, ev);
-      const auto filename = "character-" + name + "-" + region + ".pfm";
-      cv::Mat image(result.rgb.height, result.rgb.width, CV_32FC3, result.rgb.pixels.data());
-      write_scene(output / filename, image);
-      Json report = Json::parse(result.report_json);
-      report["recipe"] = name; report["region"] = region; report["filename"] = filename;
-      reports.push_back(report);
-      std::clog << "character:render:" << name << ":" << region << ":done\n";
     }
   }
   return reports;
