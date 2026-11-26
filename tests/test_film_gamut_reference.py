@@ -97,6 +97,12 @@ class FilmGamutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.gamut.output_rgb(np.ones((1, 3)), "clip", True)
 
+    def test_output_hue_wrap_table_is_periodic(self):
+        table = self.gamut.namespace["_get_output_c_max_table"]("oklch", "sRGB")
+        hue = np.array([-np.pi, np.pi, -np.pi+1e-8, np.pi+1e-8])
+        maximum = self.gamut.namespace["_c_max_lookup"](np.full(4, .5), hue, *table)
+        np.testing.assert_allclose(maximum[[0, 2]], maximum[[1, 3]], atol=1e-14)
+
 
 if __name__ == "__main__":
     unittest.main()

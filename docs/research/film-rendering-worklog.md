@@ -1642,3 +1642,32 @@ claim or automatic balancing/default change.
 proxies were pruned with hashes retained, keeping total artifacts to 384.00 MiB
 (19.68 GiB D: free). Next: general exposure placement/output-gamut policy and
 spectral provenance, not repeated ramp tuning. App and user edits untouched.
+
+## 2026-11-26: Offline Scene-To-Film Pipeline Assembled
+
+[Implementation 07](../scene-to-film/implementation-07.md) completes three sequential
+tasks: explicit scene/film/readout exposure ledger, independent pinned upstream
+input/display gamut policies, and an end-to-end E100 runner with per-stage hashes.
+No auto exposure, new film solver, creative curve fit or app change. The strict
+path remains a comparator; xy input and OkLch output policies are explicitly
+authored technical transforms, not measured chemistry or recovered spectra.
+
+Four actual RAW scenes pass the assembled batch; portrait sRAW is explicitly
+unsupported. Night's 4,500 overview lookup failures are remapped into supported
+coordinates, with original statuses retained. The lamp remains near-neutral in
+inspected views. All four candidate 0-EV overviews and their supported -2/0/+2
+bracket samples require zero final channel clamp. At -2 EV, 37 night and 2,273
+car samples remain below curve support. Dark 0-EV exposure is not hidden.
+
+163 reference Python, seven storage and 11 active Release native targets pass.
+The separate review record lists ten individually inspected comparisons and does
+not approve all retained images automatically. Original Numba JIT remains active.
+One new 53,504-byte upstream source reuses the shared environment/vendor.
+
+The sequential five-case batch took 284.49 seconds; no timing gate. Fourteen
+regenerable PFM files (48.89 MiB) were pruned with sizes/hashes retained. Sixteen
+comparison PNGs plus compact reports retain about 26.54 MiB; aggregate artifacts
+410.55 MiB, D: 19.65 GiB free. Source RAWs, old evidence and builds untouched.
+Next: qualify material exposure/color trajectories using this assembled runner,
+not another pipeline rebuild. Calibration, skin and negative spectral support
+remain open; app/spatial/grain integration are separate milestones.

@@ -7,20 +7,27 @@ shipping behavior is unchanged. Independent controls and the approved mapping/
 diagnostic-readout experiment are delivered. Numerical controls are accepted;
 photographic promotion is held. Scoped optics/source audit is now implemented;
 the separate optical exposure handoff and printer controls are implemented.
-Exposure placement, output gamut and spectral provenance remain open.
+Exposure ownership and tested input/output domain handling are now assembled;
+calibrated exposure placement, material response and spectral provenance remain open.
 
 ## Current Batch: Pipeline Assembly
 
-1. Exposure ledger: implement explicit scene/film/readout EV; zero defaults,
+1. Exposure ledger (complete, `cdbaf39`): explicit scene/film/readout EV; zero defaults,
    no image-statistics fitting or claim of calibrated film-plane exposure.
-2. Color-domain stages: qualify pinned upstream xy input compression and OkLch
+2. Color-domain stages (controls complete, `6253ca7`): pinned upstream xy input compression and OkLch
    output mapping, independently selectable from the strict reference. Preserve
    original input/missingness and report remapping as authored, not chemistry.
-3. End-to-end runner: assemble the stages, qualify controls and inspect varied
-   RAW comparisons under the existing storage guard. App promotion stays separate.
+3. End-to-end runner (complete; see [07](implementation-07.md)): stages assembled,
+   controls pass and four actual RAW scenes reviewed under the storage guard.
+   sRAW remains unsupported. App promotion stays separate.
 
 ## Completed
 
+- [Implementation 07](implementation-07.md): explicit exposure ledger, independent
+  authored xy/OkLch gamut policies and assembled E100 runner delivered. Four actual
+  RAWs compared, 4,500 night overview lookup failures resolved by declared remap,
+  no final clipping needed in supported candidate overview brackets. 163 reference,
+  seven storage and 11 active native tests pass. Calibration/tails remain explicit.
 - [Implementation 06](implementation-06.md): profile-bound optical exposure
   handoff and TH-KG3/CMY printer controls implemented. Three actual E100 RAW
   comparisons reviewed; sRAW remains unsupported. No repeated white normalization
@@ -95,16 +102,18 @@ Exposure placement, output gamut and spectral provenance remain open.
 The approved [readout/support batch](readout-support-review-01.md) is implemented
 in [05](implementation-05.md). Optical math and source audit are accepted for scope;
 the separate processed optical handoff and explicit printer illumination/filtering
-are implemented in [06](implementation-06.md). Next is general exposure placement,
-output-domain policy and spectral provenance, not another neutral-ramp adjustment.
+are implemented in [06](implementation-06.md). [07](implementation-07.md) assembles
+exposure/gamut stages and closes tested local domain handling. Next is material
+response/exposure qualification and spectral provenance, not pipeline rebuilding.
 Do not splice external spectra into current Status records.
 
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 exposure and readout qualification:** Review explicit general
-   relative film exposure placement and output gamut/domain handling. The new
-   E100 optical path is functional but not photographically calibrated. Resolve
+1. **Next gate F2/F3 material response qualification:** Use the assembled runner
+   for neutral/colored exposure trajectories and general relative exposure/source
+   conventions. The E100 optical path and authored technical gamut policies are
+   functional but not photographically calibrated. Resolve
    sensitivity provenance and negative spectral support before complete print
    claims; park unqualifiable data rather than endlessly balancing it. Existing
    Status records cannot be relabeled as dye amounts. Do not repeat the completed

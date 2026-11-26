@@ -49,6 +49,8 @@ Read in order:
     optical controls, missing-spectrum bounds and the negative/paper qualification limit.
 18. [Implementation 06](implementation-06.md): separate processed optical exposure
     contract, E100 RAW comparisons and explicit TH-KG3/CMY printer controls.
+19. [Implementation 07](implementation-07.md): assembled offline pipeline, explicit
+    exposure ledger, qualified authored gamut policies and four real RAW scene checks.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

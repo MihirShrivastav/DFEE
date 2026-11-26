@@ -186,6 +186,10 @@ Use new output children. Omit `--cases` for controls only. No service or endpoin
 
 ## Next Gate
 
+Update: [Implementation 07](implementation-07.md) assembles explicit exposure and
+gamut-policy stages and qualifies actual-image domain handling. Absolute/relative
+calibration and source provenance remain open; no brighter default was adopted.
+
 Keep this working optical handoff. Review a general, explicit relative film
 exposure placement and output-gamut/domain policy against neutral/colored sweeps
 and varied photographs. Research maintained options first; do not tune to this
