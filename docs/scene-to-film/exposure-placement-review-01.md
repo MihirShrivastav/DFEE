@@ -1,6 +1,6 @@
 # Exposure Placement Review 01
 
-Date: 2026-11-27. Status: recommended policy; implementation review required.
+Date: 2026-11-27. Status: approved; implemented in [13](implementation-13.md).
 Scope: next batch after [Implementation 12](implementation-12.md).
 
 ## Findings
@@ -104,7 +104,7 @@ log-ratio calculation. Do not copy GPL application code into the native engine.
    daylight vegetation/sky, night signals/noise, chrome and uncertain lamp highlights.
    Keep source hashes, bounded artifacts, tests and an accept/revise decision.
 
-This is an implementation roadmap for review, not an approved custom solver or
+This approved roadmap is implemented in 13; it is not a custom solver or
 claim that a Portra profile has already been completed. Manual fixed placement
 lets stock work proceed without solving automatic photographic intent first.
 

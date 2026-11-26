@@ -246,6 +246,12 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27: the user approved the placement policy and Portra batch.
+[Implementation 13](implementation-13.md) provides explicit/replayable readout
+placement, optional selected-area metering and a distinct native authored Portra
+candidate. Review its final photographic findings and next gate; do not treat the
+candidate as calibrated film chemistry or silently promote it to app defaults.
+
 2026-11-27 placement review: whole-image median normalization would suggest +4.014
 EV for the night photograph. [Exposure placement review 01](exposure-placement-review-01.md)
 recommends explicit readout EV and optional user-selected area metering, not hidden

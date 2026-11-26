@@ -73,6 +73,8 @@ Read in order:
     brackets, established OCIO tone grading and fixed four-scene evaluation.
 28. [Exposure placement review 01](exposure-placement-review-01.md): measured
     metering tradeoffs, explicit placement policy and the proposed Portra batch.
+29. [Implementation 13](implementation-13.md): explicit placement ledger, optional
+    area metering and a native authored Portra 800 color/tone candidate.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

@@ -3,7 +3,10 @@
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: native analysis prerequisite implemented in [10](implementation-10.md),
 approved native color consumer delivered in [11](implementation-11.md).
-Tone/readout and stock-specific authoring remain subsequent work.
+Explicit tone/readout comparison is delivered in [12](implementation-12.md).
+Placement ledger and the first authored Portra candidate are delivered in
+[13](implementation-13.md); stock appearance acceptance and app integration remain
+separate gates.
 
 ## Goal And Updated Direction
 
@@ -17,7 +20,11 @@ spectral data prevent physical accuracy claims, not progress on a practical look
 Do not require a spectral solver or chemical coupling to build film character.
 Shipping rendering, saved edits and source profiles remain unchanged here.
 
-## Verified Starting Point
+## Original Starting Point
+
+These points describe the optical comparator when this roadmap was written.
+Implementations 10-13 add a separate native character branch and explicit readout;
+they do not retrofit these features into the optical paper comparator.
 
 - `SceneFilmPipeline.render` applies input gamut policy, exposure mapping,
   independent development, optical/paper readout and output gamut policy.
