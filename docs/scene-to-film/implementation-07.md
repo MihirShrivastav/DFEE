@@ -231,6 +231,10 @@ were deleted, and no new persistent dependency environment was added on C:.
 
 ### Decision And Next Work
 
+Update: [Implementation 08](implementation-08.md) completes the next independent
+optical response atlas and documents inherited plateau reversals. The next targeted
+quality gate supersedes the general measurement task below; existing renders remain.
+
 **Accept the assembled local offline pipeline and the two authored gamut policies
 for further controlled experiments. Keep strict comparisons. Hold app promotion
 and exact-stock/calibrated-exposure claims.** This closes pipeline assembly and

@@ -51,6 +51,8 @@ Read in order:
     contract, E100 RAW comparisons and explicit TH-KG3/CMY printer controls.
 19. [Implementation 07](implementation-07.md): assembled offline pipeline, explicit
     exposure ledger, qualified authored gamut policies and four real RAW scene checks.
+20. [Implementation 08](implementation-08.md): exposure/color response atlas,
+    separation of material/display effects and inherited plateau-curve diagnosis.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

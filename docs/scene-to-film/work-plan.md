@@ -10,7 +10,15 @@ the separate optical exposure handoff and printer controls are implemented.
 Exposure ownership and tested input/output domain handling are now assembled;
 calibrated exposure placement, material response and spectral provenance remain open.
 
-## Current Batch: Pipeline Assembly
+## Current Batch: Material Qualification
+
+The pipeline assembly below is complete. [08](implementation-08.md) now measures
+3,977 authored exposure/color controls with the existing optical material. The
+atlas is accepted; small inherited plateau reversals require targeted review
+before stock promotion or any new chemical coupling. Existing E100 photographic
+renders remain available. No profile retuning, new solver or app promotion.
+
+### Previous Batch: Pipeline Assembly
 
 1. Exposure ledger (complete, `cdbaf39`): explicit scene/film/readout EV; zero defaults,
    no image-statistics fitting or claim of calibrated film-plane exposure.
@@ -23,6 +31,12 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Completed
 
+- [Implementation 08](implementation-08.md): optical exposure/color atlas and
+  independent numerical/color-metric controls delivered. 3,676 of 3,977 authored
+  controls supported, 301 explicitly below profile support. Color convergence is
+  measurable before display mapping. Diagnosed inherited processed-curve reversals;
+  do not hide them with display balancing or call them calibrated film behavior.
+  171 reference Python tests pass; renderer and shipping app remain unchanged.
 - [Implementation 07](implementation-07.md): explicit exposure ledger, independent
   authored xy/OkLch gamut policies and assembled E100 runner delivered. Four actual
   RAWs compared, 4,500 night overview lookup failures resolved by declared remap,
@@ -110,10 +124,12 @@ Do not splice external spectra into current Status records.
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 material response qualification:** Use the assembled runner
-   for neutral/colored exposure trajectories and general relative exposure/source
-   conventions. The E100 optical path and authored technical gamut policies are
-   functional but not photographically calibrated. Resolve
+1. **Next gate F2/F3 targeted material quality:** The neutral/color atlas is now
+   measured in 08. Review inherited E100 plateau-curve construction while keeping
+   its optical basis and baseline explicit; no silent monotone fit or new chemical
+   coupling. Use the assembled runner for validation, not another pipeline rebuild.
+   The optical path and authored technical gamut policies are functional but not
+   photographically calibrated. Resolve
    sensitivity provenance and negative spectral support before complete print
    claims; park unqualifiable data rather than endlessly balancing it. Existing
    Status records cannot be relabeled as dye amounts. Do not repeat the completed

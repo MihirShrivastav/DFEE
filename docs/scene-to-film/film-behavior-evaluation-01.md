@@ -5,6 +5,11 @@ this dossier.** Proposed tolerances are engineering gates, not measurement error
 of real film. Read the [behavior specification](film-behavior-spec-01.md) and
 [stock evidence atlas](stock-evidence-atlas-01.md) first.
 
+Implementation update: [08](implementation-08.md) evaluates the authored record
+grid through the separate processed E100 optical basis, with pre/post-display
+metrics and explicit missingness. It does not implement coupled/creative candidates
+or relabel the earlier independent Status records as dye amounts.
+
 ## Goal And Candidate Ladder
 
 Determine whether added model complexity improves exposure-dependent color

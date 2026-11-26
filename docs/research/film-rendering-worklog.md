@@ -1671,3 +1671,36 @@ comparison PNGs plus compact reports retain about 26.54 MiB; aggregate artifacts
 Next: qualify material exposure/color trajectories using this assembled runner,
 not another pipeline rebuild. Calibration, skin and negative spectral support
 remain open; app/spatial/grain integration are separate milestones.
+
+## 2026-11-26: Optical Material Exposure/Color Atlas
+
+[Implementation 08](../scene-to-film/implementation-08.md) implements the next
+qualification gate without rebuilding the renderer. Evaluated the dossier's
+3,977 authored positive-record controls through the processed E100 optical basis:
+3,676 supported, 301 below characteristic support, no invented tails. Pre-display
+Lab/CIE76 neighbor metrics distinguish material convergence from display mapping.
+The c=.75 ring's median neighbor separation relative to zero EV is about .251
+at -3 EV and .522 at +3 EV before output mapping, with stronger collapse farther
+into either extreme. These are record controls, not measured hue/saturation targets.
+
+Unit equal-record exposure produces Y=.183648 at fixed readout, near the declared
+18.4% convention. This argues against a missing universal +2-EV view gain, not
+for calibrated camera brightness. Existing photographic E100 renders remain
+available now; the atlas does not replace them with synthetic-only acceptance.
+
+Diagnosed 180 positive increments in the inherited processed curves. Original
+JIT interpolation matches independent linear expectations to 4.44e-16. A 1/32-EV
+neutral sweep has 86 Y-decrease steps above 1e-5; maximum drop from a previous
+peak is .003633. The published Status A vector directions remain monotonic, but
+their basis/scale cannot be substituted into processed optical amounts. Profile-
+generation provenance remains unresolved; no unverified spline cause or physical
+film reversal is asserted. Retain useful renders and review a targeted plateau
+construction correction before adding chemical coupling or promoting the stock.
+
+Eight new tests; all 171 reference Python, seven storage and 11 active Release
+native test targets pass. Numerical passes detect, not approve, the material
+quality issue. Reviewed the fixed-scale atlas. Final authoritative evidence is
+`test-outputs/material-response-reviewed-20261126`; the first atlas is historical
+without the added direction audit. Final run ~5.37 seconds; both guarded at 8 MiB.
+No duplicate RAW exports, solver or dependency environment. Aggregate artifacts
+413.38 MiB / 1 GiB, D: 19.62 GiB free. App/profile defaults and source photos unchanged.
