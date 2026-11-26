@@ -9,6 +9,34 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Integrated RAW Result, Then Camera-to-Film
 
+**X-Trans float integration completed; ceiling inference remains experimental:**
+[implementation, source hashes, actual review and commands](xtrans-float-integration-20261126.md).
+`c19b468` adds pinned three-pass Markesteijn with upstream VNG borders and an
+explicit, isolated upstream opposed bounds-only backport. Actual Fuji 4894x3264
+now renders without Bayer substitution, input padding/cropping or integer transport.
+All 36 supported CFA phases, headroom, black, partial tiles and failure guards pass.
+The nominal policy changes zero Fuji sites; an explicit observed-plateau experiment
+changes 52,053 sites and removes the purple core. Zero below-declared-ceiling CFA
+sites change. Actual lamp/sign/signal/sky crops inspected; sky exactly unchanged,
+localized clipped/interpolated sign/signal changes retained, no blanket color-safety
+claim. Existing corner substitutions/thin fringes/flat core remain visible.
+
+**Accept restricted offline X-Trans transport; HOLD automatic plateau policy/app.**
+An authored valid near-white plateau counterexample demonstrates why matching
+observed maxima is not proof of physical clipping. Do not tune around this lamp
+or automatically promote its visually improved experiment. Real Sony comparison
+PNGs exactly match the prior reviewed Bayer run after the bounds correction.
+145 relevant Python checks, nine native CTests pass. Retain 23.35 MiB; peaks
+35.97/37.18 within separate 64 MiB sessions; 22 regenerable PFMs (75.02 MiB) pruned.
+Shared source addition ~.196 MiB, aggregate 349.21 MiB, D: free 20.24 GiB.
+
+Next major segment: [camera-to-film boundary and material roadmap for review](camera-to-film-boundary-review-20261126.md).
+Reuse existing density/scene-analysis work, separate negative/reversal development,
+and keep identity records a labeled control. A maintained external reference was
+researched, not installed or adopted. No new film mapping, rejected matrix or
+parked solver was smuggled into this input milestone. The older X-Trans-unsupported
+statements below are historical and superseded by this completed integration.
+
 **Integrated Bayer photo batch completed:**
 [implementation, actual review, commands and remaining gaps](float-raw-integrated-20261126.md).
 Shared technical CFA capture now stops before integer demosaicing/output; original

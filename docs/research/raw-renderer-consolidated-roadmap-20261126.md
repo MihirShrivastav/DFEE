@@ -12,6 +12,13 @@ Fuji's coarse-mask/plateau handling needs a reviewed upstream follow-up, and the
 Canon sRAW is not a CFA skin test. Resume camera-to-film records on supported
 inputs while tracking those explicit gaps, rather than restarting method surveys.
 
+Subsequent checkpoint: [X-Trans integration and ceiling decision](xtrans-float-integration-20261126.md).
+Markesteijn and a separately versioned upstream bounds-only backport are now
+implemented and evaluated on the Fuji RAW. The plateau experiment improves its
+core but is not qualified as automatic saturation detection. Do not repeat float
+transport prerequisites. Proceed to [the camera-to-film boundary review](camera-to-film-boundary-review-20261126.md),
+retaining clipping uncertainty and missing genuine CFA skin qualification.
+
 ## Method Decision
 
 Select **pinned darktable inpaint-opposed** as the working highlight-repair method
