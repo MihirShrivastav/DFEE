@@ -1,0 +1,56 @@
+schema: dfee.independent-material.v1
+id: portra_400_independent_v1
+revision: portra_400_neutral_transcription_independent_v1
+process: C-41_reference
+input_basis: authored_portra400_record_exposure_surrogate_v1
+output_basis: effective_status_M
+exposure_units: log10_lux_seconds
+evidence: derived_published_neutral_curves
+source_url: https://www.kodakprofessional.com/sites/default/files/2025-07/e4050.pdf
+source_sha256: 70b15171673c5d01505f58ace448995ad72acbe5e401d1966563a61ac0712838
+# Reuse the audited page-4 samples unchanged, not old mapping/view/tail controls.
+reference_log_h: -1.44
+reference_evidence: published_chart_reference_not_camera_calibration
+model_evidence: authored_independent_record_surrogate
+# Only the neutral sensitometric locus is source-derived. Independent off-neutral
+# behavior is an authored control, not measured film-layer separation.
+records:
+  - label: red
+    direction: increasing
+    knots:
+      - [-3.44, 0.2193]
+      - [-3.00, 0.2345]
+      - [-2.50, 0.3404]
+      - [-2.00, 0.5947]
+      - [-1.50, 0.8564]
+      - [-1.44, 0.8884]
+      - [-1.00, 1.1272]
+      - [-0.50, 1.4056]
+      - [0.00, 1.6894]
+      - [0.56, 2.0148]
+  - label: green
+    direction: increasing
+    knots:
+      - [-3.44, 0.6460]
+      - [-3.00, 0.6599]
+      - [-2.50, 0.7786]
+      - [-2.00, 1.0530]
+      - [-1.50, 1.3306]
+      - [-1.44, 1.3635]
+      - [-1.00, 1.6075]
+      - [-0.50, 1.8827]
+      - [0.00, 2.1543]
+      - [0.56, 2.4598]
+  - label: blue
+    direction: increasing
+    knots:
+      - [-3.44, 0.8666]
+      - [-3.00, 0.8900]
+      - [-2.50, 1.0979]
+      - [-2.00, 1.4095]
+      - [-1.50, 1.7249]
+      - [-1.44, 1.7628]
+      - [-1.00, 2.0431]
+      - [-0.50, 2.3627]
+      - [0.00, 2.6854]
+      - [0.56, 3.0497]

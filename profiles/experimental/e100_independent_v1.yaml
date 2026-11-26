@@ -1,0 +1,75 @@
+schema: dfee.independent-material.v1
+id: e100_independent_v1
+revision: e100_e4000_2018_neutral_transcription_independent_v1
+process: E-6_reference
+input_basis: authored_e100_record_exposure_surrogate_v1
+output_basis: effective_status_A
+exposure_units: log10_lux_seconds
+evidence: derived_published_neutral_curves
+source_url: https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/e4000_ektachrome_100.pdf
+source_sha256: d6e6fa1497c4fc16010997b1a8510d9df3b4692e34c48599c8a4338d5768fab6
+# Authored coordinate reference within the chart, NOT ISO calibration or a fit to Portra.
+reference_log_h: -1.4
+reference_evidence: authored_in_support_coordinate_reference
+model_evidence: authored_independent_record_surrogate
+# August 2018 E-4000 p3 F009_0524AC, daylight 1/100 second, E-6, Status A.
+# tools/extract_e100_reference.py: pinned PDF vector paths 64=R,65=G,66=B;
+# printed axis ticks map x=368.719 -> -3, x=507.613 -> 0;
+# y=542.966 -> D0, y=358.595 -> D4. Rounded to four decimals.
+# Samples cover [-2.8,0]; no measured zero limit, D-max or outside-chart tails.
+# Off-neutral independent evaluation is authored, NOT isolated dye/layer response.
+records:
+  - label: red
+    direction: decreasing
+    knots:
+      - [-2.8, 3.2407]
+      - [-2.6, 3.2314]
+      - [-2.4, 3.1720]
+      - [-2.2, 3.0441]
+      - [-2.0, 2.8132]
+      - [-1.8, 2.4764]
+      - [-1.6, 2.0726]
+      - [-1.4, 1.6653]
+      - [-1.2, 1.2838]
+      - [-1.0, 0.9844]
+      - [-0.8, 0.7306]
+      - [-0.6, 0.5224]
+      - [-0.4, 0.3509]
+      - [-0.2, 0.2330]
+      - [0.0, 0.1555]
+  - label: green
+    direction: decreasing
+    knots:
+      - [-2.8, 3.6010]
+      - [-2.6, 3.5807]
+      - [-2.4, 3.5010]
+      - [-2.2, 3.3407]
+      - [-2.0, 3.0549]
+      - [-1.8, 2.6510]
+      - [-1.6, 2.1920]
+      - [-1.4, 1.7390]
+      - [-1.2, 1.3295]
+      - [-1.0, 1.0128]
+      - [-0.8, 0.7446]
+      - [-0.6, 0.5262]
+      - [-0.4, 0.3537]
+      - [-0.2, 0.2330]
+      - [0.0, 0.1612]
+  - label: blue
+    direction: decreasing
+    knots:
+      - [-2.8, 3.7535]
+      - [-2.6, 3.7148]
+      - [-2.4, 3.6049]
+      - [-2.2, 3.3916]
+      - [-2.0, 3.0384]
+      - [-1.8, 2.5871]
+      - [-1.6, 2.1097]
+      - [-1.4, 1.6488]
+      - [-1.2, 1.2559]
+      - [-1.0, 0.9511]
+      - [-0.8, 0.6895]
+      - [-0.6, 0.4771]
+      - [-0.4, 0.3194]
+      - [-0.2, 0.2153]
+      - [0.0, 0.1499]
