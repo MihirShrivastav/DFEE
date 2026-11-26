@@ -26,6 +26,10 @@ local/global/spatial features, explicit limitations and scoped controls.
 must be explicit; spatial/reliability maps are not required for local color work.
 Native/offline feature integration is implemented, but no rendered improvement
 or shipping-app feature integration is claimed before a film consumer uses it.
+[Character consumer review 01](character-consumer-review-01.md) now specifies that
+checkpoint: native scene-referred authored branch, unclipped conversions, explicit
+feature consumption, bounded conventional color controls and one photographic
+evaluation batch. Branch/math choices await review; no rendering code changed.
 
 This direction supersedes the sequencing of the older qualification-only next
 gate below; those open issues are retained as comparator limitations, not a

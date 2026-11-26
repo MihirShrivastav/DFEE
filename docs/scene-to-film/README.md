@@ -63,6 +63,9 @@ Read in order:
     contract, followed by the implementation below.
 24. [Implementation 10](implementation-10.md): native typed feature bundle,
     local row signals, bounded rich summaries and real-RAW report attachment.
+25. [Character consumer review 01](character-consumer-review-01.md): native feature
+    consumer, scene-referred branch choice, conventional color controls and batched
+    photographic evaluation proposed for review.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
