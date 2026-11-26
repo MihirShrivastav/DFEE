@@ -7,22 +7,27 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Fresh Scene-To-Film Contract Review
+## Current Goal: Scene-To-Film Adapter Qualification
 
 The forward design now lives in [scene-to-film](../scene-to-film/README.md):
 audited data inventory, proposed versioned scene/analysis contract, gaps and staged
-work plan. Documentation only; adapter and new film development are not implemented.
+work plan. [Initial native adapter](../scene-to-film/implementation-01.md) now
+implements the ownership/validation boundary, signed-Y statistics, optional EV
+summary and isolated highlight selector. Ten native CTests and 64 focused Python
+checks pass. Shared float decoder adds observed-maximum counts in its existing
+scan without changing pixels. No new film development; actual-photo adapter/runner
+qualification is next. C2 remains partial; no app/default/preset changes.
 Review recommendations are incorporated: decoder versus film scale, separate
 technical/user WB and film illumination, eligible plateau with explicit nominal
 fallback, and signed-Y accounting without the legacy helper's clamp. Required
 scene input is separate from optional analysis and future mapping. The revised
-selector is a design specification, not an existing CLI/runtime feature.
+selector is now an isolated native API, not an existing runner CLI/app feature.
 Keep the Adobe-compatible developed image out of the new scene-to-film boundary.
 The user accepts observed-plateau treatment as the intended new RAW default despite
 the valid-near-white counterexample. This supersedes the earlier policy HOLD below
 as a product decision, not the recorded limitations or the fact that app integration
-has not happened. Next gate: review the contract, then qualify its adapter and
-research the modular material path. No runtime/default/stock/preset changes here.
+has not happened. Next gate: qualify the adapter with the actual offline runner,
+then research the modular material path. No shipping/default/stock/preset changes.
 
 ## Previous Milestone: Integrated RAW Result, Then Camera-to-Film
 

@@ -1,7 +1,8 @@
 # Work Plan And Decisions
 
 Updated: 2026-11-26. Goal: agree a clean scene-to-film contract before designing
-or implementing the next emulation model. No shipping changes in this batch.
+or implementing the next emulation model. Initial native boundary delivered;
+shipping behavior is unchanged.
 
 ## Completed
 
@@ -17,14 +18,18 @@ or implementing the next emulation model. No shipping changes in this batch.
   separation, technical/user/illumination WB ownership, deterministic plateau
   eligibility with nominal fallback, and signed-Y accounting before clamping.
 - Separated required input, optional analysis and future film mapping. No new
-  API, selector or helper implementation is claimed by these documentation edits.
+  API was claimed by the initial documentation-only edits.
+- [Implementation 01](implementation-01.md) adds the native ownership/validation
+  boundary, signed-Y statistics, optional EV summary and isolated policy selector.
+  Ten native tests and 64 focused Python checks pass; actual-photo adapter/runner
+  qualification and richer optional analysis remain open.
 
 ## Next Gates
 
 | Gate | Status | Exit condition |
 | --- | --- | --- |
 | C1: Review this contract | Review recommendations incorporated; revised draft | Exposure/WB/policy/Y semantics documented; concrete serialized/native types are still to be designed in C2. |
-| C2: Implement adapter and qualification | Not started | Versioned native boundary/validator plus focused tests; analysis domain issues resolved or explicitly unsupported. No new chemistry. |
+| C2: Implement adapter and qualification | Partial: native foundation tested | Runner handoff and real-photo qualification pending; richer analysis unsupported until explicitly qualified. No new chemistry. |
 | F1: Research material approaches | Not started | Compare established negative/reversal methods, usable data, domains, licensing and runtime; present a concrete recommendation before implementation. |
 | F2: Review film exposure/material contracts | Not started | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
 | F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
@@ -32,9 +37,9 @@ or implementing the next emulation model. No shipping changes in this batch.
 
 ## Open Questions And Priority
 
-1. **Required for C2:** Implement the separate signed-Y path and explicit
-   no-positive-sample status; exclude legacy `1-p95` headroom and median-relative
-   masks from fixed film-exposure semantics. Retain old helpers for old consumers.
+1. **Required for C2:** Connect verified runner identities and reconstruction
+   provenance to the adapter; qualify real Bayer/X-Trans inputs. Signed-Y accounting
+   and no-positive-sample status now exist. Legacy headroom/masks remain excluded.
 2. **Required for F2:** Which established mapping can accept our signed/HDR input
    and provide useful effective film exposures without unsupported spectral claims?
 3. **Required for F2:** Which stock/process data are genuinely measured, and what
@@ -44,7 +49,7 @@ or implementing the next emulation model. No shipping changes in this batch.
 5. **Before app promotion:** RAW-kind coverage (including sRAW), genuine CFA skin,
    licensing, preview consistency and versioned default/preset compatibility.
 
-## Review Decisions, Not Yet Runtime Behavior
+## Review Decisions And Integration Status
 
 - **Scale:** C2 transports decoder-relative samples without promising cross-camera
   calibration. F2 must identify film normalization, evidence and supported domain;
@@ -59,8 +64,9 @@ or implementing the next emulation model. No shipping changes in this batch.
 - **Analysis:** compute signed Y before any floor; report negative/zero/positive
   counts and unavailable log statistics when appropriate. Rich analysis is optional.
 
-These close design ambiguity, not qualification gaps. Adapter/selector tests,
-camera normalization evidence, material mapping and app integration remain open.
+These close design ambiguity, not all qualification gaps. Initial native adapter/
+selector tests pass; runner integration, real-photo adapter qualification, camera
+normalization evidence, material mapping and app integration remain open.
 
 Do not make progress depend on impossible recovery of lost highlight information.
 Do not reopen the rejected record matrix or parked spectral solver without new

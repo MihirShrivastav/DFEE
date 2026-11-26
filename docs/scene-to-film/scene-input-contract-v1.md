@@ -1,8 +1,9 @@
 # Scene Input Contract v1
 
 Draft identifier: `dfee.scene-input.v1`. Companion analysis:
-`dfee.scene-analysis.v1`. These are **proposed identifiers**, not existing APIs.
-No binary layout, on-disk image format or executable JSON Schema is frozen yet.
+`dfee.scene-analysis.v1`. An initial native adapter/report and compact optional
+analysis use these identifiers; see [implementation status](implementation-01.md).
+No on-disk image format or executable JSON Schema is frozen yet.
 MUST / MUST NOT below state the proposed acceptance requirements.
 
 Review revision: 2026-11-26. The three independent responsibilities are:
@@ -109,7 +110,7 @@ observed near-ceiling plateau, processing clamp, altered CFA site and estimated
 output influence. Unknown evidence MUST remain unknown, not confidence zero/one.
 
 The intended default selection policy is proposed as
-`observed_plateau_else_nominal_v1`. This is NOT an existing runner CLI option.
+`observed_plateau_else_nominal_v1`. This exists as a native selector, NOT a runner CLI option.
 It selects between the two existing experiment policies without inventing another
 reconstruction algorithm:
 
@@ -127,8 +128,9 @@ reconstruction algorithm:
 
 Record selector/version, requested mode, selected policy, threshold precision/value,
 eligibility evidence/reasons and upstream worker revision. This fallback is a
-documented design decision, not currently implemented runtime behavior. The existing
-runner still takes one explicit policy and can reject an ineligible plateau request.
+documented design decision now implemented by the isolated native selector. The
+existing runner still takes one explicit policy and can reject an ineligible plateau
+request; neither runner nor app uses the automatic selector yet.
 
 The plateau treatment can misclassify valid near-white colors. It is accepted
 processing policy, not physical-saturation proof. Unsupported RAW types MUST fail
@@ -249,4 +251,5 @@ promotion, hard source vetoes or late screen blending by renaming those operatio
     all-nonpositive-Y input, missing optional analysis and unchanged legacy helper
     behavior. Count-only diagnostics do not require full-resolution mask allocation.
 
-No tests in this list are claimed newly implemented by this documentation change.
+The full list is an acceptance target, not a claim of completed qualification.
+See [Implementation 01](implementation-01.md) for tests performed and remaining gates.

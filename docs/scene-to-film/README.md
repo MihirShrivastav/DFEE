@@ -2,7 +2,7 @@
 
 Started: 2026-11-26. Branch: `scene-analysis-v2`.
 
-Status: **contract draft for review, not an implemented interface or app migration**.
+Status: **revised contract with an initial native adapter; no runner/app migration**.
 
 ## Purpose
 
@@ -18,6 +18,8 @@ Read in order:
    responsibilities, validation and compatibility rules.
 3. [Work plan and decisions](work-plan.md): completion status, open questions,
    research gates and reproducible inspection commands.
+4. [Implementation 01](implementation-01.md): native API, tests, limitations and
+   commands. This is the current implementation record.
 
 ## Stage Boundaries
 
@@ -49,15 +51,15 @@ scene-to-display rendering transform.
 
 ## Scope Of This Delivery
 
-Documentation and source audit only. No new rendering code, schema parser,
-default selection, saved-edit migration, native dependency or installer change.
+The initial native adapter, validator and isolated policy selector are implemented.
+No saved-edit migration, new native dependency or installer change.
 The user has accepted observed-plateau highlight treatment as the intended new
 RAW-path default despite its known valid-near-white counterexample. That is a
 policy decision, not evidence of recovered highlight truth or completed app wiring.
-The revised draft specifies eligible plateau treatment with a recorded nominal-
-ceiling fallback when plateau conditions are unmet. Neither this selector nor the
-new contract adapter has been implemented; current explicit experiment CLIs remain
-unchanged.
+The native selector implements eligible plateau treatment with a recorded nominal-
+ceiling fallback when conditions are unmet. It does not run reconstruction or
+change the existing runner/app selection. Current explicit experiment CLIs remain
+unchanged; actual-photo adapter qualification is still pending.
 
 Historical experiments remain in [research](../research/film-rendering-worklog.md).
 This folder is the forward design entry point; do not copy old experiment logs
