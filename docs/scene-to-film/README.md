@@ -1,0 +1,55 @@
+# Scene-To-Film Design
+
+Started: 2026-11-26. Branch: `scene-analysis-v2`.
+
+Status: **contract draft for review, not an implemented interface or app migration**.
+
+## Purpose
+
+Define a fresh boundary between technically processed RAW pixels and film
+emulation. Reuse qualified implementation, not legacy rendering assumptions.
+There is no Adobe-like developed photograph between the new RAW input and film.
+
+Read in order:
+
+1. [Available data and gaps](data-inventory.md): what exists, where, and what is
+   missing. An existing field is not necessarily qualified for the new path.
+2. [Scene input contract v1](scene-input-contract-v1.md): proposed meanings,
+   responsibilities, validation and compatibility rules.
+3. [Work plan and decisions](work-plan.md): completion status, open questions,
+   research gates and reproducible inspection commands.
+
+## Stage Boundaries
+
+```text
+RAW observation
+  -> technical preparation / explicitly recorded highlight estimates
+  -> SceneInput v1 (signed relative colorimetric RGB, immutable)
+  -> versioned scene-to-film mapping (effective exposure bands)
+  -> film exposure transport and material development
+  -> negative print/readout OR reversal readout
+  -> explicit output/view encoding
+```
+
+Analysis is a sidecar to `SceneInput`, not an image-development step. It may
+inform an explicitly enabled exposure recommendation or diagnostics. It does not
+silently rewrite pixels, stock characteristics or what a given exposure means.
+Spatial transport may require its own separately declared band representation;
+this diagram does not prescribe an unreviewed spectral/transport ordering.
+
+The Adobe-compatible app route remains separately identified as legacy.
+The ACES no-film reference view is a diagnostic branch, not film input or film
+chemistry. A film readout must not automatically receive another complete
+scene-to-display rendering transform.
+
+## Scope Of This Delivery
+
+Documentation and source audit only. No new rendering code, schema parser,
+default selection, saved-edit migration, native dependency or installer change.
+The user has accepted observed-plateau highlight treatment as the intended new
+RAW-path default despite its known valid-near-white counterexample. That is a
+policy decision, not evidence of recovered highlight truth or completed app wiring.
+
+Historical experiments remain in [research](../research/film-rendering-worklog.md).
+This folder is the forward design entry point; do not copy old experiment logs
+here or present them as new implementation.

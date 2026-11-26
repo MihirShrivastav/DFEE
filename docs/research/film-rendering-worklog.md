@@ -7,7 +7,19 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Integrated RAW Result, Then Camera-to-Film
+## Current Goal: Fresh Scene-To-Film Contract Review
+
+The forward design now lives in [scene-to-film](../scene-to-film/README.md):
+audited data inventory, proposed versioned scene/analysis contract, gaps and staged
+work plan. Documentation only; adapter and new film development are not implemented.
+Keep the Adobe-compatible developed image out of the new scene-to-film boundary.
+The user accepts observed-plateau treatment as the intended new RAW default despite
+the valid-near-white counterexample. This supersedes the earlier policy HOLD below
+as a product decision, not the recorded limitations or the fact that app integration
+has not happened. Next gate: review the contract, then qualify its adapter and
+research the modular material path. No runtime/default/stock/preset changes here.
+
+## Previous Milestone: Integrated RAW Result, Then Camera-to-Film
 
 **X-Trans float integration completed; ceiling inference remains experimental:**
 [implementation, source hashes, actual review and commands](xtrans-float-integration-20261126.md).

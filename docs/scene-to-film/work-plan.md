@@ -1,0 +1,86 @@
+# Work Plan And Decisions
+
+Updated: 2026-11-26. Goal: agree a clean scene-to-film contract before designing
+or implementing the next emulation model. No shipping changes in this batch.
+
+## Completed
+
+- Audited current technical scene output, float RAW hook, analysis structures and
+  key domain assumptions against source, not only historical reports.
+- Separated shipping developed-RAW behavior from offline scene-linear capability.
+- Drafted `SceneInput`/analysis responsibilities, data inventory, exposure ledger,
+  uncertainty states, module boundaries and validation gates.
+- Recorded user acceptance of intended plateau default with its known failure
+  mode. This supersedes the prior requirement to keep that policy opt-in as a
+  product direction; it does not retroactively change code or test evidence.
+
+## Next Gates
+
+| Gate | Status | Exit condition |
+| --- | --- | --- |
+| C1: Review this contract | Pending user review | Agree input semantics, minimum evidence, optional analysis and module ownership. |
+| C2: Implement adapter and qualification | Not started | Versioned native boundary/validator plus focused tests; analysis domain issues resolved or explicitly unsupported. No new chemistry. |
+| F1: Research material approaches | Not started | Compare established negative/reversal methods, usable data, domains, licensing and runtime; present a concrete recommendation before implementation. |
+| F2: Review film exposure/material contracts | Not started | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
+| F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
+| P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
+
+## Open Questions And Priority
+
+1. **Required for C2:** How to handle nonpositive Y in analysis without changing
+   scene pixels; which existing tonal fields should be renamed or excluded?
+2. **Required for F2:** Which established mapping can accept our signed/HDR input
+   and provide useful effective film exposures without unsupported spectral claims?
+3. **Required for F2:** Which stock/process data are genuinely measured, and what
+   negative versus reversal outputs and readout assumptions are defensible?
+4. **Before spatial integration:** How to propagate observation/estimate support
+   into aligned output maps without claiming calibrated uncertainty probabilities?
+5. **Before app promotion:** RAW-kind coverage (including sRAW), genuine CFA skin,
+   licensing, preview consistency and versioned default/preset compatibility.
+
+Do not make progress depend on impossible recovery of lost highlight information.
+Do not reopen the rejected record matrix or parked spectral solver without new
+evidence and explicit review. Do not add semantic detection or large feature maps
+unless an identified module needs them. Efficiency is a design constraint, not a
+reason to hide an approximation.
+
+## Research And Reuse Decision
+
+Checked official documentation on 2026-11-26:
+
+- [ACES input transforms](https://docs.acescentral.com/system-components/input-transforms/):
+  supports the distinction between camera preparation/relative exposure and a
+  downstream look. It does not validate our camera calibration or film sensitivity.
+- [OCIO configuration authoring](https://opencolorio.readthedocs.io/en/latest/guides/authoring/authoring.html):
+  distinguishes scene/display spaces, looks and display/view configuration. Reuse
+  the existing pinned reference processor, not an additional rendering stack.
+
+These are architectural references, not adoption of an ACES app working space.
+Keep linear ProPhoto/D50 at the technical boundary for continuity with audited
+code; ACES remains the separate viewing reference.
+
+The earlier [boundary review](../research/camera-to-film-boundary-review-20261126.md)
+contains candidate research leads. No candidate library, LUT, spectral solver or
+new license/dependency is selected by this contract. Further material research is
+deliberately the next segment after contract review, not an unbounded parallel task.
+
+## Reproducible Inspection
+
+Run from `D:\Codebases\DFEE` in PowerShell:
+
+```powershell
+git branch --show-current
+git status --short
+Get-Content docs/scene-to-film/README.md
+Get-Content cpp_engine/include/dfee/dcp_developer.hpp
+Get-Content cpp_engine/include/dfee/analyzer.hpp
+Get-Content cpp_engine/include/dfee/film_density.hpp
+rg -n 'develop_scene_linear|camera_to_working|baseline_exposure_applied' cpp_engine/src/dcp_developer.cpp
+rg -n 'highlight_headroom|generate_zone_masks|analyze_color' cpp_engine/src/analyzer.cpp
+python tools/research_storage.py status
+```
+
+No service/startup command or endpoint was added. Existing producer CLI contracts
+remain unchanged; future experiments must use `research_storage.py run` and a new
+child of `test-outputs`, with a declared artifact budget. No new image artifacts
+or dependency downloads were needed for this audit.
