@@ -12,11 +12,11 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Batch: Material Qualification
 
-The pipeline assembly below is complete. [08](implementation-08.md) now measures
-3,977 authored exposure/color controls with the existing optical material. The
-atlas is accepted; small inherited plateau reversals require targeted review
-before stock promotion or any new chemical coupling. Existing E100 photographic
-renders remain available. No profile retuning, new solver or app promotion.
+The pipeline assembly and [08](implementation-08.md)'s optical response atlas are
+complete. [09](implementation-09.md) delivers a bounded, explicitly authored E100
+correction and conditional Portra 800 daylight/night/genuine portrait renders.
+Negative spectral support and a chrome-color finding remain open; no app promotion
+or new chemical coupling. Original source profiles and comparators remain intact.
 
 ### Previous Batch: Pipeline Assembly
 
@@ -31,6 +31,12 @@ renders remain available. No profile retuning, new solver or app promotion.
 
 ## Completed
 
+- [Implementation 09](implementation-09.md): established anchored isotonic E100
+  candidate removes reversals without shifting the reference or optical origin.
+  Portra 800 uses its own source/filters and a declared conditional paper readout.
+  Daylight/night and a genuine Nikon full-RAW portrait rendered; the misnamed
+  Canon candidate is actually a car interior and is recorded as such. 183 reference
+  Python, seven storage and 11 native targets pass. Stock accuracy/app adoption held.
 - [Implementation 08](implementation-08.md): optical exposure/color atlas and
   independent numerical/color-metric controls delivered. 3,676 of 3,977 authored
   controls supported, 301 explicitly below profile support. Color convergence is
@@ -124,12 +130,12 @@ Do not splice external spectra into current Status records.
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 
-1. **Next gate F2/F3 targeted material quality:** The neutral/color atlas is now
-   measured in 08. Review inherited E100 plateau-curve construction while keeping
-   its optical basis and baseline explicit; no silent monotone fit or new chemical
-   coupling. Use the assembled runner for validation, not another pipeline rebuild.
-   The optical path and authored technical gamut policies are functional but not
-   photographically calibrated. Resolve
+1. **Next gate F2/F3 negative readout quality:** E100's bounded correction is
+   implemented/tested in 09. Review Portra 800's actual brackets and trace the
+   underexposed chrome cast, with spectral support and fixed printer conditions
+   explicit. No per-image balancing, invented tails or film-relative contracts.
+   Keep the assembled pipeline and original comparators; no rebuild or new
+   chemical coupling is needed for this gate. Resolve
    sensitivity provenance and negative spectral support before complete print
    claims; park unqualifiable data rather than endlessly balancing it. Existing
    Status records cannot be relabeled as dye amounts. Do not repeat the completed
@@ -142,7 +148,8 @@ The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
    negative versus reversal outputs and readout assumptions are defensible?
 4. **Before spatial integration:** How to propagate observation/estimate support
    into aligned output maps without claiming calibrated uncertainty probabilities?
-5. **Before app promotion:** RAW-kind coverage (including sRAW), genuine CFA skin,
+5. **Before app promotion:** RAW-kind coverage (including sRAW), expanded/calibrated
+   skin qualification beyond the supported full Nikon portrait in 09,
    licensing, preview consistency and versioned default/preset compatibility.
 6. **Before candidate B/C:** Select and approve interaction/residual equations,
    evidence class, parameter bounds and neutral-reference preservation. No custom

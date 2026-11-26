@@ -53,6 +53,8 @@ Read in order:
     exposure ledger, qualified authored gamut policies and four real RAW scene checks.
 20. [Implementation 08](implementation-08.md): exposure/color response atlas,
     separation of material/display effects and inherited plateau-curve diagnosis.
+21. [Implementation 09](implementation-09.md): bounded E100 correction, stock-specific
+    Portra 800 negative/paper path and actual daylight/night/full-RAW portrait renders.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

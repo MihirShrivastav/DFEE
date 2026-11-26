@@ -79,8 +79,10 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
   Tiny-source area and integrated contribution must survive preview reduction.
 - A declared noise model/measurement domain. Proxy texture estimates are not a
   calibrated sensor-noise model and must not erase actual grain or scene texture.
-- Genuine CFA portrait qualification. The existing Canon sRAW portrait is not a
-  CFA fixture; its separate input route must not silently fall back into this path.
+- Expanded skin qualification. [09](implementation-09.md) verifies and renders a
+  genuine full-CFA Nikon portrait (`DAO_5332.nef`) through the technical route.
+  This is not colorimetric skin calibration. The existing Canon sRAW portrait is
+  still not a CFA fixture and must not silently fall back into this path.
 - Licensing/deployment review for research workers before any shipping reuse.
 
 ## Useful Later, Not Prerequisites

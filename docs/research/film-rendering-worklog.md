@@ -1704,3 +1704,36 @@ quality issue. Reviewed the fixed-scale atlas. Final authoritative evidence is
 without the added direction audit. Final run ~5.37 seconds; both guarded at 8 MiB.
 No duplicate RAW exports, solver or dependency environment. Aggregate artifacts
 413.38 MiB / 1 GiB, D: 19.62 GiB free. App/profile defaults and source photos unchanged.
+
+## 2026-11-26: Bounded E100 Candidate And Actual Portra 800 Renders
+
+[Implementation 09](../scene-to-film/implementation-09.md) implements standard
+SciPy decreasing PAVA on each side of E100's fixed logH0 anchor. Original optical
+minimum, sensitivity, basis/base and domain are retained; derived curves receive
+a distinct versioned identity. Maximum curve change .001554, under the declared
+.02 bound. Increasing steps drop from 180 to zero and dense neutral Y reversals
+from 86 to zero. Reference amount change zero. Matched actual night original/
+candidate differences are visually negligible; encoded delta <=8e-6 in reviewed
+overview/recorded native comparisons. Original remains the default comparator.
+
+Pinned Portra 800's own processed profile and per-stock printer reference in the
+shared vendor, preserving notices. Added a conditional negative/TH-KG3/Endura path
+with fixed CMY [0,65.88803,66.08336] and scalar gain1.1764084. No image/EV balancing
+or Portra400-relative stock definition. Missing spectral bounds remain large
+(reference unknown-to-known upper ratios about8.75/.235/.832), so photographic
+output is explicitly restricted-band, not full-spectrum stock calibration.
+
+Rendered daylight lighthouse, night lamp/signs, Canon car interior and a genuine
+full-CFA Nikon studio portrait at -2/0/+2 film EV. The Canon file was initially
+misnamed portrait_full; visual review corrected the subject and current CLI calls
+it interior_canon. Nikon DAO_5332 provides actual skin coverage; old Canon sRAW
+still unsupported. Zero-EV portrait is coherent; +2 becomes bright/soft. An
+underexposed chrome/pink cast remains open for stage tracing. No new grain/glow.
+
+183 reference Python, seven storage and 11 active Release CTest targets pass.
+Fourteen Portra proxies (48.84MiB) and five E100 proxies (14.75MiB) removed with
+hashes/sizes retained. Portra evidence12.89MiB/12PNGs plus reports; total research
+~435.02MiB, D:19.60GiB free. Runs guarded at64MiB, controls8MiB; no timing gate,
+duplicate builds/environments, user-source deletion or app/default change.
+Next: qualify negative readout and trace chrome behavior before stock promotion,
+keeping actual useful renders and the tested E100 candidate rather than rebuilding.

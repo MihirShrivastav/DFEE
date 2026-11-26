@@ -6,6 +6,10 @@ This implements the next material-response measurement gate from
 
 ## Delivery And Decision
 
+Update: [09](implementation-09.md) implements the isolated bounded monotone
+candidate and evaluates it photographically, then adds conditional Portra 800
+comparisons. The historical baseline and diagnosis below remain unchanged.
+
 Added `tools/material_response_reference.py` and eight tests. It evaluates the
 existing processed optical material independently of camera mapping, measures
 neutral/color trajectories before and after display mapping, and diagnoses
