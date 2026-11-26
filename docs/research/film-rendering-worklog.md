@@ -1578,3 +1578,23 @@ retained; original photos and active builds remain untouched.
 Next reviewed segment: positive readout and curve-support policy, using established
 implementations and declared source-data requirements. No coupling, custom solver,
 photo-specific tuning, halation/grain work or automatic app promotion approved.
+
+## 2026-11-26: Positive Readout And Support Source Review
+
+Reviewed the pinned external print/scan/development/interpolation implementation,
+profile metadata, Kodak E-4000/E-4050 and darktable negadoctor. No code, asset or
+rendering-default adoption. [Readout/support review 01](../scene-to-film/readout-support-review-01.md)
+records concrete options and a bounded implementation proposal for user review.
+
+Key gap: effective Status M/A records are not isolated dye amounts. E100 publishes
+separate normalized dye shapes, whereas the present Portra sheet gives minimum
+and midscale-neutral spectra. Upstream processed E100 metadata also differs in
+sensitivity criterion/reference conventions and lacks an exact source-hash match;
+blindly combining it with our fixtures would be unqualified. First audit complete
+plotted support; retain strict missingness. Endpoint hold is at most a separately
+declared preview candidate, never automatic measured D-min/D-max.
+
+Recommendation: E100-first optical reference, then one complete negative/paper
+reference, with compatibility gates before connecting our material. No inverse
+neutral flattening, new spectral solver or stronger color/glow compensation.
+This is a documentation/research milestone: no new renders or runtime test claims.

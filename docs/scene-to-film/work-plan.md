@@ -70,6 +70,11 @@ photographic promotion is held. Positive readout and curve-support policy are ne
 
 ## Open Questions And Priority
 
+The [readout/support review](readout-support-review-01.md) now compares established
+methods and proposes a bounded E100-first optical reference/source-coverage audit.
+Its implementation is pending review; do not splice external dye spectra into
+current status records or silently fill missing tails.
+
 The approved [mapping/readout batch](mapping-readout-review-01.md) is complete;
 [04B](implementation-04b.md) records measured outcomes and the photographic hold.
 

@@ -43,6 +43,8 @@ Read in order:
     upstream JIT validation and forward-mapping benchmark results.
 15. [Implementation 04B](implementation-04b.md): typed boundary, authored diagnostic
     readout and real RAW findings; numerical controls accepted, photographic output held.
+16. [Readout/support review 01](readout-support-review-01.md): established optical
+    and RGB-inversion approaches, source gaps and proposed next bounded batch.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
