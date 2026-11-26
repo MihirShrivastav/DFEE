@@ -1,4 +1,5 @@
 import subprocess
+import copy
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +9,67 @@ from tools import float_raw_reference as reference
 
 
 class FloatRawContractTests(unittest.TestCase):
+    def test_auto_selection_uses_native_choice_and_rejects_bad_threshold(self):
+        header = {"normalization_denominator":3840,"corrected_channel_maxima":[3839]*3,
+                  "default_highlight_selection":{"selector":"observed_plateau_else_nominal_v1",
+                      "policy":"observed-common-ceiling", "threshold":float(np.float32(3839/3840)),
+                      "ineligibility_reasons":[]}}
+        threshold, evidence = reference.clipping_policy(header,None,None,"auto")
+        self.assertEqual(threshold,float(np.float32(3839/3840)))
+        self.assertTrue(evidence["policy_selected_automatically"])
+        header["default_highlight_selection"].update(policy="nominal",threshold=1.0,
+            ineligibility_reasons=["unequal_channel_maxima"])
+        self.assertEqual(reference.clipping_policy(header,None,None,"auto")[0],1)
+        for bad in (0,2,float("nan"),.9999):
+            header["default_highlight_selection"]["threshold"] = bad
+            with self.assertRaises(ValueError):
+                reference.clipping_policy(header,None,None,"auto")
+
+    def test_descriptor_revision_binds_sources_controls_and_characterization(self):
+        header = {"cfa_tile_rgb":[[0,1],[1,2]],"technical_context":{"camera_to_working_matrix":[1]*9}}
+        workers = dict(native="n",runner="r",demosaic="d",repair="p")
+        def build(**changes):
+            values = dict(source_sha256="raw",cfa_sha256="cfa",rgb_sha256="rgb",header=header,
+                          workers=workers,mode="on",clip_policy="auto",selected_policy="nominal",threshold=1.0)
+            values.update(changes)
+            return reference.scene_descriptor(**values)
+        base = build()
+        self.assertEqual(base,build())
+        for changed in (dict(source_sha256="other"),dict(rgb_sha256="other"),dict(mode="off"),
+                        dict(workers={**workers,"native":"other"}),dict(threshold=.99),
+                        dict(header={**header,"technical_context":{"camera_to_working_matrix":[2]*9}})):
+            self.assertNotEqual(base["pixel_revision"],build(**changed)["pixel_revision"])
+        off = build(mode="off")
+        self.assertIsNone(off["applied_policy"])
+        self.assertIsNone(off["applied_threshold"])
+        self.assertEqual(off["reconstruction_version"],"")
+
+    def test_report_validation_rejects_wrong_identity_threshold_and_geometry(self):
+        descriptor = dict(source_identity="raw",producer_version="producer",pixel_revision="pixels",
+            demosaic_id="RCD",demosaic_version="version",requested_highlights="auto",
+            reconstruction_applied=True,applied_policy="nominal",applied_threshold=1.0,reconstruction_version="worker")
+        header = dict(width=96,height=36,output_flip=4,
+            technical_context={"camera_to_working_matrix":[1]*9,"profile":{"name":"control"}})
+        scene = {k:descriptor[k] for k in ("source_identity","producer_version","pixel_revision")}
+        scene.update(schema="dfee.scene-input.v1",pixels=dict(width=36,height=96,channel_order="RGB",
+            working_space="linear_prophoto_d50"),statistics=dict(pixels=3456,negative_y=1,zero_y=1,positive_y=3454),
+            scale=dict(units="decoder_relative"),demosaic=dict(id="RCD",version="version"),
+            highlights=dict(requested_mode="observed_plateau_else_nominal_v1",selected_policy="nominal",
+                selected_threshold_float32=1.0,reconstruction_applied=True,applied_policy="nominal",
+                applied_threshold=1.0,worker_version="worker"),user_wb="identity",film_illumination="unknown",
+            film_rendering_applied=False,app_changed=False,technical_context=header["technical_context"])
+        report = dict(scene_input=scene,exposure_summary=dict(pixel_revision="pixels",positive_samples=3454))
+        reference.verify_scene_report(report,descriptor,header,"nominal",1)
+        for path,value in ((["source_identity"],"wrong"),(["highlights","applied_threshold"],.5),
+                           (["pixels","width"],96),(["statistics","positive_y"],3000)):
+            changed = copy.deepcopy(report)
+            target = changed["scene_input"]
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            with self.assertRaises(ValueError):
+                reference.verify_scene_report(changed,descriptor,header,"nominal",1)
+
     def test_exact_phases_and_no_xtrans_fallback(self):
         for name, tile in reference.demosaic.PHASES.items():
             self.assertEqual(reference.phase_from_header({"cfa_tile_rgb":tile}),name)

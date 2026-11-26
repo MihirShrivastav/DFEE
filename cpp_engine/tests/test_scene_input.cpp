@@ -172,6 +172,12 @@ void test_noncontiguous_and_orientation() {
 }
 
 void test_highlight_selector_and_applied_provenance() {
+    auto capture_json = capture();
+    require(dfee::select_scene_highlights_from_capture(capture_json.dump()).policy
+        == dfee::SceneHighlightPolicy::ObservedPlateau, "Capture selector before RGB handoff");
+    capture_json["width"] = 96.5;
+    rejected([&] { (void)dfee::select_scene_highlights_from_capture(capture_json.dump()); });
+    rejected([&] { (void)dfee::select_scene_highlights_from_capture("malformed"); });
     dfee::SceneCeilingEvidence evidence{3840, {3839, 3839, 3839}, {1000, 2000, 1000}, {100, 200, 100}};
     auto selection = dfee::select_scene_highlight_policy(evidence);
     require(selection.policy == dfee::SceneHighlightPolicy::ObservedPlateau

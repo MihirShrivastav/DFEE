@@ -53,15 +53,15 @@ double signed_y(std::span<const float> row, int x) {
         + kProphotoToXyz[5] * row[i + 2];
 }
 
-SceneCeilingEvidence capture_evidence(const Json& capture, const cv::Mat& rgb) {
+SceneCeilingEvidence capture_evidence(const Json& capture, int width, int height) {
     require(capture.at("schema") == "dfee.raw-float-cfa.v1", "Unsupported float capture schema");
     const auto w = unsigned_field(capture.at("width"));
     const auto h = unsigned_field(capture.at("height"));
     require(w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 64000000,
         "Invalid full-frame geometry");
     const auto flip = unsigned_field(capture.at("output_flip"));
-    require(flip <= 7 && static_cast<std::uint64_t>(rgb.cols) == ((flip & 4) ? h : w)
-        && static_cast<std::uint64_t>(rgb.rows) == ((flip & 4) ? w : h),
+    require(flip <= 7 && static_cast<std::uint64_t>(width) == ((flip & 4) ? h : w)
+        && static_cast<std::uint64_t>(height) == ((flip & 4) ? w : h),
         "Oriented pixels do not match full-frame capture");
     const auto& margins = capture.at("raw_margins");
     const auto& extent = capture.at("raw_extent");
@@ -75,9 +75,8 @@ SceneCeilingEvidence capture_evidence(const Json& capture, const cv::Mat& rgb) {
         "Missing decoder crop request");
     for (const auto& v : capture.at("cropbox")) (void)unsigned_field(v);
     require(capture.at("source_wb_applied") == false
-        && capture.at("ceiling_is_verified_sensor_saturation") == false
-        && capture.at("integer_demosaic_skipped") == true,
-        "Unsupported capture WB, integer transport or saturation claim");
+        && capture.at("ceiling_is_verified_sensor_saturation") == false,
+        "Unsupported capture WB or saturation claim");
     const auto& tile = capture.at("cfa_tile_rgb");
     require(tile.is_array() && (tile.size() == 2 || tile.size() == 6), "Unsupported CFA period");
     const auto period = tile.size();
@@ -145,6 +144,21 @@ SceneHighlightSelection select_scene_highlight_policy(const SceneCeilingEvidence
     return selection;
 }
 
+SceneHighlightSelection select_scene_highlights_from_capture(const std::string& capture_json,
+    SceneHighlightMode mode) {
+    try {
+        const auto capture = Json::parse(capture_json);
+        const auto w = unsigned_field(capture.at("width"));
+        const auto h = unsigned_field(capture.at("height"));
+        const auto flip = unsigned_field(capture.at("output_flip"));
+        require(w <= 16384 && h <= 16384 && flip <= 7, "Invalid capture dimensions/orientation");
+        return select_scene_highlight_policy(capture_evidence(capture,
+            static_cast<int>((flip & 4) ? h : w), static_cast<int>((flip & 4) ? w : h)), mode);
+    } catch (const Json::exception& error) {
+        throw std::invalid_argument(std::string("Malformed capture evidence: ") + error.what());
+    }
+}
+
 SceneInput make_scene_input(dcp::SceneLinearRaw&& source, SceneInputDescriptor descriptor) {
     require_label(descriptor.source_identity);
     require_label(descriptor.producer_version);
@@ -205,7 +219,9 @@ SceneInput make_scene_input(dcp::SceneLinearRaw&& source, SceneInputDescriptor d
             "Only technical full-frame float CFA input is supported");
         require_label(decode.at("libraw_version").get<std::string>());
         require(decode.at("settings").is_object(), "Missing decoder settings");
-        const auto evidence = capture_evidence(decode.at("float_reference"), source.rgb);
+        require(decode.at("float_reference").at("integer_demosaic_skipped") == true,
+            "Integer demosaic was not skipped");
+        const auto evidence = capture_evidence(decode.at("float_reference"), source.rgb.cols, source.rgb.rows);
         result.highlights_ = select_scene_highlight_policy(evidence, descriptor.requested_highlights);
         if (descriptor.reconstruction_applied) {
             require_label(descriptor.reconstruction_version);

@@ -145,6 +145,21 @@ def clipping_policy(header, field, phase, policy):
     maxima=header["corrected_channel_maxima"]
     evidence={"policy":policy,"nominal_corrected_ceiling":nominal,"observed_corrected_maxima":maxima,
               "is_verified_sensor_saturation":False,"policy_selected_automatically":False,"whitening_applied":False}
+    if policy == "auto":
+        selection = header["default_highlight_selection"]
+        selected = selection["policy"]
+        threshold = selection["threshold"]
+        if (selection["selector"] != "observed_plateau_else_nominal_v1"
+                or selected not in ("nominal", "observed-common-ceiling")
+                or not isinstance(threshold, (float, int)) or isinstance(threshold, bool)
+                or not np.isfinite(threshold) or not 0 < threshold <= 1
+                or threshold != float(np.float32(threshold))
+                or threshold != (1.0 if selected == "nominal" else float(np.float32(maxima[0]/nominal)))):
+            raise ValueError("Invalid native default highlight selection")
+        evidence.update({"requested_policy":"auto", "policy":selected,
+                         "selector":selection["selector"], "policy_selected_automatically":True,
+                         "ineligibility_reasons":selection["ineligibility_reasons"]})
+        return float(threshold), evidence
     if policy=="nominal":
         return 1.0,evidence
     if policy!="observed-common-ceiling" or len(set(maxima))!=1 or not .98<=maxima[0]/nominal<=1:
@@ -158,8 +173,63 @@ def clipping_policy(header, field, phase, policy):
     return float(threshold),evidence
 
 
-def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal"):
+def scene_descriptor(source_sha256, cfa_sha256, rgb_sha256, header, workers, mode,
+                     clip_policy, selected_policy, threshold):
+    """Bind a processing revision to verified sources, bytes and actual controls."""
+    producer = "sha256:" + hashlib.sha256(json.dumps(workers, sort_keys=True).encode()).hexdigest()
+    reconstruction = "sha256:" + workers["repair"] if mode == "on" else ""
+    revision = {"source":source_sha256, "cfa":cfa_sha256, "unbalanced_camera_rgb":rgb_sha256,
+                "technical_context":header["technical_context"], "workers":workers,
+                "mode":mode, "requested_policy":clip_policy, "selected_policy":selected_policy,
+                "threshold":threshold, "scene_ev":0, "user_wb":"identity"}
+    return {"source_identity":"sha256:"+source_sha256, "producer_version":producer,
+            "pixel_revision":"sha256:"+hashlib.sha256(json.dumps(revision, sort_keys=True).encode()).hexdigest(),
+            "demosaic_id":"Markesteijn-3-pass" if len(header["cfa_tile_rgb"]) == 6 else "RCD",
+            "demosaic_version":"sha256:"+workers["demosaic"], "requested_highlights":clip_policy,
+            "reconstruction_applied":mode == "on", "reconstruction_version":reconstruction,
+            "applied_policy":selected_policy if mode == "on" else None,
+            "applied_threshold":threshold if mode == "on" else None}
+
+
+def verify_scene_report(report, descriptor, header, policy, threshold):
+    scene = report["scene_input"]
+    pixels, stats, highlights = scene["pixels"], scene["statistics"], scene["highlights"]
+    h, w = header["height"], header["width"]
+    if header["output_flip"] & 4:
+        h, w = w, h
+    requested = "observed_plateau_else_nominal_v1" if descriptor["requested_highlights"] == "auto" else descriptor["requested_highlights"]
+    checks = (
+        scene["schema"] == "dfee.scene-input.v1",
+        all(scene[k] == descriptor[k] for k in ("source_identity", "producer_version", "pixel_revision")),
+        (pixels["width"], pixels["height"], pixels["channel_order"]) == (w, h, "RGB"),
+        pixels["working_space"] == "linear_prophoto_d50",
+        stats["pixels"] == w*h,
+        stats["negative_y"] + stats["zero_y"] + stats["positive_y"] == w*h,
+        scene["scale"]["units"] == "decoder_relative",
+        scene["demosaic"] == {"id":descriptor["demosaic_id"], "version":descriptor["demosaic_version"]},
+        highlights["requested_mode"] == requested,
+        highlights["selected_policy"] == policy,
+        highlights["selected_threshold_float32"] == threshold,
+        highlights["reconstruction_applied"] == descriptor["reconstruction_applied"],
+        highlights["applied_policy"] == descriptor["applied_policy"],
+        highlights["applied_threshold"] == descriptor["applied_threshold"],
+        highlights["worker_version"] == descriptor["reconstruction_version"],
+        scene["user_wb"] == "identity" and scene["film_illumination"] == "unknown",
+        scene["film_rendering_applied"] is False and scene["app_changed"] is False,
+        scene["technical_context"]["camera_to_working_matrix"] == header["technical_context"]["camera_to_working_matrix"],
+        scene["technical_context"]["profile"] == header["technical_context"]["profile"],
+        report["exposure_summary"]["pixel_revision"] == descriptor["pixel_revision"],
+        report["exposure_summary"]["positive_samples"] == stats["positive_y"],
+    )
+    if not all(checks):
+        raise ValueError("Native scene-input handoff did not match verified producer state")
+
+
+def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False):
+    if mode not in ("off", "on"):
+        raise ValueError("Unsupported reconstruction mode")
     started = time.perf_counter()
+    source_sha256 = digest(source)
     command = [str(EXE), str(source), str(output)]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
@@ -176,6 +246,10 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         phase = phase_from_header(header)
         if phase.startswith("XT") and not bounded:
             raise UnsupportedCase("X-Trans research requires explicit --bounds-backport")
+        files = {"native":EXE, "runner":Path(__file__).resolve(),
+                 "demosaic":xtrans.EXE if phase.startswith("XT") else demosaic.EXE,
+                 "repair":xtrans.BOUNDS_EXE if bounded else opposed.EXE}
+        workers = {name:digest(path) for name,path in files.items()}
         h, w = header["height"], header["width"]
         if type(h) is not int or type(w) is not int or not 36 <= min(h,w) or max(h,w)>16384 or h*w>64000000:
             raise ValueError("Unsupported CFA payload extent")
@@ -209,14 +283,29 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         rgb /= gains
         if hashlib.sha256(payload).hexdigest() != original_sha:
             raise ValueError("Original observations mutated")
-        if regions is None:
+        if reports_only:
+            regions = []
+        elif regions is None:
             regions = review_regions(rgb,header["output_flip"],source.name==CORPUS["night"])
-        request = json.dumps({"protocol":PROTOCOL,"regions":regions}).encode()+b"\n"
+        rgb_bytes = rgb.astype("<f4",copy=False).tobytes()
+        descriptor = scene_descriptor(source_sha256, original_sha, hashlib.sha256(rgb_bytes).hexdigest(),
+            header, workers, mode, clip_policy, trace["clipping_policy"]["policy"], threshold)
+        trace["scene_input_descriptor"] = descriptor
+        trace["worker_sha256"] = workers
+        request = json.dumps({"protocol":PROTOCOL,"regions":regions,"reports_only":reports_only,
+                              "scene_input_descriptor":descriptor}).encode()+b"\n"
         # Native stdout has been drained through the entire CFA; it now waits only
         # for the response. communicate writes RGB while draining final diagnostics.
-        extra, errors = process.communicate(request+rgb.astype("<f4",copy=False).tobytes())
+        extra, errors = process.communicate(request+rgb_bytes)
         if process.returncode or extra:
             raise RuntimeError(f"Native float development failed: {errors.decode()}")
+        native_report = json.loads((output/"report.json").read_text())
+        verify_scene_report(native_report,descriptor,header,trace["clipping_policy"]["policy"],threshold)
+        if digest(source) != source_sha256 or any(digest(path) != workers[name] for name,path in files.items()):
+            raise ValueError("Source RAW or producing worker changed during handoff")
+        trace["scene_input_verified"] = True
+        if reports_only and {path.name for path in output.iterdir()} != {"report.json"}:
+            raise ValueError("Reports-only worker produced unexpected image artifacts")
         trace["native_log"] = errors.decode().strip()
         trace["seconds"] = time.perf_counter()-started
         save_json(output/"transport.json",trace)
@@ -266,7 +355,7 @@ def compare_case(output, view):
             "visual_review":"pending human inspection; numerical completion is not visual acceptance"}
 
 
-def evaluate(output, cases, bounded=False, clip_policy="nominal"):
+def evaluate(output, cases, bounded=False, clip_policy="nominal", reports_only=False):
     output.mkdir()
     research_storage.check_budget(shutil.disk_usage(output).free,
                                   research_storage.generated_bytes(REPO),0,64*research_storage.MIB)
@@ -277,14 +366,15 @@ def evaluate(output, cases, bounded=False, clip_policy="nominal"):
             raise ValueError("Pinned opposed source changed")
     if digest(opposed.VENDOR/"pinned_opposed.inc") != opposed.EXTRACTED_SHA256:
         raise ValueError("Pinned opposed extraction changed")
-    view = baseline.AcesView()
+    view = None if reports_only else baseline.AcesView()
     report = {"schema":"dfee.float-raw-batch.v1","status":"running","cases":[],
-              "view":view.provenance,"demosaic_source":provenance,
+              "view":None if reports_only else view.provenance,"reports_only":reports_only,"demosaic_source":provenance,
               "xtrans_source":xtrans_provenance,"bounds_backport":bounded,"clipping_policy":clip_policy,
               "executables":{str(p.relative_to(REPO)):digest(p) for p in (EXE,demosaic.EXE,opposed.EXE)},
               "python_sources":{str(p.relative_to(REPO)):digest(p) for p in
                   (Path(__file__).resolve(),Path(demosaic.__file__).resolve(),Path(baseline.__file__).resolve())},
-              "app_changed":False,"film_applied":False,"integration_decision":"hold pending real-photo review"}
+              "app_changed":False,"film_applied":False,
+              "integration_decision":"pending scene-input handoff review" if reports_only else "hold pending real-photo review"}
     if xtrans_provenance:
         report["executables"].update({str(p.relative_to(REPO)):digest(p) for p in (xtrans.EXE,xtrans.BOUNDS_EXE)})
     for name in cases:
@@ -294,13 +384,17 @@ def evaluate(output, cases, bounded=False, clip_policy="nominal"):
         entry = {"name":name,"source":str(source),"source_sha256":digest(source)}
         report["cases"].append(entry)
         try:
-            regions, off = run_case(source,case_output/"off","off",bounded=bounded,clip_policy=clip_policy)
-            _, on = run_case(source,case_output/"on","on",regions,bounded,clip_policy)
+            regions, off = run_case(source,case_output/"off","off",bounded=bounded,clip_policy=clip_policy,reports_only=reports_only)
+            _, on = run_case(source,case_output/"on","on",regions,bounded,clip_policy,reports_only)
             if off["source_cfa_sha256"] != on["source_cfa_sha256"]:
                 raise ValueError("OFF/ON did not receive identical captured observations")
             if off["capture"] != on["capture"]:
                 raise ValueError("OFF/ON technical context changed")
-            entry.update(compare_case(case_output,view))
+            if reports_only:
+                entry["visual_review"] = "not performed: reports-only handoff qualification, not appearance acceptance"
+                entry["scene_input_verified"] = off["scene_input_verified"] and on["scene_input_verified"]
+            else:
+                entry.update(compare_case(case_output,view))
             entry.update({"status":"complete","regions":regions,"repair":on["repair"],
                           "clipping_policy":on["clipping_policy"],
                           "seconds":off["seconds"]+on["seconds"]})
@@ -323,11 +417,12 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--cases",choices=CORPUS,nargs="+",default=list(CORPUS))
     parser.add_argument("--bounds-backport",action="store_true",help="Explicit isolated upstream lookup correction")
-    parser.add_argument("--clip-policy",choices=("nominal","observed-common-ceiling"),default="nominal")
+    parser.add_argument("--clip-policy",choices=("nominal","observed-common-ceiling","auto"),default="nominal")
+    parser.add_argument("--reports-only",action="store_true",help="Validate scene-input handoffs without PFM/PNG or viewing")
     args = parser.parse_args()
     output = research_storage.validate_output(REPO,args.output)
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    return evaluate(output,args.cases,args.bounds_backport,args.clip_policy)
+    return evaluate(output,args.cases,args.bounds_backport,args.clip_policy,args.reports_only)
 
 
 if __name__ == "__main__":

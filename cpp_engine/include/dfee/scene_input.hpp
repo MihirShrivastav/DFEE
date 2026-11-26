@@ -32,6 +32,11 @@ struct SceneHighlightSelection {
     const SceneCeilingEvidence& evidence,
     SceneHighlightMode mode = SceneHighlightMode::PlateauElseNominal);
 
+// Validates capture geometry/level summaries before reconstruction or RGB transport.
+[[nodiscard]] SceneHighlightSelection select_scene_highlights_from_capture(
+    const std::string& capture_json,
+    SceneHighlightMode mode = SceneHighlightMode::PlateauElseNominal);
+
 struct SceneInputDescriptor {
     std::string source_identity;
     std::string producer_version;

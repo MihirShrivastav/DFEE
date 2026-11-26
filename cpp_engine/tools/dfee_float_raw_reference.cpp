@@ -1,5 +1,6 @@
 // Offline shared-decoder IPC adapter. No upstream GPL kernel is linked here.
 #include "dfee/dcp_developer.hpp"
+#include "dfee/scene_input.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
 #include <bit>
@@ -21,6 +22,33 @@ using Json = nlohmann::json;
 void require(bool value, const std::string &message) {
   if (!value)
     throw std::runtime_error(message);
+}
+const char* policy_name(dfee::SceneHighlightPolicy policy) {
+  return policy == dfee::SceneHighlightPolicy::Nominal ? "nominal" : "observed-common-ceiling";
+}
+dfee::SceneInputDescriptor scene_descriptor(const Json& value) {
+  dfee::SceneInputDescriptor descriptor;
+  descriptor.source_identity = value.at("source_identity");
+  descriptor.producer_version = value.at("producer_version");
+  descriptor.pixel_revision = value.at("pixel_revision");
+  descriptor.demosaic_id = value.at("demosaic_id");
+  descriptor.demosaic_version = value.at("demosaic_version");
+  const auto mode = value.at("requested_highlights").get<std::string>();
+  if (mode == "auto") descriptor.requested_highlights = dfee::SceneHighlightMode::PlateauElseNominal;
+  else if (mode == "nominal") descriptor.requested_highlights = dfee::SceneHighlightMode::Nominal;
+  else if (mode == "observed-common-ceiling") descriptor.requested_highlights = dfee::SceneHighlightMode::ObservedPlateau;
+  else throw std::invalid_argument("Unsupported descriptor highlight mode");
+  descriptor.reconstruction_applied = value.at("reconstruction_applied").get<bool>();
+  descriptor.reconstruction_version = value.at("reconstruction_version");
+  if (!value.at("applied_policy").is_null()) {
+    const auto policy = value.at("applied_policy").get<std::string>();
+    require(policy == "nominal" || policy == "observed-common-ceiling", "Unsupported applied policy");
+    descriptor.applied_policy = policy == "nominal" ? dfee::SceneHighlightPolicy::Nominal
+        : dfee::SceneHighlightPolicy::ObservedPlateau;
+  }
+  if (!value.at("applied_threshold").is_null())
+    descriptor.applied_threshold = value.at("applied_threshold").get<float>();
+  return descriptor;
 }
 Json self_test() {
   std::vector<std::uint16_t> codes(96 * 96, 8190);
@@ -82,6 +110,31 @@ Json self_test() {
   const auto black = dfee::dcp::decode_bayer_float_reference(
       codes, 96, 96, 4350, 255, settings, error);
   require(black && cv::norm(black->camera, cv::NORM_INF) == 0, error);
+  auto authored = *black;
+  authored.make = "Authored";
+  authored.model = "IPC-contract-control";
+  dfee::dcp::Profile control;
+  control.illuminant1 = 23;
+  control.color1 = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+  control.forward1 = {.7977, .1352, .0313, .2880, .7119, .0001, 0, 0, .8249};
+  control.has_forward1 = true;
+  Json descriptor = {{"source_identity", "authored:IPC-control"}, {"producer_version", "IPC-test.v1"},
+      {"pixel_revision", "authored:black"}, {"demosaic_id", "authored_rgb_control"},
+      {"demosaic_version", "1"}, {"requested_highlights", "nominal"},
+      {"reconstruction_applied", false}, {"reconstruction_version", ""},
+      {"applied_policy", nullptr}, {"applied_threshold", nullptr}};
+  const auto input_scene = dfee::make_scene_input(
+      dfee::dcp::develop_scene_linear(authored, control), scene_descriptor(descriptor));
+  require(input_scene.statistics().zero_y == 96 * 96, "Contract black handoff failed");
+  descriptor["reconstruction_applied"] = true;
+  descriptor["reconstruction_version"] = "authored:worker";
+  descriptor["applied_policy"] = "nominal";
+  descriptor["applied_threshold"] = .5;
+  bool rejected = false;
+  try {
+    (void)dfee::make_scene_input(dfee::dcp::develop_scene_linear(authored, control), scene_descriptor(descriptor));
+  } catch (const std::invalid_argument&) { rejected = true; }
+  require(rejected, "IPC reconstruction threshold mismatch was accepted");
   return {
       {"schema", "dfee.float-raw-controls.v1"},
       {"status", "complete"},
@@ -90,7 +143,8 @@ Json self_test() {
         "metadata_survives_intentional_cancel", "exact_cfa_phase",
         "invalid_callback_rejected", "shape_rejected",
         "source_mutation_rejected", "negative_rejected", "nonfinite_rejected",
-        "callback_exception_rejected", "shared_black_correction_exact"}}};
+        "callback_exception_rejected", "shared_black_correction_exact",
+        "descriptor_parser_to_contract", "applied_threshold_mismatch_rejected"}}};
 }
 void write_scene(const fs::path &path, const cv::Mat &rgb) {
   cv::Mat bgr;
@@ -106,6 +160,11 @@ Json evaluate(const fs::path &input, const fs::path &output) {
   dfee::dcp::FloatMosaicReference settings;
   settings.process = [&](const cv::Mat &cfa, const std::string &context) {
     header = Json::parse(context);
+    const auto selection = dfee::select_scene_highlights_from_capture(context);
+    header["default_highlight_selection"] = {
+        {"selector", "observed_plateau_else_nominal_v1"},
+        {"policy", policy_name(selection.policy)}, {"threshold", selection.threshold},
+        {"ineligibility_reasons", selection.ineligibility_reasons}};
     dfee::dcp::RawInput sample;
     sample.camera = cv::Mat(1, 1, CV_32FC3, cv::Scalar(0, 0, 0));
     sample.make = header.at("make");
@@ -160,38 +219,61 @@ Json evaluate(const fs::path &input, const fs::path &output) {
   require(profile_path.has_value(), "Technical DCP disappeared");
   const auto profile = dfee::dcp::load_dcp(*profile_path);
   require(profile.has_value(), "Technical DCP cannot be reloaded");
-  const auto scene = dfee::dcp::develop_scene_linear(*decoded, *profile, 0);
+  auto scene = dfee::dcp::develop_scene_linear(*decoded, *profile, 0);
   require(Json::parse(scene.context_json).at("camera_to_working_matrix") ==
               header.at("technical_context").at("camera_to_working_matrix"),
           "Characterization changed between capture and viewing");
-  cv::Mat overview;
-  const double factor =
-      std::min(1.0, 1024.0 / std::max(scene.rgb.cols, scene.rgb.rows));
-  cv::resize(scene.rgb, overview, {}, factor, factor, cv::INTER_AREA);
-  write_scene(output / "overview.pfm", overview);
-  const auto regions =
-      response.at("regions").get<std::vector<std::array<int, 4>>>();
-  require(!regions.empty() && regions.size() <= 4,
+  require(Json::parse(scene.context_json).at("profile") == header.at("technical_context").at("profile"),
+          "Technical profile changed during external processing");
+  const bool reports_only = response.value("reports_only", false);
+  require(!reports_only || response.contains("scene_input_descriptor"), "Reports-only requires scene contract");
+  const auto regions = response.at("regions").get<std::vector<std::array<int, 4>>>();
+  require(reports_only ? regions.empty() : (!regions.empty() && regions.size() <= 4),
           "Invalid IPC review regions");
-  for (std::size_t i = 0; i < regions.size(); ++i) {
-    const auto &r = regions[i];
-    const cv::Rect rect(r[0], r[1], r[2], r[3]);
-    require(rect.width > 0 && rect.height > 0 && rect.area() <= 512 * 512 &&
-                (rect & cv::Rect(0, 0, scene.rgb.cols, scene.rgb.rows)) == rect,
-            "Invalid crop extent");
-    write_scene(output / ("crop" + std::to_string(i) + ".pfm"),
-                scene.rgb(rect));
+  if (!reports_only) {
+    cv::Mat overview;
+    const double factor =
+        std::min(1.0, 1024.0 / std::max(scene.rgb.cols, scene.rgb.rows));
+    cv::resize(scene.rgb, overview, {}, factor, factor, cv::INTER_AREA);
+    write_scene(output / "overview.pfm", overview);
+    for (std::size_t i = 0; i < regions.size(); ++i) {
+      const auto &r = regions[i];
+      const cv::Rect rect(r[0], r[1], r[2], r[3]);
+      require(rect.width > 0 && rect.height > 0 && rect.area() <= 512 * 512 &&
+                  (rect & cv::Rect(0, 0, scene.rgb.cols, scene.rgb.rows)) == rect,
+              "Invalid crop extent");
+      write_scene(output / ("crop" + std::to_string(i) + ".pfm"), scene.rgb(rect));
+    }
   }
-  return {{"schema", "dfee.float-raw-case.v1"},
+  Json result = {{"schema", "dfee.float-raw-case.v1"},
           {"status", "complete"},
           {"decode_context", Json::parse(decoded->decode_context_json)},
           {"scene_context", Json::parse(scene.context_json)},
           {"shape", {scene.rgb.rows, scene.rgb.cols, 3}},
           {"regions", regions},
-          {"overview_order",
+          {"overview_order", reports_only ? "not_generated_reports_only" :
            "AREA linear reduction then viewing; native crops not reduced"},
+          {"reports_only", reports_only},
           {"no_film", true},
           {"app_changed", false}};
+  if (response.contains("scene_input_descriptor")) {
+    std::clog << "scene_input:validate:start\n";
+    const auto input_scene = dfee::make_scene_input(std::move(scene),
+        scene_descriptor(response.at("scene_input_descriptor")));
+    result["scene_input"] = Json::parse(input_scene.report_json());
+    const auto summary = input_scene.exposure_summary();
+    const auto nullable = [](const std::optional<double>& value) -> Json {
+      return value ? Json(*value) : Json(nullptr);
+    };
+    result["exposure_summary"] = {{"schema", summary.schema}, {"algorithm", summary.algorithm},
+        {"pixel_revision", summary.pixel_revision}, {"status", summary.status},
+        {"working_space", summary.working_space}, {"width", summary.width}, {"height", summary.height},
+        {"scene_exposure_ev", summary.scene_exposure_ev}, {"positive_samples", summary.positive_samples},
+        {"excluded_nonpositive", summary.excluded_nonpositive}, {"minimum_ev", nullable(summary.minimum_ev)},
+        {"maximum_ev", nullable(summary.maximum_ev)}, {"mean_ev", nullable(summary.mean_ev)}};
+    std::clog << "scene_input:validate:done\n";
+  }
+  return result;
 }
 } // namespace
 int main(int argc, char **argv) {
