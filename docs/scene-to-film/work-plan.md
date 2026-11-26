@@ -246,6 +246,12 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 user appearance rejection: the muted candidate is not accepted Portra.
+[Color engine gap review 02](color-engine-gap-review-02.md) audits delivered versus
+missing controls and proposes stage-by-stage color tracing, nominal placement/view
+ownership, conventional color-depth controls and own-space Portra v2 profiling.
+Numerical passes do not overrule the photographic rejection. No new tuning yet.
+
 2026-11-27 photographic expansion: [flower/pink portrait review](photographic-expansion-01.md).
 Flower rendered with unchanged Portra parameters; sky/foliage remain muted and
 palette review stays open. Pink portrait RAW is present but Canon sRAW, rejected

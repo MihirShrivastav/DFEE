@@ -77,6 +77,8 @@ Read in order:
     area metering and a native authored Portra 800 color/tone candidate.
 30. [Photographic expansion 01](photographic-expansion-01.md): coastal flower
     review and the confirmed pink-portrait sRAW input-support limitation.
+31. [Color engine gap review 02](color-engine-gap-review-02.md): rejected muted
+    appearance, actual missing controls and the proposed stage-trace/profiling batch.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
