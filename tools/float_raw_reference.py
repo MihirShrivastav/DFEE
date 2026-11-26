@@ -191,6 +191,62 @@ def scene_descriptor(source_sha256, cfa_sha256, rgb_sha256, header, workers, mod
             "applied_threshold":threshold if mode == "on" else None}
 
 
+def verify_film_analysis(analysis, scene):
+    """Validate the additive native feature envelope, not its photographic merit."""
+    try:
+        def finite_tree(value):
+            if isinstance(value, dict):
+                return all(finite_tree(v) for v in value.values())
+            if isinstance(value, list):
+                return all(finite_tree(v) for v in value)
+            return not isinstance(value, float) or np.isfinite(value)
+
+        if not finite_tree(analysis):
+            raise ValueError("Nonfinite native analysis value")
+        grid, tonal, occupancy = analysis["geometry"], analysis["tonal"], analysis["occupancy"]
+        width, height = grid["proxy"]
+        if type(width) is not int or type(height) is not int or not (0 < width <= 1024 and 0 < height <= 1024):
+            raise ValueError("Invalid native analysis proxy extent")
+        count = width * height
+        positive = tonal["positive_samples"]
+        histogram = tonal["ev_histogram_counts"]
+        counts = [positive, tonal["negative_y"], tonal["zero_y"], tonal["below_range"],
+                  tonal["above_or_equal_range"], *histogram]
+        values = np.asarray(occupancy["values"], dtype=float)
+        checks = (
+            analysis["schema"] == "dfee.film-analysis-input.v1",
+            all(analysis[k] == scene[k] for k in ("source_identity", "pixel_revision")),
+            analysis["working_space"] == scene["pixels"]["working_space"] == "linear_prophoto_d50",
+            analysis["rgb_to_xyz"] == scene["pixels"]["rgb_to_xyz"],
+            np.isfinite(analysis["scene_ev"]) and analysis["scene_ev"] == scene["technical_context"]["explicit_exposure_ev"],
+            grid["full_frame"] == [scene["pixels"]["width"], scene["pixels"]["height"]],
+            type(width) is int and type(height) is int and 0 < width <= 1024 and 0 < height <= 1024,
+            width <= grid["full_frame"][0] and height <= grid["full_frame"][1],
+            grid["origin_xy"] == [0, 0] and grid["sampling"] == "AREA_linear_RGB_before_nonlinear_analysis",
+            np.allclose(grid["pixel_footprint_xy"], np.asarray(grid["full_frame"]) / [width, height], rtol=0, atol=1e-12),
+            all(type(n) is int and n >= 0 for n in counts),
+            positive + tonal["negative_y"] + tonal["zero_y"] == count,
+            len(histogram) == 64 and sum(histogram) + tonal["below_range"] + tonal["above_or_equal_range"] == positive,
+            occupancy["denominator"] == positive,
+            occupancy["excluded_nonpositive_y"] == count - positive,
+            occupancy["shape"] == [16, 13, 8] and values.shape == (16 * 13 * 8,),
+            np.isfinite(values).all() and (values >= 0).all(),
+            abs(values.sum() - (1 if positive else 0)) < 1e-5,
+            analysis["full_frame_statistics"] == scene["statistics"],
+            analysis["color"]["status"] == "available_descriptive",
+            analysis["color"]["denominator"] == count,
+            analysis["local_signals"]["status"] == "available_on_demand",
+            analysis["spatial"]["status"] in ("available_descriptive", "unavailable"),
+            analysis["highlight_reliability"]["status"] == "summary_only",
+            analysis["highlight_reliability"]["pixel_maps"] == "unavailable",
+            analysis["pixel_changes"] is False and analysis["consumed_by_film"] is False,
+        )
+        if not all(checks):
+            raise ValueError("Native film-analysis binding/counts do not match the scene")
+    except (AttributeError, KeyError, TypeError, OverflowError, ZeroDivisionError) as error:
+        raise ValueError("Malformed native film-analysis envelope") from error
+
+
 def verify_scene_report(report, descriptor, header, policy, threshold):
     scene = report["scene_input"]
     pixels, stats, highlights = scene["pixels"], scene["statistics"], scene["highlights"]
@@ -223,6 +279,8 @@ def verify_scene_report(report, descriptor, header, policy, threshold):
     )
     if not all(checks):
         raise ValueError("Native scene-input handoff did not match verified producer state")
+    if scene.get("optional_analysis_attached", False) or "film_analysis" in report:
+        verify_film_analysis(report.get("film_analysis", {}), scene)
 
 
 def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False):

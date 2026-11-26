@@ -417,6 +417,24 @@ std::array<float, 3> exposure_zone_weights(float exposure_ev) {
         (weights[4] * 0.5F + weights[5] + weights[6]) / sum};
 }
 
+SceneColorSample analyze_scene_color_sample(const std::array<float, 3>& rgb) {
+    if (std::ranges::any_of(rgb, [](float v) { return !std::isfinite(v) || std::abs(v) > 1.0e20F; }))
+        throw std::invalid_argument("Invalid technical scene color sample");
+    SceneColorSample result;
+    result.signed_y = .2880 * rgb[0] + .7119 * rgb[1] + .0001 * rgb[2];
+    const auto color = working_rgb_to_linear_srgb(rgb, WorkingRgbSpace::LinearProphotoD50);
+    result.oklch = rgb_to_oklch_pixel(color[0], color[1], color[2], true);
+    if (result.oklch[0] > 0)
+        result.relative_chroma = result.oklch[1] / std::max(result.oklch[0], 1.0e-6F);
+    if (result.signed_y > 0) {
+        result.exposure_ev = std::log2(result.signed_y / .18);
+        result.exposure_weights = exposure_zone_weights(static_cast<float>(*result.exposure_ev));
+        if (result.oklch[0] >= .01F)
+            result.hue_reliability = clamp01((result.relative_chroma - .025F) / .025F);
+    }
+    return result;
+}
+
 ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks, WorkingRgbSpace space) const {
     if (space != WorkingRgbSpace::LinearSrgb && space != WorkingRgbSpace::LinearProphotoD50)
         throw std::invalid_argument("Unsupported analysis working RGB space");

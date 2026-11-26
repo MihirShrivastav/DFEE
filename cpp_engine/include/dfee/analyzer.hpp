@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -54,6 +55,18 @@ struct ZoneMasks {
 };
 
 [[nodiscard]] std::array<float, 3> exposure_zone_weights(float exposure_ev);
+
+struct SceneColorSample {
+    double signed_y = 0;
+    std::optional<double> exposure_ev;
+    std::array<float, 3> oklch{};
+    float relative_chroma = 0;
+    float hue_reliability = 0;
+    std::array<float, 3> exposure_weights{};
+};
+
+// Technical scene coordinates only; no floor is presented as an observed EV.
+[[nodiscard]] SceneColorSample analyze_scene_color_sample(const std::array<float, 3>& rgb);
 
 struct ColorAnalysis {
     float sat_shadow_mean = 0.0F;

@@ -1,10 +1,12 @@
 #include "dfee/scene_input.hpp"
+#include "dfee/scene_analysis.hpp"
 #include "dfee/color_spaces.hpp"
 
 #include <cmath>
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <numeric>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <type_traits>
@@ -140,6 +142,9 @@ void test_noncontiguous_and_orientation() {
     require(!value.rgb.isContinuous(), "Stride fixture");
     const auto input = dfee::make_scene_input(std::move(value), descriptor());
     require(input.row(95)[287] == .4F, "Row stride changed samples");
+    const auto strided = dfee::analyze_scene(input, {96, false});
+    const auto expected = dfee::analyze_scene_color_sample({.2F, .3F, .4F});
+    require(std::abs(*strided.tonal().mean_ev - *expected.exposure_ev) < 1e-6, "Proxy respects padded row stride");
     for (int flip = 0; flip < 8; ++flip) {
         auto oriented = scene();
         const int width = (flip & 4) ? 36 : 96, height = (flip & 4) ? 96 : 36;
@@ -150,6 +155,9 @@ void test_noncontiguous_and_orientation() {
         });
         const auto result = dfee::make_scene_input(std::move(oriented), descriptor());
         require(result.width() == width && result.height() == height, "Orientation dimensions");
+        const auto analysis = dfee::analyze_scene(result, {48, false});
+        require(analysis.grid().proxy_width == width / 2 && analysis.grid().proxy_height == height / 2,
+            "Feature registration follows oriented full frame");
     }
     const Json tile = {{1, 0, 1, 1, 2, 1}, {2, 1, 2, 0, 1, 0},
         {1, 0, 1, 1, 2, 1}, {1, 2, 1, 1, 0, 1},
@@ -279,6 +287,99 @@ void test_shared_float_decoder_handoff() {
             && input.highlight_selection().policy == dfee::SceneHighlightPolicy::Nominal, "Above-one fallback");
     }
 }
+void test_rich_analysis_binding_and_local_features() {
+    auto source = scene();
+    source.rgb.setTo(cv::Scalar(.18, .18, .18));
+    source.rgb.at<cv::Vec3f>(0, 0) = {-1, -1, -1};
+    source.rgb.at<cv::Vec3f>(0, 1) = {0, 0, 0};
+    source.rgb.at<cv::Vec3f>(0, 2) = {2, 2, 2};
+    auto input = dfee::make_scene_input(std::move(source), descriptor());
+    const auto before = std::vector<float>(input.row(0).begin(), input.row(0).end());
+    const auto features = dfee::analyze_scene(input, {96, true});
+    const auto report = Json::parse(features.report_json());
+    require(report["schema"] == "dfee.film-analysis-input.v1", "Rich schema");
+    require(report["geometry"]["proxy"] == Json{96, 96}, "Exact proxy geometry");
+    require(report["tonal"]["negative_y"] == 1 && report["tonal"]["zero_y"] == 1, "Signed exclusions");
+    require(report["occupancy"]["denominator"] == 9214, "Positive-only occupancy denominator");
+    const auto mass = std::accumulate(features.color().exposure_hue_chroma.begin(),
+        features.color().exposure_hue_chroma.end(), 0.0);
+    require(std::abs(mass - 1) < 1e-6, "Joint mass");
+    require(features.spatial().has_value() && features.spatial()->bright_regions.size() <= 32, "Bounded spatial descriptors");
+    require(report["highlight_reliability"]["pixel_maps"] == "unavailable", "No invented confidence map");
+    require(report["consumed_by_film"] == false && report["pixel_changes"] == false, "No implicit grading");
+    const auto row = features.local_row(input, 0);
+    require(!row[0].exposure_ev && !row[1].exposure_ev && row[0].hue_reliability == 0, "No floor EV");
+    require(row[0].exposure_weights == std::array<float, 3>{}, "Undefined exposure has no weights");
+    require(std::abs(*row[2].exposure_ev - std::log2(2 / .18)) < 1e-6, "HDR local EV");
+    require(row[3].hue_reliability == 0 && row[3].relative_chroma < 1e-4, "Neutral coordinate stability");
+    require(std::equal(before.begin(), before.end(), input.row(0).begin()), "Analysis mutated input");
+    auto different = dfee::make_scene_input(scene(), descriptor());
+    rejected([&] { features.validate(different); });
+    rejected([&] { (void)features.local_row(different, 0); });
+    auto moved = std::move(input);
+    features.validate(moved);
+    rejected([&] { features.validate(input); });
+    for (int edge : {0, 15, 1025}) rejected([&] { (void)dfee::analyze_scene(moved, {edge, false}); });
+    const auto smaller = Json::parse(dfee::analyze_scene(moved, {48, false}).report_json());
+    require(smaller["geometry"]["pixel_footprint_xy"] == Json{2., 2.}, "Proxy registration");
+    require(smaller["spatial"]["status"] == "unavailable", "Explicit disabled capability");
+}
+
+void test_rich_analysis_tails_exposure_and_locality() {
+    auto source = scene();
+    source.rgb.setTo(cv::Scalar(0, 0, 0));
+    for (int x = 0; x < 3; ++x) {
+        const float gray = .18F * std::exp2(float((x - 1) * 12));
+        source.rgb.at<cv::Vec3f>(0, x) = {gray, gray, gray};
+    }
+    auto input = dfee::make_scene_input(std::move(source), descriptor());
+    const auto features = dfee::analyze_scene(input, {96, false});
+    const auto report = Json::parse(features.report_json());
+    const auto& tonal = report["tonal"];
+    std::uint64_t bins = 0;
+    for (const auto& count : tonal["ev_histogram_counts"]) bins += count.get<std::uint64_t>();
+    require(bins == 1 && tonal["below_range"] == 1 && tonal["above_or_equal_range"] == 1, "Explicit histogram tails");
+    require(tonal["positive_samples"] == 3, "Histogram accounting");
+    for (float gray : {0.F, -1.F}) {
+        auto raw = scene(); raw.rgb.setTo(cv::Scalar(gray, gray, gray));
+        const auto empty = dfee::make_scene_input(std::move(raw), descriptor());
+        const auto f = dfee::analyze_scene(empty, {96, false});
+        const auto r = Json::parse(f.report_json());
+        require(r["tonal"]["status"] == "no_positive_luminance" && r["tonal"]["percentiles_ev"].is_null(), "Unavailable log statistics");
+        require(std::accumulate(f.color().exposure_hue_chroma.begin(), f.color().exposure_hue_chroma.end(), 0.F) == 0, "No fake occupancy");
+    }
+    const auto a = dfee::analyze_scene_color_sample({.2F, .15F, .1F});
+    const auto b = dfee::analyze_scene_color_sample({.4F, .3F, .2F});
+    // Independent double-precision matrix chain with the engine's published
+    // coefficients. Colour's direct XYZ/LMS matrix differs from its sRGB chain.
+    require(std::abs(a.oklch[0] - .55038378) < 2e-6
+        && std::abs(a.oklch[1] - .05565701) < 2e-6
+        && std::abs(a.oklch[2] - .83859346) < 2e-5, "Independent native-matrix color expectation");
+    // Separately bound that known coefficient difference against Colour 0.4.6:
+    // measured dL=-6.34e-6, dC=3.76e-5, dh=4.32e-4 radians for this control.
+    require(std::abs(a.oklch[0] - .55039012) < 1e-5
+        && std::abs(a.oklch[1] - .05561938) < 5e-5
+        && std::abs(a.oklch[2] - .83816109) < 5e-4, "Independent Colour conversion bound");
+    require(std::abs(*b.exposure_ev - *a.exposure_ev - 1) < 1e-6, "Exposure scaling");
+    require(std::abs(b.relative_chroma - a.relative_chroma) < 1e-6, "Relative chroma scale invariance");
+    require(std::abs(b.oklch[2] - a.oklch[2]) < 1e-5, "Hue scale invariance");
+    require(std::abs(std::accumulate(a.exposure_weights.begin(), a.exposure_weights.end(), 0.F) - 1) < 1e-6, "Zone partition");
+    const auto bright = dfee::make_scene_input(scene(1), descriptor());
+    const auto dark = dfee::make_scene_input(scene(), descriptor());
+    const auto fa = dfee::analyze_scene(bright, {48, false});
+    const auto fb = dfee::analyze_scene(dark, {48, false});
+    const auto ra = Json::parse(fa.report_json()), rb = Json::parse(fb.report_json());
+    require(std::abs(ra["tonal"]["image_key_ev"].get<double>() - rb["tonal"]["image_key_ev"].get<double>() - 1) < 1e-5, "Scene EV applied once");
+    const auto local = features.local_row(input, 0);
+    const auto direct = dfee::analyze_scene_color_sample({.18F, .18F, .18F});
+    require(local[1].oklch == direct.oklch, "Local feature independent of unrelated content");
+    rejected([] { (void)dfee::analyze_scene_color_sample({NAN, 0, 0}); });
+    rejected([] { (void)dfee::analyze_scene_color_sample({INFINITY, 0, 0}); });
+    auto extreme = scene(); extreme.rgb.setTo(cv::Scalar(1e19, 1e19, 1e19));
+    const auto hdr = dfee::make_scene_input(std::move(extreme), descriptor());
+    const auto large = dfee::analyze_scene(hdr, {16, true});
+    require(!large.spatial() && large.tonal().positive_samples == 256, "Unsafe spatial arithmetic has explicit missingness");
+}
 } // namespace
 
 int main() {
@@ -290,7 +391,9 @@ int main() {
         test_highlight_selector_and_applied_provenance();
         test_validation();
         test_shared_float_decoder_handoff();
-        std::cout << "Scene input: seven test groups passed (authored controls, not visual qualification)\n";
+        test_rich_analysis_binding_and_local_features();
+        test_rich_analysis_tails_exposure_and_locality();
+        std::cout << "Scene input: nine test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

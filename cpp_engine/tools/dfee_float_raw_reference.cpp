@@ -1,6 +1,7 @@
 // Offline shared-decoder IPC adapter. No upstream GPL kernel is linked here.
 #include "dfee/dcp_developer.hpp"
 #include "dfee/scene_input.hpp"
+#include "dfee/scene_analysis.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
 #include <bit>
@@ -271,6 +272,11 @@ Json evaluate(const fs::path &input, const fs::path &output) {
         {"scene_exposure_ev", summary.scene_exposure_ev}, {"positive_samples", summary.positive_samples},
         {"excluded_nonpositive", summary.excluded_nonpositive}, {"minimum_ev", nullable(summary.minimum_ev)},
         {"maximum_ev", nullable(summary.maximum_ev)}, {"mean_ev", nullable(summary.mean_ev)}};
+    std::clog << "scene_analysis:compute:start\n";
+    const auto analysis = dfee::analyze_scene(input_scene);
+    result["film_analysis"] = Json::parse(analysis.report_json());
+    result["scene_input"]["optional_analysis_attached"] = true;
+    std::clog << "scene_analysis:compute:done\n";
     std::clog << "scene_input:validate:done\n";
   }
   return result;

@@ -1,6 +1,7 @@
 #include "dfee/scene_input.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -264,6 +265,8 @@ SceneInput make_scene_input(dcp::SceneLinearRaw&& source, SceneInputDescriptor d
     result.scene_exposure_ev_ = source.exposure_ev;
     result.technical_context_ = std::move(source.context_json);
     result.rgb_ = std::move(source.rgb);
+    static std::atomic<std::uint64_t> next_instance{1};
+    result.instance_id_ = next_instance.fetch_add(1, std::memory_order_relaxed);
     return result;
 }
 

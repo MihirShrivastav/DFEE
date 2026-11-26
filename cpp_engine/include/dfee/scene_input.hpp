@@ -81,11 +81,15 @@ public:
 
     [[nodiscard]] int width() const noexcept { return rgb_.cols; }
     [[nodiscard]] int height() const noexcept { return rgb_.rows; }
+    [[nodiscard]] std::size_t row_stride_bytes() const noexcept { return rgb_.step[0]; }
     [[nodiscard]] std::span<const float> row(int y) const;
     [[nodiscard]] const SceneInputStatistics& statistics() const noexcept { return statistics_; }
     [[nodiscard]] const SceneHighlightSelection& highlight_selection() const noexcept { return highlights_; }
     [[nodiscard]] std::string report_json() const;
     [[nodiscard]] SceneExposureSummary exposure_summary() const;
+    [[nodiscard]] const SceneInputDescriptor& descriptor() const noexcept { return descriptor_; }
+    [[nodiscard]] float scene_exposure_ev() const noexcept { return scene_exposure_ev_; }
+    [[nodiscard]] std::uint64_t instance_id() const noexcept { return instance_id_; }
 
 private:
     SceneInput() = default;
@@ -96,6 +100,7 @@ private:
     SceneHighlightSelection highlights_;
     std::string technical_context_;
     float scene_exposure_ev_ = 0;
+    std::uint64_t instance_id_ = 0;
 };
 
 // Throws invalid_argument on unsupported provenance, aliased pixels or malformed data.

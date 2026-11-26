@@ -9,6 +9,49 @@ from tools import float_raw_reference as reference
 
 
 class FloatRawContractTests(unittest.TestCase):
+    def test_feature_envelope_binding_accounting_and_missingness(self):
+        matrix = [.7977, .1352, .0313, .288, .7119, .0001, 0, 0, .8249]
+        scene = dict(source_identity="raw", pixel_revision="pixels",
+            pixels=dict(width=96, height=96, working_space="linear_prophoto_d50", rgb_to_xyz=matrix),
+            technical_context=dict(explicit_exposure_ev=0), statistics=dict(pixels=9216))
+        analysis = dict(schema="dfee.film-analysis-input.v1", source_identity="raw", pixel_revision="pixels",
+            working_space="linear_prophoto_d50", rgb_to_xyz=matrix, scene_ev=0,
+            geometry=dict(full_frame=[96, 96], proxy=[48, 48], origin_xy=[0, 0], pixel_footprint_xy=[2, 2],
+                          sampling="AREA_linear_RGB_before_nonlinear_analysis"),
+            tonal=dict(positive_samples=2304, negative_y=0, zero_y=0, below_range=0,
+                       above_or_equal_range=0, ev_histogram_counts=[2304]+[0]*63),
+            occupancy=dict(denominator=2304, excluded_nonpositive_y=0, shape=[16, 13, 8],
+                           values=[1]+[0]*1663), full_frame_statistics=scene["statistics"],
+            color=dict(status="available_descriptive", denominator=2304),
+            local_signals=dict(status="available_on_demand"), spatial=dict(status="unavailable"),
+            highlight_reliability=dict(status="summary_only", pixel_maps="unavailable"),
+            pixel_changes=False, consumed_by_film=False)
+        reference.verify_film_analysis(analysis, scene)
+        for path, value in ((["source_identity"], "other"), (["pixel_revision"], "stale"),
+                            (["scene_ev"], 1), (["scene_ev"], float("nan")),
+                            (["geometry", "proxy"], [0, 48]),
+                            (["geometry", "pixel_footprint_xy"], [1, 1]),
+                            (["occupancy", "denominator"], 0),
+                            (["occupancy", "values"], [float("nan")]*1664),
+                            (["tonal", "positive_samples"], 2303),
+                            (["color", "denominator"], 9216),
+                            (["color", "values"], {"mean_chroma": float("inf")}),
+                            (["local_signals", "status"], "unavailable"),
+                            (["highlight_reliability", "pixel_maps"], "spatial")):
+            changed = copy.deepcopy(analysis)
+            target = changed
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                reference.verify_film_analysis(changed, scene)
+        with self.assertRaises(ValueError):
+            reference.verify_film_analysis({}, scene)
+        empty = copy.deepcopy(analysis)
+        empty["tonal"].update(positive_samples=0, zero_y=2304, ev_histogram_counts=[0]*64)
+        empty["occupancy"].update(denominator=0, excluded_nonpositive_y=2304, values=[0]*1664)
+        reference.verify_film_analysis(empty, scene)
+
     def test_auto_selection_uses_native_choice_and_rejects_bad_threshold(self):
         header = {"normalization_denominator":3840,"corrected_channel_maxima":[3839]*3,
                   "default_highlight_selection":{"selector":"observed_plateau_else_nominal_v1",
