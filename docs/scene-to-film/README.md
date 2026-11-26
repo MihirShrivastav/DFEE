@@ -37,6 +37,11 @@ silently rewrite pixels, stock characteristics or what a given exposure means.
 Spatial transport may require its own separately declared band representation;
 this diagram does not prescribe an unreviewed spectral/transport ordering.
 
+The contract has three independent parts: required technical input, optional
+analysis, and future film mapping. Decoder-relative scale is not calibrated
+film exposure. Technical WB is already applied; user WB is a separate optional
+adjustment, and film illumination is an explicitly declared assumption.
+
 The Adobe-compatible app route remains separately identified as legacy.
 The ACES no-film reference view is a diagnostic branch, not film input or film
 chemistry. A film readout must not automatically receive another complete
@@ -49,6 +54,10 @@ default selection, saved-edit migration, native dependency or installer change.
 The user has accepted observed-plateau highlight treatment as the intended new
 RAW-path default despite its known valid-near-white counterexample. That is a
 policy decision, not evidence of recovered highlight truth or completed app wiring.
+The revised draft specifies eligible plateau treatment with a recorded nominal-
+ceiling fallback when plateau conditions are unmet. Neither this selector nor the
+new contract adapter has been implemented; current explicit experiment CLIs remain
+unchanged.
 
 Historical experiments remain in [research](../research/film-rendering-worklog.md).
 This folder is the forward design entry point; do not copy old experiment logs

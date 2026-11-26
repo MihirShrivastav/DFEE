@@ -15,6 +15,9 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 | Extrema, negative/above-one counts | Scene context and offline adapter reports | Available diagnostics; distinguish full resolution from proxy measurements. |
 | Nominal white, observed ceiling/plateau and changed CFA counts | Float reference reports | Preserve as separate evidence. Counts are not spatial reliability masks or proof of sensor saturation. |
 | Observed-plateau treatment | Offline explicit experiment; user accepts intended new-path default | Record exact policy/version/thresholds and estimate status; no claim that app default changed. |
+| Default policy selection/fallback | Proposed after contract review; not implemented in runner/app | Plateau when eligible, otherwise explicit nominal-ceiling policy. Worker errors and unsupported layouts remain errors. |
+| Decoder-to-film reference normalization | Decoder normalization exists; cross-camera film normalization is not qualified | Carry technical units now; require separately identified authored/control/measured film reference later. No hidden median matching. |
+| WB and film illumination separation | Applied technical WB is recorded; new user-adjustment/illumination interface is not implemented | Technical WB once, optional user adjustment creates a new revision; unknown scene illumination is not daylight evidence. |
 | ACES no-film view, independent scene/view EV | Offline `raw_baseline_reference.py` and float runner | Reference viewing only. Never sample film input or analysis from its PNG output. |
 | Tonal percentiles, key, range, zones | Existing analyzer and app analysis cache | Reusable ingredients, but domain/scale/negative-Y audit required before new-path qualification. |
 | Hue, relative chroma, exposure-hue-chroma occupancy | `ColorAnalysis`; explicit ProPhoto/D50 mode exists | Reuse explicit working-space mode; attach scale, validity and histogram-tail semantics. |
@@ -28,6 +31,10 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 
 - `analyze_tonal` accepts only nonnegative luminance. Signed RGB can yield
   nonpositive Y; a new adapter must expose validity rather than silently clamp.
+- `compute_working_luminance` itself clamps Y to zero. A new signed-Y path must
+  precede analysis validity reporting; do not change this legacy helper underneath
+  its existing callers. Distinguish negative, zero and positive Y, including inputs
+  with no valid logarithmic samples.
 - Its `highlight_headroom = 1 - p95` is distance to a working-coordinate value,
   not sensor headroom. Above-one scene samples make the old interpretation fail.
 - `generate_zone_masks` has two reference systems: `exposure_ev` uses 0.18,
@@ -50,8 +57,10 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
    contract, including required metadata availability and an explicit exposure ledger.
 2. A declared scene-to-effective-film-exposure mapping, supported domain and
    out-of-domain behavior. Identity records remain a control, not measured sensitivity.
-3. New-path analysis qualification: correct-space Y, invalid/zero sample handling,
-   explicit reference scale, histogram tails and no hidden exposure placement.
+3. Basic signed-Y accounting and, only for modules opting into analysis, new-path
+   analysis qualification: correct-space Y, invalid/zero sample handling, explicit
+   reference scale, histogram tails and no hidden exposure placement. Fixed-control
+   material evaluation must not depend on optional histograms or masks.
 4. One coherent reliability summary distinguishing processing ceilings, inferred
    plateaus and reconstruction. Absent per-pixel support must be declared, not guessed.
 5. Negative/reversal material and readout contracts, with stock data provenance,

@@ -13,12 +13,17 @@ or implementing the next emulation model. No shipping changes in this batch.
 - Recorded user acceptance of intended plateau default with its known failure
   mode. This supersedes the prior requirement to keep that policy opt-in as a
   product direction; it does not retroactively change code or test evidence.
+- Addressed all four contract-review findings in the design: decoder/film scale
+  separation, technical/user/illumination WB ownership, deterministic plateau
+  eligibility with nominal fallback, and signed-Y accounting before clamping.
+- Separated required input, optional analysis and future film mapping. No new
+  API, selector or helper implementation is claimed by these documentation edits.
 
 ## Next Gates
 
 | Gate | Status | Exit condition |
 | --- | --- | --- |
-| C1: Review this contract | Pending user review | Agree input semantics, minimum evidence, optional analysis and module ownership. |
+| C1: Review this contract | Review recommendations incorporated; revised draft | Exposure/WB/policy/Y semantics documented; concrete serialized/native types are still to be designed in C2. |
 | C2: Implement adapter and qualification | Not started | Versioned native boundary/validator plus focused tests; analysis domain issues resolved or explicitly unsupported. No new chemistry. |
 | F1: Research material approaches | Not started | Compare established negative/reversal methods, usable data, domains, licensing and runtime; present a concrete recommendation before implementation. |
 | F2: Review film exposure/material contracts | Not started | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
@@ -27,8 +32,9 @@ or implementing the next emulation model. No shipping changes in this batch.
 
 ## Open Questions And Priority
 
-1. **Required for C2:** How to handle nonpositive Y in analysis without changing
-   scene pixels; which existing tonal fields should be renamed or excluded?
+1. **Required for C2:** Implement the separate signed-Y path and explicit
+   no-positive-sample status; exclude legacy `1-p95` headroom and median-relative
+   masks from fixed film-exposure semantics. Retain old helpers for old consumers.
 2. **Required for F2:** Which established mapping can accept our signed/HDR input
    and provide useful effective film exposures without unsupported spectral claims?
 3. **Required for F2:** Which stock/process data are genuinely measured, and what
@@ -37,6 +43,24 @@ or implementing the next emulation model. No shipping changes in this batch.
    into aligned output maps without claiming calibrated uncertainty probabilities?
 5. **Before app promotion:** RAW-kind coverage (including sRAW), genuine CFA skin,
    licensing, preview consistency and versioned default/preset compatibility.
+
+## Review Decisions, Not Yet Runtime Behavior
+
+- **Scale:** C2 transports decoder-relative samples without promising cross-camera
+  calibration. F2 must identify film normalization, evidence and supported domain;
+  unit gain remains an explicitly uncalibrated control, not a hidden calibration.
+- **WB:** technical WB is already applied, user WB is optional/versioned/identity
+  by default, and film illumination may be unknown. No automatic second WB or
+  silent daylight assumption. The mapper must declare how it handles unknown input.
+- **Highlights:** the proposed `observed_plateau_else_nominal_v1` selector uses
+  the existing full-frame eligibility checks (matching maxima within 0.98..1 of
+  nominal, at least 100 plateau sites per CFA channel), otherwise nominal 1.0.
+  Record the reason; never swallow worker failures as policy ineligibility.
+- **Analysis:** compute signed Y before any floor; report negative/zero/positive
+  counts and unavailable log statistics when appropriate. Rich analysis is optional.
+
+These close design ambiguity, not qualification gaps. Adapter/selector tests,
+camera normalization evidence, material mapping and app integration remain open.
 
 Do not make progress depend on impossible recovery of lost highlight information.
 Do not reopen the rejected record matrix or parked spectral solver without new

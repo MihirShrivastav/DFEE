@@ -12,6 +12,11 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 The forward design now lives in [scene-to-film](../scene-to-film/README.md):
 audited data inventory, proposed versioned scene/analysis contract, gaps and staged
 work plan. Documentation only; adapter and new film development are not implemented.
+Review recommendations are incorporated: decoder versus film scale, separate
+technical/user WB and film illumination, eligible plateau with explicit nominal
+fallback, and signed-Y accounting without the legacy helper's clamp. Required
+scene input is separate from optional analysis and future mapping. The revised
+selector is a design specification, not an existing CLI/runtime feature.
 Keep the Adobe-compatible developed image out of the new scene-to-film boundary.
 The user accepts observed-plateau treatment as the intended new RAW default despite
 the valid-near-white counterexample. This supersedes the earlier policy HOLD below
