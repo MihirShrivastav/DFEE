@@ -79,6 +79,9 @@ Read in order:
     review and the confirmed pink-portrait sRAW input-support limitation.
 31. [Color engine gap review 02](color-engine-gap-review-02.md): rejected muted
     appearance, actual missing controls and the proposed stage-trace/profiling batch.
+32. [Implementation 14](implementation-14.md): shared scene-tone, selective
+    lightness and shaped chroma controls, independent stage tracing, five-RAW
+    findings and unchanged-profile compatibility; no stock tuning or app promotion.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

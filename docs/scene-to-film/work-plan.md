@@ -246,11 +246,20 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 fundamentals-first delivery: [Implementation 14](implementation-14.md)
+adds shared monotone scene-tone and chroma responses, hue-selective lightness and
+exact native sample tracing. Five supported RAWs plus 555 synthetic samples were
+evaluated; 211 Python tests and all 11 native targets passed. Generic controls
+demonstrate deeper/richer color but oversaturate skin and do not resolve dark
+nominal placement. No stock tuning. Next: settle explicit placement/view ownership
+with stage evidence before Portra v2; spatial/capture-confidence/sRAW remain open.
+
 2026-11-27 user appearance rejection: the muted candidate is not accepted Portra.
 [Color engine gap review 02](color-engine-gap-review-02.md) audits delivered versus
 missing controls and proposes stage-by-stage color tracing, nominal placement/view
 ownership, conventional color-depth controls and own-space Portra v2 profiling.
-Numerical passes do not overrule the photographic rejection. No new tuning yet.
+Numerical passes do not overrule the photographic rejection. Shared controls are
+now delivered in Implementation 14; the Portra candidate remains unchanged.
 
 2026-11-27 photographic expansion: [flower/pink portrait review](photographic-expansion-01.md).
 Flower rendered with unchanged Portra parameters; sky/foliage remain muted and

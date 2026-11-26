@@ -8,6 +8,11 @@ Placement ledger and the first authored Portra candidate are delivered in
 [13](implementation-13.md); stock appearance acceptance and app integration remain
 separate gates.
 
+Shared fundamentals requested before stock tuning are delivered in
+[14](implementation-14.md): native scene-tone, selective lightness and shaped
+chroma curves with stage traces and five-scene controls. Placement/view ownership
+remains open; the muted Portra candidate is not accepted and has not been retuned.
+
 ## Goal And Updated Direction
 
 Deliver convincing, attractive, stock-distinctive photographs. Physical film

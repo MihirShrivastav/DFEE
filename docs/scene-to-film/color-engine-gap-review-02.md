@@ -64,6 +64,14 @@ measured on identical flower samples. Do not fabricate that diagnosis.
 
 ## Proposed Next Batch
 
+Update: the user requested shared fundamentals before profile tuning.
+[Implementation 14](implementation-14.md) delivers stage tracing, scene tone,
+selective lightness and shaped chroma responses on five RAWs. Items 1 and 3 now
+have a scoped implementation and findings. Placement/view ownership (item 2) is
+still open; Portra v2 and its acceptance batch (items 4-5) have not been performed.
+The original audit below remains the rationale, not a claim that those gaps persist
+unchanged or that every proposed film mechanism is now implemented.
+
 1. **Trace color, not just brightness.** On fixed flower/sky/foliage/skin/car/night
    samples, record hue, chroma and lightness before the look, after the look, after
    readout exposure/grade and after viewing. Compare explicit exposure placements
