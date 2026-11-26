@@ -7,7 +7,24 @@ rendering iteration. Detailed existing behavior is in
 [the density contract](density-prototype-v0-contract.md); the broader direction is
 in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
-## Current Goal: Scene-To-Film Adapter Qualification
+## Current Goal: Film Material Research After Qualified Handoff
+
+**Scoped C2 handoffs accepted; next is F1 material research, not more RAW tuning.**
+[Implementation 02](../scene-to-film/implementation-02.md) connects the existing
+offline runner to the native contract. Real Sony (oriented 4000x6000), Fuji
+(4894x3264), and lighthouse (8256x5504) OFF/ON handoffs pass. Automatic plateau
+selection and actual nominal fallback verified; no source/worker hash changes,
+zero below-selected-threshold CFA edits. Canon sRAW stays explicitly unsupported.
+Fuji's 12,047 negative-Y and 217 zero-Y samples remain distinct, not floored away.
+Ten native CTests and 76 focused Python tests pass, including authored mismatched
+applied-threshold rejection. Three 16 MiB guarded sessions retain 0.196 MiB of
+JSON only; aggregate 349.41 MiB, D: free 20.22 GiB. No new image review, appearance
+claim, app/default/preset/installer change, or reconstructed-brightness guarantee.
+The runner exposes `--clip-policy auto` and `--reports-only`; original CLI default
+remains nominal. Research established film exposure/development methods next,
+then review a recommendation before any new material implementation.
+
+### Earlier C2 Foundation
 
 The forward design now lives in [scene-to-film](../scene-to-film/README.md):
 audited data inventory, proposed versioned scene/analysis contract, gaps and staged
@@ -21,13 +38,14 @@ Review recommendations are incorporated: decoder versus film scale, separate
 technical/user WB and film illumination, eligible plateau with explicit nominal
 fallback, and signed-Y accounting without the legacy helper's clamp. Required
 scene input is separate from optional analysis and future mapping. The revised
-selector is now an isolated native API, not an existing runner CLI/app feature.
+selector was initially isolated; Implementation 02 above supersedes that runner
+limitation. The app remains unchanged.
 Keep the Adobe-compatible developed image out of the new scene-to-film boundary.
 The user accepts observed-plateau treatment as the intended new RAW default despite
 the valid-near-white counterexample. This supersedes the earlier policy HOLD below
 as a product decision, not the recorded limitations or the fact that app integration
-has not happened. Next gate: qualify the adapter with the actual offline runner,
-then research the modular material path. No shipping/default/stock/preset changes.
+has not happened. Adapter runner qualification is now recorded above; next gate
+is research of the modular material path. No shipping/default/stock/preset changes.
 
 ## Previous Milestone: Integrated RAW Result, Then Camera-to-Film
 

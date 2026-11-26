@@ -2,7 +2,8 @@
 
 Started: 2026-11-26. Branch: `scene-analysis-v2`.
 
-Status: **revised contract with an initial native adapter; no runner/app migration**.
+Status: **native adapter and offline runner handoffs qualified on scoped inputs;
+no app migration**.
 
 ## Purpose
 
@@ -19,7 +20,9 @@ Read in order:
 3. [Work plan and decisions](work-plan.md): completion status, open questions,
    research gates and reproducible inspection commands.
 4. [Implementation 01](implementation-01.md): native API, tests, limitations and
-   commands. This is the current implementation record.
+   initial commands.
+5. [Implementation 02](implementation-02.md): current runner integration,
+   real Bayer/X-Trans results, nominal fallback and retention decision.
 
 ## Stage Boundaries
 
@@ -57,9 +60,11 @@ The user has accepted observed-plateau highlight treatment as the intended new
 RAW-path default despite its known valid-near-white counterexample. That is a
 policy decision, not evidence of recovered highlight truth or completed app wiring.
 The native selector implements eligible plateau treatment with a recorded nominal-
-ceiling fallback when conditions are unmet. It does not run reconstruction or
-change the existing runner/app selection. Current explicit experiment CLIs remain
-unchanged; actual-photo adapter qualification is still pending.
+ceiling fallback when conditions are unmet. The runner now exposes this through
+`--clip-policy auto`; its original default remains `nominal`. New `--reports-only`
+checks the complete handoff without viewing or image files. Automatic and explicit
+policies do not change the app's decode path. Actual Sony, Fuji and lighthouse
+handoffs passed; sRAW remains unsupported on this technical route.
 
 Historical experiments remain in [research](../research/film-rendering-worklog.md).
 This folder is the forward design entry point; do not copy old experiment logs

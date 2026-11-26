@@ -1,6 +1,8 @@
 # Implementation 01: Native Scene Input
 
 2026-11-26. Branch: `scene-analysis-v2`. Initial C2 slice, not app promotion.
+Historical initial-slice record. Runner integration and subsequent qualification
+are now recorded in [Implementation 02](implementation-02.md).
 
 ## Delivered
 

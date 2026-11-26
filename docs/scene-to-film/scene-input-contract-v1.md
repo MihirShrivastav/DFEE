@@ -110,7 +110,8 @@ observed near-ceiling plateau, processing clamp, altered CFA site and estimated
 output influence. Unknown evidence MUST remain unknown, not confidence zero/one.
 
 The intended default selection policy is proposed as
-`observed_plateau_else_nominal_v1`. This exists as a native selector, NOT a runner CLI option.
+`observed_plateau_else_nominal_v1`. The native selector is exposed by the offline
+runner's explicit `--clip-policy auto`; the app is unchanged.
 It selects between the two existing experiment policies without inventing another
 reconstruction algorithm:
 
@@ -128,9 +129,9 @@ reconstruction algorithm:
 
 Record selector/version, requested mode, selected policy, threshold precision/value,
 eligibility evidence/reasons and upstream worker revision. This fallback is a
-documented design decision now implemented by the isolated native selector. The
-existing runner still takes one explicit policy and can reject an ineligible plateau
-request; neither runner nor app uses the automatic selector yet.
+documented design decision implemented by the native selector and optional runner
+mode. The runner's original `nominal` default remains unchanged; strict explicit
+plateau requests can still fail eligibility. No app selector promotion occurred.
 
 The plateau treatment can misclassify valid near-white colors. It is accepted
 processing policy, not physical-saturation proof. Unsupported RAW types MUST fail

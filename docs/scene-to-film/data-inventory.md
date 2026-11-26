@@ -15,7 +15,7 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 | Extrema, negative/above-one counts | Scene context and offline adapter reports | Available diagnostics; distinguish full resolution from proxy measurements. |
 | Nominal white, observed ceiling/plateau and changed CFA counts | Float reference reports | Preserve as separate evidence. Counts are not spatial reliability masks or proof of sensor saturation. |
 | Observed-plateau treatment | Offline explicit experiment; user accepts intended new-path default | Record exact policy/version/thresholds and estimate status; no claim that app default changed. |
-| Default policy selection/fallback | Native selector implemented/tested; not integrated in runner/app | Plateau when eligible, otherwise explicit nominal-ceiling policy. Worker errors and unsupported layouts remain errors. |
+| Default policy selection/fallback | Native selector and optional runner `--clip-policy auto` implemented/tested on real RAWs; app unchanged | Plateau when eligible, otherwise explicit nominal-ceiling policy. Worker errors and unsupported layouts remain errors. |
 | Decoder-to-film reference normalization | Decoder normalization exists; cross-camera film normalization is not qualified | Carry technical units now; require separately identified authored/control/measured film reference later. No hidden median matching. |
 | WB and film illumination separation | Applied technical WB is recorded; new user-adjustment/illumination interface is not implemented | Technical WB once, optional user adjustment creates a new revision; unknown scene illumination is not daylight evidence. |
 | ACES no-film view, independent scene/view EV | Offline `raw_baseline_reference.py` and float runner | Reference viewing only. Never sample film input or analysis from its PNG output. |
@@ -54,8 +54,9 @@ Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 
 ## Missing: Required Before Qualified Material Evaluation
 
-1. Real-runner qualification of the initial native adapter/validator, including
-   verified producer identities, reconstruction evidence and metadata availability.
+1. A declared film-reference normalization with evidence and a supported domain.
+   The native adapter/runner now provide qualified decoder-relative handoffs on
+   scoped actual inputs, not calibrated cross-camera film exposures.
 2. A declared scene-to-effective-film-exposure mapping, supported domain and
    out-of-domain behavior. Identity records remain a control, not measured sensitivity.
 3. Basic signed-Y accounting and, only for modules opting into analysis, new-path
