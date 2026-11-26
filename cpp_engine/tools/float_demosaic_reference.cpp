@@ -18,9 +18,15 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "research_xtrans_tile.hpp"
 
 extern "C" int research_rcd(float *, const float *, int, int, std::uint32_t, float, int, int);
+#ifdef DFEE_XTRANS_REFERENCE
+extern "C" int research_xtrans(float *,const float *,int,int,const std::uint8_t *,int,int);
+constexpr const char *kProtocol = "dfee.float-xtrans.v1";
+#else
 constexpr const char *kProtocol = "dfee.float-demosaic.v1";
+#endif
 
 namespace {
 void require(bool condition, const std::string &message) {
@@ -101,8 +107,13 @@ int main(int argc, char **argv) {
         const int maximum = full_frame ? 16384 : 2048;
         const int width = integer(argv[2], 32, maximum), height = integer(argv[3], 32, maximum);
         const std::string phase = argv[4];
-        const auto cfa = filters(phase);
         const float scale = scale_value(argv[5]);
+#ifdef DFEE_XTRANS_REFERENCE
+        const auto tile = research_xtrans_tile(phase);
+        require(scale==1 && width>=36 && height>=36,"X-Trans requires fixed scale one and at least 36x36");
+#else
+        const auto cfa = filters(phase);
+#endif
         const int poison = integer(argv[6], 0, 1), failure = integer(argv[7], 0, 32);
         const std::size_t pixels = std::size_t(width) * height;
         require(pixels <= 64000000, "full-frame research limit is 64 million sites");
@@ -116,7 +127,11 @@ int main(int argc, char **argv) {
                     "CFA sample outside finite nonnegative research domain [0,64]");
         const std::vector<float> original(input.data(), input.data() + pixels);
         const auto hash = fingerprint(input.data(), pixels);
+#ifdef DFEE_XTRANS_REFERENCE
+        const int allocations = research_xtrans(output.data(),input.data(),width,height,tile.data(),poison,failure);
+#else
         const int allocations = research_rcd(output.data(), input.data(), width, height, cfa, scale, poison, failure);
+#endif
         input.check();
         output.check();
         require(!std::memcmp(original.data(), input.data(), pixels * sizeof(float)), "upstream modified source CFA");

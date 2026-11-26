@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "research_xtrans_tile.hpp"
 
 using gboolean = int;
 using dt_hash_t = std::uint64_t;
@@ -41,7 +42,17 @@ struct dt_dev_pixelpipe_iop_t {
 #define for_each_channel(c) for(int c=0;c<4;++c)
 #define MAX(a,b) ((a)>(b)?(a):(b))
 #define MIN(a,b) ((a)<(b)?(a):(b))
+#ifdef DFEE_OPPOSED_BOUNDS_REFERENCE
+static void* checked_calloc(size_t count,size_t size) {
+    if(size==0 || count>SIZE_MAX/size) throw std::runtime_error("Invalid opposed mask allocation");
+    void* memory=std::calloc(count,size);
+    if(!memory) throw std::runtime_error("Opposed mask allocation failed; refusing silent quality fallback");
+    return memory;
+}
+#define dt_calloc_align_type(type,n) static_cast<type*>(checked_calloc((n),sizeof(type)))
+#else
 #define dt_calloc_align_type(type,n) static_cast<type*>(std::calloc((n),sizeof(type)))
+#endif
 #define dt_print_pipe(...) ((void)0)
 static float fcube(float x) { return x*x*x; }
 static size_t dt_round_size(size_t n,size_t alignment) { return (n+alignment-1)/alignment*alignment; }
@@ -54,7 +65,10 @@ static void dt_iop_copy_image_roi(float* out,const float* in,int,const dt_iop_ro
         throw std::runtime_error("only equal full-image ROIs supported");
     std::memcpy(out,in,size_t(a->width)*a->height*sizeof(float));
 }
-static int fcol(int row,int col,uint32_t filters,const uint8_t (*)[6]) {
+static int fcol(int row,int col,uint32_t filters,const uint8_t tile[6][6]) {
+#ifdef DFEE_OPPOSED_BOUNDS_REFERENCE
+    if(filters==9) return tile[(row+600)%6][(col+600)%6];
+#endif
     if(filters!=0x94949494u && filters!=0x61616161u && filters!=0x49494949u && filters!=0x16161616u)
         throw std::runtime_error("only four Bayer phases supported");
     return (filters >> (((row&7)*2+(col&1))*2))&3;
@@ -62,7 +76,12 @@ static int fcol(int row,int col,uint32_t filters,const uint8_t (*)[6]) {
 static dt_aligned_pixel_t img_oppchroma{};
 static gboolean img_oppclipped = TRUE;
 static dt_hash_t img_opphash = ULLONG_MAX;
+#ifdef DFEE_OPPOSED_BOUNDS_REFERENCE
+#define CLAMP(v,lo,hi) MIN(MAX(v,lo),hi)
+#include "pinned_opposed_bounds.inc"
+#else
 #include "pinned_opposed.inc"
+#endif
 
 static int integer(const char* value,bool full_frame) {
     char* end=nullptr;
@@ -85,9 +104,12 @@ int main(int argc,char** argv) {
         dt_iop_roi_t roi{0,0,integer(argv[1],full_frame),integer(argv[2],full_frame)};
         const size_t mwidth=roi.width/3, mheight=roi.height/3;
         const size_t msize=dt_round_size(mwidth,4)*dt_round_size(mheight,4);
-        if(size_t(roi.width)*roi.height>64000000 || roi.width%3
+        if(size_t(roi.width)*roi.height>64000000) throw std::runtime_error("Full-frame site budget exceeded");
+#ifndef DFEE_OPPOSED_BOUNDS_REFERENCE
+        if(roi.width%3
             || size_t((roi.height-1)/3)*mwidth+(roi.width-1)/3>=msize)
             throw std::runtime_error("unsupported upstream coarse mask geometry; no padding, cropping or index patch applied");
+#endif
         const float threshold=positive(argv[3]);
         ResearchDevelop dev{};
         dt_iop_module_t module{&dev};
@@ -102,7 +124,16 @@ int main(int argc,char** argv) {
         dt_dev_pixelpipe_iop_t piece{&settings,&module,&pipe,{},0x94949494u};
         if(full_frame) {
             const std::string phase=argv[8];
-            if(phase=="GRBG") piece.filters=0x61616161u;
+            if(phase.substr(0,2)=="XT") {
+#ifdef DFEE_OPPOSED_BOUNDS_REFERENCE
+                const auto tile=research_xtrans_tile(phase);
+                std::memcpy(piece.xtrans,tile.data(),tile.size());
+                piece.filters=9;
+#else
+                throw std::runtime_error("X-Trans requires the explicit bounds-backport worker");
+#endif
+            }
+            else if(phase=="GRBG") piece.filters=0x61616161u;
             else if(phase=="GBRG") piece.filters=0x49494949u;
             else if(phase=="BGGR") piece.filters=0x16161616u;
             else if(phase!="RGGB") throw std::runtime_error("unsupported Bayer phase");

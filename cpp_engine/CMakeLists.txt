@@ -175,11 +175,24 @@ if(DFEE_BUILD_TESTS)
     add_executable(dfee_opposed_reference EXCLUDE_FROM_ALL tools/opposed_reference.cpp)
     target_include_directories(dfee_opposed_reference PRIVATE
         "${CMAKE_CURRENT_BINARY_DIR}/research-vendor/darktable-opposed")
+    add_executable(dfee_opposed_bounds_reference EXCLUDE_FROM_ALL tools/opposed_reference.cpp)
+    target_compile_definitions(dfee_opposed_bounds_reference PRIVATE DFEE_OPPOSED_BOUNDS_REFERENCE=1)
+    target_include_directories(dfee_opposed_bounds_reference PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/research-vendor/darktable-opposed")
     # Compile the pinned float kernels as C, without linking GPL code into dfee_core.
     enable_language(C)
     add_executable(dfee_float_demosaic_reference EXCLUDE_FROM_ALL
         tools/float_demosaic_reference.cpp tools/float_demosaic_kernel.c)
     set_property(TARGET dfee_float_demosaic_reference PROPERTY C_STANDARD 11)
+    add_executable(dfee_float_xtrans_reference EXCLUDE_FROM_ALL
+        tools/float_demosaic_reference.cpp tools/xtrans_demosaic_kernel.c)
+    set_property(TARGET dfee_float_xtrans_reference PROPERTY C_STANDARD 11)
+    target_compile_definitions(dfee_float_xtrans_reference PRIVATE DFEE_XTRANS_REFERENCE=1)
+    target_include_directories(dfee_float_xtrans_reference PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/research-vendor/darktable-opposed")
+    if(MSVC)
+        target_compile_options(dfee_float_xtrans_reference PRIVATE /W4 /fp:precise)
+    endif()
     target_include_directories(dfee_float_demosaic_reference PRIVATE
         "${CMAKE_CURRENT_BINARY_DIR}/research-vendor/darktable-opposed")
     if(MSVC)

@@ -24,6 +24,7 @@ from tools import float_demosaic_reference as demosaic
 from tools import opposed_reference as opposed
 from tools import raw_baseline_reference as baseline
 from tools import research_storage
+from tools import xtrans_reference as xtrans
 from tools.clipped_highlight_reference import digest, load_crop, panel
 from tools.halation_reference import save_json
 
@@ -50,10 +51,15 @@ def phase_from_header(header):
     for phase, expected in demosaic.PHASES.items():
         if tile == expected:
             return phase
-    raise UnsupportedCase("X-Trans/non-Bayer float demosaic is not integrated; no Bayer fallback")
+    if isinstance(tile,list) and len(tile)==6:
+        try:
+            return xtrans.encode_tile(tile)
+        except ValueError as error:
+            raise UnsupportedCase(str(error)) from error
+    raise UnsupportedCase("Unsupported CFA tile; no Bayer fallback for unqualified layouts")
 
 
-def mask_geometry(shape):
+def mask_geometry(shape, bounded=False):
     if (len(shape) != 2 or any(type(n) is not int or not 36 <= n <= 16384 for n in shape)
             or shape[0]*shape[1] > 64000000):
         raise ValueError("Invalid full-frame mask extent")
@@ -61,6 +67,12 @@ def mask_geometry(shape):
     mw, mh = width // 3, height // 3
     capacity = ((mw + 3) // 4 * 4) * ((mh + 3) // 4 * 4)
     last = (height - 1) // 3 * mw + (width - 1) // 3
+    if bounded:
+        return {"coarse_width":mw,"coarse_height":mh,"plane_capacity":capacity,
+                "last_lookup_index":(mh-1)*mw+mw-1,"partial_bottom_rows":height%3,
+                "partial_right_columns":width%3,"lookup":"upstream bounded lookup backport",
+                "bounds_commit":xtrans.BOUNDS_COMMIT,
+                "last_full_coarse_row_and_column":"excluded by unchanged pinned mask builder"}
     if width % 3 or last >= capacity:
         raise UnsupportedCase("Upstream coarse-mask geometry aliases rows or crosses a plane; no padding/cropping/index patch")
     return {"coarse_width": mw, "coarse_height": mh, "plane_capacity": capacity,
@@ -71,13 +83,21 @@ def mask_geometry(shape):
 
 def tile_channels(shape, phase):
     h, w = shape
+    if phase.startswith("XT"):
+        tile=np.array(list(phase[2:]),dtype=np.uint8).reshape(6,6)
+        return xtrans.channels(shape,tile)
     return np.tile(np.asarray(demosaic.PHASES[phase], np.uint8), ((h+1)//2, (w+1)//2))[:h, :w]
 
 
-def repair(balanced, gains, phase):
-    geometry = mask_geometry(balanced.shape)
+def repair(balanced, gains, phase, bounded=False, threshold=1.0):
+    if not np.isfinite(threshold) or not 0<threshold<=1:
+        raise ValueError("Invalid explicit clipping threshold")
+    if phase.startswith("XT") and not bounded:
+        raise UnsupportedCase("X-Trans repair requires the explicit upstream bounds-backport worker")
+    geometry = mask_geometry(balanced.shape,bounded)
     h, w = balanced.shape
-    command = [str(opposed.EXE), str(w), str(h), "1", *map(str, gains.tolist()), "full-frame-v1", phase]
+    command = [str(xtrans.BOUNDS_EXE if bounded else opposed.EXE), str(w), str(h), str(float(threshold)),
+               *map(str, gains.tolist()), "full-frame-v1", phase]
     result = subprocess.run(command, input=balanced.tobytes(), capture_output=True, check=True)
     if len(result.stdout) != balanced.nbytes:
         raise ValueError("Opposed output length mismatch")
@@ -85,10 +105,10 @@ def repair(balanced, gains, phase):
     if not np.isfinite(estimate).all() or (estimate < 0).any():
         raise ValueError("Invalid opposed estimate")
     channels = tile_channels(balanced.shape, phase)
-    valid = balanced < gains[channels]
+    valid = balanced < np.float32(threshold)*gains[channels]
     if not np.array_equal(estimate[valid].view("<u4"), balanced[valid].view("<u4")):
         raise ValueError("Repair altered a below-ceiling CFA observation")
-    return estimate, {"threshold": 1.0, "threshold_basis": "declared processing ceiling, not calibrated sensor saturation",
+    return estimate, {"threshold": float(threshold), "threshold_basis": "explicit relative ceiling; see clipping_policy evidence",
         "below_ceiling_changed_sites": 0, "changed_sites": int(np.count_nonzero(estimate != balanced)),
         "estimated_not_measured": True, "global_chroma_log": result.stderr.decode().strip(),
         "mask_geometry": geometry}
@@ -106,7 +126,7 @@ def orient(rgb, flip):
     return rgb
 
 
-def review_regions(rgb, flip):
+def review_regions(rgb, flip, night=False):
     displayed = orient(rgb, flip)
     h, w = displayed.shape[:2]
     strength = displayed.min(axis=2)
@@ -114,10 +134,31 @@ def review_regions(rgb, flip):
     size = min(384, h, w)
     def box(cx, cy):
         return [max(0, min(w-size, int(cx)-size//2)), max(0, min(h-size, int(cy)-size//2)), size, size]
+    if night:
+        # Authored review locations only; they never enter reconstruction math.
+        return [box(w*cx,h*cy) for cx,cy in ((.70,.12),(.55,.375),(.585,.66),(.30,.12))]
     return [box(x, y), box(w*.5, h*.5)]
 
 
-def run_case(source, output, mode, regions=None):
+def clipping_policy(header, field, phase, policy):
+    nominal=header["normalization_denominator"]
+    maxima=header["corrected_channel_maxima"]
+    evidence={"policy":policy,"nominal_corrected_ceiling":nominal,"observed_corrected_maxima":maxima,
+              "is_verified_sensor_saturation":False,"policy_selected_automatically":False,"whitening_applied":False}
+    if policy=="nominal":
+        return 1.0,evidence
+    if policy!="observed-common-ceiling" or len(set(maxima))!=1 or not .98<=maxima[0]/nominal<=1:
+        raise UnsupportedCase("Observed-common-ceiling experiment requires matching near-nominal per-channel maxima")
+    channels=tile_channels(field.shape,phase)
+    threshold=np.float32(maxima[0]/nominal)
+    evidence["observed_ceiling_site_counts"]=[int(np.count_nonzero((channels==c)&(field==threshold))) for c in range(3)]
+    if min(evidence["observed_ceiling_site_counts"])<100:
+        raise UnsupportedCase("Too few common-ceiling observations for the explicit plateau experiment")
+    evidence["scope"]="observed code plateau experiment, not recovered sensor brightness or a shipping clipping policy"
+    return float(threshold),evidence
+
+
+def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal"):
     started = time.perf_counter()
     command = [str(EXE), str(source), str(output)]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -133,6 +174,8 @@ def run_case(source, output, mode, regions=None):
         if header.get("protocol") != PROTOCOL:
             raise ValueError("Unexpected CFA IPC protocol")
         phase = phase_from_header(header)
+        if phase.startswith("XT") and not bounded:
+            raise UnsupportedCase("X-Trans research requires explicit --bounds-backport")
         h, w = header["height"], header["width"]
         if type(h) is not int or type(w) is not int or not 36 <= min(h,w) or max(h,w)>16384 or h*w>64000000:
             raise ValueError("Unsupported CFA payload extent")
@@ -150,19 +193,24 @@ def run_case(source, output, mode, regions=None):
         del channels
         trace = {"mode": mode, "camera_white": white.tolist(), "wb_gains": gains.tolist(),
                  "source_cfa_sha256": original_sha, "capture": header}
+        threshold,trace["clipping_policy"]=clipping_policy(header,field,phase,clip_policy)
         if mode == "on":
-            estimate, trace["repair"] = repair(balanced,gains,phase)
+            estimate, trace["repair"] = repair(balanced,gains,phase,bounded,threshold)
         else:
             estimate = balanced
             trace["repair"] = {"enabled": False}
-        LOG.info("%s %s: full-size RCD %sx%s",source.name,mode,w,h)
-        rgb, trace["demosaic"] = demosaic.run_kernel(estimate,phase,full_frame=True)
+        LOG.info("%s %s: full-size %s %sx%s",source.name,mode,"Markesteijn" if phase.startswith("XT") else "RCD",w,h)
+        if phase.startswith("XT"):
+            tile=np.array(header["cfa_tile_rgb"],np.uint8)
+            rgb,trace["demosaic"]=xtrans.run_kernel(estimate,tile)
+        else:
+            rgb, trace["demosaic"] = demosaic.run_kernel(estimate,phase,full_frame=True)
         # Back to unbalanced camera coordinates; shared technical developer owns WB.
         rgb /= gains
         if hashlib.sha256(payload).hexdigest() != original_sha:
             raise ValueError("Original observations mutated")
         if regions is None:
-            regions = review_regions(rgb,header["output_flip"])
+            regions = review_regions(rgb,header["output_flip"],source.name==CORPUS["night"])
         request = json.dumps({"protocol":PROTOCOL,"regions":regions}).encode()+b"\n"
         # Native stdout has been drained through the entire CFA; it now waits only
         # for the response. communicate writes RGB while draining final diagnostics.
@@ -183,7 +231,12 @@ def run_case(source, output, mode, regions=None):
 
 def compare_case(output, view):
     retained = []
-    for name in ("overview","crop0","crop1"):
+    off_report=json.loads((output/"off/report.json").read_text())
+    on_report=json.loads((output/"on/report.json").read_text())
+    if off_report["regions"]!=on_report["regions"]:
+        raise ValueError("OFF/ON review regions differ")
+    names=["overview",*[f"crop{i}" for i in range(len(off_report["regions"]))]]
+    for name in names:
         scenes = [load_crop(output/mode,name+".pfm") for mode in ("off","on")]
         if scenes[0].shape != scenes[1].shape:
             raise ValueError("OFF/ON geometry differs")
@@ -203,7 +256,7 @@ def compare_case(output, view):
     # are outside the output tree and never opened for writing.
     pruned = []
     for mode in ("off","on"):
-        for name in ("overview","crop0","crop1"):
+        for name in names:
             path = output/mode/(name+".pfm")
             if research_storage.is_link(path) or path.resolve().parent != (output/mode).resolve():
                 raise ValueError("Unsafe proxy retention target")
@@ -213,11 +266,12 @@ def compare_case(output, view):
             "visual_review":"pending human inspection; numerical completion is not visual acceptance"}
 
 
-def evaluate(output, cases):
+def evaluate(output, cases, bounded=False, clip_policy="nominal"):
     output.mkdir()
     research_storage.check_budget(shutil.disk_usage(output).free,
                                   research_storage.generated_bytes(REPO),0,64*research_storage.MIB)
     provenance = demosaic.provenance()
+    xtrans_provenance=xtrans.provenance() if bounded else None
     for remote, expected in opposed.SOURCES.items():
         if digest(opposed.VENDOR/Path(remote).name) != expected:
             raise ValueError("Pinned opposed source changed")
@@ -226,10 +280,13 @@ def evaluate(output, cases):
     view = baseline.AcesView()
     report = {"schema":"dfee.float-raw-batch.v1","status":"running","cases":[],
               "view":view.provenance,"demosaic_source":provenance,
+              "xtrans_source":xtrans_provenance,"bounds_backport":bounded,"clipping_policy":clip_policy,
               "executables":{str(p.relative_to(REPO)):digest(p) for p in (EXE,demosaic.EXE,opposed.EXE)},
               "python_sources":{str(p.relative_to(REPO)):digest(p) for p in
                   (Path(__file__).resolve(),Path(demosaic.__file__).resolve(),Path(baseline.__file__).resolve())},
               "app_changed":False,"film_applied":False,"integration_decision":"hold pending real-photo review"}
+    if xtrans_provenance:
+        report["executables"].update({str(p.relative_to(REPO)):digest(p) for p in (xtrans.EXE,xtrans.BOUNDS_EXE)})
     for name in cases:
         source = Path("E:/new_raws")/CORPUS[name]
         case_output = output/name
@@ -237,14 +294,15 @@ def evaluate(output, cases):
         entry = {"name":name,"source":str(source),"source_sha256":digest(source)}
         report["cases"].append(entry)
         try:
-            regions, off = run_case(source,case_output/"off","off")
-            _, on = run_case(source,case_output/"on","on",regions)
+            regions, off = run_case(source,case_output/"off","off",bounded=bounded,clip_policy=clip_policy)
+            _, on = run_case(source,case_output/"on","on",regions,bounded,clip_policy)
             if off["source_cfa_sha256"] != on["source_cfa_sha256"]:
                 raise ValueError("OFF/ON did not receive identical captured observations")
             if off["capture"] != on["capture"]:
                 raise ValueError("OFF/ON technical context changed")
             entry.update(compare_case(case_output,view))
             entry.update({"status":"complete","regions":regions,"repair":on["repair"],
+                          "clipping_policy":on["clipping_policy"],
                           "seconds":off["seconds"]+on["seconds"]})
         except UnsupportedCase as error:
             entry.update({"status":"unsupported","reason":str(error)})
@@ -264,10 +322,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--cases",choices=CORPUS,nargs="+",default=list(CORPUS))
+    parser.add_argument("--bounds-backport",action="store_true",help="Explicit isolated upstream lookup correction")
+    parser.add_argument("--clip-policy",choices=("nominal","observed-common-ceiling"),default="nominal")
     args = parser.parse_args()
     output = research_storage.validate_output(REPO,args.output)
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    return evaluate(output,args.cases)
+    return evaluate(output,args.cases,args.bounds_backport,args.clip_policy)
 
 
 if __name__ == "__main__":
