@@ -45,6 +45,13 @@ readout is qualified. Existing prototype behavior/goldens remain untouched.
 
 ## Goal And Present Boundary
 
+Implementation update: [implementation 03](implementation-03.md) delivers generic
+independent material controls, source-audited Portra/E100 fixture bindings and
+compact material descriptors. Eleven native suites and 84 focused Python tests
+pass. This is numerical candidate A scope, not completion of M1 readout, M2 camera
+mapping or M3 photography. Historical proposal sections below retain their original
+scope; next gate is the bounded mapping/readout implementation proposal.
+
 Produce a useful, modular RAW-to-film renderer whose exposure, color, density and
 readout behavior can be inspected separately. Improving photographs is the goal;
 passing numerical tests or calling a model spectral is not sufficient.

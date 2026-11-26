@@ -4,6 +4,10 @@
 serialization schema**. Companion: [response-space descriptors](film-response-space-v1-draft.md).
 This extends the [behavior dossier](film-behavior-spec-01.md), not shipping profiles.
 
+Implementation update: [implementation 03](implementation-03.md) delivers a separately
+versioned sample-level independent evaluator, typed input/output subset and compact
+reports. Full image-backed contracts, camera mapping and readout remain draft scope.
+
 ## Nonnegotiable Design Rule
 
 Each material is defined on its own declared exposure, process and measurement

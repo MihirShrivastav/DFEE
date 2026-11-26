@@ -3,10 +3,17 @@
 Updated: 2026-11-26. Goal: progress from the qualified scene-input boundary to a
 source-reviewed material design and controlled implementation proposal. Native
 boundary, scoped offline runner qualification and F1B behavior dossier delivered;
-shipping behavior is unchanged. The next implementation scope is not yet approved.
+shipping behavior is unchanged. Independent-control scope was approved and delivered;
+the mapping/readout implementation batch remains the next review gate.
 
 ## Completed
 
+- [Implementation 03](implementation-03.md): independent supported-domain PCHIP
+  controls for one/three records, either density direction, explicit unknown zero/
+  tails, separate Portra/E100 source bindings and compact response-window reports.
+  Eleven native and 84 focused Python tests pass. Each material received 3,977
+  controls; all E100 knots match the hash-pinned vector audit. No image/rendered-
+  color acceptance, camera mapper, readout or app promotion implied.
 - F2 design drafts: [material contract](material-contract-v1-draft.md) separates
   exposure input, independent effective-record response, typed state and readout;
   [response space](film-response-space-v1-draft.md) defines observational zones and
@@ -50,18 +57,17 @@ shipping behavior is unchanged. The next implementation scope is not yet approve
 | C1: Review this contract | Review recommendations incorporated | Initial native types and metadata report implemented; material mapping remains a separate contract. |
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
 | F1: Research material approaches | Source review and comprehensive F1B design dossier documented | [Roadmap 01](emulation-roadmap-01.md), [stock atlas](stock-evidence-atlas-01.md), [behavior spec](film-behavior-spec-01.md) and [evaluation protocol](film-behavior-evaluation-01.md) separate evidence/proposals and define the next gate. No candidate qualification claimed. |
-| F2: Review film exposure/material contracts | Profile-independent material/response-space drafts available for review | Review [material boundaries](material-contract-v1-draft.md), coordinate/descriptor meaning and concrete evaluator scope before code; mapping qualification remains separate. |
-| F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
+| F2: Review film exposure/material contracts | Sample-level independent controls delivered; full image/mapping/readout contracts still open | [Implementation 03](implementation-03.md) qualifies numerical controls and basic descriptor scope, not camera/film calibration. |
+| F3: Offline modular prototype | Independent numerical A control accepted; mapping/readout and photographs pending | Review mapping and readout next; preserve uncertainty/domain accounting before photographic acceptance. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
 
 ## Open Questions And Priority
 
-1. **Next gate F2 / candidate A:** Review concrete exposure/material/readout types,
-   curve controls and mapping-domain implementation scope using the F1B dossier
-   and F2 drafts. Descriptors characterize the operator, not the other way round;
-   anchor comparisons never define a stock's response or coordinate axes.
-   Material-only atlas controls can proceed independently of camera mapping after
-   implementation approval. Do not depend on rich analysis or more RAW tuning.
+1. **Next gate F2/F3 mapping and readout:** Numerical candidate A controls are
+   accepted for their scope. Review the bounded camera-to-film mapping/domain
+   evaluation and explicit readout implementation next. Do not substitute stronger
+   coupling/casts, rich analysis or further RAW tuning for these missing stages.
+   Descriptors remain observational; anchors never define another stock's axes.
 2. **Required for F2:** Which established mapping can accept our signed/HDR input
    and provide useful effective film exposures without unsupported spectral claims?
 3. **Required for F2:** Which stock/process data are genuinely measured, and what

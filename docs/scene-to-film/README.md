@@ -35,6 +35,8 @@ Read in order:
     exposure/material/readout boundaries and proposed independent-control batch.
 11. [Response-space v1 draft](film-response-space-v1-draft.md): fixed feature-space
     zones/pointers, evidence/missingness and observational descriptor semantics.
+12. [Implementation 03](implementation-03.md): independent effective-record native
+    controls, audited Portra/E100 fixtures, numerical results and startup commands.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.
@@ -42,6 +44,9 @@ Start with the evidence labels, then the behavior proposals and evaluation ladde
 Items 10-11 are F2 design drafts, not implemented types or frozen schemas. Each
 material stands on its own declared conditions, never another stock's contrast
 or palette. Anchors test the contract; they do not define the coordinate system.
+Implementation 03 delivers the sample-level independent evaluator and a subset of
+material descriptors. It does not implement the complete image/mapping/readout
+contracts or qualify perceptual color features. App behavior remains unchanged.
 
 ## Stage Boundaries
 

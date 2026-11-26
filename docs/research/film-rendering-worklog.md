@@ -9,6 +9,30 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**Implementation 03 / independent candidate A controls delivered:**
+[Implementation details and commands](../scene-to-film/implementation-03.md).
+New sample-level native effective-record evaluator uses standard PCHIP with strict
+support, either direction, one/three records, no RAW mapping/log floor/view curve.
+Portra knots reused unchanged; E100 August 2018 E-4000 p3 vectors transcribed and
+all 45 samples verified against the pinned-source audit. Source PDF hash:
+`d6e6fa1497c4fc16010997b1a8510d9df3b4692e34c48599c8a4338d5768fab6`.
+The chart crop was actually inspected for axes/labels/channel ordering.
+All 11 rebuilt native CTests and 84 focused Python tests passed, including SciPy
+PCHIP agreement, source/rename/output-preservation and existing exposure/storage/
+halation/float/baseline regressions. Test discovery uses `unittest discover -s tests`;
+dotted tests-module invocation is not supported by this repository layout.
+Each stock: 3,977 controls; all-record support Portra 2,229, E100 1,453. These are
+curve-support counts, not measured film gamut/latitude. Unknown zero/tails stay
+unknown; no perceptual metrics or photographic readout claimed. Scoped ACCEPT
+numerical controls, HOLD full renderer/app. Next: reviewed mapping/readout batch.
+Authoritative compact session: `test-outputs/material-controls-verified-20261126`;
+E100 evidence: `test-outputs/e100-transcription-20261126`. Preliminary small audits
+and initial reports retained as historical only. Duplicate initial chart PNG pruned;
+final crop retained. No RAW/PDF copies, full-resolution renders or environments.
+Final storage status: 349.67 MiB aggregate generated evidence, 20.21 GiB free;
+this batch retains about 0.26 MiB across compact reports/guard records and one crop.
+No production profile/renderer, saved-edit, halation/grain or installer change.
+
 **F2 draft contracts / profile-independent response space:**
 [Material draft](../scene-to-film/material-contract-v1-draft.md) and
 [descriptor draft](../scene-to-film/film-response-space-v1-draft.md) record the

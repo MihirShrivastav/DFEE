@@ -5,6 +5,11 @@ material calibration. Companion: [material contract](material-contract-v1-draft.
 This records the user's requirement: characterize each material in independently
 defined feature coordinates, rather than as a subjective difference from anchors.
 
+Implementation update: [implementation 03](implementation-03.md) now evaluates the
+3,977-point record atlas and reports neutral samples plus seven fixed slope windows.
+This is a subset, not a complete descriptor implementation; perceptual appearance
+features remain unavailable without a qualified readout. No classification introduced.
+
 ## Three Things To Keep Separate
 
 1. **Identity:** stock/product, generation, process, evidence and content revision.
