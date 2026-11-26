@@ -82,6 +82,9 @@ Read in order:
 32. [Implementation 14](implementation-14.md): shared scene-tone, selective
     lightness and shaped chroma controls, independent stage tracing, five-RAW
     findings and unchanged-profile compatibility; no stock tuning or app promotion.
+33. [Implementation 15](implementation-15.md): explicit input/film/readout exposure
+    ownership, source/view-bound replay guards and five-RAW early/late comparisons;
+    shared stage policy accepted, next gate is stock authoring.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

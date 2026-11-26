@@ -13,6 +13,12 @@ Shared fundamentals requested before stock tuning are delivered in
 chroma curves with stage traces and five-scene controls. Placement/view ownership
 remains open; the muted Portra candidate is not accepted and has not been retuned.
 
+Update: [15](implementation-15.md) closes scoped offline exposure-stage ownership.
+Input placement and creative film EV precede the look; output brightness remains
+separate, ACES stays fixed. Proceed to own-space stock authoring under declared
+conditions. Automatic camera exposure calibration remains unknown, not a reason
+to postpone the next bounded profile experiment.
+
 ## Goal And Updated Direction
 
 Deliver convincing, attractive, stock-distinctive photographs. Physical film

@@ -72,6 +72,11 @@ still open; Portra v2 and its acceptance batch (items 4-5) have not been perform
 The original audit below remains the rationale, not a claim that those gaps persist
 unchanged or that every proposed film mechanism is now implemented.
 
+[Implementation 15](implementation-15.md) subsequently closes the scoped
+placement/view-ownership decision with a source/view-bound exposure context and
+five-RAW early/late controls. Item 2 no longer requires another general exposure
+infrastructure batch; items 4-5 (actual Portra authoring/review) are next.
+
 1. **Trace color, not just brightness.** On fixed flower/sky/foliage/skin/car/night
    samples, record hue, chroma and lightness before the look, after the look, after
    readout exposure/grade and after viewing. Compare explicit exposure placements

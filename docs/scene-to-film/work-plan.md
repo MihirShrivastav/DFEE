@@ -246,6 +246,14 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 exposure ownership closed for the scoped offline character path:
+[Implementation 15](implementation-15.md) separates declared input placement,
+creative film EV and output brightness. Five-RAW identity early/late pairs matched
+exactly; nonlinear controls differed. Use explicit input placement and readout zero
+as the next profile-authoring starting condition, with pinned ACES, not automatic
+brightness correction. Next is bounded Portra authoring, not another general
+exposure solver. No historical readout-ledger migration or app promotion.
+
 2026-11-27 fundamentals-first delivery: [Implementation 14](implementation-14.md)
 adds shared monotone scene-tone and chroma responses, hue-selective lightness and
 exact native sample tracing. Five supported RAWs plus 555 synthetic samples were
