@@ -1,4 +1,5 @@
 #include "dfee/independent_material.hpp"
+#include "dfee/material_diagnostic.hpp"
 #include <nlohmann/json.hpp>
 
 #include <array>
@@ -20,8 +21,8 @@ Json sample_json(const dfee::MaterialRecordSample& sample) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        std::cerr << "Usage: dfee_material_reference <material.yaml> <new-report.json>\n";
+    if (argc != 3 && argc != 4) {
+        std::cerr << "Usage: dfee_material_reference <material.yaml> <new-report.json> [sample-probes.json]\n";
         return 2;
     }
     try {
@@ -31,6 +32,7 @@ int main(int argc, char** argv) {
             throw std::invalid_argument("Choose a new .json report in an existing directory");
         const dfee::IndependentMaterial film(dfee::load_independent_material(argv[1]));
         const auto& p = film.definition();
+        const dfee::MaterialDiagnosticReadout view(film);
         Json report{{"schema", "dfee.independent-material-reference.v1"},
                     {"material", p.id}, {"material_revision", p.revision}, {"process", p.process},
                     {"input_basis", p.input_basis}, {"output_basis", p.output_basis},
@@ -42,6 +44,29 @@ int main(int argc, char** argv) {
                     {"interpolation", "fritsch_butland_pchip_strict_support_v1"},
                     {"perceptual_features", {{"status", "unavailable"}, {"reason", "no_qualified_readout"}}},
                     {"review_status", "numerical_control_only_not_photographic_acceptance"}};
+        report["diagnostic_readout"] = {{"id", "authored_record_density_view_v1"},
+            {"reference_positive", .18}, {"density_exponent", 1}, {"view_ev", 0},
+            {"claim", "authored_record_coordinates_not_calibrated_scan_RGB"}};
+        if (argc == 4) {
+            if (std::filesystem::file_size(argv[3]) > 1024*1024) throw std::invalid_argument("Probe input exceeds 1 MiB");
+            std::ifstream stream(argv[3]);
+            const auto input = Json::parse(stream);
+            const auto& samples = input.at("samples");
+            if (!samples.is_array() || samples.empty() || samples.size() > 10000) throw std::invalid_argument("Invalid probe count");
+            report["sample_probes"] = Json::array();
+            for (const auto& sample : samples) {
+                const auto state = film.evaluate({input.at("basis").get<std::string>(), input.at("source_revision").get<std::string>(),
+                                                   sample.get<std::vector<double>>()});
+                const auto positive = view.positive_records(state);
+                Json row{{"density", Json::array()}, {"positive_records", Json::array()}, {"support", Json::array()}};
+                for (std::size_t i = 0; i < state.records.size(); ++i) {
+                    row["density"].push_back(state.records[i].density ? Json(*state.records[i].density) : Json(nullptr));
+                    row["positive_records"].push_back(positive[i] ? Json(*positive[i]) : Json(nullptr));
+                    row["support"].push_back(dfee::material_support_name(state.records[i].support));
+                }
+                report["sample_probes"].push_back(row);
+            }
+        }
         const std::array<double, 8> edges{-10,-6,-3,-1,1,3,6,10};
         report["records"] = Json::array();
         for (std::size_t c = 0; c < p.records.size(); ++c) {
@@ -61,6 +86,9 @@ int main(int argc, char** argv) {
                 const double ev = -10 + step * .5;
                 const auto sample = film.evaluate_record(c, std::exp2(ev));
                 auto item = sample_json(sample); item["ev"] = ev;
+                const auto state = film.evaluate({p.input_basis, "fixed_atlas_v1", std::vector<double>(p.records.size(), std::exp2(ev))});
+                const auto positive = view.positive_records(state)[c];
+                item["authored_positive_record"] = positive ? Json(*positive) : Json(nullptr);
                 record["neutral_samples"].push_back(item);
                 std::size_t zone = 6;
                 for (std::size_t z = 0; z < 7; ++z) if (ev < edges[z+1]) { zone = z; break; }

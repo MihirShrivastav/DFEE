@@ -35,6 +35,7 @@ add_library(dfee_core STATIC
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp
+    src/material_diagnostic.cpp
     src/image.cpp
     src/profile.cpp
     src/raw_decode.cpp

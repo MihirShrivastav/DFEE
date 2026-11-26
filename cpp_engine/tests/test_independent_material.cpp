@@ -1,5 +1,6 @@
 #include "dfee/independent_material.hpp"
 #include "dfee/film_density.hpp"
+#include "dfee/material_diagnostic.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -140,9 +141,57 @@ void test_sources() {
     check(e100.evaluate_record(0, 2).slope_per_ev.value() < 0, "Reversal direction");
     check(portra.evaluate_record(0, 2).slope_per_ev.value() > 0, "Negative direction");
 }
+
+void test_readout_and_mapping_boundary() {
+    using namespace dfee;
+    for (bool down : {false, true}) {
+        IndependentMaterial film(synthetic(down));
+        MaterialDiagnosticReadout view(film);
+        const auto state = film.evaluate({"authored_records", "source_v1", {1}});
+        near(*view.positive_records(state)[0], .18);
+        near(*view.positive_records(state, 1)[0], .36);
+        check(*view.positive_records(film.evaluate({"authored_records", "source_v1", {2}}))[0] > .18,
+              "Both negative and reversal diagnostics brighten with exposure");
+        near(*state.records[0].density, 2, 0);
+        auto unsupported = film.evaluate({"authored_records", "source_v1", {1e100}});
+        check(!view.positive_records(unsupported)[0], "Unsupported records must not become black");
+        auto wrong = state; wrong.output_basis = "effective_status_A";
+        rejects([&] { (void)view.positive_records(wrong); });
+        wrong = state; wrong.definition_binding.reset();
+        rejects([&] { (void)view.positive_records(wrong); });
+        wrong = state; wrong.records[0].support = MaterialSupport::AboveSupport;
+        rejects([&] { (void)view.positive_records(wrong); });
+        auto p = film.definition(); p.process = "different_process_same_revision";
+        IndependentMaterial other(p);
+        rejects([&] { (void)view.positive_records(other.evaluate({"authored_records", "source_v1", {1}})); });
+        p = film.definition(); p.records[0].knots[1].density += .01;
+        IndependentMaterial changed(p);
+        rejects([&] { (void)view.positive_records(changed.evaluate({"authored_records", "source_v1", {1}})); });
+        // An identical definition in a separate object is compatible by content.
+        IndependentMaterial equivalent(film.definition());
+        near(*view.positive_records(equivalent.evaluate({"authored_records", "source_v1", {1}}))[0], .18);
+        rejects([&] { (void)view.positive_records(state, std::numeric_limits<double>::quiet_NaN()); });
+    }
+    auto mixed = synthetic(false, 3); mixed.records[1] = synthetic(true).records[0]; mixed.records[1].label = "record_1";
+    IndependentMaterial mixed_film(mixed);
+    rejects([&] { MaterialDiagnosticReadout invalid(mixed_film); });
+    ExposureMappingContext context{"mapper_v1", "authored_unit_v1", "authored_D50", "scene_v1", "authored_records"};
+    auto mapped = checked_mapping_result(context, {1, 2, 3});
+    check(mapped.exposure.has_value() && mapped.exposure->relative_exposures[1] == 2, "Supported HDR exposure unchanged");
+    context.lookup_bounded = true;
+    check(!checked_mapping_result(context, {1,2,3}).exposure, "Bounded lookup is unsupported");
+    context.lookup_bounded = false; context.intensity_floor_used = true;
+    check(!checked_mapping_result(context, {0,0,0}).exposure, "Floor use is unsupported");
+    context.intensity_floor_used = false;
+    check(checked_mapping_result(context, {0,0,0}, true).support == MappingSupport::Zero, "Exact zero is explicit");
+    check(!checked_mapping_result(context, {-1,2,3}).exposure, "Negative photons rejected");
+    rejects([&] { (void)checked_mapping_result(context, {0,0,0}); });
+    context.illumination_id.clear();
+    rejects([&] { (void)checked_mapping_result(context, {1,2,3}); });
+}
 }
 int main() {
-    try { test_synthetic(); test_curved_and_validation(); test_sources();
+    try { test_synthetic(); test_curved_and_validation(); test_sources(); test_readout_and_mapping_boundary();
         std::cout << "Independent material: synthetic, PCHIP, domain, provenance and source controls passed\n";
         return 0;
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }

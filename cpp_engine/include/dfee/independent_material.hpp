@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,8 @@ struct MaterialRecordSample {
 struct IndependentMaterialState {
     std::string material_revision, source_revision, output_basis;
     std::vector<MaterialRecordSample> records;
+    // Canonical full-definition binding, shared rather than copied per sample.
+    std::shared_ptr<const std::string> definition_binding;
 };
 
 [[nodiscard]] IndependentMaterialDefinition load_independent_material(const std::filesystem::path& path);
@@ -57,6 +60,7 @@ public:
 private:
     IndependentMaterialDefinition definition_;
     std::vector<std::vector<double>> slopes_;
+    std::shared_ptr<const std::string> binding_;
 };
 
 } // namespace dfee

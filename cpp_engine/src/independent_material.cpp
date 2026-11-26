@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cctype>
 #include <limits>
+#include <sstream>
+#include <locale>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -129,6 +131,22 @@ IndependentMaterial::IndependentMaterial(IndependentMaterialDefinition p) : defi
         for (double slope : m) require(std::isfinite(slope), "Unrepresentable curve derivative");
         slopes_.push_back(std::move(m));
     }
+    std::ostringstream binding;
+    binding.imbue(std::locale::classic());
+    binding << std::hexfloat;
+    const auto field = [&](const std::string& value) { binding << value.size() << ':' << value; };
+    for (const auto* value : {&d.id, &d.revision, &d.process, &d.input_basis, &d.output_basis,
+                              &d.exposure_units, &d.evidence, &d.source_url, &d.source_sha256,
+                              &d.reference_evidence, &d.model_evidence}) field(*value);
+    binding << ':' << d.reference_log_h << ':' << d.records.size();
+    for (const auto& record : d.records) {
+        field(record.label);
+        binding << ':' << static_cast<int>(record.direction) << ':' << record.knots.size()
+                << ':' << record.zero_density.has_value();
+        if (record.zero_density) binding << ':' << *record.zero_density;
+        for (const auto& knot : record.knots) binding << ':' << knot.log_h << ':' << knot.density;
+    }
+    binding_ = std::make_shared<const std::string>(binding.str());
 }
 
 MaterialRecordSample IndependentMaterial::evaluate_record(std::size_t record, double h) const {
@@ -164,6 +182,7 @@ IndependentMaterialState IndependentMaterial::evaluate(const FilmExposureInput& 
     require(input.basis == definition_.input_basis && !input.source_revision.empty(), "Input basis/revision mismatch");
     require(input.relative_exposures.size() == definition_.records.size(), "Input record count mismatch");
     IndependentMaterialState state{definition_.revision, input.source_revision, definition_.output_basis, {}};
+    state.definition_binding = binding_;
     for (std::size_t i = 0; i < input.relative_exposures.size(); ++i)
         state.records.push_back(evaluate_record(i, input.relative_exposures[i]));
     return state;

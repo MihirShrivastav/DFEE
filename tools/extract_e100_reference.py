@@ -26,6 +26,7 @@ def sample_polyline(points, x):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--sensitivity", action="store_true", help="Audit page-4 sensitivity instead of characteristic curves")
     args = parser.parse_args()
     if args.output.exists():
         raise ValueError("Choose a new output directory")
@@ -34,6 +35,48 @@ def main():
     if len(data) > 4 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != SHA256:
         raise ValueError("E100 PDF hash/size mismatch")
     document = fitz.open(stream=data, filetype="pdf")
+    if args.sensitivity:
+        page = document[3]
+        drawings = page.get_drawings()
+        left, right = drawings[38]["rect"].x0, drawings[37]["rect"].x0
+        top, bottom = drawings[27]["rect"].y0, drawings[38]["rect"].y1
+        if abs(left-74.34) > .002 or abs(right-274.886) > .002:
+            raise ValueError("Unexpected sensitivity registration")
+        report = {"schema_version": 1, "source_url": URL, "source_sha256": SHA256, "page": 4,
+                  "figure": "F009_0526AC", "process": "E-6", "criterion": "E.N.D. 1.0; 1/10 second",
+                  "units": "log10 reciprocal energy exposure in erg/cm2; no extra photon factor",
+                  "axes_pdf": [left, right, top, bottom], "records": {},
+                  "evidence": "derived representative chart; not measured isolated layers or absolute camera exposure"}
+        for label, index, dye in (("red", 41, "cyan"), ("green", 39, "magenta"), ("blue", 40, "yellow")):
+            items = drawings[index]["items"]
+            points = []
+            for item in items:
+                if item[0] not in ("l", "c"):
+                    raise ValueError("Unexpected sensitivity segment")
+                controls = [list(point) for point in item[1:]]
+                if points and max(abs(a-b) for a,b in zip(points[-1], controls[0])) > .002:
+                    raise ValueError("Discontinuous sensitivity path")
+                if not points:
+                    points.append(controls[0])
+                if item[0] == "l":
+                    points.append(controls[-1])
+                else:
+                    for step in range(1, 257):
+                        t = step/256
+                        points.append([(1-t)**3*controls[0][axis]+3*(1-t)**2*t*controls[1][axis]
+                                       +3*(1-t)*t*t*controls[2][axis]+t**3*controls[3][axis] for axis in (0,1)])
+            lo = 250 + (points[0][0]-left)*500/(right-left)
+            hi = 250 + (points[-1][0]-left)*500/(right-left)
+            wavelengths = [lo, *[float(w) for w in range(250, 751, 5) if lo < w < hi], hi]
+            samples = [[round(w, 6), round((bottom-sample_polyline(points, left+(w-250)*(right-left)/500))*4/(bottom-top)-2, 6)]
+                       for w in wavelengths]
+            report["records"][label] = {"forming_dye": dye, "path_index": index,
+                "support_nm": [lo, hi], "samples_nm_log10_sensitivity": samples}
+        args.output.mkdir(parents=True)
+        (args.output / "e100_sensitivity_v1.json").write_text(json.dumps(report, indent=2)+"\n", encoding="ascii")
+        page.get_pixmap(matrix=fitz.Matrix(3,3), clip=fitz.Rect(40,80,290,310)).save(args.output / "e100-sensitivity.png")
+        print(json.dumps({k:v["support_nm"] for k,v in report["records"].items()}))
+        return
     page = document[2]
     drawings = page.get_drawings()
     # Printed axis ticks, not text bounding-box centers. Page coordinates grow down.
