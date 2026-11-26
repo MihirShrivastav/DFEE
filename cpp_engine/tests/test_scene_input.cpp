@@ -1,5 +1,6 @@
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
+#include "dfee/film_character.hpp"
 #include "dfee/color_spaces.hpp"
 
 #include <cmath>
@@ -380,6 +381,100 @@ void test_rich_analysis_tails_exposure_and_locality() {
     const auto large = dfee::analyze_scene(hdr, {16, true});
     require(!large.spatial() && large.tonal().positive_samples == 256, "Unsafe spatial arithmetic has explicit missingness");
 }
+void test_character_conversions_controls_and_binding() {
+    for (const auto& rgb : {std::array<double, 3>{0, 0, 0}, {-.1, .4, .05}, {2, 3, 4}, {-2, -1, 0}, {.2, .15, .1}}) {
+        const auto lab = dfee::character_scene_to_oklab(rgb);
+        const auto back = dfee::character_oklab_to_scene(lab);
+        for (int c = 0; c < 3; ++c) require(std::abs(back[c] - rgb[c]) < 2e-13, "Unclipped signed/HDR inverse");
+    }
+    for (double k : {0., .5, 4.}) {
+        double previous = -1;
+        for (int i = 0; i <= 400; ++i) {
+            const double r = i * .01;
+            const double c = dfee::character_compress_chroma(r, .2, k);
+            require(c >= previous && c <= r && (k != 0 || c == r), "Monotonic bounded shoulder");
+            previous = c;
+        }
+    }
+    auto raw = scene(); raw.rgb.setTo(cv::Scalar(.2, .15, .1));
+    auto input = dfee::make_scene_input(std::move(raw), descriptor());
+    const auto analysis = dfee::analyze_scene(input, {48, false});
+    dfee::CharacterProfile profile;
+    const auto identity = dfee::render_character(input, analysis, profile);
+    require(identity.rgb.pixels[0] == input.row(0)[0] && identity.rgb.pixels[1] == input.row(0)[1], "Exact identity bypass");
+    const auto original = dfee::character_scene_to_oklab({.2F, .15F, .1F});
+    const auto magnitude = [](const auto& lab) { return std::hypot(lab[1], lab[2]); };
+    for (auto& z : profile.zones) z.chroma_gain = 1.4;
+    const auto gained = dfee::render_character(input, analysis, profile);
+    const auto glab = dfee::character_scene_to_oklab({gained.rgb.pixels[0], gained.rgb.pixels[1], gained.rgb.pixels[2]});
+    require(std::abs(magnitude(glab) / magnitude(original) - 1.4) < 2e-6, "Chroma consumer uses authored gain");
+    const auto report = Json::parse(gained.report_json);
+    require(report["processed_pixels"] == 9216 && report["color_changed_pixels"] == 9216
+        && report["consumed_capabilities"].size() == 5 && report["clipping_applied"] == false, "Real consumption reporting");
+    profile.enabled = false;
+    require(dfee::render_character(input, analysis, profile).rgb.pixels == identity.rgb.pixels, "Disabled exactness");
+    const auto exposed = dfee::render_character(input, analysis, profile, {}, 1);
+    require(exposed.rgb.pixels[0] == 2 * identity.rgb.pixels[0], "Film EV applied once");
+    profile = {};
+    for (auto& z : profile.zones) z.hue_shift_degrees.fill(10);
+    const auto rotated = dfee::render_character(input, analysis, profile);
+    const auto hlab = dfee::character_scene_to_oklab({rotated.rgb.pixels[0], rotated.rgb.pixels[1], rotated.rgb.pixels[2]});
+    require(std::abs(std::atan2(hlab[2], hlab[1]) - std::atan2(original[2], original[1]) - 10 * std::acos(-1.) / 180) < 2e-6, "Hue consumer");
+    auto other = dfee::make_scene_input(scene(), descriptor());
+    rejected([&] { (void)dfee::render_character(other, analysis, profile); });
+    rejected([&] { (void)dfee::render_character(input, analysis, profile, {0, 0, INT_MAX, 20, 64}); });
+    rejected([&] { (void)dfee::render_character(input, analysis, profile, {}, NAN); });
+    profile.zones[0].chroma_gain = 3;
+    rejected([&] { profile.validate(); });
+    profile = {}; profile.zones[0].hue_shift_degrees[0] = 31;
+    rejected([&] { profile.validate(); });
+    profile = {}; profile.zones[0].cast_per_lightness = {.05, .05};
+    rejected([&] { profile.validate(); });
+    profile = {}; profile.zones[0].compression_strength = -1;
+    rejected([&] { profile.validate(); });
+    profile = {}; profile.zones[0].chroma_gain = 2; profile.zones[0].hue_chroma_gain[0] = 2;
+    rejected([&] { profile.validate(); });
+    profile = {}; profile.zones[0].cast_per_lightness[0] = NAN;
+    rejected([&] { profile.validate(); });
+}
+
+void test_character_neutral_cast_locality_and_geometry() {
+    dfee::CharacterProfile p;
+    for (auto& z : p.zones) { z.chroma_gain = 1.3; z.hue_shift_degrees.fill(8); z.cast_per_lightness = {.01, -.01}; }
+    auto a = scene(), b = scene();
+    a.rgb.setTo(cv::Scalar(.01, .01, .01)); b.rgb.setTo(cv::Scalar(8, 8, 8));
+    a.rgb.at<cv::Vec3f>(20, 30) = b.rgb.at<cv::Vec3f>(20, 30) = {.2, .15, .1};
+    const auto ia = dfee::make_scene_input(std::move(a), descriptor());
+    const auto ib = dfee::make_scene_input(std::move(b), descriptor());
+    const auto aa = dfee::analyze_scene(ia, {48, false}), ab = dfee::analyze_scene(ib, {48, false});
+    const auto ra = dfee::render_character(ia, aa, p), rb = dfee::render_character(ib, ab, p);
+    for (int c = 0; c < 3; ++c) require(ra.rgb.at(30, 20, c) == rb.rgb.at(30, 20, c), "Fixed look is composition independent");
+    require(ia.row(20)[90] == .2F, "Color consumer mutated source");
+    const auto crop = dfee::render_character(ia, aa, {}, {10, 12, 40, 42, 16});
+    require(crop.rgb.width == 15 && crop.rgb.height == 16, "Explicit crop/scale grid");
+    auto raw = scene(); raw.rgb.setTo(cv::Scalar(.18, .18, .18));
+    raw.rgb.at<cv::Vec3f>(0, 0) = {0, 0, 0}; raw.rgb.at<cv::Vec3f>(0, 1) = {-1, -1, -1};
+    raw.rgb.at<cv::Vec3f>(0, 2) = {2, 2, 2};
+    const auto input = dfee::make_scene_input(std::move(raw), descriptor());
+    const auto analysis = dfee::analyze_scene(input, {96, false});
+    const auto cast = dfee::render_character(input, analysis, p);
+    require(cast.rgb.pixels[0] == 0 && cast.rgb.pixels[1] == 0 && cast.rgb.pixels[2] == 0, "Exact black under cast");
+    require(cast.rgb.pixels[3] == -1 && cast.rgb.pixels[4] == -1, "Nonpositive color bypass preserves signs");
+    require(cast.rgb.pixels[6] > 1 && Json::parse(cast.report_json)["output_above_one_channels"].get<int>() > 0, "HDR not clipped");
+    const auto l0 = dfee::character_scene_to_oklab({.18F, .18F, .18F});
+    const auto l1 = dfee::character_scene_to_oklab({cast.rgb.pixels[9], cast.rgb.pixels[10], cast.rgb.pixels[11]});
+    require(l1[1] - l0[1] > .005 && l1[2] - l0[2] < -.005, "Cast is not suppressed on neutrals");
+    const auto wrapped = [&](double h) {
+        const auto rgb = dfee::character_oklab_to_scene({.55, .08 * std::cos(h), .08 * std::sin(h)});
+        auto r = scene(); r.rgb.setTo(cv::Scalar(rgb[0], rgb[1], rgb[2]));
+        const auto s = dfee::make_scene_input(std::move(r), descriptor());
+        const auto f = dfee::analyze_scene(s, {16, false});
+        auto look = p; look.zones[0].hue_shift_degrees[0] = -10;
+        return dfee::render_character(s, f, look).rgb.pixels;
+    };
+    const auto left = wrapped(-1e-6), right = wrapped(1e-6);
+    for (int c = 0; c < 3; ++c) require(std::abs(left[c] - right[c]) < 2e-6, "Circular hue continuity");
+}
 } // namespace
 
 int main() {
@@ -393,7 +488,9 @@ int main() {
         test_shared_float_decoder_handoff();
         test_rich_analysis_binding_and_local_features();
         test_rich_analysis_tails_exposure_and_locality();
-        std::cout << "Scene input: nine test groups passed (authored controls, not visual qualification)\n";
+        test_character_conversions_controls_and_binding();
+        test_character_neutral_cast_locality_and_geometry();
+        std::cout << "Scene input: eleven test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

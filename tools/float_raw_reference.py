@@ -283,7 +283,8 @@ def verify_scene_report(report, descriptor, header, policy, threshold):
         verify_film_analysis(report.get("film_analysis", {}), scene)
 
 
-def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False):
+def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False,
+             character=None):
     if mode not in ("off", "on"):
         raise ValueError("Unsupported reconstruction mode")
     started = time.perf_counter()
@@ -350,8 +351,13 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
             header, workers, mode, clip_policy, trace["clipping_policy"]["policy"], threshold)
         trace["scene_input_descriptor"] = descriptor
         trace["worker_sha256"] = workers
-        request = json.dumps({"protocol":PROTOCOL,"regions":regions,"reports_only":reports_only,
-                              "scene_input_descriptor":descriptor}).encode()+b"\n"
+        request_data = {"protocol":PROTOCOL,"regions":regions,"reports_only":reports_only,
+                        "scene_input_descriptor":descriptor}
+        if character is not None:
+            if reports_only:
+                raise ValueError("Character rendering is not a reports-only request")
+            request_data["character"] = character
+        request = json.dumps(request_data).encode()+b"\n"
         # Native stdout has been drained through the entire CFA; it now waits only
         # for the response. communicate writes RGB while draining final diagnostics.
         extra, errors = process.communicate(request+rgb_bytes)

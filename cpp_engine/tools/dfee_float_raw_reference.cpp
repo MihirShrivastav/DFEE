@@ -2,6 +2,7 @@
 #include "dfee/dcp_developer.hpp"
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
+#include "dfee/film_character.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
 #include <bit>
@@ -156,6 +157,67 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
               cv::norm(restored, bgr, cv::NORM_INF) == 0,
           "PFM readback changed scene data");
 }
+dfee::CharacterProfile character_recipe(const std::string& name) {
+  require(name == "identity" || name == "gain" || name == "hue" || name == "compression"
+      || name == "cast" || name == "combined", "Unknown authored character recipe");
+  dfee::CharacterProfile p;
+  p.id = "authored:control-" + name + ".v1";
+  for (int z = 0; z < 3; ++z) {
+    auto& c = p.zones[z];
+    if (name == "gain" || name == "combined") {
+      c.chroma_gain = std::array<double, 3>{1.12, 1.25, 1.08}[z];
+      c.hue_chroma_gain[4] = 1.1;
+      c.hue_chroma_gain[8] = 1.08;
+    }
+    if (name == "hue" || name == "combined") {
+      c.hue_shift_degrees[1] = 8;
+      c.hue_shift_degrees[8] = -10;
+    }
+    if (name == "compression" || name == "combined") {
+      c.compression_strength = std::array<double, 3>{.8, 1.5, 2}[z];
+      c.compression_threshold = .12;
+    }
+    if (name == "cast" || name == "combined")
+      c.cast_per_lightness = std::array<std::array<double, 2>, 3>{{{-.003, -.008}, {.005, .004}, {.003, .008}}}[z];
+  }
+  return p;
+}
+
+Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& analysis,
+    const Json& request, const fs::path& output, const std::vector<std::array<int, 4>>& regions) {
+  const auto names = request.at("recipes").get<std::vector<std::string>>();
+  require(!names.empty() && names.size() <= 6, "Invalid character recipe count");
+  auto unique = names;
+  std::sort(unique.begin(), unique.end());
+  require(std::adjacent_find(unique.begin(), unique.end()) == unique.end(), "Duplicate character recipe");
+  const int edge = request.value("long_edge", 768), crop_edge = request.value("crop_edge", 256);
+  require(edge >= 16 && edge <= 1024 && crop_edge >= 16 && crop_edge <= 384, "Invalid offline character grid limit");
+  const double ev = request.value("film_ev", 0.);
+  Json reports = Json::array();
+  for (const auto& name : names) {
+    const auto profile = character_recipe(name);
+    for (std::size_t r = 0; r <= std::min<std::size_t>(2, regions.size()); ++r) {
+      dfee::CharacterGrid grid;
+      grid.max_edge = edge;
+      const std::string region = r == 0 ? "overview" : "crop" + std::to_string(r - 1);
+      if (r) {
+        const auto& box = regions[r - 1];
+        grid = {box[0], box[1], box[2], box[3], crop_edge};
+      }
+      std::clog << "character:render:" << name << ":" << region << ":start\n";
+      auto result = dfee::render_character(scene, analysis, profile, grid, ev);
+      const auto filename = "character-" + name + "-" + region + ".pfm";
+      cv::Mat image(result.rgb.height, result.rgb.width, CV_32FC3, result.rgb.pixels.data());
+      write_scene(output / filename, image);
+      Json report = Json::parse(result.report_json);
+      report["recipe"] = name; report["region"] = region; report["filename"] = filename;
+      reports.push_back(report);
+      std::clog << "character:render:" << name << ":" << region << ":done\n";
+    }
+  }
+  return reports;
+}
+
 Json evaluate(const fs::path &input, const fs::path &output) {
   Json response, header;
   dfee::dcp::FloatMosaicReference settings;
@@ -276,6 +338,11 @@ Json evaluate(const fs::path &input, const fs::path &output) {
     const auto analysis = dfee::analyze_scene(input_scene);
     result["film_analysis"] = Json::parse(analysis.report_json());
     result["scene_input"]["optional_analysis_attached"] = true;
+    if (response.contains("character")) {
+      require(!reports_only, "Character images cannot be requested in reports-only mode");
+      result["character"] = emit_character(input_scene, analysis, response.at("character"), output, regions);
+      result["character_outputs_separate_from_technical_proxies"] = true;
+    }
     std::clog << "scene_analysis:compute:done\n";
     std::clog << "scene_input:validate:done\n";
   }
