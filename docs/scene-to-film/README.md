@@ -23,6 +23,8 @@ Read in order:
    initial commands.
 5. [Implementation 02](implementation-02.md): current runner integration,
    real Bayer/X-Trans results, nominal fallback and retention decision.
+6. [Emulation roadmap 01](emulation-roadmap-01.md): source-reviewed material
+   architecture and first implementation batch, pending user review.
 
 ## Stage Boundaries
 

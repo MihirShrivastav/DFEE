@@ -35,8 +35,8 @@ shipping behavior is unchanged.
 | --- | --- | --- |
 | C1: Review this contract | Review recommendations incorporated | Initial native types and metadata report implemented; material mapping remains a separate contract. |
 | C2: Implement adapter and qualification | Accepted for tested full-frame offline scope | Real Bayer/X-Trans and nominal fallback handoffs pass. Rich analysis, sRAW and spatial reliability remain explicitly unsupported. No new chemistry. |
-| F1: Research material approaches | Not started | Compare established negative/reversal methods, usable data, domains, licensing and runtime; present a concrete recommendation before implementation. |
-| F2: Review film exposure/material contracts | Not started | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
+| F1: Research material approaches | Source review complete; proposal pending approval | [Roadmap 01](emulation-roadmap-01.md) audits existing material code, Kodak evidence and one pinned external reference; no candidate qualification claimed. |
+| F2: Review film exposure/material contracts | Proposed M1/M2 batch, pending review | Select mapping candidate and material/readout boundaries; distinguish authored approximation from measurements. |
 | F3: Offline modular prototype | Not started | Bundled synthetic and real-image review with compact evidence; accept/revise/hold decision. |
 | P1: App promotion | Not started | Separate explicit integration, defaults, compatibility and preview/export acceptance. |
 

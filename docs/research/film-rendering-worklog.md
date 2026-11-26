@@ -9,6 +9,17 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**F1 source review complete; implementation proposal awaits user review.**
+[Emulation roadmap 01](../scene-to-film/emulation-roadmap-01.md) recommends separate
+exposure mapping, negative/reversal material state and readout, starting with
+Portra 400 and E100 controls. Pinned spektrafilm source audit at
+`3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`; no package/code/data adoption or install.
+Existing density prototype is increasing-only and effective Status M, not a dye
+decomposition or ready-made reversal model. Proposed next batch pairs material
+contracts/controls with one established forward-mapper evaluation; keep signed
+domains, neutral-curve double counting, illumination, rights and cost explicit.
+No new renderer implementation, tests or photographic evidence in this review.
+
 **Scoped C2 handoffs accepted; next is F1 material research, not more RAW tuning.**
 [Implementation 02](../scene-to-film/implementation-02.md) connects the existing
 offline runner to the native contract. Real Sony (oriented 4000x6000), Fuji
