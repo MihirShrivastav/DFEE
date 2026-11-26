@@ -2,6 +2,12 @@
 
 Audited: 2026-11-26. Status labels describe availability, not physical accuracy.
 
+2026-11-27 follow-up: [Analysis handoff 01](analysis-handoff-01.md) verifies these
+capabilities against code and a retained real-RAW report. The richer outputs are
+not yet attached to the new renderer. Its integration contract and ANALYSIS-02
+qualification now precede stock tuning; existing analysis tests do not establish
+a qualified combined new-path sidecar.
+
 ## Availability
 
 | Data / capability | Current location and status | Decision for new contract |

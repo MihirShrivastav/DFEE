@@ -58,6 +58,9 @@ Read in order:
 22. [Film character roadmap 01](film-character-roadmap-01.md): practical authored
     film looks, verified color-feature gaps, established techniques and the next
     diagnosis/implementation batch, pending review.
+23. [Analysis handoff 01](analysis-handoff-01.md): source/report-verified feature
+    inventory, compatibility findings and the prioritized analysis-to-renderer
+    contract. Rich runtime attachment remains the next implementation task.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

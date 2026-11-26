@@ -103,6 +103,12 @@ bounded changes, and is tested separately for scene/preview stability.
 
 ## Sequenced Batch And Gates
 
+**Prerequisite ANALYSIS-01..03:** the [analysis handoff audit](analysis-handoff-01.md)
+now takes priority. Qualify and bind local exposure/color signals before stock
+tuning, with explicit global assistance and honest spatial/reliability capability
+states. Rich feature attachment is not already implemented. This supersedes the
+earlier ordering that postponed analysis integration until COLOR-04.
+
 1. **COLOR-01: diagnose and specify.** Instrument pre/post input mapping,
    development, paper readout and output mapping on the same samples. Record
    exposure, luminance, chroma, hue where defined and neighboring-color separation.
@@ -119,8 +125,8 @@ bounded changes, and is tested separately for scene/preview stability.
    reflective-car cases in one sequential batch. Compare baseline, tone-only,
    color-only and combined results. Inspect skin/detail, color separation and
    highlights; preserve failures and revise the responsible stage.
-4. **COLOR-04: analysis assistance and delivery.** Add only qualified features
-   which solve a demonstrated cross-image failure. Compare assistance off/on.
+4. **COLOR-04: further assistance and delivery.** Extend the established handoff
+   only for demonstrated cross-image needs. Compare assistance off/on.
    Measure CPU/memory and preview/export agreement before any app proposal.
 
 Required controls: exact disabled bypass, neutral/cast ownership, smooth hue wrap,
@@ -139,5 +145,6 @@ Future producers use the shared research venv, active build and guarded runner;
 Retain compact stage reports and selected comparisons, prune regenerable proxies.
 No service, endpoint or new startup command is introduced by this document.
 
-Next review: approve COLOR-01 followed by the COLOR-02 design checkpoint. This
-keeps diagnosis/evidence work batched without silently selecting new color math.
+Next implementation: ANALYSIS-02 binding and signal qualification, followed by
+the ANALYSIS-03 consumer checkpoint and COLOR-01. Color math still needs its
+specific design review; no custom solver is implicitly authorized.

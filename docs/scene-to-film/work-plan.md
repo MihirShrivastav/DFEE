@@ -19,6 +19,15 @@ photographs is legitimate; physical-data gaps must not indefinitely block it.
 implementation gaps, research/reuse choices and proposed COLOR-01..04 sequence.
 Runtime math remains unchanged pending roadmap review. Existing qualification
 limits remain relevant to physical claims, not prerequisites for an authored look.
+The [analysis handoff audit](analysis-handoff-01.md) is complete. It verifies that
+rich analysis is not attached, distinguishes existing primitive tests from full
+qualification, and defines local/global/spatial capability and revision bindings.
+**Next: ANALYSIS-02 typed attachment and local signal qualification, then the
+ANALYSIS-03 consumer checkpoint, before Portra tuning.** Global adaptive controls
+must be explicit; spatial/reliability maps are not required for local color work.
+Four relevant existing native Release targets pass; no runtime integration or
+rendered improvement is claimed by this documentation-only audit.
+
 This direction supersedes the sequencing of the older qualification-only next
 gate below; those open issues are retained as comparator limitations, not a
 requirement to finish physical calibration before COLOR-01.
