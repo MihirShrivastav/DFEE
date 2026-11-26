@@ -37,6 +37,8 @@ Read in order:
     zones/pointers, evidence/missingness and observational descriptor semantics.
 12. [Implementation 03](implementation-03.md): independent effective-record native
     controls, audited Portra/E100 fixtures, numerical results and startup commands.
+13. [Mapping/readout review 01](mapping-readout-review-01.md): next combined batch,
+    candidate domain/dependency checks and explicit authored diagnostic readout.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

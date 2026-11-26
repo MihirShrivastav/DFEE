@@ -9,6 +9,17 @@ in [the RAW-first roadmap](2026-11-18-film-rendering-upgrade-roadmap.md).
 
 ## Current Goal: Film Material Research After Qualified Handoff
 
+**Next-batch review (no new implementation):**
+[Mapping/readout review 01](../scene-to-film/mapping-readout-review-01.md) audits
+the pinned reference's coordinate bounds/intensity floor, 380..780/5 nm grid versus
+our 360..830/1 nm targets, minimal dependency gap and spectral-asset notice scope.
+Proposes one isolated forward-mapper evaluation, typed support boundary and a
+fixed authored effective-record view; physical scanner/dye/print readout remains
+unsupported by our present status records. Candidate source/asset/dependency
+adoption must be reviewed before implementation. No assets/packages downloaded,
+native changes, experiments or renders in this review. Original material controls
+and rejected matrix/parked solver decisions are unchanged.
+
 **Implementation 03 / independent candidate A controls delivered:**
 [Implementation details and commands](../scene-to-film/implementation-03.md).
 New sample-level native effective-record evaluator uses standard PCHIP with strict

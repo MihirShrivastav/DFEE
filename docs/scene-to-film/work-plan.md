@@ -63,6 +63,10 @@ the mapping/readout implementation batch remains the next review gate.
 
 ## Open Questions And Priority
 
+Concrete next-batch proposal: [mapping/readout review 01](mapping-readout-review-01.md).
+It distinguishes one isolated mapping evaluation from diagnostic readout and
+conditional RAW checks. No new mapper/readout code is implemented by that review.
+
 1. **Next gate F2/F3 mapping and readout:** Numerical candidate A controls are
    accepted for their scope. Review the bounded camera-to-film mapping/domain
    evaluation and explicit readout implementation next. Do not substitute stronger
