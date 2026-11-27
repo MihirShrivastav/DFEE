@@ -1,0 +1,46 @@
+{
+  "schema": "dfee.kodachrome64-tone-target.v1",
+  "id": "authored:kodachrome64-tone-target.v1",
+  "status": "offline_authored_tone_candidate_not_stock_calibration",
+  "input": "neutral_linear_ProPhoto_D50_Y_0.18_times_2_to_EV_after_explicit_placement",
+  "output": "display_linear_Y_D65_after_pinned_ACES",
+  "evidence": "authored_absolute_photographic_goals_not_digitized_Kodak_density",
+  "readout_ev": 0,
+  "view_ev": 0,
+  "view": {
+    "config": "cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
+    "display": "sRGB - Display",
+    "view": "ACES 2.0 - SDR 100 nits (Rec.709)"
+  },
+  "source": {
+    "url": "https://125px.com/docs/film/kodak/e88-2009_06.pdf",
+    "sha256": "484aa096910b000231c40ee57e75a0a20d7b525be6903aa3a4523ddcdca53ef0",
+    "bytes": 74336,
+    "page": 4,
+    "chart": "F002_0490AC",
+    "digitized": false
+  },
+  "anchors": [
+    {"ev": -8, "min_y": 0.0000002, "max_y": 0.000002, "purpose": "deep_black_no_raised_floor"},
+    {"ev": -5, "min_y": 0.0001, "max_y": 0.0003, "purpose": "dense_separated_shadows"},
+    {"ev": -3, "min_y": 0.0025, "max_y": 0.006, "purpose": "visible_shadow_body"},
+    {"ev": -2, "min_y": 0.012, "max_y": 0.023, "purpose": "lower_mid_separation"},
+    {"ev": -1, "min_y": 0.05, "max_y": 0.08, "purpose": "lower_mid_body"},
+    {"ev": 0, "min_y": 0.14, "max_y": 0.17, "purpose": "fixed_gray_placement"},
+    {"ev": 1, "min_y": 0.33, "max_y": 0.40, "purpose": "firm_upper_mid_body"},
+    {"ev": 2, "min_y": 0.55, "max_y": 0.65, "purpose": "diffuse_bright_tone_separation"},
+    {"ev": 3, "min_y": 0.73, "max_y": 0.81, "purpose": "continuous_shoulder"},
+    {"ev": 5, "min_y": 0.91, "max_y": 0.96, "purpose": "retained_highlight_separation"},
+    {"ev": 8, "min_y": 0.98, "max_y": 1.0, "purpose": "approach_white_without_forced_clip"}
+  ],
+  "midtone_logY_slope": {"at_ev": 0, "difference_step_ev": 0.125, "min": 1.20, "max": 1.60},
+  "proposal": {
+    "id": "authored:kodachrome64-tone.v1",
+    "recipe": "kodachrome64-tone01",
+    "implementation": "existing_scene_EV_PCHIP_with_unit_slope_defensive_tails",
+    "knots": [[-12,-12],[-8,-8.6],[-5,-5.4],[-3,-3.2],[-2,-2.0],[-1,-0.65],[0,0.5],[1,1.9],[2,3.2],[3,4.3],[5,6.1],[8,8.2],[12,12]],
+    "palette": "identity_from_fresh_CharacterProfile_not_Portra",
+    "physical_density_fit": false,
+    "spatial_and_grain_enabled": false
+  }
+}

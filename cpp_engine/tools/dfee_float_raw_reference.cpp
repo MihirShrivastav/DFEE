@@ -5,6 +5,7 @@
 #include "dfee/scene_spatial.hpp"
 #include "dfee/film_character.hpp"
 #include "dfee/research_character_profiles.hpp"
+#include "dfee/research_kodachrome64.hpp"
 #include "dfee/monotone_response.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
@@ -259,6 +260,7 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "kodachrome64-tone01") return dfee::authored_kodachrome64_tone01();
   if (name == "finished-tone01") return dfee::authored_finished_tone01();
   if (name == "depth02-zero") return dfee::authored_depth02(0);
   if (name == "depth02-half") return dfee::authored_depth02(.5);
