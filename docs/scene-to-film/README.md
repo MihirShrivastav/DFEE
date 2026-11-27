@@ -100,6 +100,9 @@ Read in order:
 38. [Film curves/readout design 01](film-curves-readout-design-01.md): response to
     the rejected washed-out appearance; verified curve-domain audit, established
     alternatives, tone/color-depth contract and CURVE-01..03 implementation gates.
+39. [Implementation 16](implementation-16.md): CURVE-01 derivatives, independent
+    checks, replacement tone packs, five-RAW findings, toe revision and sampling
+    evidence. No palette retune, new view, spatial filter or app promotion.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

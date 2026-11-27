@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+CURVE-01 implementation: [16](implementation-16.md), initial code `d9114d6`.
+Analytic PCHIP derivatives, independent SciPy checks, six controlled variants,
+five-RAW/native-crop review and sampling diagnostics delivered. A single shared-toe
+revision (`598cd1b`) removes the first pack's viewed-black regression, without
+changing palette, midtone slope, gray pivot or the sole ACES display transform.
+235 Python/11 native tests pass. Standard v2 is the preferred offline tonal
+foundation, not final stock/app acceptance. Next: CURVE-02 depth/color/readout
+interaction; no microcontrast filter or further unbounded curve-retuning loop.
+Final review, preview differences and retention are recorded in 16.
+
 2026-11-27 priority correction: the user rejects v3's washed-out appearance.
 [Curve/readout design 01](film-curves-readout-design-01.md) audits actual tone,
 readout/view ownership, legacy/material curve domain mismatches and retained

@@ -4,6 +4,10 @@ Date: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: researched design for review; no rendering implementation or default change.
 Priority: foundational tonal response before further Portra palette tuning.
 
+Approved CURVE-01 implementation and evidence: [Implementation 16](implementation-16.md).
+The proposal below remains the design record; actual coefficients, tradeoffs and
+one bounded toe revision are reported in the implementation, not silently rebaselined.
+
 ## Goal And Acceptance
 
 The user rejects the washed-out v3 appearance. Retaining it as a reproducible

@@ -187,3 +187,9 @@ Subsequent user review rejects v3's flat appearance. The current priority is
 [curve/readout design 01](film-curves-readout-design-01.md): establish the composite
 tonal response before more hue/chroma profiling. CURVE-01 reuses existing PCHIP
 with fixed ACES; readout/color-depth and spatial experiments have separate gates.
+
+CURVE-01 delivered in [16](implementation-16.md): standard v2 is the preferred
+offline foundation after one shared-toe correction and repeated five-RAW review.
+235 Python/11 native tests pass; proxy sampling differences are measured rather
+than hidden. Next is CURVE-02 color depth/readout, not another palette-only or
+spatial workaround. Stock appearance/app acceptance remains separate.
