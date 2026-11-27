@@ -423,7 +423,8 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
           report["spatial_scene"] = Json::parse(active_scene.report_json());
           report["spatial_analysis"] = Json::parse(active_analysis.report_json());
         }
-        if (r == 0 && request.value("trace_samples", false)) {
+        if ((r == 0 && request.value("trace_samples", false))
+            || (r > 0 && request.value("trace_crop_samples", false))) {
           const auto source = dfee::render_character(active_scene, active_analysis, {}, grid, 0);
           Json samples = Json::array();
           for (double fy : {.2, .5, .8}) for (double fx : {.2, .5, .8}) {
