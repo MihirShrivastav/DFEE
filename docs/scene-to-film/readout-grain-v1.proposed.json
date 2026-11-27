@@ -1,0 +1,24 @@
+{
+  "schema": "dfee.readout-grain-look.v1",
+  "id": "authored:portra800-readout-grain.v1",
+  "status": "offline_candidate_not_app_default",
+  "domain": "bounded_linear_sRGB_D65_after_ACES",
+  "evidence": "legacy_profile_grain_controls_reused_as_authored_readout_texture_not_measured_emulsion",
+  "seed": 918273,
+  "controls": {
+    "strength": 0.34,
+    "size": 0.48,
+    "roughness": 0.5,
+    "chroma_strength": 0.15,
+    "target_pgi": 45,
+    "clumpiness": 0.48,
+    "micro_grit": 0.26,
+    "layer_correlation": 0.70,
+    "shadow_response": 0.72,
+    "midtone_response": 1.0,
+    "highlight_response": 0.30,
+    "underexposure_coarsening": 0.32,
+    "overexposure_smoothing": 0.24,
+    "peak_zone": "lower_mid_to_mid"
+  }
+}
