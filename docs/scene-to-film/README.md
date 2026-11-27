@@ -97,6 +97,9 @@ Read in order:
 37. [Portra 800 profile v3](portra800-profile-v3.md): implemented offline candidate,
     full proposal verification, hue/chroma ablations, effective target exception
     and five-RAW review. V2 and shipping defaults remain unchanged.
+38. [Film curves/readout design 01](film-curves-readout-design-01.md): response to
+    the rejected washed-out appearance; verified curve-domain audit, established
+    alternatives, tone/color-depth contract and CURVE-01..03 implementation gates.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

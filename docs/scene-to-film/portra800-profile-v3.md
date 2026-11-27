@@ -4,6 +4,10 @@ Date: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: offline implementation; retain for appearance review, not app promotion.
 Implementation commit: `c6bab95`.
 
+Subsequent user review rejects the washed-out appearance. V3 remains a preserved
+comparator, not an accepted stock look. [Curve/readout design 01](film-curves-readout-design-01.md)
+supersedes the next-gate recommendation below: tonal foundation before palette tuning.
+
 Companions: [character guide](portra800-color-character-guide.md),
 [approved design](portra800-parameter-design-v3.md),
 [original proposal](portra800-parameters-v3.proposed.json),

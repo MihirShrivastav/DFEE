@@ -12,6 +12,14 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 priority correction: the user rejects v3's washed-out appearance.
+[Curve/readout design 01](film-curves-readout-design-01.md) audits actual tone,
+readout/view ownership, legacy/material curve domain mismatches and retained
+neutral measurements. It proposes CURVE-01 (existing-PCHIP response diagnostics
+and replacement tone controls), then color depth/readout, then spatial response.
+Further palette-only tuning and app promotion are held. Design/research delivered;
+implementation awaits review of this concrete roadmap, not a new solver approval.
+
 The user clarified that convincing, attractive stock character is the objective,
 not literal chemical simulation. Authored behavior informed by research and
 photographs is legitimate; physical-data gaps must not indefinitely block it.
