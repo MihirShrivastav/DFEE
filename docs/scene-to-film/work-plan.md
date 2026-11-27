@@ -12,6 +12,15 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 K64 completeness requirement: the [family coverage ledger](kodachrome64-family-coverage-01.md)
+maps every color-family section of the guide to actual controls and missing
+qualification. All eleven rows remain partial, not accepted stock fidelity.
+Next: review the proposed upper-tone alternatives with palette fixed, then
+family-specific hue/richness/compression/depth evaluation and photographic gaps.
+Do not declare color finished because authored numerical windows pass or use
+texture to disguise incomplete palette behavior. Documentation audit only;
+no coefficients, defaults, numerical targets or rendering artifacts changed.
+
 2026-11-28 K64 bright-color diagnosis: [26](implementation-26.md). All 216 retained
 traces replay exactly through native controls; opt-in native crop traces check
 actual pixels. Petal/skin probes isolate an extra 1.1-1.3 EV upper-tone lift before

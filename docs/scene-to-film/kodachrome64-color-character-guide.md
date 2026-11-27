@@ -192,6 +192,10 @@ Any later cast must have its own target and survive neutral-ramp inspection.
 
 ## Color Families
 
+Completion is tracked in the [family coverage ledger](kodachrome64-family-coverage-01.md).
+Every family below requires explicit material-stage and final-view review;
+passing the first-pass numerical windows alone does not qualify this specification.
+
 All directions in this section are authored. The named families are photographic
 descriptions; implementation uses actual measured coordinates and smooth weights,
 not object identity, hard RGB bins or semantic masks.
