@@ -77,6 +77,11 @@ placement/view-ownership decision with a source/view-bound exposure context and
 five-RAW early/late controls. Item 2 no longer requires another general exposure
 infrastructure batch; items 4-5 (actual Portra authoring/review) are next.
 
+The subsequent [Portra v2 batch](portra800-profile-v2.md) implements and evaluates
+items 4-5 on the supported corpus. Retain the stronger authored candidate for
+user review, not shipping promotion. Its [color guide](portra800-color-character-guide.md)
+keeps photographic interpretation distinct from implementation coefficients.
+
 1. **Trace color, not just brightness.** On fixed flower/sky/foliage/skin/car/night
    samples, record hue, chroma and lightness before the look, after the look, after
    readout exposure/grade and after viewing. Compare explicit exposure placements

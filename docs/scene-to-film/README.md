@@ -85,6 +85,12 @@ Read in order:
 33. [Implementation 15](implementation-15.md): explicit input/film/readout exposure
     ownership, source/view-bound replay guards and five-RAW early/late comparisons;
     shared stage policy accepted, next gate is stock authoring.
+34. [Portra 800 color character guide](portra800-color-character-guide.md): detailed
+    photographic interpretation by color family, saturation, depth, compression,
+    contrast, exposure and readout, with evidence boundaries and review criteria.
+35. [Portra 800 profile v2](portra800-profile-v2.md): authored own-space targets,
+    native coefficients, 1,940-point atlas and five-RAW findings; offline candidate,
+    not a shipping/default or measured calibration.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

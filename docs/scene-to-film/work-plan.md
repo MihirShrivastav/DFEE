@@ -246,6 +246,15 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 Portra profiling and documentation: the detailed
+[color character guide](portra800-color-character-guide.md) separates product/lab
+evidence from authored per-color interpretation. The implemented
+[v2 candidate](portra800-profile-v2.md) uses the existing hue/chroma/lightness/tone
+engine under fixed placed inputs and ACES. Five RAWs and 1,940 atlas points were
+reviewed; 223 Python tests and 11 native targets passed. Retain v2 for user review,
+not app promotion. Next: bounded photographic refinement and broader skin/pink/
+lighting coverage. No general solver, new decoder or hidden exposure policy needed.
+
 2026-11-27 exposure ownership closed for the scoped offline character path:
 [Implementation 15](implementation-15.md) separates declared input placement,
 creative film EV and output brightness. Five-RAW identity early/late pairs matched

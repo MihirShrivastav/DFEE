@@ -19,6 +19,12 @@ separate, ACES stays fixed. Proceed to own-space stock authoring under declared
 conditions. Automatic camera exposure calibration remains unknown, not a reason
 to postpone the next bounded profile experiment.
 
+The first own-space color-authoring batch is now recorded in the
+[Portra v2 implementation](portra800-profile-v2.md), with five RAWs, explicit color
+targets and retained stage measurements. The separate [character guide](portra800-color-character-guide.md)
+describes the photographic appearance in detail. V2 is an offline candidate for
+review; broader skin/lighting acceptance and app integration remain open.
+
 ## Goal And Updated Direction
 
 Deliver convincing, attractive, stock-distinctive photographs. Physical film
