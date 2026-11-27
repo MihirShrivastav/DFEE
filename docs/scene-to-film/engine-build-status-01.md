@@ -50,7 +50,7 @@ means actually used by the new end-to-end path. These are separate states.
 | Finished readout | Explicit late EV, identity creative grade, pinned ACES 2.0 SDR viewing | Accepted output brightness/contrast/color-depth treatment; alternate print/scan-style creative readout only if needed |
 | Acutance/microcontrast/softness | No dedicated spatial character stage in these renders | Essential visible-look gap: stock-dependent detail response with skin/noise/halo and scale tests; not necessarily a global clarity slider |
 | Grain | Existing generator reused by an isolated authored post-view readout adapter; off/crop/determinism/domain tests and flower/skin/night review completed | Not emulsion-exposure grain; source-noise handling, arbitrary zoom and full-resolution nonlinear preview/export equivalence remain open; no app migration |
-| Halation and bloom | Isolated pre-character native stage, EV once/fresh analysis; four subjects and native lamp boundary reviewed | Authored Y-only return lacks spectral selectivity; strong/stock-specific settings, aperture boundaries and combined grain review remain open; no app promotion or red-object selection |
+| Halation and bloom | Isolated pre-character native stage, EV once/fresh analysis; four subjects/native lamp boundary and scoped combined grain review completed | Authored Y-only return lacks spectral selectivity; strong/stock-specific settings and aperture boundaries remain open; no app promotion or red-object selection |
 | Negative/reversal/monochrome stock families | Portra practical prototype; separate older E100/material experiments | Accepted reversal highlight/shadow/color design and monochrome spectral-color interpretation are not provided by the current Portra RGB controls |
 | Exposure/control behavior | Input placement, film EV and late readout EV separated | Practical exposure workflow and camera consistency; broader exposure sweeps, WB/control composition and no hidden brightness matching |
 | Preview, export and performance | Geometry/provenance and some sampling differences measured | Native-resolution/crop/zoom/export parity, tile/spatial boundaries, caching/cancellation, memory/time budgets and acceleration after appearance stabilizes |
@@ -90,12 +90,15 @@ effects actually require new capabilities instead of adding modules speculativel
 2. **In progress:** spatial assembly. Grain has its isolated readout adapter in
    [implementation 21](implementation-21.md). Halation/bloom are implemented and
    separately reviewed in [22](implementation-22.md) and its
-   [findings](spatial-findings-22.md). Next combine with grain using shared geometry.
+   [findings](spatial-findings-22.md). Scoped composition with grain is checked in
+   [23](implementation-23.md); strong settings and final parity remain open.
    Do not transplant signed/HDR-unsafe legacy wrappers. Acutance/softness remains
    its own open stage; no chemical/spectral solver is a prerequisite.
 3. User-selected next stock after grain/halation/bloom: **Kodachrome 64**, with its
    own reversal response. Broaden skin/mixed-light coverage and use that different
    stock family to expose shared-engine gaps before attempting all 33 profiles.
+   Its [source/profile audit and roadmap](kodachrome64-review-01.md) are ready for
+   review; no new Kodachrome candidate or shipping change has been implemented.
 4. Validate full-resolution/preview/control behavior and cost; only then propose
    native app integration, persistence/versioning and packaging.
 
@@ -108,7 +111,8 @@ when explicit, bounded and separately tested.
 
 ## Test And Evidence Record
 
-The latest spatial/results record is [22](implementation-22.md) and its
+The latest combined/results record is [23](implementation-23.md); isolated spatial
+results are [22](implementation-22.md) and its
 [findings](spatial-findings-22.md); the grain record is [21](implementation-21.md);
 [implementation 20](implementation-20.md) records local-look holdouts;
 [implementation 19](implementation-19.md) records the accepted tone trial;

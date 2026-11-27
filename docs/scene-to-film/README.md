@@ -46,6 +46,11 @@ spatial stage, fresh-analysis handoff and guarded photo runner. Numerical checks
 pass; [photographic findings 22](spatial-findings-22.md) record the actual review
 and scoped decision, not implied production readiness.
 
+[Implementation 23](implementation-23.md) completes the scoped combined grain/
+spatial review on night, portrait and flower with unchanged controls. Next is the
+[Kodachrome 64 evidence audit and roadmap](kodachrome64-review-01.md): independent
+reversal tone/color targets for review, not a renamed Portra or shipping change.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

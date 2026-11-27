@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 combined stage review: [23](implementation-23.md). Four-arm off/grain/
+spatial/combined comparisons reviewed on night lamp boundaries, portrait and flower.
+Same material-field identity, seed and source geometry; frozen scene profile/view
+and unchanged effect controls. Native zero-strength equality, repeatability,
+immutable buffers, controls/geometry and staged pruning checked. Accept scoped
+offline composition; strong-stock behavior and parity remain held. All 388 research
+tests pass with zero failures/errors/skips; all 13 native suites pass. No guard
+failures or retained new PFMs this milestone; 1014.57 MiB aggregate, 18.39 GiB free.
+Next [Kodachrome 64 roadmap](kodachrome64-review-01.md), now researched/audited for
+review. Its own tonal targets come before native palette authoring; shipping
+profile, parked spectral work and existing accepted Portra controls stay unchanged.
+
 2026-11-27 halation/bloom delivery: [22](implementation-22.md),
 [findings](spatial-findings-22.md). Native scene-linear redistribution and authored
 Y-driven return precede frozen character, with EV once, new pixel identity and
@@ -22,7 +34,8 @@ migration. All 384 research tests and all 13 native suites pass; final qualifica
 matches the prior accepted full profile. Two guard-stopped attempts are documented;
 completed cases retained, unfinished proxies pruned, technical overview explicitly
 bounded. 1010.87 MiB aggregate, no retained new spatial PFMs. Next combined grain/
-spatial review, then Kodachrome 64. Selectivity/acutance/parity remain open.
+spatial review (subsequently completed in 23), then Kodachrome 64.
+Selectivity/acutance/parity remain open.
 
 2026-11-27 halation/bloom audit: [review 01](halation-bloom-review-01.md).
 Existing camera-band transport is not interchangeable with signed scene color.

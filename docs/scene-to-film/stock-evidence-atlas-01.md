@@ -174,7 +174,7 @@ product family is familiar.
 | `fuji_eterna_250d` | ECN-2 target / daylight target | Historical cinema identity; code/generation unknown | Exact stock code, archival curves and process; N |
 | `gold_200` | C-41 / daylight target | Unreviewed; profile only | Generation/format, curves and off-neutral response; N |
 | `hp5_plus` | B&W developer to declare / sensitivity to audit | Ilford index lead; sheet not audited | Process-specific curve/sensitivity; B |
-| `kodachrome_64` | Historical K-14 target / daylight target | Historical identity; no qualified dataset | Distinct development/dye formation; not an E-6 parameter variant; R research only |
+| `kodachrome_64` | Late-generation K-14 / daylight KR target, PKR separately identified | June 2009 E-88/E-55 source/profile audit in [review 01](kodachrome64-review-01.md); plots not transcribed/qualified | Independent authored reversal tone/color targets proposed; not an E-6 or Portra parameter variant; no new-path stock rendering yet |
 | `neopan_acros_100` | B&W developer to declare / sensitivity to audit | Original/II identity unresolved | Choose generation; no silent ACROS II substitution; B |
 | `pan_f_plus_50` | B&W developer to declare / sensitivity to audit | Ilford index lead; sheet not audited | Process-specific curve/sensitivity; B |
 | `portra_160` | C-41 / daylight target | Unreviewed generation; profile only | Own curves, not a rescaled Portra 400; N |
