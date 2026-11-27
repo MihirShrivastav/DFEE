@@ -3,6 +3,7 @@
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
 #include "dfee/film_character.hpp"
+#include "dfee/research_character_profiles.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
 #include <bit>
@@ -176,8 +177,26 @@ Json self_test() {
         {"unsupported_color_bypass", t.unsupported_color_bypass}});
     }
   }
+  Json portra_atlas = Json::array();
+  for (const auto& name : {"identity", "portra800-authored-v1", "portra800-v2-palette", "portra800-authored-v2"}) {
+    const auto p = character_recipe(name);
+    for (double ev : {-4., -2., 0., 2., 4.}) for (double relative_c : {0., .05, .1, .25, .6}) {
+      for (int h = 0; h < 360; h += 15) {
+        if (relative_c == 0 && h != 0) continue;
+        const double angle = h * std::acos(-1.) / 180;
+        auto rgb = dfee::character_oklab_to_scene({.55, .55 * relative_c * std::cos(angle), .55 * relative_c * std::sin(angle)});
+        const double y = .288 * rgb[0] + .7119 * rgb[1] + .0001 * rgb[2];
+        require(y > 0, "Authored atlas direction has nonpositive luminance");
+        for (auto& channel : rgb) channel *= .18 * std::exp2(ev) / y;
+        const auto t = dfee::trace_character_sample({float(rgb[0]),float(rgb[1]),float(rgb[2])}, p);
+        portra_atlas.push_back({{"recipe", name}, {"input_y_ev", ev}, {"input_relative_chroma", relative_c},
+          {"hue_degrees", h}, {"input", t.input}, {"exposed", t.exposed}, {"toned", t.toned},
+          {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped}, {"output", t.output}});
+      }
+    }
+  }
   return {
-      {"schema", "dfee.float-raw-controls.v1"},
+      {"schema", "dfee.float-raw-controls.v1"}, {"portra_color_atlas", portra_atlas},
       {"status", "complete"},
       {"response_atlas_evidence", "authored_engine_controls_not_film_measurements"}, {"response_atlas", atlas},
       {"tests",
@@ -199,6 +218,12 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "portra800-authored-v2" || name == "portra800-v2-palette" || name == "portra800-v2-tone") {
+    auto p = dfee::authored_portra800_v2();
+    if (name == "portra800-v2-palette") { p.tone_ev_curve.clear(); p.id += ":palette-only"; }
+    if (name == "portra800-v2-tone") { p.zones = {}; p.id += ":tone-only"; }
+    return p;
+  }
   if (name == "foundation-tone" || name == "foundation-density" || name == "foundation-chroma" || name == "foundation-combined") {
     dfee::CharacterProfile p;
     p.id = "authored:" + name + ".v1";

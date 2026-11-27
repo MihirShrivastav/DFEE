@@ -2,6 +2,7 @@
 #include "dfee/scene_analysis.hpp"
 #include "dfee/film_character.hpp"
 #include "dfee/monotone_response.hpp"
+#include "dfee/research_character_profiles.hpp"
 #include "dfee/color_spaces.hpp"
 
 #include <cmath>
@@ -605,6 +606,52 @@ void test_scene_tone_trace_and_v2_invariants() {
     require(p.identity() && dfee::render_character(s, f, p).rgb.pixels == dfee::render_character(s, f, {}).rgb.pixels,
         "Explicit identity knots have exact no-op bypass");
 }
+void test_portra_v2_authored_targets() {
+    const auto profile = dfee::authored_portra800_v2();
+    const auto sample = [&](double hue, double relative_c, double ev = 0.) {
+        const double angle = hue * std::acos(-1.) / 180;
+        const auto rgb = dfee::character_oklab_to_scene({.55, .55 * relative_c * std::cos(angle), .55 * relative_c * std::sin(angle)});
+        return dfee::trace_character_sample({float(rgb[0]),float(rgb[1]),float(rgb[2])}, profile, ev);
+    };
+    const auto ratio = [](const auto& rgb) {
+        const auto lab = dfee::character_scene_to_oklab(rgb);
+        return std::hypot(lab[1], lab[2]) / lab[0];
+    };
+    const auto blue = sample(240, .15);
+    const auto blue_lab = dfee::character_scene_to_oklab(blue.output);
+    const double blue_hue = std::atan2(blue_lab[2], blue_lab[1]) * 180 / std::acos(-1.) + 360;
+    require(blue_hue > 214 && blue_hue < 226, "Authored cyanward blue trajectory is effective, not just node intent");
+    require(ratio(blue.output) / ratio(blue.exposed) > 1.25, "Blue color gains presence");
+    const auto skin = sample(50, .10);
+    require(ratio(skin.output) / ratio(skin.exposed) > .85 && ratio(skin.output) / ratio(skin.exposed) < 1.15,
+        "Skin-range modest chroma is not globally boosted");
+    for (double h : {20., 100.}) {
+        const auto vivid = sample(h, .25);
+        require(ratio(vivid.output) / ratio(vivid.exposed) > 1.10, "Authored red/yellow presence");
+    }
+    const auto extreme = sample(240, 1.);
+    require(ratio(extreme.output) < ratio(extreme.exposed), "Extreme blue chroma compresses while moderate chroma expands");
+    require(dfee::trace_character_sample({0,0,0}, profile).output == std::array<double,3>{0,0,0}, "Portra v2 exact black");
+    for (float gray : {.001F, .18F, 4.F}) {
+        const auto t = dfee::trace_character_sample({gray,gray,gray}, profile);
+        require(ratio(t.output) < .003, "Neutral drift remains restrained, including HDR");
+    }
+    for (double ev : {-6., -2., 0., 2., 6.}) for (double c : {.03, .1, .25, .6}) {
+        double previous = 0;
+        for (int h = 0; h <= 360; h += 5) {
+            const auto t = sample(h, c, ev);
+            const auto lab = dfee::character_scene_to_oklab(t.output);
+            double hue = std::atan2(lab[2], lab[1]) * 180 / std::acos(-1.);
+            if (h == 0) previous = hue;
+            else {
+                while (hue <= previous - 180) hue += 360;
+                while (hue > previous + 180) hue -= 360;
+                require(hue > previous && hue - previous < 15, "Authored hue mapping has no folds or detached jumps on sweep");
+                previous = hue;
+            }
+        }
+    }
+}
 } // namespace
 
 int main() {
@@ -622,7 +669,8 @@ int main() {
         test_character_neutral_cast_locality_and_geometry();
         test_response_curves_and_color_depth();
         test_scene_tone_trace_and_v2_invariants();
-        std::cout << "Scene input: thirteen test groups passed (authored controls, not visual qualification)\n";
+        test_portra_v2_authored_targets();
+        std::cout << "Scene input: fourteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

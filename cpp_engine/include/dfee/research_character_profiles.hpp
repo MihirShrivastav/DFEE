@@ -1,0 +1,36 @@
+#pragma once
+
+#include "dfee/film_character.hpp"
+
+namespace dfee {
+
+// Offline authored appearance candidate. Not measured chemistry or an app preset.
+inline CharacterProfile authored_portra800_v2() {
+    CharacterProfile p;
+    p.id = "authored:portra800-character.v2";
+    p.tone_ev_curve = {{-12,-12}, {-8,-7.75}, {-4,-3.65}, {0,.10},
+        {2,1.96}, {4,3.76}, {8,7.76}, {12,12}};
+    const std::array<double, 12> gains{1.35,.60,.65,1.30,1.20,1.10,1.10,1.35,1.45,1.20,1.12,1.30};
+    const std::array<double, 12> shifts{0,0,0,-2,-5,-8,-6,-24,-30,-20,-6,0};
+    const std::array<double, 12> lightness{-.12,0,0,-.10,-.18,-.22,-.15,-.30,-.42,-.28,-.16,-.12};
+    for (int z = 0; z < 3; ++z) {
+        auto& c = p.zones[z];
+        c.hue_chroma_gain = gains;
+        for (int h = 0; h < 12; ++h) {
+            c.hue_shift_degrees[h] = shifts[h] * std::array<double,3>{.8,1.,.75}[z];
+            c.hue_lightness_ev[h] = lightness[h] * std::array<double,3>{.75,1.,.5}[z];
+        }
+        c.cast_per_lightness = std::array<std::array<double,2>,3>{{
+            {-.0006,-.001}, {.0004,.0015}, {.0002,.0018}}}[z];
+    }
+    p.zones[0].relative_chroma_curve = {{0,0},{.03,.03},{.08,.088},{.16,.18},
+        {.30,.33},{.6,.5},{1.,.7},{2.,1.2}};
+    p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.095},{.16,.205},
+        {.30,.37},{.6,.56},{1.,.78},{2.,1.32}};
+    p.zones[2].relative_chroma_curve = {{0,0},{.03,.03},{.08,.085},{.16,.18},
+        {.30,.31},{.6,.47},{1.,.68},{2.,1.2}};
+    p.validate();
+    return p;
+}
+
+} // namespace dfee
