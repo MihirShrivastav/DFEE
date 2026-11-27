@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 K64 documentation gap closed: [detailed character guide](kodachrome64-color-character-guide.md)
+and [first color design](kodachrome64-color-design-v1.md). Existing audit/tone
+documents were not equivalent to Portra's per-color guide. The new guide separates
+manufacturer facts, the actually inspected user JPEG, authored interpretation and
+unknown measurements. Warm/cool families, skin/neutrals, depth/compression, reversal
+tone, exposure, texture and lighting are explicit; no universal cast or Portra
+copy. Proposed own-space targets include separate C/L, C and L/depth checks,
+continuity, neutral drift and extreme-chroma growth. No color coefficients changed,
+new renders or artifacts; tests from 24 remain the last engine validation, not a
+claim of a tested color pack. Next: fresh K64-C builder/atlas, then multi-photo
+review under frozen tone/view before texture or app promotion.
+
 2026-11-28 Kodachrome tone delivery: [24](implementation-24.md). Fresh identity
 profile plus its own authored scene-EV curve; no Portra/legacy coefficients.
 Reviewed and pinned E-88 PDF, no numerical density digitization. Eleven neutral

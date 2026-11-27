@@ -57,6 +57,12 @@ flower/portrait/night review. Accept as the K64 color-authoring foundation, not 
 finished stock or measured K-14 calibration. Next: independent palette/depth and
 colored exposure checks; desktop and existing stock profiles remain unchanged.
 
+The [detailed K64 character guide](kodachrome64-color-character-guide.md) now covers
+its own per-color, tone, exposure, texture and lighting goals at the same level
+as the Portra guide. The [first K64 color design](kodachrome64-color-design-v1.md)
+translates those into authored effective-response targets and a bounded next
+implementation batch. These documents do not add or qualify a color profile.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

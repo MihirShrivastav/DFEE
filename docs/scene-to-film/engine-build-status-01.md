@@ -35,6 +35,9 @@ authored reversal-appearance tonal candidate. Neutral targets and three-photo
 tone-only checks pass; color/texture and final stock acceptance are not delivered
 by this step. All 398 research tests and fourteen native suites pass. Next is its
 own color profiling, not copying Portra or claiming measured K-14 sensitometry.
+The [K64 character guide](kodachrome64-color-character-guide.md) and
+[color design](kodachrome64-color-design-v1.md) now specify that work in detail;
+the color candidate remains unimplemented, not implicitly delivered by its guide.
 
 Definitions: implemented means callable code; qualified means scoped numerical
 and data-boundary tests; visually accepted means reviewed photographs; integrated

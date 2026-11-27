@@ -10,6 +10,12 @@ with a retained/hash-checked E-88 source and three-photo review. Published densi
 curves were inspected, not numerically digitized. K64-C/D remain open; this audit's
 original no-change status describes the audit, not the subsequent implementation.
 
+The [full character guide](kodachrome64-color-character-guide.md) and
+[first color-authoring design](kodachrome64-color-design-v1.md), added 2026-11-28,
+expand K64-C into per-color photographic goals and independent effective-response
+targets. They do not constitute implemented color coefficients or measured stock
+calibration; preserve the tone-only control for the next comparison.
+
 ## Target And Evidence
 
 Propose a clean, fresh, normally processed late-generation Kodachrome 64 daylight
