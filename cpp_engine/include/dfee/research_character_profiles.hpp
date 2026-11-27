@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dfee/film_character.hpp"
+#include <stdexcept>
 
 namespace dfee {
 
@@ -45,6 +46,25 @@ inline CharacterProfile authored_portra800_v3() {
     }
     p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.095},{.16,.220},
         {.30,.380},{.6,.56},{1.,.78},{2.,1.32}};
+    p.validate();
+    return p;
+}
+
+// Replacement scene-look curves. Unit tails are not physical density limits.
+inline CharacterProfile authored_curve01(const std::string& strength) {
+    auto p = authored_portra800_v3();
+    p.id = "authored:curve01-" + strength + ".v1";
+    if (strength == "off") {
+        p.tone_ev_curve.clear();
+    } else {
+        const double slope = strength == "gentle" ? 1.10 : strength == "standard" ? 1.25
+            : strength == "firm" ? 1.40 : 0;
+        if (slope == 0) throw std::invalid_argument("Unknown CURVE-01 strength");
+        constexpr double pivot = .10;
+        p.tone_ev_curve = {{-12,-12},{-8,-8.25},{-5,-5.4},
+            {-2,pivot-2*slope},{-1,pivot-slope},{0,pivot},{1,pivot+slope},{2,pivot+2*slope},
+            {5,4.6},{8,7.76},{12,12}};
+    }
     p.validate();
     return p;
 }

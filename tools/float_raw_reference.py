@@ -347,6 +347,8 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         elif regions is None:
             regions = review_regions(rgb,header["output_flip"],source.name==CORPUS["night"])
         rgb_bytes = rgb.astype("<f4",copy=False).tobytes()
+        if rgb.shape != (h,w,3) or len(rgb_bytes) != h*w*3*4:
+            raise ValueError(f"Demosaic RGB payload geometry mismatch: {rgb.shape}, expected {(h,w,3)}")
         descriptor = scene_descriptor(source_sha256, original_sha, hashlib.sha256(rgb_bytes).hexdigest(),
             header, workers, mode, clip_policy, trace["clipping_policy"]["policy"], threshold)
         trace["scene_input_descriptor"] = descriptor

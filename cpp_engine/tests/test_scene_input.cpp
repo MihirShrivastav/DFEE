@@ -713,6 +713,55 @@ void test_portra_v3_invariants() {
     for (int y = 0; y < s.height(); ++y)
         require(std::equal(s.row(y).begin(),s.row(y).end(),before.begin()+y*s.width()*3), "V3 preserves source");
 }
+void test_curve01_diagnostics_and_candidates() {
+    require(dfee::MonotoneResponse().derivative(-10) == 1, "Identity derivative exact");
+    rejected([] { (void)dfee::MonotoneResponse().derivative(NAN); });
+    const dfee::MonotoneResponse nonunit({{0,0},{1,.2},{3,2}});
+    for (double x : {-1.,0.,.5,1.,2.,3.,4.})
+        require(std::abs(nonunit.derivative(x)-(nonunit(x+1e-6)-nonunit(x-1e-6))/2e-6) < 2e-6,
+            "Derivative also respects ordinary PCHIP endpoint/tail policy");
+    rejected([] { (void)dfee::authored_curve01("unknown"); });
+    for (const auto& strength : {"off","gentle","standard","firm"}) {
+        const auto p = dfee::authored_curve01(strength);
+        const dfee::MonotoneResponse curve(p.tone_ev_curve,true);
+        require(dfee::trace_character_sample({0,0,0},p).output == std::array<double,3>{0,0,0}, "CURVE-01 exact black");
+        for (int i = 0; i <= 640; ++i) {
+            const double ev = -20+i*.0625, h = 1e-5;
+            require(curve.derivative(ev) > 0, "CURVE-01 retains step separation");
+            require(std::abs(curve.derivative(ev)-(curve(ev+h)-curve(ev-h))/(2*h)) < 2e-5,
+                "Analytic derivative matches finite differences, including joins/tails");
+        }
+        for (const auto& knot : p.tone_ev_curve) {
+            require(std::abs(curve(knot[0])-knot[1]) < 1e-12, "Curve interpolates authored anchors");
+            require(std::abs(curve.derivative(knot[0]-1e-7)-curve.derivative(knot[0]+1e-7)) < 1e-6,
+                "Curve one-sided derivatives agree");
+        }
+        require(curve.derivative(-20) == 1 && curve.derivative(20) == 1, "Declared unit tails");
+        if (std::string(strength) != "off") {
+            const double slope = std::string(strength) == "gentle" ? 1.10 : std::string(strength) == "standard" ? 1.25 : 1.40;
+            for (double ev : {-1.,-.5,0.,.5,1.}) {
+                require(std::abs(curve(ev)-(.10+slope*ev)) < 1e-12, "Fixed pivot/straight-line middle");
+                require(std::abs(curve.derivative(ev)-slope) < 1e-12, "Authored slope actually effective");
+            }
+        }
+        const auto t = dfee::trace_character_sample({-.01F,.15F,.4F},p);
+        const double y = .288*t.input[0]+.7119*t.input[1]+.0001*t.input[2];
+        const double ev = std::log2(y/.18), gain = std::exp2(curve(ev)-ev);
+        for (int c = 0; c < 3; ++c)
+            require(std::abs(t.toned[c]-t.input[c]*gain) < 2e-8, "Tone alone preserves signed RGB ratios");
+        for (const auto& rgb : {std::array<float,3>{.2F,.12F,.08F}, {-.01F,.15F,.4F}, {8.F,2.F,.5F}}) {
+            const auto baseline = dfee::trace_character_sample(rgb,dfee::authored_curve01("off"));
+            const auto mapped = dfee::trace_character_sample(rgb,p);
+            const double input_y = .288*rgb[0]+.7119*rgb[1]+.0001*rgb[2];
+            const double input_ev = std::log2(input_y/.18), scale = std::exp2(curve(input_ev)-input_ev);
+            for (int c = 0; c < 3; ++c)
+                require(std::abs(mapped.output[c]-baseline.output[c]*scale) < 2e-6*std::max(1.,std::abs(mapped.output[c])),
+                    "Replacement tone preserves homogeneous palette response before viewing");
+        }
+        require(dfee::trace_character_sample({-1,-1,-1},p).output == std::array<double,3>{-1,-1,-1},
+            "Nonpositive-Y unsupported path remains explicit bypass");
+    }
+}
 } // namespace
 
 int main() {
@@ -732,7 +781,8 @@ int main() {
         test_scene_tone_trace_and_v2_invariants();
         test_portra_v2_authored_targets();
         test_portra_v3_invariants();
-        std::cout << "Scene input: fifteen test groups passed (authored controls, not visual qualification)\n";
+        test_curve01_diagnostics_and_candidates();
+        std::cout << "Scene input: sixteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

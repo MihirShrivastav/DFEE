@@ -4,10 +4,12 @@
 #include "dfee/scene_analysis.hpp"
 #include "dfee/film_character.hpp"
 #include "dfee/research_character_profiles.hpp"
+#include "dfee/monotone_response.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
 #include <fstream>
@@ -178,8 +180,10 @@ Json self_test() {
     }
   }
   Json portra_atlas = Json::array(), tuning_atlas = Json::array(), tuning_profiles = Json::object();
+  Json curve_atlas = Json::array(), curve_controls = Json::object();
   for (const auto& name : {"identity", "portra800-authored-v1", "portra800-v2-palette", "portra800-authored-v2",
-      "portra800-v3-hue", "portra800-v3-chroma", "portra800-authored-v3"}) {
+      "portra800-v3-hue", "portra800-v3-chroma", "portra800-authored-v3",
+      "curve01-off", "curve01-gentle", "curve01-standard", "curve01-firm"}) {
     const auto p = character_recipe(name);
     const bool tuning = std::string(name).find("v3") != std::string::npos;
     if (tuning) {
@@ -196,15 +200,40 @@ Json self_test() {
         require(y > 0, "Authored atlas direction has nonpositive luminance");
         for (auto& channel : rgb) channel *= .18 * std::exp2(ev) / y;
         const auto t = dfee::trace_character_sample({float(rgb[0]),float(rgb[1]),float(rgb[2])}, p);
-        (tuning ? tuning_atlas : portra_atlas).push_back({{"recipe", name}, {"input_y_ev", ev}, {"input_relative_chroma", relative_c},
+        (std::string(name).starts_with("curve01-") ? curve_atlas : tuning ? tuning_atlas : portra_atlas).push_back({{"recipe", name}, {"input_y_ev", ev}, {"input_relative_chroma", relative_c},
           {"hue_degrees", h}, {"input", t.input}, {"exposed", t.exposed}, {"toned", t.toned},
           {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped}, {"output", t.output}});
       }
     }
   }
+  for (const auto& name : {"identity", "portra800-authored-v3", "curve01-off", "curve01-gentle", "curve01-standard", "curve01-firm"}) {
+    const auto p = character_recipe(name);
+    const dfee::MonotoneResponse curve(p.tone_ev_curve, true);
+    auto tone_only = p;
+    tone_only.zones = {};
+    Json samples = Json::array(), joins = Json::array();
+    for (int i = 0; i <= 256; ++i) {
+      const double ev = -16 + i*.125, epsilon = 1e-5;
+      const float gray = float(.18*std::exp2(ev));
+      const auto t = dfee::trace_character_sample({gray,gray,gray},p);
+      const auto tone = dfee::trace_character_sample({gray,gray,gray},tone_only);
+      samples.push_back({{"input_ev",ev},{"output_ev",curve(ev)},{"derivative",curve.derivative(ev)},
+          {"finite_difference",(curve(ev+epsilon)-curve(ev-epsilon))/(2*epsilon)},
+          {"input",t.input},{"exposed",t.exposed},{"toned",t.toned},{"chroma_mapped",t.chroma_mapped},
+          {"density_mapped",t.density_mapped},{"output",t.output},{"tone_only_output",tone.output}});
+    }
+    for (const auto& knot : p.tone_ev_curve)
+      joins.push_back({{"input_ev",knot[0]},{"value",curve(knot[0])},
+          {"left_derivative",curve.derivative(knot[0]-1e-7)},
+          {"derivative",curve.derivative(knot[0])},{"right_derivative",curve.derivative(knot[0]+1e-7)}});
+    curve_controls[name] = {{"profile",Json::parse(dfee::render_character(input_scene,black_analysis,p).report_json)["profile"]},
+        {"samples",samples},{"joins",joins},{"tail_policy","unit_slope_linear_extrapolation"},
+        {"evidence","authored_scene_look_not_physical_density"}};
+  }
   return {
       {"schema", "dfee.float-raw-controls.v1"}, {"portra_color_atlas", portra_atlas},
       {"portra_v3_atlas", tuning_atlas}, {"portra_v3_profiles", tuning_profiles},
+      {"curve01_atlas",curve_atlas},{"curve01_controls",curve_controls},
       {"status", "complete"},
       {"response_atlas_evidence", "authored_engine_controls_not_film_measurements"}, {"response_atlas", atlas},
       {"tests",
@@ -226,6 +255,7 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name.starts_with("curve01-")) return dfee::authored_curve01(name.substr(8));
   if (name == "portra800-authored-v3" || name == "portra800-v3-hue" || name == "portra800-v3-chroma") {
     const auto v3 = dfee::authored_portra800_v3();
     auto p = dfee::authored_portra800_v2();
@@ -426,10 +456,14 @@ Json evaluate(const fs::path &input, const fs::path &output) {
     require(response.at("protocol") == "dfee.float-raw-ipc.v1",
             "IPC response protocol mismatch");
     cv::Mat rgb(cfa.size(), CV_32FC3);
-    require(std::fread(rgb.data, sizeof(float), rgb.total() * 3, stdin) ==
-                    rgb.total() * 3 &&
-                std::fgetc(stdin) == EOF,
-            "Malformed IPC float RGB payload");
+    const auto expected = rgb.total()*3;
+    errno = 0;
+    const auto received = std::fread(rgb.data,sizeof(float),expected,stdin);
+    const auto read_errno = errno;
+    require(received == expected, "Truncated IPC float RGB payload: floats=" + std::to_string(received)
+        + "/" + std::to_string(expected) + " errno=" + std::to_string(read_errno)
+        + " ferror=" + std::to_string(std::ferror(stdin)) + " feof=" + std::to_string(std::feof(stdin)));
+    require(std::fgetc(stdin) == EOF, "Excess IPC float RGB payload after expected floats=" + std::to_string(expected));
     return rgb;
   };
   std::string error;

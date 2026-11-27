@@ -20,7 +20,7 @@ class PortraColorReferenceTests(unittest.TestCase):
         self.assertEqual({v[1] for v in specs}, set(ATLAS_RECIPES))
 
     def test_labels_fit_crops(self):
-        for mode in ("v2", "v3", "v3-brackets"):
+        for mode in ("v2", "v3", "v3-brackets", "curve01"):
             for key, recipe, film_ev in variants(mode):
                 width = cv2.getTextSize(label(key,film_ev), cv2.FONT_HERSHEY_SIMPLEX, .43, 1)[0][0]
                 self.assertLessEqual(width, 240)
@@ -30,6 +30,14 @@ class PortraColorReferenceTests(unittest.TestCase):
         self.assertEqual([v[2] for v in variants("v3-brackets")], [-1,0,1])
         with self.assertRaises(ValueError):
             variants("unknown")
+
+    def test_curve_mode_replaces_tone_and_keeps_six_variants(self):
+        specs = variants("curve01")
+        self.assertEqual([s[0] for s in specs], ["identity","v3","tone-off","gentle","standard","firm"])
+        self.assertTrue(all(s[2] == 0 for s in specs))
+        for edge in (0,1025,True,768.5):
+            with self.assertRaises(ValueError):
+                run(Path("not-created"),["flower"],mode="curve01",long_edge=edge)
 
     def test_full_proposal_comparison_detects_numeric_drift(self):
         profile = json.loads((REPO / "docs/scene-to-film/portra800-parameters-v3.proposed.json").read_text())["profile"]

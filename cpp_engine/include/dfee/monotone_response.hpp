@@ -54,6 +54,18 @@ public:
     }
 
     [[nodiscard]] bool identity() const { return identity_; }
+    [[nodiscard]] double derivative(double x) const {
+        if (!std::isfinite(x)) fail();
+        if (identity_) return 1;
+        if (x <= knots_.front()[0]) return slopes_.front();
+        if (x >= knots_.back()[0]) return slopes_.back();
+        const auto upper = std::upper_bound(knots_.begin(), knots_.end(), x,
+            [](double value, const auto& p) { return value < p[0]; });
+        const auto i = std::size_t(upper - knots_.begin() - 1);
+        const double w = knots_[i + 1][0] - knots_[i][0], t = (x - knots_[i][0]) / w;
+        return (6*t*t-6*t)*(knots_[i][1]-knots_[i+1][1])/w
+             + (3*t*t-4*t+1)*slopes_[i] + (3*t*t-2*t)*slopes_[i+1];
+    }
     [[nodiscard]] double operator()(double x) const {
         if (!std::isfinite(x)) fail();
         if (identity_) return x;

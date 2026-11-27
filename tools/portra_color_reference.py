@@ -28,9 +28,14 @@ LOG = logging.getLogger("portra-color-reference")
 ATLAS_RECIPES = ("identity", "portra800-authored-v1", "portra800-v2-palette", "portra800-authored-v2")
 V3_RECIPES = ("identity", "portra800-authored-v2", "portra800-v3-hue",
               "portra800-v3-chroma", "portra800-authored-v3")
+CURVE_RECIPES = ("identity", "portra800-authored-v3", "curve01-off",
+                 "curve01-gentle", "curve01-standard", "curve01-firm")
 
 
 def variants(mode="v2"):
+    if mode == "curve01":
+        return tuple((key, recipe, 0.) for key, recipe in zip(
+            ("identity", "v3", "tone-off", "gentle", "standard", "firm"), CURVE_RECIPES))
     if mode == "v3":
         return tuple((key, recipe, 0.) for key, recipe in zip(
             ("identity", "v2", "v3-hue", "v3-chroma", "v3"), V3_RECIPES))
@@ -128,8 +133,10 @@ def effective_targets(metrics):
         "failures": [r for r in results if not r["passed"]]}
 
 
-def run(output, cases, overrides=None, mode="v2", controls_only=False):
+def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge=768):
     specs = variants(mode)
+    if isinstance(long_edge, bool) or not isinstance(long_edge, int) or not 256 <= long_edge <= 1024:
+        raise ValueError("Long edge must be an integer within [256,1024]")
     overrides = overrides or {}
     if not cases or len(set(cases)) != len(cases) or set(cases) - set(CASES) or set(overrides) - set(cases):
         raise ValueError("Select unique known cases and matching placements")
@@ -137,7 +144,7 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False):
     output = research_storage.validate_output(REPO, output)
     view, metrology = baseline.AcesView(), ColorMetrology()
     readout = Readout(view)
-    report = {"schema": "dfee.portra-color-reference.v2", "mode": mode, "status": "running",
+    report = {"schema": "dfee.portra-color-reference.v2", "mode": mode, "long_edge": long_edge, "status": "running",
         "native_sha256": digest(raw.EXE), "runner_sha256": digest(Path(__file__)),
         "exposure_module_sha256": digest(Path(exposure.__file__)), "view": view.provenance,
         "metrology": metrology.provenance, "placements": placements,
@@ -153,10 +160,16 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False):
         recipes = ATLAS_RECIPES
         if mode != "v2":
             verify_v3_proposal(controls["portra_v3_profiles"]["portra800-authored-v3"])
-            recipes = V3_RECIPES
-            samples = [s for s in samples if s["recipe"] in recipes] + controls["portra_v3_atlas"]
+            if mode == "curve01":
+                from tools.curve_reference import curve_report
+                recipes = CURVE_RECIPES
+                samples = [s for s in samples + controls["portra_v3_atlas"] if s["recipe"] in recipes] + controls["curve01_atlas"]
+                report["curve_diagnostics"] = curve_report(controls["curve01_controls"], view, readout, metrology, output)
+            else:
+                recipes = V3_RECIPES
+                samples = [s for s in samples if s["recipe"] in recipes] + controls["portra_v3_atlas"]
         metrics = atlas_report(samples, view, readout, metrology, output, recipes)
-        if mode != "v2":
+        if mode not in ("v2", "curve01"):
             targets = effective_targets(metrics)
             save_json(output / "effective-targets.json", targets)
             report["effective_targets_passed"] = targets["passed"]
@@ -168,7 +181,7 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False):
             root = output / case
             root.mkdir()
             _, transport = raw.run_case(Path("E:/new_raws") / CASES[case], root / "technical", "on",
-                bounded=True, clip_policy="auto", character={"long_edge": 768, "crop_edge": 256,
+                bounded=True, clip_policy="auto", character={"long_edge": long_edge, "crop_edge": 256,
                     "trace_samples": True, "variants": [{"id": key, "recipe": recipe, "film_ev": placement+film_ev}
                         for key, recipe, film_ev in specs]})
             native = json.loads((root / "technical/report.json").read_text())
@@ -197,6 +210,12 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False):
                     record = {"variant": key, "recipe": recipe, "region": region, "exposure_context": ledger,
                         "native_profile": item["profile"], "active_modules": item["active_modules"],
                         "display_range": display_statistics(shown), "sample_traces": []}
+                    if mode == "curve01" and long_edge > 768 and key == "standard" and region == "overview":
+                        from tools.curve_reference import sampling_diagnostic
+                        sampling, comparison = sampling_diagnostic(material,shown,
+                            lambda image: exposure.display(image,ledger,scene,view,readout))
+                        record["view_sampling_diagnostic"] = sampling
+                        write_png(root / "sampling-standard-before-after-difference8.png",comparison)
                     for sample in item.get("sample_traces", []):
                         x,y = sample["proxy_xy"]
                         if not np.array_equal(material[y,x], sample["output"]):
@@ -211,6 +230,8 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False):
                         raise ValueError("Readout/view mutated scene samples")
                     entry["outputs"].append(record)
                     panels.append(panel(shown, label(key, film_ev)))
+                    if mode == "curve01" and region == "overview" and key in ("gentle", "standard", "firm"):
+                        write_png(root / f"curve01-{key}.png", shown)
                     if key == ("v2" if mode == "v2" else "v3") and region == "overview":
                         write_png(root / f"portra800-{'v2' if mode == 'v2' else 'v3'}.png", shown)
                 if len(panels) % 2:
@@ -238,8 +259,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--placement", action="append", default=[], metavar="CASE=EV")
-    parser.add_argument("--mode", choices=("v2", "v3", "v3-brackets"), default="v2")
+    parser.add_argument("--mode", choices=("v2", "v3", "v3-brackets", "curve01"), default="v2")
     parser.add_argument("--controls-only", action="store_true")
+    parser.add_argument("--long-edge", type=int, default=768)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run(args.output, args.cases, parse_assignments(args.placement), args.mode, args.controls_only)
+    run(args.output, args.cases, parse_assignments(args.placement), args.mode, args.controls_only, args.long_edge)
