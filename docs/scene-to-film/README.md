@@ -41,6 +41,10 @@ Halation/bloom are next, then Kodachrome 64 as requested. No app/default migrati
 and proposes an explicit signed-scene source boundary and pre-character stage
 order. Implementation awaits review; no legacy glow compositor is promoted.
 
+[Implementation 22](implementation-22.md) delivers the approved isolated native
+spatial stage, fresh-analysis handoff and guarded photo runner. Numerical checks
+pass; photographic acceptance is recorded separately, not implied by implementation.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

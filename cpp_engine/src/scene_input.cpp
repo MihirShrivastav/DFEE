@@ -333,6 +333,8 @@ std::string SceneInput::report_json() const {
             {"minimum_y", s.minimum_y}, {"maximum_y", s.maximum_y},
             {"negative_y", s.negative_y}, {"zero_y", s.zero_y}, {"positive_y", s.positive_y}}},
         {"user_wb", "identity"}, {"film_illumination", "unknown"},
-        {"optional_analysis_attached", false}, {"film_rendering_applied", false}, {"app_changed", false}}.dump();
+        {"optional_analysis_attached", false}, {"film_rendering_applied", !spatial_context_.empty()},
+        {"spatial_processing", spatial_context_.empty() ? Json(nullptr) : Json::parse(spatial_context_)},
+        {"app_changed", false}}.dump();
 }
 } // namespace dfee

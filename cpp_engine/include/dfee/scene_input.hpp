@@ -11,6 +11,8 @@
 
 namespace dfee {
 
+struct SceneSpatialControls;
+
 enum class SceneHighlightMode { PlateauElseNominal, Nominal, ObservedPlateau };
 enum class SceneHighlightPolicy { Nominal, ObservedPlateau };
 
@@ -94,11 +96,13 @@ public:
 private:
     SceneInput() = default;
     friend SceneInput make_scene_input(dcp::SceneLinearRaw&&, SceneInputDescriptor);
+    friend std::optional<SceneInput> apply_scene_spatial(const SceneInput&, const SceneSpatialControls&, double);
     cv::Mat rgb_;
     SceneInputDescriptor descriptor_;
     SceneInputStatistics statistics_;
     SceneHighlightSelection highlights_;
     std::string technical_context_;
+    std::string spatial_context_;
     float scene_exposure_ev_ = 0;
     std::uint64_t instance_id_ = 0;
 };

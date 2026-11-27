@@ -1,5 +1,6 @@
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
+#include "dfee/scene_spatial.hpp"
 #include "dfee/film_character.hpp"
 #include "dfee/monotone_response.hpp"
 #include "dfee/research_character_profiles.hpp"
@@ -876,6 +877,28 @@ int main() {
         rejected([] { (void)dfee::authored_depth02(.25); });
         test_camera_correction_requires_fresh_analysis();
         test_finished_tone_candidate();
+        {
+            const auto original = dfee::make_scene_input(scene(), descriptor());
+            const auto old = dfee::analyze_scene(original);
+            dfee::SceneSpatialControls controls;
+            require(!dfee::apply_scene_spatial(original, controls, 1), "Off must retain original identity");
+            controls.halation_gain = .02;
+            controls.halation_sigma_mm = .8;
+            const auto processed = dfee::apply_scene_spatial(original, controls, 1);
+            require(processed && processed->instance_id() != original.instance_id()
+                && processed->descriptor().pixel_revision != original.descriptor().pixel_revision,
+                "Spatial pixels must have fresh identity");
+            rejected([&] { old.validate(*processed); });
+            const auto fresh = dfee::analyze_scene(*processed);
+            fresh.validate(*processed);
+            const auto a = Json::parse(original.report_json()), b = Json::parse(processed->report_json());
+            require(a["technical_context"] == b["technical_context"] && a["highlights"] == b["highlights"],
+                "Spatial effects changed original capture evidence");
+            require(b["spatial_processing"]["exposure_ev_applied_before_spatial"] == 1,
+                "Spatial exposure ledger missing");
+            rejected([&] { (void)dfee::apply_scene_spatial(*processed,controls,1); });
+            std::cout << "Spatial input: zero bypass, fresh analysis, immutable capture ledger passed\n";
+        }
         std::cout << "Scene input: eighteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {

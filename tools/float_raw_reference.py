@@ -299,7 +299,9 @@ def verify_scene_report(report, descriptor, header, policy, threshold):
 
 
 def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False,
-             character=None, camera_color="profile-matrix"):
+             character=None, camera_color="profile-matrix", technical_long_edge=1024):
+    if type(technical_long_edge) is not int or not 16 <= technical_long_edge <= 2048:
+        raise ValueError("Invalid technical proxy long edge")
     if mode not in ("off", "on"):
         raise ValueError("Unsupported reconstruction mode")
     if camera_color not in CAMERA_COLORS:
@@ -375,6 +377,8 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         trace["worker_sha256"] = workers
         request_data = {"protocol":PROTOCOL,"regions":regions,"reports_only":reports_only,
                         "scene_input_descriptor":descriptor}
+        if technical_long_edge != 1024:
+            request_data["technical_long_edge"] = technical_long_edge
         if character is not None:
             if reports_only:
                 raise ValueError("Character rendering is not a reports-only request")

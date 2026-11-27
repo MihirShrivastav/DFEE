@@ -2,6 +2,7 @@
 #include "dfee/dcp_developer.hpp"
 #include "dfee/scene_input.hpp"
 #include "dfee/scene_analysis.hpp"
+#include "dfee/scene_spatial.hpp"
 #include "dfee/film_character.hpp"
 #include "dfee/research_character_profiles.hpp"
 #include "dfee/monotone_response.hpp"
@@ -339,7 +340,7 @@ dfee::CharacterProfile character_recipe(const std::string& name) {
 
 Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& analysis,
     const Json& request, const fs::path& output, const std::vector<std::array<int, 4>>& regions) {
-  struct Variant { std::string key, recipe, suffix; double ev; };
+  struct Variant { std::string key, recipe, suffix; double ev; Json spatial = nullptr; };
   std::vector<Variant> variants;
   const bool explicit_variants = request.contains("variants");
   if (explicit_variants) {
@@ -355,6 +356,7 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
       require(std::find(keys.begin(), keys.end(), key) == keys.end(), "Duplicate variant ID");
       keys.push_back(key);
       variants.push_back({key, item.at("recipe").get<std::string>(), "", item.at("film_ev").get<double>()});
+      variants.back().spatial = item.value("spatial", Json(nullptr));
     }
   } else {
     const auto names = request.at("recipes").get<std::vector<std::string>>();
@@ -376,6 +378,25 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
     for (const auto& variant : variants) {
       const auto& name = variant.recipe;
       const auto profile = character_recipe(name);
+      std::optional<dfee::SceneInput> spatial_scene;
+      if (!variant.spatial.is_null()) {
+        const auto& j = variant.spatial;
+        require(j.is_object() && j.size() == 6, "Expected six explicit spatial controls");
+        dfee::SceneSpatialControls controls;
+        controls.bloom_fraction = j.at("bloom_fraction").get<double>();
+        controls.bloom_sigma_mm = j.at("bloom_sigma_mm").get<double>();
+        controls.halation_gain = j.at("halation_gain").get<double>();
+        controls.halation_sigma_mm = j.at("halation_sigma_mm").get<double>();
+        controls.return_color = j.at("return_color").get<std::array<double, 3>>();
+        controls.frame_mm = j.at("frame_mm").get<std::array<double, 2>>();
+        std::clog << "spatial:full-frame:" << variant.key << ":start\n";
+        spatial_scene = dfee::apply_scene_spatial(scene, controls, variant.ev);
+      }
+      const auto spatial_analysis = spatial_scene
+          ? std::optional(dfee::analyze_scene(*spatial_scene)) : std::nullopt;
+      const auto& active_scene = spatial_scene ? *spatial_scene : scene;
+      const auto& active_analysis = spatial_analysis ? *spatial_analysis : analysis;
+      const double character_ev = spatial_scene ? 0 : variant.ev;
       for (std::size_t r = 0; r <= std::min<std::size_t>(2, regions.size()); ++r) {
         dfee::CharacterGrid grid;
         grid.max_edge = edge;
@@ -385,21 +406,26 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
           grid = {box[0], box[1], box[2], box[3], crop_edge};
         }
         std::clog << "character:render:" << name << ":" << region << ":start\n";
-        auto result = dfee::render_character(scene, analysis, profile, grid, variant.ev);
+        auto result = dfee::render_character(active_scene, active_analysis, profile, grid, character_ev);
         const auto filename = "character-" + variant.key + "-" + region + variant.suffix + ".pfm";
         cv::Mat image(result.rgb.height, result.rgb.width, CV_32FC3, result.rgb.pixels.data());
         write_scene(output / filename, image);
         Json report = Json::parse(result.report_json);
         report["recipe"] = name; report["region"] = region; report["filename"] = filename;
         if (explicit_variants) report["variant"] = variant.key;
+        if (!variant.spatial.is_null()) {
+          report["requested_film_ev"] = variant.ev;
+          report["spatial_scene"] = Json::parse(active_scene.report_json());
+          report["spatial_analysis"] = Json::parse(active_analysis.report_json());
+        }
         if (r == 0 && request.value("trace_samples", false)) {
-          const auto source = dfee::render_character(scene, analysis, {}, grid, 0);
+          const auto source = dfee::render_character(active_scene, active_analysis, {}, grid, 0);
           Json samples = Json::array();
           for (double fy : {.2, .5, .8}) for (double fx : {.2, .5, .8}) {
             const int x = int(std::lround(fx * (source.rgb.width - 1))), y = int(std::lround(fy * (source.rgb.height - 1)));
             std::array<float, 3> pixel{};
             for (int c = 0; c < 3; ++c) pixel[c] = source.rgb.at(x, y, c);
-            const auto t = dfee::trace_character_sample(pixel, profile, variant.ev);
+            const auto t = dfee::trace_character_sample(pixel, profile, character_ev);
             for (int c = 0; c < 3; ++c) require(t.output[c] == result.rgb.at(x, y, c), "Trace/image mismatch");
             samples.push_back({{"proxy_xy", {x,y}}, {"input", t.input}, {"exposed", t.exposed},
               {"toned", t.toned}, {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped},
@@ -495,8 +521,10 @@ Json evaluate(const fs::path &input, const fs::path &output, dfee::dcp::SceneCol
           "Invalid IPC review regions");
   if (!reports_only) {
     cv::Mat overview;
+    const int technical_edge = response.value("technical_long_edge", 1024);
+    require(technical_edge >= 16 && technical_edge <= 2048, "Invalid technical proxy long edge");
     const double factor =
-        std::min(1.0, 1024.0 / std::max(scene.rgb.cols, scene.rgb.rows));
+        std::min(1.0, double(technical_edge) / std::max(scene.rgb.cols, scene.rgb.rows));
     cv::resize(scene.rgb, overview, {}, factor, factor, cv::INTER_AREA);
     write_scene(output / "overview.pfm", overview);
     for (std::size_t i = 0; i < regions.size(); ++i) {
