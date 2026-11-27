@@ -245,8 +245,9 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge
         if digest(raw.EXE) != report["native_sha256"]:
             raise ValueError("Native producer changed during evaluation")
         report["status"] = "complete"
-    except Exception:
+    except Exception as error:
         report["status"] = "failed"
+        report["failure"] = {"type": type(error).__name__, "message": str(error)}
         LOG.exception("Portra %s evaluation failed", mode)
         raise
     finally:

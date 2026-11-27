@@ -8,13 +8,14 @@ from tools.film_character_reference import write_png
 from tools.halation_reference import save_json
 
 SLOPES = {"gentle": 1.10, "standard": 1.25, "firm": 1.40}
+CURVE_REVISION = 2
 
 
 def candidate_knots(strength):
     if strength == "off":
         return []
     slope = SLOPES[strength]
-    return [[-12,-12],[-8,-8.25],[-5,-5.4],[-2,.1-2*slope],[-1,.1-slope],
+    return [[-12,-12],[-8,-7.75],[-5,-4.65],[-2,.1-2*slope],[-1,.1-slope],
             [0,.1],[1,.1+slope],[2,.1+2*slope],[5,4.6],[8,7.76],[12,12]]
 
 
@@ -48,6 +49,8 @@ def verify_controls(controls):
         knots = profile["tone_ev_curve"]
         if name.startswith("curve01-"):
             strength = name.removeprefix("curve01-")
+            if profile["id"] != f"authored:{name}.v{CURVE_REVISION}":
+                raise ValueError("Wrong curve revision")
             if profile["zones_shadow_mid_highlight"] != palette:
                 raise ValueError("Curve ablation changed palette")
             if not np.array_equal(np.asarray(knots), np.asarray(candidate_knots(strength))):
@@ -76,6 +79,7 @@ def verify_controls(controls):
                     or abs(join["left_derivative"]-join["right_derivative"]) > 1e-6):
                 raise ValueError("Curve knot/join mismatch")
         summaries[name] = {"maximum_errors": errors, "minimum_slope": float(np.min(slopes)),
+            "extrema_scope": "257_point_grid_not_analytic_global_extrema",
             "maximum_slope": float(np.max(slopes)), "pivot_output_ev": float(values[128]),
             "pivot_slope": float(slopes[128]), "tail_slopes": [float(slopes[0]),float(slopes[-1])],
             "shadow_ev_minus4": float(values[96]), "highlight_ev_plus4": float(values[160])}
@@ -86,6 +90,7 @@ def curve_report(controls, view, readout, metrology, output):
     summaries = verify_controls(controls)
     import scipy
     report = {"schema": "dfee.curve-reference.v1", "evidence": "authored_not_stock_calibration",
+        "candidate_revision": CURVE_REVISION,
         "scipy_version": scipy.__version__, "reference": "PCHIP_derivatives_then_CubicHermiteSpline_unit_endpoints_linear_tails",
         "all_numerical_controls_passed": True, "curves": {}}
     chart = np.full((810,960,3), .07, np.float32)
@@ -127,6 +132,7 @@ def curve_report(controls, view, readout, metrology, output):
     save_json(output / "curve-diagnostics.json",report)
     write_png(output / "curve-diagnostics.png",chart)
     return {"schema": report["schema"], "all_numerical_controls_passed": True,
+            "candidate_revision": CURVE_REVISION,
             "summaries": summaries, "visual_review": "pending"}
 
 

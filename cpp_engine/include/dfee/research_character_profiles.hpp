@@ -53,7 +53,7 @@ inline CharacterProfile authored_portra800_v3() {
 // Replacement scene-look curves. Unit tails are not physical density limits.
 inline CharacterProfile authored_curve01(const std::string& strength) {
     auto p = authored_portra800_v3();
-    p.id = "authored:curve01-" + strength + ".v1";
+    p.id = "authored:curve01-" + strength + ".v2";
     if (strength == "off") {
         p.tone_ev_curve.clear();
     } else {
@@ -61,7 +61,7 @@ inline CharacterProfile authored_curve01(const std::string& strength) {
             : strength == "firm" ? 1.40 : 0;
         if (slope == 0) throw std::invalid_argument("Unknown CURVE-01 strength");
         constexpr double pivot = .10;
-        p.tone_ev_curve = {{-12,-12},{-8,-8.25},{-5,-5.4},
+        p.tone_ev_curve = {{-12,-12},{-8,-7.75},{-5,-4.65},
             {-2,pivot-2*slope},{-1,pivot-slope},{0,pivot},{1,pivot+slope},{2,pivot+2*slope},
             {5,4.6},{8,7.76},{12,12}};
     }
