@@ -1,0 +1,55 @@
+{
+  "schema": "dfee.finished-look-corpus.v1",
+  "placement_policy": "Authored once before rendering; not camera calibration or per-stock fitting",
+  "holdout_definition": "Not used in the preceding five-case Portra tone/look development",
+  "cases": [
+    {
+      "id": "surfboards",
+      "source": "E:/new_raws/2522411948.nef",
+      "coverage": "holdout",
+      "input_ev": 2,
+      "crop_xywh": [3200, 3900, 192, 192],
+      "review": "Yellow/red/blue manufactured colors, pale sand, portrait orientation"
+    },
+    {
+      "id": "guitarist",
+      "source": "E:/new_raws/3456701218.rw2",
+      "coverage": "holdout",
+      "input_ev": 1,
+      "crop_xywh": [3300, 1000, 192, 192],
+      "review": "Outdoor skin/hair, colored instrument, deep shade"
+    },
+    {
+      "id": "purple-flowers",
+      "source": "E:/new_raws/3881502663.raf",
+      "coverage": "holdout",
+      "input_ev": 2,
+      "crop_xywh": [1750, 2000, 192, 192],
+      "review": "Purple petals, green foliage, newer X-Trans capture"
+    },
+    {
+      "id": "kayak",
+      "source": "E:/new_raws/6331262198.orf",
+      "coverage": "holdout",
+      "input_ev": 2,
+      "crop_xywh": [1600, 1700, 192, 192],
+      "review": "Water/foliage, skin at distance, small reflective highlights, Olympus input"
+    },
+    {
+      "id": "boat",
+      "source": "E:/new_raws/8860123883.nef",
+      "coverage": "holdout",
+      "input_ev": 2,
+      "crop_xywh": [3600, 2500, 192, 192],
+      "review": "Cyan shallows, saturated blue sky, pale boat highlights; additional supported holdout"
+    },
+    {
+      "id": "portrait",
+      "source": "E:/new_raws/free raws from www.signatureedits.com - tag @signatureeditsco DAO_5332.nef",
+      "coverage": "anchor",
+      "input_ev": 1,
+      "crop_xywh": [1800, 2400, 192, 192],
+      "review": "Retained complexion reference under unchanged accepted tone and palette"
+    }
+  ]
+}
