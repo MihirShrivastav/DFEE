@@ -23,6 +23,7 @@ from tools.film_character_reference import verify_character, write_png
 from tools.halation_reference import save_json
 from tools.portra_character_reference import CASES, REVIEW_EV, display_statistics
 from tools.tone_readout_reference import Readout, prune_proxies
+from tools import finished_tone_reference as finished
 
 LOG = logging.getLogger("depth-readout-reference")
 MATERIALS = {"identity": "identity", "full": "curve01-standard",
@@ -32,8 +33,27 @@ ARMS = (("A full | out+0", "full", 0.), ("B full | out+0.5", "full", .5),
         ("E half | out+0", "half", 0.), ("F half | out+0.5", "half", .5))
 
 
-def verify_profiles(entries):
+def verify_profiles(entries, experiment="depth"):
     original = entries["full"]["profile"]
+    if experiment == "finished-tone":
+        target = json.loads(finished.TARGET.read_text())
+        finished.validate_target(target)
+        expected = json.loads(json.dumps(original))
+        expected.update(id=target["proposal"]["id"], tone_ev_curve=target["proposal"]["knots"])
+        if entries["candidate"]["profile"] != expected:
+            raise ValueError("Finished-tone candidate changed palette/depth controls")
+        for a, b in zip(entries["full"].get("sample_traces", []), entries["candidate"].get("sample_traces", []), strict=True):
+            if any(a[s] != b[s] for s in ("proxy_xy", "input", "exposed")):
+                raise ValueError("Finished-tone candidate changed pre-tone samples")
+            y = float(np.array(a["exposed"]) @ baseline.PROPHOTO_TO_PCS[1])
+            if y > 0:
+                ev = [np.log2(y / .18)]
+                old = finished.reference_curve(original["tone_ev_curve"], ev)[0][0]
+                new = finished.reference_curve(expected["tone_ev_curve"], ev)[0][0]
+                for stage in ("toned", "chroma_mapped", "density_mapped", "output"):
+                    if not np.allclose(b[stage], np.array(a[stage]) * 2. ** (new-old), atol=2e-6, rtol=2e-6):
+                        raise ValueError("Tone-only substitution changed downstream response ownership")
+        return
     for key, amplitude in (("zero", 0.), ("half", .5)):
         profile = json.loads(json.dumps(entries[key]["profile"]))
         expected = json.loads(json.dumps(original))
@@ -49,7 +69,26 @@ def verify_profiles(entries):
                 raise ValueError("Zero depth did not bypass exactly")
 
 
-def run(output, references, native_evidence=None):
+def run(output, references, native_evidence=None, experiment="depth", qualification=None):
+    if experiment not in ("depth", "finished-tone"):
+        raise ValueError("Unknown comparison experiment")
+    materials, arms = MATERIALS, ARMS
+    if experiment == "finished-tone":
+        if qualification is None:
+            raise ValueError("Finished-tone comparison requires completed native qualification")
+        checked = json.loads(qualification.read_text())
+        controls = Path(checked["native_controls"])
+        if (checked.get("schema") != "dfee.finished-tone-reference.v1" or checked.get("status") != "complete"
+                or not isinstance(checked.get("proposal_native_verification"), dict)
+                or checked["proposal_native_verification"].get("passed") is not True
+                or checked["results"]["proposal"]["target_passed"] is not True
+                or checked["target_sha256"] != digest(finished.TARGET)
+                or checked["native_controls_sha256"] != digest(controls)
+                or json.loads(controls.read_text())["native_sha256"] != digest(raw.EXE)):
+            raise ValueError("Stale or failed finished-tone native qualification")
+        materials = {"identity": "identity", "full": "curve01-standard", "candidate": "finished-tone01"}
+        arms = (("A standard | out+0", "full", 0.), ("B standard | out+0.5", "full", .5),
+                ("C finished | out+0", "candidate", 0.))
     if not references or len(set(p.resolve() for p in references)) != len(references):
         raise ValueError("Select unique retained references")
     retained = [(p, json.loads(p.read_text())) for p in references]
@@ -61,17 +100,19 @@ def run(output, references, native_evidence=None):
     output = research_storage.validate_output(REPO, output)
     view, metrology = baseline.AcesView(), ColorMetrology()
     readout = Readout(view)
-    report = {"schema": "dfee.depth-readout-reference.v1", "status": "running", "cases": [],
+    report = {"schema": "dfee.finished-tone-photo.v1" if experiment == "finished-tone" else "dfee.depth-readout-reference.v1",
+        "experiment": experiment, "qualification": str(qualification) if qualification else None,
+        "qualification_sha256": digest(qualification) if qualification else None, "status": "running", "cases": [],
         "native_sha256": digest(raw.EXE), "runner_sha256": digest(Path(__file__)), "view": view.provenance,
-        "arms": ARMS, "app_changed": False, "shipping_profiles_changed": False,
+        "arms": arms, "app_changed": False, "shipping_profiles_changed": False,
         "automatic_placement": False, "visual_review": "pending", "evidence": "authored_control_ablation"}
     output.mkdir()
     started = time.perf_counter()
     try:
         for reference, prior in retained:
             case = prior["case"]
-            LOG.info("%s: %s, four material controls, six viewed arms", case,
-                "retained native replay" if native_evidence is not None else "one decode")
+            LOG.info("%s: %s, %d material controls, %d viewed arms", case,
+                "retained native replay" if native_evidence is not None else "one decode", len(materials), len(arms))
             old = json.loads((reference.parent / "technical/report.json").read_text())
             old_standard = next(o for o in prior["outputs"] if o["variant"] == "standard" and o["region"] == "overview")
             placement = REVIEW_EV[case]
@@ -86,7 +127,7 @@ def run(output, references, native_evidence=None):
                 _, transport = raw.run_case(Path("E:/new_raws") / CASES[case], technical, "on",
                     bounded=True, clip_policy="auto", camera_color="inverse-color-matrix",
                     character={"long_edge": 768, "crop_edge": 256, "trace_samples": True,
-                        "variants": [{"id": k, "recipe": p, "film_ev": placement} for k, p in MATERIALS.items()]})
+                        "variants": [{"id": k, "recipe": p, "film_ev": placement} for k, p in materials.items()]})
             else:
                 transport = json.loads((technical / "transport.json").read_text())
             native = json.loads((technical / "report.json").read_text())
@@ -102,9 +143,9 @@ def run(output, references, native_evidence=None):
                 "reused_native_outputs": native_evidence is not None, "outputs": []}
             for region in ("overview", "crop0", "crop1"):
                 records = {r["variant"]: r for r in native["character"] if r["region"] == region}
-                if set(records) != set(MATERIALS):
+                if set(records) != set(materials):
                     raise ValueError("Unexpected material controls")
-                verify_profiles(records)
+                verify_profiles(records,experiment)
                 previous = next(r for r in old["character"] if r["variant"] == "standard" and r["region"] == region)
                 if (previous["profile"] != records["full"]["profile"]
                         or previous.get("sample_traces", []) != records["full"].get("sample_traces", [])):
@@ -112,12 +153,12 @@ def run(output, references, native_evidence=None):
                 images = {}
                 for key, record in records.items():
                     filename = f"character-{key}-{region}.pfm"
-                    if record["filename"] != filename or record["recipe"] != MATERIALS[key] or record["film_ev"] != placement:
+                    if record["filename"] != filename or record["recipe"] != materials[key] or record["film_ev"] != placement:
                         raise ValueError("Native recipe/exposure/filename mismatch")
                     images[key] = load_crop(technical, filename)
                     verify_character(record, scene, images[key])
                 panels = []
-                for label, key, readout_ev in ARMS:
+                for label, key, readout_ev in arms:
                     image, record = images[key], records[key]
                     ledger = exposure.context(scene, view, input_ev=placement, readout_ev=readout_ev, origin="authored_review")
                     before = baseline.array_sha256(image)
@@ -147,8 +188,9 @@ def run(output, references, native_evidence=None):
                     panels.append(panel(shown, label))
                     entry["outputs"].append({"label": label, "material": key, "region": region,
                         "exposure_context": ledger, "display_range": display_statistics(shown), "sample_traces": traces})
-                write_png(root / f"{region}-depth-readout.png", np.concatenate([
-                    np.concatenate(panels[i:i+2], axis=1) for i in range(0, 6, 2)], axis=0))
+                comparison = (np.concatenate(panels,axis=1) if experiment == "finished-tone" else np.concatenate([
+                    np.concatenate(panels[i:i+2],axis=1) for i in range(0,6,2)],axis=0))
+                write_png(root / f"{region}-{'finished-tone' if experiment == 'finished-tone' else 'depth-readout'}.png",comparison)
             entry["pruned_regenerable_proxies"] = prune_proxies(technical) if native_evidence is None else []
             save_json(root / "report.json", entry)
             report["cases"].append(entry)
@@ -170,6 +212,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--references", type=Path, nargs="+", required=True)
     parser.add_argument("--native-evidence", type=Path, help="Replay one completed native report/proxy set without a RAW decode; source is read-only")
+    parser.add_argument("--experiment", choices=("depth", "finished-tone"), default="depth")
+    parser.add_argument("--qualification", type=Path, help="Completed native finished-tone verification report")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run(args.output, args.references, args.native_evidence)
+    run(args.output, args.references, args.native_evidence, args.experiment, args.qualification)

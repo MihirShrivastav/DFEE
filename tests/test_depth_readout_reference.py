@@ -45,6 +45,21 @@ class DepthReadoutTests(unittest.TestCase):
             del record["sample_traces"]
         runner.verify_profiles(records)
 
+    def test_finished_tone_preserves_palette_and_requires_qualification(self):
+        import json
+        records = self.controls()
+        target = json.loads(runner.finished.TARGET.read_text())
+        records["candidate"] = copy.deepcopy(records["full"])
+        records["candidate"]["profile"].update(id=target["proposal"]["id"],tone_ev_curve=target["proposal"]["knots"])
+        for record in records.values():
+            record.pop("sample_traces",None)
+        runner.verify_profiles(records,"finished-tone")
+        records["candidate"]["profile"]["zones_shadow_mid_highlight"][0]["gain"] += .1
+        with self.assertRaisesRegex(ValueError,"palette/depth"):
+            runner.verify_profiles(records,"finished-tone")
+        with self.assertRaisesRegex(ValueError,"requires completed"):
+            runner.run(Path("unused"),[],experiment="finished-tone")
+
     def test_no_empty_or_duplicate_inputs(self):
         with patch.object(runner.research_storage, "validate_output") as output:
             for references in ([], [Path("x"), Path("x")]):

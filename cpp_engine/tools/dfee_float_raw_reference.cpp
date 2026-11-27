@@ -206,7 +206,8 @@ Json self_test() {
       }
     }
   }
-  for (const auto& name : {"identity", "portra800-authored-v3", "curve01-off", "curve01-gentle", "curve01-standard", "curve01-firm"}) {
+  Json finished_tone_controls = Json::object();
+  for (const auto& name : {"identity", "portra800-authored-v3", "curve01-off", "curve01-gentle", "curve01-standard", "curve01-firm", "finished-tone01"}) {
     const auto p = character_recipe(name);
     const dfee::MonotoneResponse curve(p.tone_ev_curve, true);
     auto tone_only = p;
@@ -226,7 +227,8 @@ Json self_test() {
       joins.push_back({{"input_ev",knot[0]},{"value",curve(knot[0])},
           {"left_derivative",curve.derivative(knot[0]-1e-7)},
           {"derivative",curve.derivative(knot[0])},{"right_derivative",curve.derivative(knot[0]+1e-7)}});
-    curve_controls[name] = {{"profile",Json::parse(dfee::render_character(input_scene,black_analysis,p).report_json)["profile"]},
+    auto& controls = std::string(name) == "finished-tone01" ? finished_tone_controls : curve_controls;
+    controls[name] = {{"profile",Json::parse(dfee::render_character(input_scene,black_analysis,p).report_json)["profile"]},
         {"samples",samples},{"joins",joins},{"tail_policy","unit_slope_linear_extrapolation"},
         {"evidence","authored_scene_look_not_physical_density"}};
   }
@@ -234,6 +236,7 @@ Json self_test() {
       {"schema", "dfee.float-raw-controls.v1"}, {"portra_color_atlas", portra_atlas},
       {"portra_v3_atlas", tuning_atlas}, {"portra_v3_profiles", tuning_profiles},
       {"curve01_atlas",curve_atlas},{"curve01_controls",curve_controls},
+      {"finished_tone_controls",finished_tone_controls},
       {"status", "complete"},
       {"response_atlas_evidence", "authored_engine_controls_not_film_measurements"}, {"response_atlas", atlas},
       {"tests",
@@ -255,6 +258,7 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "finished-tone01") return dfee::authored_finished_tone01();
   if (name == "depth02-zero") return dfee::authored_depth02(0);
   if (name == "depth02-half") return dfee::authored_depth02(.5);
   if (name.starts_with("curve01-")) return dfee::authored_curve01(name.substr(8));

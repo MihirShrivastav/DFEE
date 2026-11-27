@@ -70,6 +70,15 @@ inline CharacterProfile authored_curve01(const std::string& strength) {
 }
 
 // Fixed ablation controls only; retained standard and shipping profiles are unchanged.
+inline CharacterProfile authored_finished_tone01() {
+    auto p = authored_curve01("standard");
+    p.id = "authored:finished-tone-feasibility.v1";
+    p.tone_ev_curve = {{-12,-12},{-8,-7.75},{-5,-4.65},{-3,-2.85},{-2,-1.65},
+        {-1,-.55},{0,.5},{1,1.55},{2,2.55},{4,4.15},{6,6.15},{8,8},{12,12}};
+    p.validate();
+    return p;
+}
+
 inline CharacterProfile authored_depth02(double amplitude) {
     if (amplitude != 0 && amplitude != .5)
         throw std::invalid_argument("DEPTH-02 supports only zero and half controls");

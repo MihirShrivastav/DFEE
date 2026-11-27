@@ -785,6 +785,49 @@ void test_curve01_diagnostics_and_candidates() {
             "Nonpositive-Y unsupported path remains explicit bypass");
     }
 }
+void test_finished_tone_candidate() {
+    const auto p = dfee::authored_finished_tone01();
+    const auto standard = dfee::authored_curve01("standard");
+    const dfee::MonotoneResponse curve(p.tone_ev_curve,true), baseline(standard.tone_ev_curve,true);
+    for (const auto& knot : p.tone_ev_curve) {
+        require(std::abs(curve(knot[0])-knot[1]) < 1e-12, "Finished tone authored anchors");
+        require(std::abs(curve.derivative(knot[0]-1e-7)-curve.derivative(knot[0]+1e-7)) < 1e-6,
+            "Finished tone continuous joins");
+    }
+    for (int i = 0; i <= 640; ++i) {
+        const double x = -20+i*.0625;
+        require(curve.derivative(x) > 0, "Finished tone step separation");
+        require(std::abs(curve.derivative(x)-(curve(x+1e-5)-curve(x-1e-5))/2e-5) < 2e-5,
+            "Finished tone analytic derivative");
+    }
+    require(curve.derivative(-20) == 1 && curve.derivative(20) == 1, "Finished tone explicit tails");
+    require(dfee::trace_character_sample({0,0,0},p).output == std::array<double,3>{0,0,0}, "Finished tone exact black");
+    for (const auto& rgb : {std::array<float,3>{-.01F,.15F,.4F}, {.2F,.12F,.08F}, {8.F,2.F,.5F}}) {
+        const auto a = dfee::trace_character_sample(rgb,standard), b = dfee::trace_character_sample(rgb,p);
+        require(a.exposed == b.exposed, "Finished tone leaves exposure/feature input unchanged");
+        const double ev = std::log2((.288*rgb[0]+.7119*rgb[1]+.0001*rgb[2])/.18);
+        const double gain = std::exp2(curve(ev)-baseline(ev));
+        for (int c = 0; c < 3; ++c)
+            require(std::abs(b.output[c]-a.output[c]*gain) < 2e-6*std::max(1.,std::abs(b.output[c])),
+                "Finished tone does not retune homogeneous palette/depth");
+        auto disabled = p; disabled.enabled = false;
+        const auto bypass = dfee::trace_character_sample(rgb,disabled);
+        for (int c = 0; c < 3; ++c) require(bypass.output[c] == rgb[c], "Finished tone exact disabled bypass");
+    }
+    require(dfee::trace_character_sample({-1,-1,-1},p).output == std::array<double,3>{-1,-1,-1},
+        "Finished tone retains nonpositive-Y bypass");
+    auto source = scene(), other_source = scene();
+    other_source.rgb.at<cv::Vec3f>(0,0) = {2,2,2};
+    const auto s = dfee::make_scene_input(std::move(source),descriptor());
+    const auto other = dfee::make_scene_input(std::move(other_source),descriptor());
+    std::vector<float> before;
+    for (int y = 0; y < s.height(); ++y) before.insert(before.end(),s.row(y).begin(),s.row(y).end());
+    const auto a = dfee::render_character(s,dfee::analyze_scene(s,{16,false}),p);
+    const auto b = dfee::render_character(other,dfee::analyze_scene(other,{16,false}),p);
+    for (int c = 0; c < 3; ++c) require(a.rgb.at(30,20,c) == b.rgb.at(30,20,c), "Finished tone fixed-mode locality");
+    for (int y = 0; y < s.height(); ++y)
+        require(std::equal(s.row(y).begin(),s.row(y).end(),before.begin()+y*s.width()*3), "Finished tone source immutability");
+}
 } // namespace
 
 int main() {
@@ -832,7 +875,8 @@ int main() {
         }
         rejected([] { (void)dfee::authored_depth02(.25); });
         test_camera_correction_requires_fresh_analysis();
-        std::cout << "Scene input: seventeen test groups passed (authored controls, not visual qualification)\n";
+        test_finished_tone_candidate();
+        std::cout << "Scene input: eighteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

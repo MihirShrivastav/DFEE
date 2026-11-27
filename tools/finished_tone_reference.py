@@ -108,6 +108,8 @@ def run(output, controls):
         LOG.info("%s: %d/8 anchors, composite slope %.4f", name,
                  sum(r["passed"] for r in results[name]["anchors"]), results[name]["composite_logY_slope"])
     results["proposal"] = evaluate(target["proposal"]["knots"], target, view, metrology)
+    candidate = retained.get("finished_tone_controls", {}).get("finished-tone01")
+    verification = verify_native_candidate(candidate, retained["curve01_controls"]["curve01-standard"], target) if candidate else None
     LOG.info("proposal: %d/8 anchors, composite slope %.4f; native/photo review still required",
              sum(r["passed"] for r in results["proposal"]["anchors"]), results["proposal"]["composite_logY_slope"])
     if not np.array_equal(view.render(np.zeros((1, 1, 3), np.float32)), np.zeros((1, 1, 3), np.float32)):
@@ -118,7 +120,38 @@ def run(output, controls):
         "native_controls": str(controls), "native_controls_sha256": digest(controls),
         "view": view.provenance, "metrology": metrology.provenance, "native_replay_errors": replay_errors,
         "results": results, "app_changed": False, "photographic_review": "not_performed",
-        "proposal_native_verification": "required_before_photographic_batch"})
+        "proposal_native_verification": verification or "required_before_photographic_batch"})
+
+
+def verify_native_candidate(control, standard, target):
+    expected = json.loads(json.dumps(standard["profile"]))
+    expected.update(id=target["proposal"]["id"], tone_ev_curve=target["proposal"]["knots"])
+    if control["profile"] != expected or control["tail_policy"] != "unit_slope_linear_extrapolation":
+        raise ValueError("Native candidate changed the declared curve/palette contract")
+    samples = control["samples"]
+    numeric = np.array([[s["input_ev"], s["output_ev"], s["derivative"],
+        s["finite_difference"], *s["tone_only_output"]] for s in samples], dtype=float)
+    if numeric.shape != (257, 7) or not np.isfinite(numeric).all():
+        raise ValueError("Malformed or nonfinite native candidate samples")
+    grid = np.array([s["input_ev"] for s in samples])
+    if not np.array_equal(grid, np.linspace(-16,16,257)):
+        raise ValueError("Missing native candidate response grid")
+    values, slopes = reference_curve(expected["tone_ev_curve"],grid)
+    errors = {"value": float(np.max(np.abs(values-[s["output_ev"] for s in samples]))),
+        "derivative": float(np.max(np.abs(slopes-[s["derivative"] for s in samples]))),
+        "finite_difference": float(np.max(np.abs(slopes-[s["finite_difference"] for s in samples]))),
+        "tone_rgb": float(np.max(np.abs(neutral_curve(expected["tone_ev_curve"],grid).reshape(-1,3)
+            - np.array([s["tone_only_output"] for s in samples]))))}
+    if errors["value"] > 2e-12 or errors["derivative"] > 2e-12 or errors["finite_difference"] > 2e-5 or errors["tone_rgb"] > 1e-6:
+        raise ValueError("Native finished tone disagrees with the independent reference")
+    if len(control["joins"]) != len(expected["tone_ev_curve"]):
+        raise ValueError("Missing native candidate join checks")
+    for knot, join in zip(expected["tone_ev_curve"], control["joins"], strict=True):
+        if (not np.isfinite([join[k] for k in ("input_ev", "value", "left_derivative", "right_derivative")]).all()
+                or join["input_ev"] != knot[0] or abs(join["value"]-knot[1]) > 1e-12
+                or abs(join["left_derivative"]-join["right_derivative"]) > 1e-6):
+            raise ValueError("Native finished-tone join mismatch")
+    return {"passed": True, "errors": errors, "profile": control["profile"]}
 
 
 if __name__ == "__main__":
