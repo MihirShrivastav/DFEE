@@ -7,6 +7,10 @@ Companions: [source/profile audit](kodachrome64-review-01.md),
 Status: photographic interpretation and authored appearance specification;
 not a measured stock calibration or an implemented color profile.
 
+Implementation follow-up: [25](implementation-25.md) now implements the bounded
+local color candidate and records actual numerical/photo results. This guide
+remains the appearance specification, not proof of historical stock calibration.
+
 ## The Intended Character
 
 Our target is a fresh, normally processed, late-generation K-14 Kodachrome 64
@@ -400,8 +404,9 @@ camera route and view for attribution; no automatic exposure matching.
   source audit and three-photo tone review. This is not a finished K64 profile.
 - This guide: detailed appearance goals, evidence limits and failure criteria;
   no new rendering coefficients or app behavior.
-- Next: [K64-C design](kodachrome64-color-design-v1.md), then a separately versioned
-  color candidate and effective-response atlas before photographic acceptance.
+- Color follow-up: [K64-C design](kodachrome64-color-design-v1.md) is implemented
+  in [25](implementation-25.md), with a separately versioned candidate and actual
+  atlas/photo review. Final stock acceptance remains held.
 - Later: independent K64 texture controls, acutance research, explicit film-balance
   behavior, broader capture support, preview/export parity and versioned app delivery.
 

@@ -16,6 +16,11 @@ expand K64-C into per-color photographic goals and independent effective-respons
 targets. They do not constitute implemented color coefficients or measured stock
 calibration; preserve the tone-only control for the next comparison.
 
+[Implementation 25](implementation-25.md) now delivers K64-C's independent local
+color candidate and scoped atlas/six-photo bracket review. Final composite stock
+acceptance, independent K64 texture and app delivery remain held; no legacy
+profile/default is silently promoted by those results.
+
 ## Target And Evidence
 
 Propose a clean, fresh, normally processed late-generation Kodachrome 64 daylight

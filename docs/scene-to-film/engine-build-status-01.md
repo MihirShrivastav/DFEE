@@ -36,8 +36,12 @@ tone-only checks pass; color/texture and final stock acceptance are not delivere
 by this step. All 398 research tests and fourteen native suites pass. Next is its
 own color profiling, not copying Portra or claiming measured K-14 sensitometry.
 The [K64 character guide](kodachrome64-color-character-guide.md) and
-[color design](kodachrome64-color-design-v1.md) now specify that work in detail;
-the color candidate remains unimplemented, not implicitly delivered by its guide.
+[color design](kodachrome64-color-design-v1.md) specify that work in detail.
+[Implementation 25](implementation-25.md) subsequently delivers the local color
+candidate: independent palette/depth/compression with unchanged tone, 506 response
+checks and six-photo/exposure review. All 409 research tests and fourteen native
+suites pass. Retain for appearance review; final K64 texture/acutance, bright-color
+roll-off acceptance, film balance, parity and app delivery remain open.
 
 Definitions: implemented means callable code; qualified means scoped numerical
 and data-boundary tests; visually accepted means reviewed photographs; integrated
@@ -60,7 +64,7 @@ means actually used by the new end-to-end path. These are separate states.
 | Acutance/microcontrast/softness | No dedicated spatial character stage in these renders | Essential visible-look gap: stock-dependent detail response with skin/noise/halo and scale tests; not necessarily a global clarity slider |
 | Grain | Existing generator reused by an isolated authored post-view readout adapter; off/crop/determinism/domain tests and flower/skin/night review completed | Not emulsion-exposure grain; source-noise handling, arbitrary zoom and full-resolution nonlinear preview/export equivalence remain open; no app migration |
 | Halation and bloom | Isolated pre-character native stage, EV once/fresh analysis; four subjects/native lamp boundary and scoped combined grain review completed | Authored Y-only return lacks spectral selectivity; strong/stock-specific settings and aperture boundaries remain open; no app promotion or red-object selection |
-| Negative/reversal/monochrome stock families | Portra practical prototype; independent K64 tone-only foundation; separate older E100/material experiments | K64 color/composite/texture acceptance and monochrome interpretation remain open; no measured reversal calibration |
+| Negative/reversal/monochrome stock families | Portra practical prototype; independent K64 tone/color candidate with scoped atlas/photo checks; separate older E100/material experiments | Final K64 composite/texture acceptance and monochrome interpretation remain open; no measured reversal calibration |
 | Exposure/control behavior | Input placement, film EV and late readout EV separated | Practical exposure workflow and camera consistency; broader exposure sweeps, WB/control composition and no hidden brightness matching |
 | Preview, export and performance | Geometry/provenance and some sampling differences measured | Native-resolution/crop/zoom/export parity, tile/spatial boundaries, caching/cancellation, memory/time budgets and acceleration after appearance stabilizes |
 | App, persistence and delivery | Not migrated | Versioned new-path dispatch, controls/preset schema, old-edit compatibility, error fallback, installer/round-trip and interactive testing |

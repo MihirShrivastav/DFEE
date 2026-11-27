@@ -63,6 +63,13 @@ as the Portra guide. The [first K64 color design](kodachrome64-color-design-v1.m
 translates those into authored effective-response targets and a bounded next
 implementation batch. These documents do not add or qualify a color profile.
 
+[Implementation 25](implementation-25.md) subsequently delivers that fresh K64
+color candidate with unchanged tone: separate hue/chroma/depth controls, controlled
+extreme growth and zero additional cast. The 8,213-swatch/four-ablation atlas passes
+506 response checks; six RAWs and -1/0/+1 exposure brackets were reviewed. Retain
+for appearance review, not final stock acceptance or app promotion. Bright exposed
+colors, texture/acutance, lighting and parity remain separate open gates.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

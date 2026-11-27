@@ -12,6 +12,25 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 K64 local color delivered: [25](implementation-25.md),
+[parameter manifest](kodachrome64-parameters-v1.json). Fresh independent palette
+on frozen K64 tone; moderate-color expansion, extreme-growth compression,
+selective depth and restrained hue organization, zero added cast. All 506 authored
+checks pass on 8,213 swatches/four ablations; final-binary atlas independently
+replayed. Six RAWs reviewed with -1/0/+1 film brackets; five anchor camera baselines
+unchanged, boat held out from K64 authoring. Native unrelated-content/immutability
+checks pass. All 409 research tests and fourteen native suites pass, no skips.
+Retain authored local candidate for appearance review, hold final stock/app
+acceptance. High-exposure pale petals/skin remain a composite question, not a
+diagnosed single-stage fault. Texture/acutance/film balance/parity remain open.
+No shipping YAML/default changes, source copies, new environments or retained
+photo PFMs. Largest session peak 3,760,505 bytes; photo evidence 3.36 MiB.
+Final aggregate 1019.80 MiB / 1024 MiB, 18.37 GiB free. Final diagnostic-protocol
+tightening rejects extra/boolean RGB channels; final atlas results are identical,
+409 tests pass again in 99.65 seconds, and the focused native target passes.
+The atlas-checked and regressions-final directories are the final binary-bound
+records; earlier small preflights remain explicitly historical.
+
 2026-11-28 K64 documentation gap closed: [detailed character guide](kodachrome64-color-character-guide.md)
 and [first color design](kodachrome64-color-design-v1.md). Existing audit/tone
 documents were not equivalent to Portra's per-color guide. The new guide separates

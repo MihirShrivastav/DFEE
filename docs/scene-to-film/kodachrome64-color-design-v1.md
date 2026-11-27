@@ -6,6 +6,10 @@ an accepted profile or measured film color**.
 Companions: [character guide](kodachrome64-color-character-guide.md),
 [tone foundation](implementation-24.md), [roadmap](kodachrome64-review-01.md).
 
+Implementation follow-up: [25](implementation-25.md) records the actual native
+candidate, independent atlas checks and six-photo/exposure review. The original
+authored target windows below are retained, not retrospectively relaxed.
+
 ## Goal And Reuse Decision
 
 Translate dense, lucid, differentiated color into separately testable axes.
