@@ -51,6 +51,12 @@ spatial review on night, portrait and flower with unchanged controls. Next is th
 [Kodachrome 64 evidence audit and roadmap](kodachrome64-review-01.md): independent
 reversal tone/color targets for review, not a renamed Portra or shipping change.
 
+[Implementation 24](implementation-24.md) delivers its independent tone-only
+candidate: eleven absolute neutral targets, native/independent curve checks and
+flower/portrait/night review. Accept as the K64 color-authoring foundation, not a
+finished stock or measured K-14 calibration. Next: independent palette/depth and
+colored exposure checks; desktop and existing stock profiles remain unchanged.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

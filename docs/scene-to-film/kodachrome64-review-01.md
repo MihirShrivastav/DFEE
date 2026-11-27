@@ -4,6 +4,12 @@ Date: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: research/design for review; no new Kodachrome rendering or coefficient change.
 Preceding gate: [combined spatial review 23](implementation-23.md).
 
+Follow-up: this roadmap was approved. [Implementation 24](implementation-24.md)
+delivers K64-A/B as explicitly authored tone goals and a fresh tone-only candidate,
+with a retained/hash-checked E-88 source and three-photo review. Published density
+curves were inspected, not numerically digitized. K64-C/D remain open; this audit's
+original no-change status describes the audit, not the subsequent implementation.
+
 ## Target And Evidence
 
 Propose a clean, fresh, normally processed late-generation Kodachrome 64 daylight

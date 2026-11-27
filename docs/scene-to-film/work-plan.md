@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 Kodachrome tone delivery: [24](implementation-24.md). Fresh identity
+profile plus its own authored scene-EV curve; no Portra/legacy coefficients.
+Reviewed and pinned E-88 PDF, no numerical density digitization. Eleven neutral
+windows pass, composite slope 1.3432, 257 native samples/thirteen joins/eighteen
+signed/HDR/colored controls independently replayed. Flower, portrait and night
+comparisons reviewed at fixed input placements; technical camera data unchanged.
+Accept scoped tone foundation, hold finished stock and app migration. All 398
+research tests and fourteen native suites pass. No retained photo PFMs; aggregate
+1015.90 MiB, 18.38 GiB free. Next K64-C palette/chroma/depth/compression targets,
+colored exposure sweeps, then combined photographic review. Bright yellow/skin
+roll-off, acutance, film balance and parity remain explicit open gates.
+
 2026-11-27 combined stage review: [23](implementation-23.md). Four-arm off/grain/
 spatial/combined comparisons reviewed on night lamp boundaries, portrait and flower.
 Same material-field identity, seed and source geometry; frozen scene profile/view
