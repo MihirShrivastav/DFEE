@@ -37,6 +37,10 @@ frozen for spatial assembly; no app/default migration or new stock calibration.
 authored readout-grain adapter. Scene tone/color remains fixed; grain off is exact.
 Halation/bloom are next, then Kodachrome 64 as requested. No app/default migration.
 
+[Halation/bloom review 01](halation-bloom-review-01.md) audits the existing transport
+and proposes an explicit signed-scene source boundary and pre-character stage
+order. Implementation awaits review; no legacy glow compositor is promoted.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

@@ -12,6 +12,13 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 halation/bloom audit: [review 01](halation-bloom-review-01.md).
+Existing camera-band transport is not interchangeable with signed scene color.
+Recommend established convolution, separate optical redistribution and explicitly
+authored luminance-driven return; document spectral limitations rather than invent
+film chemistry. Source-domain/stage-order proposal awaits review before code.
+No renders/default changes. Storage checked: 1002.15 MiB aggregate, 18.42 GiB free.
+
 2026-11-27 grain integration: [21](implementation-21.md). Reuse the existing native
 field/application only in a declared bounded readout domain; signed/HDR scene
 input remains immutable. Flower/skin/night comparisons reviewed, off exact, native
