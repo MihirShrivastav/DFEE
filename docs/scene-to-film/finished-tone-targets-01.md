@@ -135,7 +135,16 @@ This is an offline diagnostic, not an endpoint or new app control. No native,
 desktop, installer, saved-edit or source-photo change. The larger preexisting
 legacy app regression failures remain open, as recorded in implementation 18.
 
-## Next Implementation For Review
+## Subsequent Implementation
+
+The following batch is now complete in [implementation 19](implementation-19.md):
+native qualification and five-case photographic review support accepting this as
+the next offline tonal foundation. The original target JSON remains a proposed,
+authored specification; its historical `not_performed` field describes the target
+snapshot, not current qualification. No app/default promotion or measured-film
+claim follows. The sequence below records the approved implementation scope.
+
+## Approved Implementation Scope
 
 1. Add one explicitly experimental native profile that copies standard v2 palette
    and depth unchanged and replaces only its tone knots. Retain all existing IDs.

@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 native finished-tone trial: [19](implementation-19.md). Exact authored
+knots, unchanged standard palette/depth/camera/view, native/reference qualification
+and three-arm/five-RAW photographic review completed. All retained baseline PNGs
+match exactly; all fifteen comparison images inspected. Accept the candidate as
+the next offline tonal foundation, not a shipping default or final Portra match.
+Keep it fixed for bounded color/depth and exposure-sweep review. Zero new photo
+PFMs retained; compact evidence is 14.01 MiB. Spatial and app gates remain open.
+Current milestone: all 11 native suites and 363 research Python tests pass; zero
+research skips/failures/errors. Legacy app/export qualification is not included.
+
 2026-11-27 finished-tone targets: [target design 01](finished-tone-targets-01.md).
 Explicit display-linear neutral bands and a composite middle-slope goal replace
 generic "more contrast" tweaking. Reference PCHIP proposal meets those authored

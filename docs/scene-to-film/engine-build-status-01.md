@@ -37,7 +37,7 @@ means actually used by the new end-to-end path. These are separate states.
 | Input quality and clipped whites | Explicit plateau/opposed treatment, signed/HDR retention, capture warnings | Valid near-white colors and clipped boundary behavior remain risks; no aligned per-channel reliability map |
 | Image analysis | Immutable, source/geometry/revision-bound tonal/color/spatial bundle | Spatial descriptors are proxy-dependent; not a guarantee of capture fidelity or semantic understanding |
 | Actual feature consumption | Local exposure, fixed zones, hue/reliability, chroma and lightness feed color response | Global occupancy/tonal summaries and spatial estimates are not secretly consumed; optional assistance needs a specific demonstrated use |
-| Midtone contrast and tonal body | Monotone PCHIP scene-EV response; gentle/standard/firm controls; standard v2 preferred offline foundation | Final stock-specific tonal targets and composite appearance not accepted |
+| Midtone contrast and tonal body | Monotone PCHIP scene-EV response; standard v2 retained; finished-tone candidate qualified and five-RAW reviewed as next offline foundation | Final stock-specific composite appearance and wider exposure/color review remain open |
 | Toe and black behavior | Explicit low-exposure knots, continuous derivatives, exact black, tested tails | Finished stock black character and shadow separation need photographic targets; no dedicated authored black-floor control |
 | Shoulder and highlight roll-off | Upper scene-look knots plus the sole ACES view's display shoulder | Composite roll-off and highlight chroma must be authored/reviewed as a whole; ACES alone is not a stock-specific film shoulder |
 | Saturation, hue and palette | Exposure-zone blending, periodic hue shifts/selective gains and near-neutral reliability | Portra candidate remains authored, not final; other stocks lack equivalent practical profiles |
@@ -107,6 +107,7 @@ when explicit, bounded and separately tested.
 
 ## Test And Evidence Record
 
-The current test/results record is [implementation 18](implementation-18.md).
+The latest tonal trial/results record is [implementation 19](implementation-19.md);
+[implementation 18](implementation-18.md) records broader delivery/test limitations.
 Keep numerical passes distinct from photographic judgments and from interactive
 desktop testing. Do not carry forward an older test count as a new run.

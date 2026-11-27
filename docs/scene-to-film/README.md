@@ -23,7 +23,10 @@ signals or earlier spatial effects are integrated into this new path.
 
 [Finished tone targets 01](finished-tone-targets-01.md) defines explicit authored
 shadow/middle/highlight goals and a numerically feasible existing-PCHIP proposal.
-Native implementation and photographic acceptance remain the next review gate.
+[Implementation 19](implementation-19.md) implements and qualifies that native
+candidate, then reviews three arms across five RAWs. Accept it as the next offline
+tonal foundation; final Portra and app/default promotion remain held. Next: bounded
+color/depth and neighboring-exposure review on this frozen tonal foundation.
 
 ## Purpose
 
