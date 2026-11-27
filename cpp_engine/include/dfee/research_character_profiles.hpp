@@ -33,4 +33,20 @@ inline CharacterProfile authored_portra800_v2() {
     return p;
 }
 
+inline CharacterProfile authored_portra800_v3() {
+    auto p = authored_portra800_v2();
+    p.id = "authored:portra800-character.v3";
+    const std::array<double,12> gains{1.35,.60,.65,1.25,1.10,1.05,1.10,1.35,1.45,1.12,.90,1.10};
+    const std::array<double,12> shifts{0,0,0,-2,-5,-8,-6,-24,-30,-14,10,4};
+    for (int z = 0; z < 3; ++z) {
+        p.zones[z].hue_chroma_gain = gains;
+        for (int h = 0; h < 12; ++h)
+            p.zones[z].hue_shift_degrees[h] = shifts[h] * std::array<double,3>{.8,1.,.75}[z];
+    }
+    p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.095},{.16,.220},
+        {.30,.380},{.6,.56},{1.,.78},{2.,1.32}};
+    p.validate();
+    return p;
+}
+
 } // namespace dfee

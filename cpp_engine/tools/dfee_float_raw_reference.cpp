@@ -177,9 +177,16 @@ Json self_test() {
         {"unsupported_color_bypass", t.unsupported_color_bypass}});
     }
   }
-  Json portra_atlas = Json::array();
-  for (const auto& name : {"identity", "portra800-authored-v1", "portra800-v2-palette", "portra800-authored-v2"}) {
+  Json portra_atlas = Json::array(), tuning_atlas = Json::array(), tuning_profiles = Json::object();
+  for (const auto& name : {"identity", "portra800-authored-v1", "portra800-v2-palette", "portra800-authored-v2",
+      "portra800-v3-hue", "portra800-v3-chroma", "portra800-authored-v3"}) {
     const auto p = character_recipe(name);
+    const bool tuning = std::string(name).find("v3") != std::string::npos;
+    if (tuning) {
+      const auto result = dfee::render_character(input_scene, black_analysis, p);
+      require(std::ranges::all_of(result.rgb.pixels, [](float v) { return v == 0; }), "Portra v3 changed black");
+      tuning_profiles[name] = Json::parse(result.report_json)["profile"];
+    }
     for (double ev : {-4., -2., 0., 2., 4.}) for (double relative_c : {0., .05, .1, .25, .6}) {
       for (int h = 0; h < 360; h += 15) {
         if (relative_c == 0 && h != 0) continue;
@@ -189,7 +196,7 @@ Json self_test() {
         require(y > 0, "Authored atlas direction has nonpositive luminance");
         for (auto& channel : rgb) channel *= .18 * std::exp2(ev) / y;
         const auto t = dfee::trace_character_sample({float(rgb[0]),float(rgb[1]),float(rgb[2])}, p);
-        portra_atlas.push_back({{"recipe", name}, {"input_y_ev", ev}, {"input_relative_chroma", relative_c},
+        (tuning ? tuning_atlas : portra_atlas).push_back({{"recipe", name}, {"input_y_ev", ev}, {"input_relative_chroma", relative_c},
           {"hue_degrees", h}, {"input", t.input}, {"exposed", t.exposed}, {"toned", t.toned},
           {"chroma_mapped", t.chroma_mapped}, {"density_mapped", t.density_mapped}, {"output", t.output}});
       }
@@ -197,6 +204,7 @@ Json self_test() {
   }
   return {
       {"schema", "dfee.float-raw-controls.v1"}, {"portra_color_atlas", portra_atlas},
+      {"portra_v3_atlas", tuning_atlas}, {"portra_v3_profiles", tuning_profiles},
       {"status", "complete"},
       {"response_atlas_evidence", "authored_engine_controls_not_film_measurements"}, {"response_atlas", atlas},
       {"tests",
@@ -218,6 +226,20 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "portra800-authored-v3" || name == "portra800-v3-hue" || name == "portra800-v3-chroma") {
+    const auto v3 = dfee::authored_portra800_v3();
+    auto p = dfee::authored_portra800_v2();
+    for (int z = 0; z < 3; ++z) {
+      if (name != "portra800-v3-chroma") p.zones[z].hue_shift_degrees = v3.zones[z].hue_shift_degrees;
+      if (name != "portra800-v3-hue") {
+        p.zones[z].hue_chroma_gain = v3.zones[z].hue_chroma_gain;
+        p.zones[z].relative_chroma_curve = v3.zones[z].relative_chroma_curve;
+      }
+    }
+    p.id = name == "portra800-authored-v3" ? v3.id : "authored:" + name;
+    p.validate();
+    return p;
+  }
   if (name == "portra800-authored-v2" || name == "portra800-v2-palette" || name == "portra800-v2-tone") {
     auto p = dfee::authored_portra800_v2();
     if (name == "portra800-v2-palette") { p.tone_ev_curve.clear(); p.id += ":palette-only"; }

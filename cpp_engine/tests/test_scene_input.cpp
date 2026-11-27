@@ -652,6 +652,67 @@ void test_portra_v2_authored_targets() {
         }
     }
 }
+void test_portra_v3_invariants() {
+    const auto profile = dfee::authored_portra800_v3();
+    const auto sample = [&](double h, double c, double ev) {
+        const double a = h * std::acos(-1.) / 180;
+        auto rgb = dfee::character_oklab_to_scene({.55,.55*c*std::cos(a),.55*c*std::sin(a)});
+        const double y = .288*rgb[0] + .7119*rgb[1] + .0001*rgb[2];
+        require(y > 0, "V3 sweep requires positive scene Y");
+        for (auto& channel : rgb) channel *= .18*std::exp2(ev)/y;
+        const auto t = dfee::trace_character_sample({float(rgb[0]),float(rgb[1]),float(rgb[2])}, profile);
+        require(std::ranges::all_of(t.output, [](double v) { return std::isfinite(v); }), "V3 finite signed/HDR");
+        return dfee::character_scene_to_oklab(t.output);
+    };
+    const auto hue = [](const auto& lab) { return std::atan2(lab[2],lab[1])*180/std::acos(-1.); };
+    const auto delta = [](double a, double b) { return std::remainder(a-b,360.); };
+    require(dfee::trace_character_sample({0,0,0}, profile).output == std::array<double,3>{0,0,0}, "V3 exact black");
+    for (float gray : {.001F,.18F,4.F}) {
+        const auto lab = dfee::character_scene_to_oklab(dfee::trace_character_sample({gray,gray,gray}, profile).output);
+        require(std::hypot(lab[1],lab[2])/lab[0] < .003, "V3 neutral axis bounded");
+    }
+    for (double ev : {-4.,-2.,0.,2.,4.}) for (double c : {.1,.25,.6}) {
+        double previous = hue(sample(0,c,ev));
+        for (int h = 5; h <= 360; h += 5) {
+            const double next = hue(sample(h,c,ev));
+            const double step = delta(next,previous);
+            require(step > 0 && step < 15, "V3 hue sweep has no folds or detached jumps");
+            previous = next;
+        }
+    }
+    for (int h = 0; h < 360; h += 15) {
+        for (double c : {.05,.1,.25,.6}) for (int ev = -4; ev < 4; ++ev)
+            require(std::abs(delta(hue(sample(h,c,ev+1)),hue(sample(h,c,ev)))) <= 5,
+                "V3 adjacent exposure hue continuity");
+        for (double ev : {-4.,0.,4.}) {
+            double previous = -1;
+            for (int i = 5; i <= 60; ++i) {
+                const auto lab = sample(h,i*.01,ev);
+                const double relative = std::hypot(lab[1],lab[2])/lab[0];
+                require(relative > previous, "V3 chroma sweep remains monotonic above near-neutral cast");
+                previous = relative;
+            }
+        }
+    }
+    const auto extreme = sample(240,1.,0);
+    require(std::hypot(extreme[1],extreme[2])/extreme[0] < 1, "V3 extreme blue compression");
+    auto a = scene(), b = scene();
+    a.rgb.setTo(cv::Scalar(-.01,.15,.4)); b.rgb.setTo(cv::Scalar(4,4,4));
+    b.rgb.at<cv::Vec3f>(20,30) = {-.01F,.15F,.4F};
+    const auto s = dfee::make_scene_input(std::move(a), descriptor());
+    const auto o = dfee::make_scene_input(std::move(b), descriptor());
+    std::vector<float> before;
+    for (int y = 0; y < s.height(); ++y) before.insert(before.end(),s.row(y).begin(),s.row(y).end());
+    const auto result = dfee::render_character(s,dfee::analyze_scene(s,{16,false}),profile);
+    const auto other = dfee::render_character(o,dfee::analyze_scene(o,{16,false}),profile);
+    const auto trace = dfee::trace_character_sample({-.01F,.15F,.4F},profile);
+    for (int c = 0; c < 3; ++c) {
+        require(result.rgb.at(30,20,c) == trace.output[c], "V3 trace/image parity");
+        require(result.rgb.at(30,20,c) == other.rgb.at(30,20,c), "V3 unrelated content cannot retune local response");
+    }
+    for (int y = 0; y < s.height(); ++y)
+        require(std::equal(s.row(y).begin(),s.row(y).end(),before.begin()+y*s.width()*3), "V3 preserves source");
+}
 } // namespace
 
 int main() {
@@ -670,7 +731,8 @@ int main() {
         test_response_curves_and_color_depth();
         test_scene_tone_trace_and_v2_invariants();
         test_portra_v2_authored_targets();
-        std::cout << "Scene input: fourteen test groups passed (authored controls, not visual qualification)\n";
+        test_portra_v3_invariants();
+        std::cout << "Scene input: fifteen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';
