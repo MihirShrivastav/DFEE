@@ -9,10 +9,69 @@
 
 namespace {
 void require(bool v, const char* why) { if (!v) throw std::runtime_error(why); }
+
+nlohmann::json color_profile(const dfee::CharacterProfile& p) {
+    auto zones = nlohmann::json::array();
+    for (const auto& z : p.zones) zones.push_back({{"chroma_gain",z.chroma_gain},
+        {"hue_chroma_gain",z.hue_chroma_gain},{"hue_shift_degrees",z.hue_shift_degrees},
+        {"hue_lightness_ev",z.hue_lightness_ev},{"relative_chroma_curve",z.relative_chroma_curve},
+        {"compression_strength",z.compression_strength},{"compression_threshold",z.compression_threshold},
+        {"cast_per_lightness",z.cast_per_lightness}});
+    return {{"id",p.id},{"enabled",p.enabled},{"tone_ev_curve",p.tone_ev_curve},
+        {"zones_shadow_mid_highlight",zones}};
 }
 
-int main() {
+void verify_color() {
+    for (const auto& name : {"tone","palette","depth","full"}) {
+        auto p = dfee::authored_kodachrome64_color_control(name);
+        require(p.tone_ev_curve == dfee::authored_kodachrome64_tone01().tone_ev_curve, "K64 color changed tone");
+        require(dfee::trace_character_sample({0,0,0},p).output == std::array<double,3>{}, "K64 changed black");
+        for (const auto& rgb : {std::array<float,3>{-1,-1,-1},{-.1F,.2F,4.F},{8.F,.3F,.2F}}) {
+            const auto trace = dfee::trace_character_sample(rgb,p);
+            for (auto value : trace.output) require(std::isfinite(value), "Nonfinite K64 stress output");
+            if (rgb[0] == -1) require(trace.output == trace.exposed, "K64 changed nonpositive-Y bypass");
+        }
+        p.enabled = false;
+        require(dfee::trace_character_sample({-.1F,.2F,4.F},p).output
+            == std::array<double,3>{-.1F,.2F,4.F}, "Disabled K64 changed data");
+    }
+}
+
+void color_samples() {
+    using Json = nlohmann::json;
+    const auto request = Json::parse(std::cin);
+    require(request.at("schema") == "dfee.k64-color-samples.v1", "Unknown color request");
+    const auto& samples = request.at("samples");
+    require(samples.is_array() && !samples.empty() && samples.size() <= 20000, "Invalid color sample count");
+    Json profiles = Json::object(), output = Json::object();
+    for (const auto& name : {"tone","palette","depth","full"}) {
+        const auto p = dfee::authored_kodachrome64_color_control(name);
+        profiles[name] = color_profile(p);
+        auto rows = Json::array();
+        for (const auto& sample : samples) {
+            require(sample.is_array() && sample.size() == 3
+                && std::all_of(sample.begin(), sample.end(), [](const auto& v) { return v.is_number(); }),
+                "Expected exactly three numeric RGB channels");
+            const auto rgb = sample.get<std::array<float,3>>();
+            const auto t = dfee::trace_character_sample(rgb,p);
+            const auto f = dfee::analyze_scene_color_sample(rgb);
+            rows.push_back({{"input",t.input},{"exposed",t.exposed},{"toned",t.toned},
+                {"chroma_mapped",t.chroma_mapped},{"density_mapped",t.density_mapped},{"output",t.output},
+                {"bypass",t.unsupported_color_bypass},{"hue",f.oklch[2]},
+                {"reliability",f.hue_reliability},{"weights",f.exposure_weights}});
+        }
+        output[name] = std::move(rows);
+    }
+    std::cout << Json{{"schema","dfee.k64-color-controls.v1"},{"profiles",profiles},
+        {"rows",output},{"app_changed",false},{"stock_calibrated",false}}.dump() << '\n';
+}
+}
+
+int main(int argc, char** argv) {
     try {
+        verify_color();
+        if (argc == 2 && std::string(argv[1]) == "--color-samples") { color_samples(); return 0; }
+        require(argc == 1, "Expected no arguments or --color-samples");
         using Json = nlohmann::json;
         const auto profile = dfee::authored_kodachrome64_tone01();
         auto palette = profile;

@@ -4,6 +4,7 @@
 #include "dfee/film_character.hpp"
 #include "dfee/monotone_response.hpp"
 #include "dfee/research_character_profiles.hpp"
+#include "dfee/research_kodachrome64.hpp"
 #include "dfee/color_spaces.hpp"
 
 #include <cmath>
@@ -829,6 +830,26 @@ void test_finished_tone_candidate() {
     for (int y = 0; y < s.height(); ++y)
         require(std::equal(s.row(y).begin(),s.row(y).end(),before.begin()+y*s.width()*3), "Finished tone source immutability");
 }
+void test_kodachrome_color_locality() {
+    auto a = scene(), b = scene();
+    b.rgb.setTo(cv::Scalar(4,.02,.1));
+    b.rgb.at<cv::Vec3f>(20,30) = a.rgb.at<cv::Vec3f>(20,30);
+    const auto s = dfee::make_scene_input(std::move(a),descriptor());
+    const auto other = dfee::make_scene_input(std::move(b),descriptor());
+    const auto analysis = dfee::analyze_scene(s,{16,false});
+    const auto other_analysis = dfee::analyze_scene(other,{16,false});
+    std::vector<float> before;
+    for (int y = 0; y < s.height(); ++y) before.insert(before.end(),s.row(y).begin(),s.row(y).end());
+    for (const auto& name : {"tone","palette","depth","full"}) {
+        const auto p = dfee::authored_kodachrome64_color_control(name);
+        const auto x = dfee::render_character(s,analysis,p);
+        const auto y = dfee::render_character(other,other_analysis,p);
+        for (int c = 0; c < 3; ++c)
+            require(x.rgb.at(30,20,c) == y.rgb.at(30,20,c), "K64 responded to unrelated scene content");
+        for (int row = 0; row < s.height(); ++row)
+            require(std::equal(s.row(row).begin(),s.row(row).end(),before.begin()+row*s.width()*3), "K64 mutated source");
+    }
+}
 } // namespace
 
 int main() {
@@ -877,6 +898,7 @@ int main() {
         rejected([] { (void)dfee::authored_depth02(.25); });
         test_camera_correction_requires_fresh_analysis();
         test_finished_tone_candidate();
+        test_kodachrome_color_locality();
         {
             const auto original = dfee::make_scene_input(scene(), descriptor());
             const auto old = dfee::analyze_scene(original);

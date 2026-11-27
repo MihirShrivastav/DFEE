@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dfee/film_character.hpp"
+#include <stdexcept>
 
 namespace dfee {
 
@@ -10,6 +11,44 @@ inline CharacterProfile authored_kodachrome64_tone01() {
     p.id = "authored:kodachrome64-tone.v1";
     p.tone_ev_curve = {{-12,-12}, {-8,-8.6}, {-5,-5.4}, {-3,-3.2}, {-2,-2.0},
         {-1,-.65}, {0,.5}, {1,1.9}, {2,3.2}, {3,4.3}, {5,6.1}, {8,8.2}, {12,12}};
+    p.validate();
+    return p;
+}
+
+// Observable color character, not measured dye chemistry. Tone is unchanged.
+inline CharacterProfile authored_kodachrome64_character01() {
+    auto p = authored_kodachrome64_tone01();
+    p.id = "authored:kodachrome64-character.v1";
+    constexpr std::array<double,12> gains{1.05,.98,.95,1.02,1.,.98,1.,1.02,1.05,1.,.93,1.02};
+    constexpr std::array<double,12> shifts{0,0,0,0,-3,-3,-1,-2,-4,-2,2,0};
+    constexpr std::array<double,12> depth{-.12,-.03,0,-.04,-.12,-.15,-.13,-.18,-.22,-.16,-.04,-.08};
+    constexpr std::array<double,3> color_weight{.65,1.,.6}, depth_weight{.75,1.,.5};
+    for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+        p.zones[z].hue_chroma_gain[h] = 1 + color_weight[z] * (gains[h] - 1);
+        p.zones[z].hue_shift_degrees[h] = color_weight[z] * shifts[h];
+        p.zones[z].hue_lightness_ev[h] = depth_weight[z] * depth[h];
+    }
+    p.zones[0].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.174},{.30,.32},{.60,.58},{1.,.80},{2.,1.15},{4.,1.75}};
+    p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.19},{.30,.36},{.60,.61},{1.,.84},{2.,1.2},{4.,1.8}};
+    p.zones[2].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.18},{.30,.33},{.60,.58},{1.,.80},{2.,1.15},{4.,1.75}};
+    p.validate();
+    return p;
+}
+
+inline CharacterProfile authored_kodachrome64_color_control(const std::string& name) {
+    if (name == "tone") return authored_kodachrome64_tone01();
+    auto p = authored_kodachrome64_character01();
+    if (name == "full") return p;
+    if (name != "palette" && name != "depth") throw std::invalid_argument("Unknown K64 color control");
+    p.id = "authored:kodachrome64-" + name + ".v1";
+    for (auto& zone : p.zones) {
+        if (name == "palette") zone.hue_lightness_ev = {};
+        else {
+            zone.hue_chroma_gain.fill(1);
+            zone.hue_shift_degrees = {};
+            zone.relative_chroma_curve.clear();
+        }
+    }
     p.validate();
     return p;
 }
