@@ -1,0 +1,63 @@
+{
+  "schema": "dfee.portra-parameter-proposal.v1",
+  "status": "proposed_not_native_or_photographically_validated",
+  "evidence": "authored_from_character_guide_and_audited_v2_response_not_measured_film_chemistry",
+  "runtime_consumer": null,
+  "stock": {
+    "name": "Kodak Portra 800",
+    "interpretation": "balanced_skin_and_rich_color_scan_like_appearance",
+    "process_assumption": "normal_C41_not_push_or_pull",
+    "generation": "not_independently_characterized"
+  },
+  "conditions": {
+    "working_space": "linear_prophoto_d50",
+    "white_balance": "technical_as_shot_already_applied",
+    "input_placement": "explicit_outside_stock_profile",
+    "creative_film_ev_default": 0,
+    "readout_ev_default": 0,
+    "view_ev": 0,
+    "ocio_config": "cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
+    "display": "sRGB - Display",
+    "view": "ACES 2.0 - SDR 100 nits (Rec.709)",
+    "automatic_histogram_retuning": false,
+    "grain_bloom_halation": "excluded_from_local_color_design"
+  },
+  "profile": {
+    "id": "authored:portra800-character.v3-proposed",
+    "enabled": true,
+    "hue_node_degrees": [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330],
+    "tone_ev_curve": [[-12, -12], [-8, -7.75], [-4, -3.65], [0, 0.1], [2, 1.96], [4, 3.76], [8, 7.76], [12, 12]],
+    "zones_shadow_mid_highlight": [
+      {
+        "chroma_gain": 1,
+        "hue_chroma_gain": [1.35, 0.60, 0.65, 1.25, 1.10, 1.05, 1.10, 1.35, 1.45, 1.12, 0.90, 1.10],
+        "hue_shift_degrees": [0, 0, 0, -1.6, -4, -6.4, -4.8, -19.2, -24, -11.2, 8, 3.2],
+        "hue_lightness_ev": [-0.09, 0, 0, -0.075, -0.135, -0.165, -0.1125, -0.225, -0.315, -0.21, -0.12, -0.09],
+        "relative_chroma_curve": [[0, 0], [0.03, 0.03], [0.08, 0.088], [0.16, 0.18], [0.30, 0.33], [0.6, 0.5], [1, 0.7], [2, 1.2]],
+        "compression_strength": 0,
+        "compression_threshold": 0.2,
+        "cast_per_lightness": [-0.0006, -0.001]
+      },
+      {
+        "chroma_gain": 1,
+        "hue_chroma_gain": [1.35, 0.60, 0.65, 1.25, 1.10, 1.05, 1.10, 1.35, 1.45, 1.12, 0.90, 1.10],
+        "hue_shift_degrees": [0, 0, 0, -2, -5, -8, -6, -24, -30, -14, 10, 4],
+        "hue_lightness_ev": [-0.12, 0, 0, -0.10, -0.18, -0.22, -0.15, -0.30, -0.42, -0.28, -0.16, -0.12],
+        "relative_chroma_curve": [[0, 0], [0.03, 0.03], [0.08, 0.095], [0.16, 0.22], [0.30, 0.38], [0.6, 0.56], [1, 0.78], [2, 1.32]],
+        "compression_strength": 0,
+        "compression_threshold": 0.2,
+        "cast_per_lightness": [0.0004, 0.0015]
+      },
+      {
+        "chroma_gain": 1,
+        "hue_chroma_gain": [1.35, 0.60, 0.65, 1.25, 1.10, 1.05, 1.10, 1.35, 1.45, 1.12, 0.90, 1.10],
+        "hue_shift_degrees": [0, 0, 0, -1.5, -3.75, -6, -4.5, -18, -22.5, -10.5, 7.5, 3],
+        "hue_lightness_ev": [-0.06, 0, 0, -0.05, -0.09, -0.11, -0.075, -0.15, -0.21, -0.14, -0.08, -0.06],
+        "relative_chroma_curve": [[0, 0], [0.03, 0.03], [0.08, 0.085], [0.16, 0.18], [0.30, 0.31], [0.6, 0.47], [1, 0.68], [2, 1.2]],
+        "compression_strength": 0,
+        "compression_threshold": 0.2,
+        "cast_per_lightness": [0.0002, 0.0018]
+      }
+    ]
+  }
+}

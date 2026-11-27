@@ -91,6 +91,9 @@ Read in order:
 35. [Portra 800 profile v2](portra800-profile-v2.md): authored own-space targets,
     native coefficients, 1,940-point atlas and five-RAW findings; offline candidate,
     not a shipping/default or measured calibration.
+36. [Portra 800 parameter design v3](portra800-parameter-design-v3.md): audited
+    v2 gaps, proposed effective-response windows, complete parameter pack and
+    bounded tuning sequence; design only, not a renderer/default change.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

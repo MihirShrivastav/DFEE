@@ -246,6 +246,14 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 parameter design: [Portra v3 proposal](portra800-parameter-design-v3.md)
+translates the character guide into a full numeric pack and effective response
+windows. V2 audit shows violet spillover and limited stronger-warm-color expansion.
+Proposed changes target those while keeping tone/depth/casts/view fixed. JSON
+structure/bounds/order checked; no native/photo validation, new renders or runtime
+promotion. Next gate is review, then one v2/v3 hue/chroma-ablation batch, not a
+new solver or scene-specific correction.
+
 2026-11-27 Portra profiling and documentation: the detailed
 [color character guide](portra800-color-character-guide.md) separates product/lab
 evidence from authored per-color interpretation. The implemented
