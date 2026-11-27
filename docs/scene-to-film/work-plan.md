@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 camera-color batch complete: [review 01](camera-color-review-01.md) and
+[stage contract v1](camera-color-stage-v1.md). Seven RAWs/five makes compared using
+the current matrix, bounded DCP corrections and standard inverse ColorMatrix/
+Bradford. Select the last as the offline candidate; bounded DCP clips real signed/
+HDR values and is not the film-input default. 146 Python tests and 11 native targets
+pass. Original Canon sRAW remains unsupported; a separate existing full Bayer
+Canon provides coverage. No app changes. Next: explicit native offline route,
+new scene identity and fresh rich analysis, then unchanged Portra controls. Existing
+Canon pink speculars, uncertain lamp core and final placement/view remain open.
+
 2026-11-27 flower appearance rejection: **pause CURVE-02/Portra profiling**.
 [RAW color baseline diagnosis 01](raw-color-baseline-diagnosis-01.md) confirms that
 the matrix-only technical path omits the selected Panasonic DCP's substantial

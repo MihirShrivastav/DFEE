@@ -5,10 +5,11 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
-Current photographic blocker: [RAW color baseline diagnosis 01](raw-color-baseline-diagnosis-01.md).
-The flower rejection exposes omitted camera-profile color corrections plus a
-placement/view interaction. Camera-color qualification now precedes more Portra
-or curve tuning; no rendering change is implied by the scoped handoff qualification.
+Current camera-color result: [cross-camera review 01](camera-color-review-01.md)
+selects an inverse-ColorMatrix/Bradford offline candidate after seven RAWs across
+five manufacturers. [Stage v1](camera-color-stage-v1.md) requires fresh analysis
+on corrected pixels. Next: native offline handoff, then unchanged Portra controls;
+app promotion and final tone/viewing remain held.
 
 ## Purpose
 
