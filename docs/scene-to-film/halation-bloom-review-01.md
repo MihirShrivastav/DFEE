@@ -1,8 +1,9 @@
 # Halation And Bloom Assembly Review 01
 
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
-Status: source/code audit and proposed implementation batch; awaiting review.
-No rendering, shipping defaults, saved edits or accepted character controls changed.
+Status: approved by the user and implemented in [22](implementation-22.md).
+This document preserves the reviewed design. See the implementation/findings for
+actual evidence and remaining gates. No shipping/default change.
 
 ## Audit And Reuse Decision
 

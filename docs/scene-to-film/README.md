@@ -39,11 +39,12 @@ Halation/bloom are next, then Kodachrome 64 as requested. No app/default migrati
 
 [Halation/bloom review 01](halation-bloom-review-01.md) audits the existing transport
 and proposes an explicit signed-scene source boundary and pre-character stage
-order. Implementation awaits review; no legacy glow compositor is promoted.
+order. The user approved implementation; no legacy glow compositor is promoted.
 
 [Implementation 22](implementation-22.md) delivers the approved isolated native
 spatial stage, fresh-analysis handoff and guarded photo runner. Numerical checks
-pass; photographic acceptance is recorded separately, not implied by implementation.
+pass; [photographic findings 22](spatial-findings-22.md) record the actual review
+and scoped decision, not implied production readiness.
 
 ## Purpose
 

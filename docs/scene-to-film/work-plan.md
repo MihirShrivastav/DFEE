@@ -12,11 +12,23 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 halation/bloom delivery: [22](implementation-22.md),
+[findings](spatial-findings-22.md). Native scene-linear redistribution and authored
+Y-driven return precede frozen character, with EV once, new pixel identity and
+fresh analysis. Off retains the original path. Night, portrait, red-car and flower
+reviewed; wider native lamp boundary inspected. Accept conservative offline
+candidate for combined-look review; hold strong/stock-specific defaults and app
+migration. All 384 research tests and all 13 native suites pass; final qualification
+matches the prior accepted full profile. Two guard-stopped attempts are documented;
+completed cases retained, unfinished proxies pruned, technical overview explicitly
+bounded. 1010.87 MiB aggregate, no retained new spatial PFMs. Next combined grain/
+spatial review, then Kodachrome 64. Selectivity/acutance/parity remain open.
+
 2026-11-27 halation/bloom audit: [review 01](halation-bloom-review-01.md).
 Existing camera-band transport is not interchangeable with signed scene color.
 Recommend established convolution, separate optical redistribution and explicitly
 authored luminance-driven return; document spectral limitations rather than invent
-film chemistry. Source-domain/stage-order proposal awaits review before code.
+film chemistry. This proposal was subsequently approved and implemented in 22.
 No renders/default changes. Storage checked: 1002.15 MiB aggregate, 18.42 GiB free.
 
 2026-11-27 grain integration: [21](implementation-21.md). Reuse the existing native

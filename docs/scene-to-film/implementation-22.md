@@ -1,7 +1,7 @@
 # Implementation 22: Scene-Linear Halation And Bloom
 
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
-Status: implemented offline; actual-image findings and final decision pending.
+Status: implemented and checked offline. [Findings and decision](spatial-findings-22.md).
 Approved design: [halation/bloom review 01](halation-bloom-review-01.md).
 No shipping/default, saved-edit, stock-profile or installer changes.
 
@@ -48,11 +48,19 @@ sigma >=1.25 pixels on each axis and <=4096 pixels; underresolved input fails
 instead of changing radius/gain. Controls and exposure must be finite; input and
 output must be finite float RGB. Values above one and signed channels survive.
 
+Optional `technical_long_edge` in Python `raw.run_case` and the native request
+controls only the retained technical overview, not processing/transport resolution.
+Default 1024 is unchanged; explicit integers 16..2048 are accepted. The spatial
+runner supplies its smaller overview size. `--overview-edge`, `--crop-edge` and
+`--wide-crop` bound retained comparisons; use a single case for wide native crops.
+
 Reports: native `dfee.scene-spatial.v1`, photo review
 `dfee.scene-spatial-photo.v1`, compact qualification
 `dfee.scene-spatial-controls.v1`. Native reports expose controls, original parent
 revision/instance, exposure ownership, geometry, source/return integrals and
-nonpositive-Y exclusions. Return color/source-selectivity is explicitly authored,
+nonpositive-Y exclusions. Peak-source coordinates/Y and returned Y at the peak
+are explicit diagnostics, not a lamp detector or brightness recovery.
+Return color/source-selectivity is explicitly authored,
 not measured. Equal-Y sources share returned magnitude regardless of hue; this is
 a known limitation, not recovered film spectral sensitivity.
 
@@ -64,8 +72,9 @@ only scoped verified controls are retained, not another bulk synthetic atlas.
 
 ## Checks So Far
 
-- All 13 native CTest suites pass (45.30 s in the current run).
-- Seven new Python reference tests pass, including independently computed native
+- All 13 native CTest suites pass (39.64 s in the final run).
+- All 384 research Python tests pass, zero failures/errors/skips (98.63 s).
+- Nine new Python reference tests pass, including independently computed native
   impulse agreement, equal-Y sources, source immutability, signed/HDR/off/black,
   uniform interior, area growth, localization and invalid controls.
 - Native scene-input tests reject stale analysis and repeated spatial application;
@@ -76,9 +85,12 @@ only scoped verified controls are retained, not another bulk synthetic atlas.
   evidence AGAINST reduced-preview equivalence; production uses full-frame
   transport before AREA/ROI. Nonlinear character and reduction still do not commute.
 
-Photographic review is required in addition to these numerical passes. Native
+Photographic findings are recorded separately. Native
 kernel tests do not establish stock calibration, full app/export parity or final
-default settings. A broader regression run and photographic findings follow.
+default settings. Independent native impulse maximum error: 1.5523e-7.
+The final runner also verifies the prior accepted controls hash and full profile,
+not merely agreement with a newly generated standard. All retained batches match
+that accepted tone/color profile exactly; no silent palette change.
 
 ## Startup And Storage
 
@@ -89,6 +101,7 @@ ctest --test-dir cpp_engine/out/build/windows-msvc-vcpkg -C Release --output-on-
 & $py -m unittest tests.test_scene_spatial_reference -q
 python tools/research_storage.py status
 python tools/research_storage.py run --output test-outputs/spatial-NEW --limit-mib 20 -- $py tools/scene_spatial_reference.py --output test-outputs/spatial-NEW --cases night portrait reflective flower
+python tools/research_storage.py run --output test-outputs/spatial-tests-NEW --limit-mib 8 -- $py tools/run_engine_regressions.py --output test-outputs/spatial-tests-NEW --group research
 ```
 
 Use a new output directory and inspect aggregate headroom first. The initial
@@ -97,13 +110,20 @@ Its full synthetic atlas plus image intermediates exceeded the cap. Exact owned
 regenerable files were pruned, with hashes/bytes in `pruned-intermediates.json`;
 the failed master is explicitly marked interrupted. Source photos, user files,
 reviewed reference images and active builds were not removed. The corrected
-runner compacts the verified atlas immediately. Actual-image intermediates are
-pruned after validation. No global environment or duplicated dependency build.
+runner compacts the verified atlas immediately. A subsequent batch completed
+night/portrait/car but stopped at flower when accumulated retention plus the
+separate 1024 technical overview exceeded 20 MiB. The completed cases remain valid;
+the master is explicitly interrupted, not complete. Technical overview size is
+now explicit. Flower and the wider night boundary completed in separate 12/14 MiB
+guarded runs. See findings for exact retained paths and manifests. All new spatial
+PFMs are pruned. No global environment or duplicated dependency build. Current
+occupancy requires reviewed pruning before another 20 MiB reservation; do not
+raise the aggregate cap. Smaller outputs do not reduce transport resolution.
 
 ## Remaining Gate
 
-Inspect lamp boundaries (not just clipped centers), signs/red surfaces, chrome,
-skin and foliage. Review effect magnitude and uniform color shift honestly; do
-not compensate a failed model with source-color promotion or stronger glow.
-Then review the combined grain/effects appearance and document accept/revise/hold.
+Lamp boundaries, signs/red surfaces, chrome, skin and foliage have been inspected
+at conservative settings. Next review the combined grain/effects appearance.
+Strong-stock settings, spectral selectivity, nonlinear preview parity and app
+integration remain held, not approved by the initial photographic pass.
 Kodachrome 64 remains the user's next stock after this spatial milestone.
