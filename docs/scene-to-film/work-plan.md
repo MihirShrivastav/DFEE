@@ -12,6 +12,13 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 CURVE-02 diagnostic replay: [readout/depth review 02](readout-depth-review-02.md).
+270 retained traces across five corrected-input cases replay successfully. Sampled
+depth shaping darkens colors while the standard curve often lifts daylight tones;
+late brightness also changes viewed chroma. No blanket exposure/contrast fix is
+selected. Proposed next: six-arm existing-control depth/readout ablation, four
+material variants per RAW, no new formula or default. Review before implementation.
+
 2026-11-27 native camera-color integration: [17](implementation-17.md). Explicit
 inverse ColorMatrix/Bradford now runs directly before analysis in the offline
 character path. Seven-camera matrices agree with the independent reference within

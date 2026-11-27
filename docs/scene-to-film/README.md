@@ -12,6 +12,10 @@ on corrected pixels. [Implementation 17](implementation-17.md) delivers the nati
 offline handoff and unchanged Portra controls on five RAWs. Next: tone/readout review;
 app promotion and final tone/viewing remain held.
 
+[Readout/depth review 02](readout-depth-review-02.md) replays 270 retained stage
+traces and proposes a bounded depth/readout ablation. Numerical evidence is not
+photographic acceptance; rendering-control changes await review of that batch.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film
