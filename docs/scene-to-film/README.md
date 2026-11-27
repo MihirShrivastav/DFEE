@@ -5,6 +5,11 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+Current photographic blocker: [RAW color baseline diagnosis 01](raw-color-baseline-diagnosis-01.md).
+The flower rejection exposes omitted camera-profile color corrections plus a
+placement/view interaction. Camera-color qualification now precedes more Portra
+or curve tuning; no rendering change is implied by the scoped handoff qualification.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

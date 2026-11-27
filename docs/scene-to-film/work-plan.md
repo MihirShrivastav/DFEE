@@ -12,13 +12,22 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 flower appearance rejection: **pause CURVE-02/Portra profiling**.
+[RAW color baseline diagnosis 01](raw-color-baseline-diagnosis-01.md) confirms that
+the matrix-only technical path omits the selected Panasonic DCP's substantial
+camera HueSat corrections; +2 EV/ACES further reduces bright color. Repair is not
+the global cause. Embedded camera preview is colorful. Diagnostic-only tools and
+evidence delivered; no renderer/default changes. Next gate: review and qualify a
+complete, explicitly owned camera-color conversion across cameras, then revisit
+placement/viewing before film tuning. Do not patch this in Portra parameters.
+
 CURVE-01 implementation: [16](implementation-16.md), initial code `d9114d6`.
 Analytic PCHIP derivatives, independent SciPy checks, six controlled variants,
 five-RAW/native-crop review and sampling diagnostics delivered. A single shared-toe
 revision (`598cd1b`) removes the first pack's viewed-black regression, without
 changing palette, midtone slope, gray pivot or the sole ACES display transform.
 235 Python/11 native tests pass. Standard v2 is the preferred offline tonal
-foundation, not final stock/app acceptance. Next: CURVE-02 depth/color/readout
+foundation, not final stock/app acceptance. Previously next: CURVE-02 depth/color/readout
 interaction; no microcontrast filter or further unbounded curve-retuning loop.
 Final review, preview differences and retention are recorded in 16.
 

@@ -50,8 +50,9 @@ def variants(mode="v2"):
             ("v2-under", "portra800-authored-v2", -1.), ("v2-over", "portra800-authored-v2", 1.))
 
 
-def label(key, film_ev):
-    return f"{key} | film{film_ev:+g} out{-film_ev:+g}"
+def label(key, film_ev, input_ev=0.):
+    readout_ev = -film_ev if film_ev else 0.
+    return f"{key} | in{input_ev:+g} film{film_ev:+g} out{readout_ev:+g}"
 
 
 def atlas_report(samples, view, readout, metrology, output, recipes=ATLAS_RECIPES):
@@ -229,7 +230,7 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge
                     if baseline.array_sha256(material) != before:
                         raise ValueError("Readout/view mutated scene samples")
                     entry["outputs"].append(record)
-                    panels.append(panel(shown, label(key, film_ev)))
+                    panels.append(panel(shown, label(key, film_ev, placement)))
                     if mode == "curve01" and region == "overview" and key in ("gentle", "standard", "firm"):
                         write_png(root / f"curve01-{key}.png", shown)
                     if key == ("v2" if mode == "v2" else "v3") and region == "overview":

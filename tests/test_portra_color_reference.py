@@ -22,8 +22,12 @@ class PortraColorReferenceTests(unittest.TestCase):
     def test_labels_fit_crops(self):
         for mode in ("v2", "v3", "v3-brackets", "curve01"):
             for key, recipe, film_ev in variants(mode):
-                width = cv2.getTextSize(label(key,film_ev), cv2.FONT_HERSHEY_SIMPLEX, .43, 1)[0][0]
-                self.assertLessEqual(width, 240)
+                for input_ev in (-2., 0., 2.):
+                    width = cv2.getTextSize(label(key,film_ev,input_ev), cv2.FONT_HERSHEY_SIMPLEX, .43, 1)[0][0]
+                    self.assertLessEqual(width, 240)
+
+    def test_identity_caption_discloses_input_placement(self):
+        self.assertEqual(label("identity", 0., 2.), "identity | in+2 film+0 out+0")
 
     def test_v3_modes_preserve_explicit_variant_bound(self):
         self.assertEqual([v[0] for v in variants("v3")], ["identity","v2","v3-hue","v3-chroma","v3"])
