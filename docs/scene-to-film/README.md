@@ -28,6 +28,11 @@ candidate, then reviews three arms across five RAWs. Accept it as the next offli
 tonal foundation; final Portra and app/default promotion remain held. Next: bounded
 color/depth and neighboring-exposure review on this frozen tonal foundation.
 
+[Implementation 20](implementation-20.md) closes that bounded pass: four new
+look-development photos plus the portrait anchor, fixed-profile exposure brackets,
+reviewed crops and one explicit unsupported Olympus camera. Keep the local look
+frozen for spatial assembly; no app/default migration or new stock calibration.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

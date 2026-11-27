@@ -24,6 +24,9 @@ We have a functioning offline RAW-to-film-look prototype with corrected camera
 color, bound image analysis, local color behavior and an authored tonal foundation.
 It renders real photographs. We are in **composite look development and validation**,
 not merely building an input decoder, but also not at a production-ready engine.
+The local Portra-inspired look is now frozen after the user-accepted tone trial
+and the [holdout/exposure pass](implementation-20.md): nine distinct successful
+RAWs across the two sets, not universal stock or camera qualification.
 The desktop still uses the old rendering path. Work in one path does not qualify
 the other automatically.
 
@@ -33,14 +36,14 @@ means actually used by the new end-to-end path. These are separate states.
 
 | Visible responsibility | Current new-path state | Completion gap |
 | --- | --- | --- |
-| RAW decode, WB and camera color | Full Bayer/X-Trans research path; explicit inverse matrix/Bradford selected and seven-camera checked | More cameras/lighting; Canon sRAW and rendered-image input not qualified for this fresh path |
+| RAW decode, WB and camera color | Full Bayer/X-Trans research path; explicit inverse matrix/Bradford selected and seven-camera checked | More cameras/lighting; Canon sRAW/rendered input unqualified; OM-5 Mark II lacks an installed technical DCP |
 | Input quality and clipped whites | Explicit plateau/opposed treatment, signed/HDR retention, capture warnings | Valid near-white colors and clipped boundary behavior remain risks; no aligned per-channel reliability map |
 | Image analysis | Immutable, source/geometry/revision-bound tonal/color/spatial bundle | Spatial descriptors are proxy-dependent; not a guarantee of capture fidelity or semantic understanding |
 | Actual feature consumption | Local exposure, fixed zones, hue/reliability, chroma and lightness feed color response | Global occupancy/tonal summaries and spatial estimates are not secretly consumed; optional assistance needs a specific demonstrated use |
 | Midtone contrast and tonal body | Monotone PCHIP scene-EV response; standard v2 retained; finished-tone candidate qualified and five-RAW reviewed as next offline foundation | Final stock-specific composite appearance and wider exposure/color review remain open |
 | Toe and black behavior | Explicit low-exposure knots, continuous derivatives, exact black, tested tails | Finished stock black character and shadow separation need photographic targets; no dedicated authored black-floor control |
 | Shoulder and highlight roll-off | Upper scene-look knots plus the sole ACES view's display shoulder | Composite roll-off and highlight chroma must be authored/reviewed as a whole; ACES alone is not a stock-specific film shoulder |
-| Saturation, hue and palette | Exposure-zone blending, periodic hue shifts/selective gains and near-neutral reliability | Portra candidate remains authored, not final; other stocks lack equivalent practical profiles |
+| Saturation, hue and palette | Exposure-zone blending, periodic hue shifts/selective gains and near-neutral reliability; current authored look frozen after holdout/exposure review | Broader skin/mixed-light and stock accuracy remain open; other stocks lack equivalent practical profiles |
 | Color compression and depth | Shaped relative-chroma curves/compression plus hue-selective held-chroma lightness | Need acceptance of deep-color separation, compression and tonal interaction; avoiding both flatness and oversaturation |
 | Casts/crossover | Small separately owned exposure-dependent neutral-axis casts | Broader mixed-light/neutral/off-neutral appearance review; no universal teal/orange rule |
 | Film illumination character | Camera WB context exists | Explicit daylight/tungsten film-balance behavior and user WB interaction not implemented as a distinct character model; metadata cannot recover an illuminant spectrum |
@@ -81,21 +84,16 @@ effects actually require new capabilities instead of adding modules speculativel
 
 ## Next Decision Sequence
 
-1. Complete the bounded [depth/readout comparison](readout-depth-review-02.md).
-   Hold camera color and tone/palette fixed. Accept/revise/hold the readout/depth
-   direction after five photos, not one sparse sample table.
-2. Write and verify **finished tonal targets** for the reference Portra look:
-   neutral ramp, deep shadows, straight-line body, upper highlight separation,
-   black character and exposure sweeps. Reuse existing curves first. Add a control
-   only for a demonstrated representational gap; no arbitrary extra tone mapper.
-3. Finish Portra color/depth on that foundation and broaden skin/mixed-light
-   coverage. Then test a deliberately different stock family to expose shared
-   engine gaps before attempting all 33 profiles.
-4. Research/test acutance and softness as their own bounded stage. Integrate
+1. **Completed:** bounded depth/readout comparison, explicit finished-tone targets,
+   native candidate and holdout/exposure review. Retain these decisions and the
+   frozen local look; do not restart the flower/color-tuning loop.
+2. Research/test acutance and softness as their own bounded stage. Integrate
    grain, halation and bloom with explicit ownership and shared geometry; test
    each effect off/on before the combined look. Reuse proven implementations when
    suitable; do not resume chemical/spectral solvers as a prerequisite.
-5. Validate full-resolution/preview/control behavior and cost; only then propose
+3. Broaden skin/mixed-light coverage and test a deliberately different stock family
+   to expose remaining shared-engine gaps before attempting all 33 profiles.
+4. Validate full-resolution/preview/control behavior and cost; only then propose
    native app integration, persistence/versioning and packaging.
 
 Physical spectral reconstruction, detailed dye chemistry and adjacency chemistry
@@ -107,7 +105,8 @@ when explicit, bounded and separately tested.
 
 ## Test And Evidence Record
 
-The latest tonal trial/results record is [implementation 19](implementation-19.md);
+The latest holdout/results record is [implementation 20](implementation-20.md);
+[implementation 19](implementation-19.md) records the accepted tone trial;
 [implementation 18](implementation-18.md) records broader delivery/test limitations.
 Keep numerical passes distinct from photographic judgments and from interactive
 desktop testing. Do not carry forward an older test count as a new run.

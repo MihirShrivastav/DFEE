@@ -12,6 +12,17 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 frozen-look holdouts: [20](implementation-20.md). Four new successfully
+rendered subjects plus the portrait anchor reviewed at -1/0/+1 film EV, unchanged
+accepted curve/palette/depth/view. Nine distinct successful RAWs across this and
+the preceding set. OM-5 Mark II explicitly unsupported: no installed technical
+DCP, no substitute camera matrix. Accept/freeze this local look for next assembly;
+stop this tuning loop. Spatial character, capture/illumination and app/export
+gates remain open. Completed cases are safely reusable without another decode;
+unsupported cases and failed initial master remain honestly labeled.
+Current regression run: 369 research tests, zero failures/errors/skips; all 11
+native suites pass. Artifact occupancy 995.27 MiB, zero retained new photo PFMs.
+
 2026-11-27 native finished-tone trial: [19](implementation-19.md). Exact authored
 knots, unchanged standard palette/depth/camera/view, native/reference qualification
 and three-arm/five-RAW photographic review completed. All retained baseline PNGs
