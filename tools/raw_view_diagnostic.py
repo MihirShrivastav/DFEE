@@ -15,6 +15,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 from tools import float_raw_reference as raw
 from tools import raw_baseline_reference as baseline
+from tools.raw_baseline_reference import inverse_camera_characterization as color_matrix_comparison
 from tools import research_storage
 from tools.character_foundation_reference import ColorMetrology
 from tools.clipped_highlight_reference import digest, load_crop, panel
@@ -48,29 +49,6 @@ def compare_fields(left, right):
     return {"max_abs_difference": float(difference.max()),
             "mean_abs_difference": float(difference.mean()),
             "changed_channels": int(np.count_nonzero(difference))}
-
-
-def color_matrix_comparison(context):
-    """DNG's inverse ColorMatrix/Bradford alternative, not a replacement calibration.
-
-    Match the existing native no-forward branch's normalization. The selected
-    forward transform remains authoritative for the retained technical scene.
-    """
-    profile = context["profile"]
-    weight = context["calibration_weight_first"]
-    first = baseline.matrix3(profile["color1"])
-    second = baseline.matrix3(profile["color2"]) if profile["has_color2"] else first
-    color = weight * first + (1-weight) * second
-    x, y = context["inferred_white_xy"]
-    source = np.array([x/y, 1., (1-x-y)/y])
-    d50 = np.array([.3457/.3585, 1., (1-.3457-.3585)/.3585])
-    adaptation = np.linalg.solve(baseline.BRADFORD,
-        np.diag((baseline.BRADFORD @ source) / (baseline.BRADFORD @ d50)) @ baseline.BRADFORD)
-    pcs_to_camera = color @ adaptation
-    scale = np.max(pcs_to_camera @ d50)
-    alternative = np.linalg.solve(baseline.PROPHOTO_TO_PCS, np.linalg.inv(pcs_to_camera/scale))
-    selected = baseline.matrix3(context["camera_to_working_matrix"])
-    return alternative @ np.linalg.inv(selected), alternative
 
 
 def evaluate(output, source, probes, evs, compare_color_matrix=False):

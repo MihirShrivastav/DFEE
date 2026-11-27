@@ -68,6 +68,41 @@ def matrix3(values):
     return matrix
 
 
+def inverse_camera_characterization(context):
+    """Existing native no-forward normalization plus DNG ColorMatrix/Bradford.
+
+    Return the retained-technical-to-candidate matrix and camera-to-working matrix.
+    An existing explicit scene gain is preserved, not undone or applied twice.
+    """
+    profile = context["profile"]
+    weight = context["calibration_weight_first"]
+    xy = np.asarray(context["inferred_white_xy"], dtype=np.float64)
+    gain = context.get("explicit_exposure_gain", 1.)
+    exposure = validate_ev(context.get("explicit_exposure_ev", 0.))
+    if (isinstance(weight, bool) or not np.isfinite(weight) or not 0 <= weight <= 1
+            or xy.shape != (2,) or not np.isfinite(xy).all() or xy[0] <= 0 or xy[1] <= 0 or xy.sum() >= 1
+            or isinstance(gain, bool) or not np.isfinite(gain) or gain <= 0
+            or not np.isclose(gain, 2.**exposure, rtol=1e-12, atol=0)):
+        raise ValueError("Invalid camera white, profile weight or explicit scene gain")
+    first = matrix3(profile["color1"])
+    second = matrix3(profile["color2"]) if profile["has_color2"] else first
+    color = matrix3(weight * first + (1-weight) * second)
+    x, y = xy
+    source_white = np.array([x/y, 1., (1-x-y)/y])
+    d50 = np.array([.3457/.3585, 1., (1-.3457-.3585)/.3585])
+    ratios = (BRADFORD @ source_white) / (BRADFORD @ d50)
+    if not np.isfinite(ratios).all() or np.any(ratios <= 0):
+        raise ValueError("Unusable Bradford cone responses")
+    adaptation = np.linalg.solve(BRADFORD, np.diag(ratios) @ BRADFORD)
+    pcs_to_camera = color @ adaptation
+    scale = np.max(pcs_to_camera @ d50)
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("Invalid inverse camera normalization")
+    alternative = np.linalg.solve(PROPHOTO_TO_PCS, np.linalg.inv(pcs_to_camera/scale)) * gain
+    selected = matrix3(context["camera_to_working_matrix"])
+    return alternative @ np.linalg.inv(selected), alternative
+
+
 def prophoto_to_ap0():
     source_white = PROPHOTO_TO_PCS @ np.ones(3)
     destination_white = AP0_TO_XYZ @ np.ones(3)
