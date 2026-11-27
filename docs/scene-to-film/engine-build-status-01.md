@@ -49,7 +49,7 @@ means actually used by the new end-to-end path. These are separate states.
 | Film illumination character | Camera WB context exists | Explicit daylight/tungsten film-balance behavior and user WB interaction not implemented as a distinct character model; metadata cannot recover an illuminant spectrum |
 | Finished readout | Explicit late EV, identity creative grade, pinned ACES 2.0 SDR viewing | Accepted output brightness/contrast/color-depth treatment; alternate print/scan-style creative readout only if needed |
 | Acutance/microcontrast/softness | No dedicated spatial character stage in these renders | Essential visible-look gap: stock-dependent detail response with skin/noise/halo and scale tests; not necessarily a global clarity slider |
-| Grain | Earlier implementation exists elsewhere in the repo | Not integrated/qualified in this fresh branch; source noise, size, tone dependence, preview/export consistency and natural texture remain requirements |
+| Grain | Existing generator reused by an isolated authored post-view readout adapter; off/crop/determinism/domain tests and flower/skin/night review completed | Not emulsion-exposure grain; source-noise handling, arbitrary zoom and full-resolution nonlinear preview/export equivalence remain open; no app migration |
 | Halation and bloom | Separate research/legacy work exists | Not assembled into this character path; source-driven locality, highlight eligibility, color/spread and resolution handling need integration/review; no red-object promotion |
 | Negative/reversal/monochrome stock families | Portra practical prototype; separate older E100/material experiments | Accepted reversal highlight/shadow/color design and monochrome spectral-color interpretation are not provided by the current Portra RGB controls |
 | Exposure/control behavior | Input placement, film EV and late readout EV separated | Practical exposure workflow and camera consistency; broader exposure sweeps, WB/control composition and no hidden brightness matching |
@@ -87,12 +87,14 @@ effects actually require new capabilities instead of adding modules speculativel
 1. **Completed:** bounded depth/readout comparison, explicit finished-tone targets,
    native candidate and holdout/exposure review. Retain these decisions and the
    frozen local look; do not restart the flower/color-tuning loop.
-2. Research/test acutance and softness as their own bounded stage. Integrate
-   grain, halation and bloom with explicit ownership and shared geometry; test
-   each effect off/on before the combined look. Reuse proven implementations when
-   suitable; do not resume chemical/spectral solvers as a prerequisite.
-3. Broaden skin/mixed-light coverage and test a deliberately different stock family
-   to expose remaining shared-engine gaps before attempting all 33 profiles.
+2. **In progress:** spatial assembly. Grain has its isolated readout adapter in
+   [implementation 21](implementation-21.md). Next qualify exposure-first halation
+   and bloom, then separate/combined off/on review with shared full-frame geometry.
+   Do not transplant signed/HDR-unsafe legacy wrappers. Acutance/softness remains
+   its own open stage; no chemical/spectral solver is a prerequisite.
+3. User-selected next stock after grain/halation/bloom: **Kodachrome 64**, with its
+   own reversal response. Broaden skin/mixed-light coverage and use that different
+   stock family to expose shared-engine gaps before attempting all 33 profiles.
 4. Validate full-resolution/preview/control behavior and cost; only then propose
    native app integration, persistence/versioning and packaging.
 
@@ -105,7 +107,8 @@ when explicit, bounded and separately tested.
 
 ## Test And Evidence Record
 
-The latest holdout/results record is [implementation 20](implementation-20.md);
+The latest grain/results record is [implementation 21](implementation-21.md);
+[implementation 20](implementation-20.md) records local-look holdouts;
 [implementation 19](implementation-19.md) records the accepted tone trial;
 [implementation 18](implementation-18.md) records broader delivery/test limitations.
 Keep numerical passes distinct from photographic judgments and from interactive

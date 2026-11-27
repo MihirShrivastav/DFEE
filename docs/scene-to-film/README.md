@@ -33,6 +33,10 @@ look-development photos plus the portrait anchor, fixed-profile exposure bracket
 reviewed crops and one explicit unsupported Olympus camera. Keep the local look
 frozen for spatial assembly; no app/default migration or new stock calibration.
 
+[Implementation 21](implementation-21.md) starts spatial assembly with an isolated
+authored readout-grain adapter. Scene tone/color remains fixed; grain off is exact.
+Halation/bloom are next, then Kodachrome 64 as requested. No app/default migration.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

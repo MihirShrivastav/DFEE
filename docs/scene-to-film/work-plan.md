@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 grain integration: [21](implementation-21.md). Reuse the existing native
+field/application only in a declared bounded readout domain; signed/HDR scene
+input remains immutable. Flower/skin/night comparisons reviewed, off exact, native
+crop identity and control range tested. OCIO transfer overshoot and unsigned JSON
+source-ID validation were diagnosed and fixed in the new adapter. Accept offline
+candidate; no app/default promotion. Next halation/bloom, combined review, then
+**Kodachrome 64**, per explicit user request. Acutance/app/export gaps remain open.
+Current run: 12 native suites and 375 research Python tests pass, no research skips,
+failures or errors; 1002.15 MiB aggregate, no retained new photo PFM intermediates.
+
 2026-11-27 frozen-look holdouts: [20](implementation-20.md). Four new successfully
 rendered subjects plus the portrait anchor reviewed at -1/0/+1 film EV, unchanged
 accepted curve/palette/depth/view. Nine distinct successful RAWs across this and
