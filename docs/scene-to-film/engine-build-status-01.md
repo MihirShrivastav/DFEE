@@ -42,6 +42,11 @@ candidate: independent palette/depth/compression with unchanged tone, 506 respon
 checks and six-photo/exposure review. All 409 research tests and fourteen native
 suites pass. Retain for appearance review; final K64 texture/acutance, bright-color
 roll-off acceptance, film balance, parity and app delivery remain open.
+The subsequent [highlight audit 26](implementation-26.md) confirms a contributing
+composite upper-tone/view mechanism, not a camera-color failure or universal
+desaturation bug. No coefficient changes yet; bounded shoulder alternatives need
+explicit brightness/color and authored-target review. All 416 research tests and
+fourteen native suites pass after the additional tracing/diagnostic coverage.
 
 Definitions: implemented means callable code; qualified means scoped numerical
 and data-boundary tests; visually accepted means reviewed photographs; integrated

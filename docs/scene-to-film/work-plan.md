@@ -12,6 +12,20 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 K64 bright-color diagnosis: [26](implementation-26.md). All 216 retained
+traces replay exactly through native controls; opt-in native crop traces check
+actual pixels. Petal/skin probes isolate an extra 1.1-1.3 EV upper-tone lift before
+pinned viewing, with material color retained and color controls partly restoring
+display color. Brightest petal center is already nearly neutral in the direct
+view: no invented highlight recoloring. Initial portrait ROI was near hairline;
+the corrected skin ROI and historical miss are both labeled/retained. No rendering
+coefficient, view or default changed. Next proposal: compare two bounded K64
+shoulders with frozen palette/view, preserving gray/lower knots; review any change
+to authored upper-neutral targets rather than silently rebaseline. All 416 research
+tests and fourteen native suites pass; no skips. Retained evidence 2.05 MiB, no
+photo PFMs; aggregate 1021.84 MiB, 18.37 GiB free. Storage headroom must be checked
+before another batch; no new environment, build clone, C: spill or cap increase.
+
 2026-11-28 K64 local color delivered: [25](implementation-25.md),
 [parameter manifest](kodachrome64-parameters-v1.json). Fresh independent palette
 on frozen K64 tone; moderate-color expansion, extreme-growth compression,

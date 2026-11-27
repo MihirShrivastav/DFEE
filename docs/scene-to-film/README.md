@@ -70,6 +70,13 @@ extreme growth and zero additional cast. The 8,213-swatch/four-ablation atlas pa
 for appearance review, not final stock acceptance or app promotion. Bright exposed
 colors, texture/acutance, lighting and parity remain separate open gates.
 
+[Implementation 26](implementation-26.md) diagnoses the pale high-exposure result:
+extra authored pre-view tone lift contributes to the display color change, while
+the local color stage partly offsets it. Retained traces replay exactly; actual
+petal/skin crops were inspected with same-exposure bypass/tone/full controls.
+No rendering coefficients changed. Next proposed gate: bounded K64 upper-tone
+alternatives with an explicit brightness/color tradeoff, not global saturation.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film
