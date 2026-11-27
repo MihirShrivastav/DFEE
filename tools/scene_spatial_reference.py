@@ -111,26 +111,38 @@ def qualify(output):
         "frozen_qualification_sha256":digest(FROZEN_QUALIFICATION),"accepted_profile_unchanged":True}
 
 
-def run(output,cases,overview_edge=448,crop_edge=160,wide_crop=False):
+def run(output,cases,overview_edge=448,crop_edge=160,wide_crop=False,with_grain=False):
     if not cases or len(set(cases)) != len(cases) or any(c not in CASES for c in cases):
         raise ValueError("Select unique known RAW cases")
     if (type(overview_edge) is not int or not 128 <= overview_edge <= 768
-            or type(crop_edge) is not int or not 128 <= crop_edge <= 384 or type(wide_crop) is not bool):
+            or type(crop_edge) is not int or not 128 <= crop_edge <= 384
+            or type(wide_crop) is not bool or type(with_grain) is not bool):
         raise ValueError("Invalid bounded comparison dimensions")
     output = research_storage.validate_output(REPO,output)
     output.mkdir()
     started = time.perf_counter()
     profile, checks = qualify(output)
     view = baseline.AcesView()
+    native_arms = ("off","both") if with_grain else ARMS
+    grain_config, grain_hash = None, None
+    if with_grain:
+        from tools import readout_grain_reference as grain
+        grain_config = grain.settings()
+        grain_hash = digest(grain.EXE)
+        grain_checks = json.loads(subprocess.run([str(grain.EXE),"--self-test"],
+            capture_output=True,text=True,check=True).stdout)
+        if grain_checks.get("passed") is not True:
+            raise ValueError("Grain worker self-test failed")
     report = {"schema":"dfee.scene-spatial-photo.v1","status":"running", "cases":[],
         "native_sha256":digest(raw.EXE),"runner_sha256":digest(Path(__file__)),
         "target_sha256":digest(tone.TARGET),"profile":profile,"view":view.provenance,
-        "qualification":checks,"app_changed":False,"grain_enabled":False,
+        "qualification":checks,"app_changed":False,"grain_enabled":with_grain,
+        "grain_config":grain_config,"grain_native_sha256":grain_hash,
         "visual_review":"pending","controls_authored_not_stock_calibration":True}
     save_json(output/"report.json",report)
     try:
         for case in cases:
-            LOG.info("%s: full-frame exposure transport, four fixed-look arms",case)
+            LOG.info("%s: full-frame transport, %s review",case,"combined grain/spatial" if with_grain else "spatial")
             root = output/case
             root.mkdir()
             previous_path = REPO/"test-outputs"/("portra-native-night-20261127" if case == "night"
@@ -146,7 +158,7 @@ def run(output,cases,overview_edge=448,crop_edge=160,wide_crop=False):
                 bounded=True,clip_policy="auto",camera_color="inverse-color-matrix",technical_long_edge=overview_edge,
                 character={"long_edge":overview_edge,"crop_edge":crop_edge,"trace_samples":True,"variants":[
                     {"id":arm,"recipe":"finished-tone01","film_ev":REVIEW_EV[case],
-                        "spatial":controls(arm,frame)} for arm in ARMS]})
+                        "spatial":controls(arm,frame)} for arm in native_arms]})
             native = json.loads((technical/"report.json").read_text())
             original = native["scene_input"]
             if (original["statistics"] != previous["scene_input"]["statistics"]
@@ -154,15 +166,19 @@ def run(output,cases,overview_edge=448,crop_edge=160,wide_crop=False):
                 raise ValueError("Frozen technical source changed")
             entry = {"id":case,"seconds":transport["seconds"],"input_ev":REVIEW_EV[case],
                 "source_identity":original["source_identity"],"crop_xywh":region,"outputs":[]}
+            readouts = {}
             for region_name in ("overview","crop0"):
                 panels = []
                 records = {r["variant"]:r for r in native["character"] if r["region"] == region_name}
-                if set(records) != set(ARMS):
+                if set(records) != set(native_arms):
                     raise ValueError("Missing spatial comparison arm")
                 off = None
-                for arm in ARMS:
+                for arm in native_arms:
                     record = records[arm]
                     scene = record["spatial_scene"]
+                    expected_roi = [0,0,w,h] if region_name == "overview" else region
+                    if record["geometry"]["crop_xywh"] != expected_roi:
+                        raise ValueError("Spatial render does not match declared full frame/crop")
                     if record["profile"] != profile or record["requested_film_ev"] != REVIEW_EV[case]:
                         raise ValueError("Frozen character/exposure changed")
                     if arm == "off":
@@ -186,18 +202,27 @@ def run(output,cases,overview_edge=448,crop_edge=160,wide_crop=False):
                     if arm == "off":
                         off = shown
                     panels.append(panel(shown,arm))
+                    if with_grain:
+                        readouts.setdefault(region_name,{})[arm] = shown
                     entry["outputs"].append({"region":region_name,"arm":arm,"material_sha256":before,
                         "display_rms_delta":float(np.sqrt(np.mean((shown-off).astype(float)**2))),
                         "display_mean_delta":(shown-off).mean(axis=(0,1)).tolist(),
                         "spatial":scene["spatial_processing"]})
-                comparison = np.concatenate([np.concatenate(panels[:2],axis=1),np.concatenate(panels[2:],axis=1)])
-                write_png(root/(region_name+".png"),comparison)
+                if not with_grain:
+                    comparison = np.concatenate([np.concatenate(panels[:2],axis=1),np.concatenate(panels[2:],axis=1)])
+                    write_png(root/(region_name+".png"),comparison)
             entry["pruned_proxies"] = prune_proxies(technical)
+            if with_grain:
+                from tools.combined_spatial_readout import render
+                LOG.info("%s: scene PFMs pruned; same-identity grain readout",case)
+                entry["combined"] = render(root,readouts,original,region,grain_config)
             save_json(root/"report.json",entry)
             report["cases"].append(entry)
             save_json(output/"report.json",report)
         if digest(raw.EXE) != report["native_sha256"]:
             raise ValueError("Worker changed during evaluation")
+        if with_grain and (digest(grain.EXE) != grain_hash or grain.settings() != grain_config):
+            raise ValueError("Grain producer/controls changed during evaluation")
         report["status"] = "complete"
     except Exception as error:
         report.update(status="failed",failure={"type":type(error).__name__,"message":str(error)})
@@ -214,6 +239,7 @@ if __name__ == "__main__":
     parser.add_argument("--overview-edge",type=int,default=448)
     parser.add_argument("--crop-edge",type=int,default=160)
     parser.add_argument("--wide-crop",action="store_true",help="Use original review extent; set crop edge 384 for native sampling")
+    parser.add_argument("--with-grain",action="store_true",help="Review off / grain / spatial / combined; native crop required")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    run(args.output,args.cases,args.overview_edge,args.crop_edge,args.wide_crop)
+    run(args.output,args.cases,args.overview_edge,args.crop_edge,args.wide_crop,args.with_grain)
