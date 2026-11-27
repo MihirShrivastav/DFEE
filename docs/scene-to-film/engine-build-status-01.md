@@ -1,0 +1,112 @@
+# Engine Build Status And Completion Gates
+
+Date: 2026-11-27. Scope: the **new scene-referred character engine**, not the
+legacy shipping renderer and not the separate optical/material comparator.
+
+## Product Goal
+
+Produce convincing, attractive, stock-distinctive film photographs. We model
+observable effects with practical image transforms; we are not required to
+simulate chemistry, recover spectra or implement a negative/paper laboratory.
+Manufacturer information, reference photographs and authored judgments all have
+a place, with honest labels. Missing physical calibration does not block an
+authored look. It does block claims that the look is a measured film simulation.
+
+The earlier omission of a strong, explicitly designed tonal foundation was a
+planning error. Tone curves, toe, shoulder/roll-off, black behavior, color depth
+and acutance are first-class completion criteria, not optional finishing touches.
+Neither working hue shifts nor numerical safety alone constitutes a finished film
+look. This checklist must be reviewed before claiming that the engine is complete.
+
+## Where We Are
+
+We have a functioning offline RAW-to-film-look prototype with corrected camera
+color, bound image analysis, local color behavior and an authored tonal foundation.
+It renders real photographs. We are in **composite look development and validation**,
+not merely building an input decoder, but also not at a production-ready engine.
+The desktop still uses the old rendering path. Work in one path does not qualify
+the other automatically.
+
+Definitions: implemented means callable code; qualified means scoped numerical
+and data-boundary tests; visually accepted means reviewed photographs; integrated
+means actually used by the new end-to-end path. These are separate states.
+
+| Visible responsibility | Current new-path state | Completion gap |
+| --- | --- | --- |
+| RAW decode, WB and camera color | Full Bayer/X-Trans research path; explicit inverse matrix/Bradford selected and seven-camera checked | More cameras/lighting; Canon sRAW and rendered-image input not qualified for this fresh path |
+| Input quality and clipped whites | Explicit plateau/opposed treatment, signed/HDR retention, capture warnings | Valid near-white colors and clipped boundary behavior remain risks; no aligned per-channel reliability map |
+| Image analysis | Immutable, source/geometry/revision-bound tonal/color/spatial bundle | Spatial descriptors are proxy-dependent; not a guarantee of capture fidelity or semantic understanding |
+| Actual feature consumption | Local exposure, fixed zones, hue/reliability, chroma and lightness feed color response | Global occupancy/tonal summaries and spatial estimates are not secretly consumed; optional assistance needs a specific demonstrated use |
+| Midtone contrast and tonal body | Monotone PCHIP scene-EV response; gentle/standard/firm controls; standard v2 preferred offline foundation | Final stock-specific tonal targets and composite appearance not accepted |
+| Toe and black behavior | Explicit low-exposure knots, continuous derivatives, exact black, tested tails | Finished stock black character and shadow separation need photographic targets; no dedicated authored black-floor control |
+| Shoulder and highlight roll-off | Upper scene-look knots plus the sole ACES view's display shoulder | Composite roll-off and highlight chroma must be authored/reviewed as a whole; ACES alone is not a stock-specific film shoulder |
+| Saturation, hue and palette | Exposure-zone blending, periodic hue shifts/selective gains and near-neutral reliability | Portra candidate remains authored, not final; other stocks lack equivalent practical profiles |
+| Color compression and depth | Shaped relative-chroma curves/compression plus hue-selective held-chroma lightness | Need acceptance of deep-color separation, compression and tonal interaction; avoiding both flatness and oversaturation |
+| Casts/crossover | Small separately owned exposure-dependent neutral-axis casts | Broader mixed-light/neutral/off-neutral appearance review; no universal teal/orange rule |
+| Film illumination character | Camera WB context exists | Explicit daylight/tungsten film-balance behavior and user WB interaction not implemented as a distinct character model; metadata cannot recover an illuminant spectrum |
+| Finished readout | Explicit late EV, identity creative grade, pinned ACES 2.0 SDR viewing | Accepted output brightness/contrast/color-depth treatment; alternate print/scan-style creative readout only if needed |
+| Acutance/microcontrast/softness | No dedicated spatial character stage in these renders | Essential visible-look gap: stock-dependent detail response with skin/noise/halo and scale tests; not necessarily a global clarity slider |
+| Grain | Earlier implementation exists elsewhere in the repo | Not integrated/qualified in this fresh branch; source noise, size, tone dependence, preview/export consistency and natural texture remain requirements |
+| Halation and bloom | Separate research/legacy work exists | Not assembled into this character path; source-driven locality, highlight eligibility, color/spread and resolution handling need integration/review; no red-object promotion |
+| Negative/reversal/monochrome stock families | Portra practical prototype; separate older E100/material experiments | Accepted reversal highlight/shadow/color design and monochrome spectral-color interpretation are not provided by the current Portra RGB controls |
+| Exposure/control behavior | Input placement, film EV and late readout EV separated | Practical exposure workflow and camera consistency; broader exposure sweeps, WB/control composition and no hidden brightness matching |
+| Preview, export and performance | Geometry/provenance and some sampling differences measured | Native-resolution/crop/zoom/export parity, tile/spatial boundaries, caching/cancellation, memory/time budgets and acceleration after appearance stabilizes |
+| App, persistence and delivery | Not migrated | Versioned new-path dispatch, controls/preset schema, old-edit compatibility, error fallback, installer/round-trip and interactive testing |
+
+Sources of current implementation truth: `cpp_engine/src/film_character.cpp`,
+`include/dfee/film_character.hpp`, `scene_analysis.hpp`, `research_character_profiles.hpp`,
+`tools/character_exposure.py` and the native runner. In particular the character
+report lists global/spatial/reliability summaries under `unconsumed_capabilities`.
+That is intentional scope, not proof that every feature in the analysis cloud
+already improves the image.
+
+## What Was Underweighted
+
+1. **The composite tone/color/view response.** Authoring a hue palette cannot fix
+   incorrect camera color, weak tonal body or color lost in viewing. These need
+   stage measurements and photographic ablations, not more blanket saturation.
+2. **Finished tonal identity.** A safe generic curve is an engine capability;
+   stock-specific toe, midtone slope, shadow depth and highlight fall-off are
+   still look-development work. Unit-slope scene tails are not film saturation.
+3. **Spatial character.** Acutance and natural texture are important to the film
+   impression. They were deferred, not delivered by color transforms or by grain.
+4. **Illumination and different film families.** A single Portra candidate is not
+   a generic solution for tungsten CineStill, reversal film or monochrome.
+5. **End-to-end delivery.** A pleasing reduced offline PNG is not evidence of
+   interactive preview/export equivalence or saved-edit compatibility.
+
+These are concrete open items, not a request to restart the entire engine. Current
+local controls can express useful looks; we should first establish which visible
+effects actually require new capabilities instead of adding modules speculatively.
+
+## Next Decision Sequence
+
+1. Complete the bounded [depth/readout comparison](readout-depth-review-02.md).
+   Hold camera color and tone/palette fixed. Accept/revise/hold the readout/depth
+   direction after five photos, not one sparse sample table.
+2. Write and verify **finished tonal targets** for the reference Portra look:
+   neutral ramp, deep shadows, straight-line body, upper highlight separation,
+   black character and exposure sweeps. Reuse existing curves first. Add a control
+   only for a demonstrated representational gap; no arbitrary extra tone mapper.
+3. Finish Portra color/depth on that foundation and broaden skin/mixed-light
+   coverage. Then test a deliberately different stock family to expose shared
+   engine gaps before attempting all 33 profiles.
+4. Research/test acutance and softness as their own bounded stage. Integrate
+   grain, halation and bloom with explicit ownership and shared geometry; test
+   each effect off/on before the combined look. Reuse proven implementations when
+   suitable; do not resume chemical/spectral solvers as a prerequisite.
+5. Validate full-resolution/preview/control behavior and cost; only then propose
+   native app integration, persistence/versioning and packaging.
+
+Physical spectral reconstruction, detailed dye chemistry and adjacency chemistry
+are not completion gates for this product. Neither are automatic scene recognition
+or use of every statistic. Observable quality, useful controls, stability and
+stock distinction are the gates. Maintain a fixed-profile mode whose identical
+local inputs receive identical treatment, with optional adaptive assistance only
+when explicit, bounded and separately tested.
+
+## Test And Evidence Record
+
+The current test/results record is [implementation 18](implementation-18.md).
+Keep numerical passes distinct from photographic judgments and from interactive
+desktop testing. Do not carry forward an older test count as a new run.

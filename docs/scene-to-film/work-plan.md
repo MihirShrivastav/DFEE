@@ -12,6 +12,14 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 photographic depth/readout batch: [18](implementation-18.md). Five RAWs,
+six arms and native crops completed; all retained baseline PNGs match exactly.
+Hold blanket brightness/depth-removal defaults. [Engine status 01](engine-build-status-01.md)
+lists unfinished tonal/roll-off, color-depth, spatial/illumination, stock-family
+and app-delivery work. Chemistry reconstruction is not a completion gate. 356
+research/unit Python tests pass without skips, alongside 11 native/four desktop
+suites; full legacy Python app/export qualification is not green.
+
 2026-11-27 CURVE-02 diagnostic replay: [readout/depth review 02](readout-depth-review-02.md).
 270 retained traces across five corrected-input cases replay successfully. Sampled
 depth shaping darkens colors while the standard curve often lifts daylight tones;

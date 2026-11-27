@@ -16,6 +16,11 @@ app promotion and final tone/viewing remain held.
 traces and proposes a bounded depth/readout ablation. Numerical evidence is not
 photographic acceptance; rendering-control changes await review of that batch.
 
+The subsequent five-photo comparison is recorded in [implementation 18](implementation-18.md).
+See [engine build status 01](engine-build-status-01.md) for implemented versus
+unfinished visible-look features and next decision gates; not all analysis
+signals or earlier spatial effects are integrated into this new path.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film
