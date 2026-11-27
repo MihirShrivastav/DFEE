@@ -8,7 +8,8 @@ no app migration**.
 Current camera-color result: [cross-camera review 01](camera-color-review-01.md)
 selects an inverse-ColorMatrix/Bradford offline candidate after seven RAWs across
 five manufacturers. [Stage v1](camera-color-stage-v1.md) requires fresh analysis
-on corrected pixels. Next: native offline handoff, then unchanged Portra controls;
+on corrected pixels. [Implementation 17](implementation-17.md) delivers the native
+offline handoff and unchanged Portra controls on five RAWs. Next: tone/readout review;
 app promotion and final tone/viewing remain held.
 
 ## Purpose

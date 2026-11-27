@@ -12,6 +12,14 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 native camera-color integration: [17](implementation-17.md). Explicit
+inverse ColorMatrix/Bradford now runs directly before analysis in the offline
+character path. Seven-camera matrices agree with the independent reference within
+8.89e-16; all five unchanged Portra comparisons are reviewed. 148 Python tests and
+11 native suites pass. Accept this scoped handoff, not app migration or final stock
+matching. Next: bounded tone/readout review on the corrected input; retain dark
+placement, uncertain clipped highlights and unsupported Canon sRAW as open issues.
+
 2026-11-27 camera-color batch complete: [review 01](camera-color-review-01.md) and
 [stage contract v1](camera-color-stage-v1.md). Seven RAWs/five makes compared using
 the current matrix, bounded DCP corrections and standard inverse ColorMatrix/

@@ -1,7 +1,8 @@
 # Camera Color Stage v1
 
-Date: 2026-11-27. Status: **offline inverse-matrix candidate selected; no app or
-native-renderer promotion**. See [cross-camera findings](camera-color-review-01.md).
+Date: 2026-11-27. Status: **integrated into the native offline character pipeline;
+no shipping-app promotion**. See [cross-camera findings](camera-color-review-01.md)
+and [integration record](implementation-17.md).
 
 ## Ownership
 
@@ -105,8 +106,8 @@ black, neutral adaptation, round trips, signed/HDR survival, immutable source,
 unrelated-image independence, AREA/matrix commutation, and creative-setting
 independence. Actual photographic results are recorded separately.
 
-Next: add explicit route selection to the native offline input producer; publish
-a new pixel revision with accurate context; recompute the existing rich analysis
-from those corrected pixels; rerun unchanged film parameters and evaluate viewing.
+Delivered: explicit native offline route selection, accurate context, a new pixel
+revision and fresh rich analysis. Seven-camera agreement and unchanged five-RAW
+Portra controls are recorded in [17](implementation-17.md). Next: evaluate tone/readout.
 Do not reuse histograms, exposure summaries, hue distributions or spatial features
 from the old matrix-only image. Shipping migration and stock tuning are not implied.
