@@ -183,8 +183,12 @@ struct SceneLinearRaw {
 
 // Uses relative as-shot white balance, not an absolute radiometric calibration.
 // Throws invalid_argument for malformed pixels, neutrals, profiles or exposure.
+enum class SceneColorRoute { ProfileMatrix, InverseColorMatrix };
 [[nodiscard]] SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
                                                    float exposure_ev = 0.0F);
+// Explicit research selection; the three-argument API keeps its existing behavior.
+[[nodiscard]] SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
+                                                   float exposure_ev, SceneColorRoute route);
 [[nodiscard]] std::optional<SceneLinearRaw> develop_scene_linear_file(
     const std::filesystem::path& path, bool half_size, float exposure_ev, std::string& error);
 

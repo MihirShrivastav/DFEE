@@ -51,7 +51,8 @@ Json capture() {
         {"corrected_channel_maxima", {3839, 3839, 3839}},
         {"at_observed_maximum_sites", {100, 200, 100}}, {"at_processing_ceiling_sites", {0, 0, 0}}};
 }
-dfee::dcp::SceneLinearRaw scene(float ev = 0) {
+dfee::dcp::SceneLinearRaw scene(float ev = 0,
+        dfee::dcp::SceneColorRoute route = dfee::dcp::SceneColorRoute::ProfileMatrix) {
     dfee::dcp::RawInput raw;
     raw.neutral = {.9642, 1, .8249};
     raw.make = "Authored";
@@ -61,12 +62,34 @@ dfee::dcp::SceneLinearRaw scene(float ev = 0) {
         {"source", "shared_decoder_float_cfa_external_demosaic"},
         {"actual_output_bits", 32}, {"source_wb_already_applied", false},
         {"libraw_version", "authored"}, {"settings", Json::object()}, {"float_reference", capture()}}.dump();
-    return dfee::dcp::develop_scene_linear(raw, profile(), ev);
+    return dfee::dcp::develop_scene_linear(raw, profile(), ev, route);
 }
 void change_context(dfee::dcp::SceneLinearRaw& value, const std::function<void(Json&)>& edit) {
     auto context = Json::parse(value.context_json);
     edit(context);
     value.context_json = context.dump();
+}
+
+void test_camera_correction_requires_fresh_analysis() {
+    const auto before = dfee::make_scene_input(scene(),descriptor());
+    const auto old_analysis = dfee::analyze_scene(before);
+    auto revision = descriptor();
+    revision.pixel_revision = "authored:inverse-camera.v1";
+    const auto corrected = dfee::make_scene_input(
+        scene(0,dfee::dcp::SceneColorRoute::InverseColorMatrix),revision);
+    const auto fresh = dfee::analyze_scene(corrected);
+    const auto report = Json::parse(corrected.report_json());
+    const auto analysis = Json::parse(fresh.report_json());
+    require(analysis["pixel_revision"] == revision.pixel_revision
+        && analysis["full_frame_statistics"] == report["statistics"],
+        "Analysis was not rebuilt from corrected pixels");
+    require(report["technical_context"]["camera_color"]["requested"] == "inverse-color-matrix",
+        "Corrected scene lost camera selection");
+    const auto character = dfee::authored_portra800_v3();
+    rejected([&] { (void)dfee::render_character(corrected,old_analysis,character); });
+    const auto rendered = dfee::render_character(corrected,fresh,character);
+    require(Json::parse(rendered.report_json)["pixel_revision"] == revision.pixel_revision,
+        "Character did not bind corrected scene and fresh analysis");
 }
 
 void test_ownership_signed_pixels_and_statistics() {
@@ -782,7 +805,8 @@ int main() {
         test_portra_v2_authored_targets();
         test_portra_v3_invariants();
         test_curve01_diagnostics_and_candidates();
-        std::cout << "Scene input: sixteen test groups passed (authored controls, not visual qualification)\n";
+        test_camera_correction_requires_fresh_analysis();
+        std::cout << "Scene input: seventeen test groups passed (authored controls, not visual qualification)\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Scene input failure: " << error.what() << '\n';

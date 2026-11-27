@@ -408,7 +408,7 @@ Json emit_character(const dfee::SceneInput& scene, const dfee::SceneAnalysis& an
   return reports;
 }
 
-Json evaluate(const fs::path &input, const fs::path &output) {
+Json evaluate(const fs::path &input, const fs::path &output, dfee::dcp::SceneColorRoute route) {
   Json response, header;
   dfee::dcp::FloatMosaicReference settings;
   settings.process = [&](const cv::Mat &cfa, const std::string &context) {
@@ -436,7 +436,7 @@ Json evaluate(const fs::path &input, const fs::path &output) {
     const auto profile = dfee::dcp::load_dcp(*path);
     require(profile.has_value(), "Technical DCP cannot be loaded");
     const auto characterization =
-        dfee::dcp::develop_scene_linear(sample, *profile, 0);
+        dfee::dcp::develop_scene_linear(sample, *profile, 0, route);
     header["technical_context"] = Json::parse(characterization.context_json);
     header["protocol"] = "dfee.float-raw-ipc.v1";
     const auto line = header.dump() + '\n';
@@ -476,7 +476,7 @@ Json evaluate(const fs::path &input, const fs::path &output) {
   require(profile_path.has_value(), "Technical DCP disappeared");
   const auto profile = dfee::dcp::load_dcp(*profile_path);
   require(profile.has_value(), "Technical DCP cannot be reloaded");
-  auto scene = dfee::dcp::develop_scene_linear(*decoded, *profile, 0);
+  auto scene = dfee::dcp::develop_scene_linear(*decoded, *profile, 0, route);
   require(Json::parse(scene.context_json).at("camera_to_working_matrix") ==
               header.at("technical_context").at("camera_to_working_matrix"),
           "Characterization changed between capture and viewing");
@@ -547,8 +547,17 @@ int main(int argc, char **argv) {
   try {
     static_assert(sizeof(float) == 4 &&
                   std::endian::native == std::endian::little);
-    require(argc == 3, "Usage: dfee_float_raw_reference RAW NEW_OUTPUT | "
+    require(argc == 3 || argc == 5, "Usage: dfee_float_raw_reference RAW NEW_OUTPUT "
+                       "[--camera-color profile-matrix|inverse-color-matrix] | "
                        "--self-test NEW_OUTPUT");
+    auto route = dfee::dcp::SceneColorRoute::ProfileMatrix;
+    if (argc == 5) {
+      require(std::string(argv[1]) != "--self-test" && std::string(argv[3]) == "--camera-color",
+              "Expected --camera-color for RAW evaluation");
+      const std::string name(argv[4]);
+      require(name == "profile-matrix" || name == "inverse-color-matrix", "Unknown camera-color route");
+      if (name == "inverse-color-matrix") route = dfee::dcp::SceneColorRoute::InverseColorMatrix;
+    }
     const fs::path output = fs::absolute(argv[2]);
     require(!fs::exists(output), "Output must be new");
     fs::create_directory(output);
@@ -557,7 +566,7 @@ int main(int argc, char **argv) {
     _setmode(_fileno(stdout), _O_BINARY);
     const auto report = std::string(argv[1]) == "--self-test"
                             ? self_test()
-                            : evaluate(argv[1], output);
+                            : evaluate(argv[1], output, route);
     std::ofstream file(output / "report.json");
     file << report.dump(2) << '\n';
     file.close();

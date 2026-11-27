@@ -185,14 +185,74 @@ def replay_contracts(output, sources):
     save_json(output/"report.json",result)
 
 
+def verify_native(output, sources):
+    """Qualify direct native characterization and fresh analysis on retained cases."""
+    cases = []
+    for path in sources:
+        report = json.loads(path.read_text())
+        if report["schema"] != "dfee.camera-color-reference.v1":
+            raise ValueError("Unknown camera qualification report")
+        cases.extend(case for case in report["cases"] if "contract_checks" in case)
+    if not cases or len({c["case"] for c in cases}) != len(cases):
+        raise ValueError("Need uniquely named completed camera cases")
+    output = research_storage.validate_output(REPO,output)
+    output.mkdir()
+    result = {"schema":"dfee.native-camera-color-review.v1","status":"running","cases":[],
+        "native_sha256":digest(raw.EXE),"app_changed":False,"film_applied":False,
+        "sources":[{"file":str(p),"sha256":digest(p)} for p in sources]}
+    started = time.perf_counter()
+    try:
+        for case in cases:
+            LOG.info("%s: direct native inverse route and newly computed analysis",case["case"])
+            source = Path(case["source"])
+            if digest(source) != case["source_sha256"]:
+                raise ValueError("Qualification RAW identity changed")
+            root = output/case["case"]
+            _, trace = raw.run_case(source,root,"on",bounded=True,clip_policy="auto",reports_only=True,
+                camera_color="inverse-color-matrix")
+            native = json.loads((root/"report.json").read_text())
+            actual = baseline.matrix3(native["scene_context"]["camera_to_working_matrix"])
+            _,expected = baseline.inverse_camera_characterization(case["technical_context"])
+            error = float(np.max(np.abs(actual-expected)))
+            scene,analysis = native["scene_input"],native["film_analysis"]
+            if error > 2e-12 or scene["pixel_revision"] != analysis["pixel_revision"]:
+                raise ValueError("Direct native matrix or fresh analysis mismatch")
+            if analysis["full_frame_statistics"] != scene["statistics"]:
+                raise ValueError("Fresh analysis statistics do not match the corrected scene")
+            if native["scene_context"]["profile"] != case["technical_context"]["profile"]:
+                raise ValueError("Camera profile changed between reference and native integration")
+            if native["scene_context"]["decoded_camera_inverse_max_abs_error"] > 1e-5:
+                raise ValueError("Native full-frame pixel/matrix round-trip audit failed")
+            result["cases"].append({"case":case["case"],"matrix_max_abs_error":error,
+                "pixel_revision":scene["pixel_revision"],"analysis_pixel_revision":analysis["pixel_revision"],
+                "camera_color":native["scene_context"]["camera_color"],"statistics":scene["statistics"],
+                "analysis_full_frame_statistics_match":analysis["full_frame_statistics"] == scene["statistics"],
+                "full_frame_inverse_max_abs_error":native["scene_context"]["decoded_camera_inverse_max_abs_error"],
+                "seconds":trace["seconds"]})
+            save_json(output/"report.json",result)
+        if digest(raw.EXE) != result["native_sha256"]:
+            raise ValueError("Native producer changed during verification")
+        result["status"] = "complete"
+    except Exception as error:
+        result.update(status="failed",error_type=type(error).__name__,error=str(error))
+        raise
+    finally:
+        result["seconds"] = time.perf_counter()-started
+        save_json(output/"report.json",result)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
-    parser.add_argument("--replay", nargs="+", type=Path, help="Replay retained reports instead of decoding RAWs")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--replay", nargs="+", type=Path, help="Replay retained reports instead of decoding RAWs")
+    modes.add_argument("--native-reports", nargs="+", type=Path, help="Verify native integration against retained camera reports")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    if args.replay:
+    if args.native_reports:
+        verify_native(args.output,args.native_reports)
+    elif args.replay:
         replay_contracts(args.output,args.replay)
     else:
         evaluate(args.output, args.cases)

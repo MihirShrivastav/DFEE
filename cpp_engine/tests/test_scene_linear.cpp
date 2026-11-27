@@ -78,6 +78,49 @@ void test_signed_gamut_and_validation() {
     require(!dfee::dcp::develop_scene_linear_file("missing-input.nef", true, 0, error) && !error.empty(), "File failures need diagnostics");
 }
 
+void test_explicit_inverse_camera_route() {
+    using dfee::dcp::SceneColorRoute;
+    dfee::dcp::RawInput raw;
+    raw.neutral = {.3457/.3585, 1., (1.-.3457-.3585)/.3585};
+    raw.camera = cv::Mat(2, 4, CV_32FC3, cv::Scalar(.08, .16, .12)).clone();
+    raw.camera.at<cv::Vec3f>(0,0) = {0,0,0};
+    raw.camera.at<cv::Vec3f>(0,1) = {0,1,0};
+    raw.camera.at<cv::Vec3f>(0,2) = {4,2,.5};
+    const auto original = raw.camera.clone();
+    auto profile = identity_profile();
+    const auto legacy = dfee::dcp::develop_scene_linear(raw,profile);
+    const auto explicit_legacy = dfee::dcp::develop_scene_linear(raw,profile,0,SceneColorRoute::ProfileMatrix);
+    require(cv::norm(legacy.rgb,explicit_legacy.rgb,cv::NORM_INF) == 0, "Default route changed");
+    const auto corrected = dfee::dcp::develop_scene_linear(raw,profile,0,SceneColorRoute::InverseColorMatrix);
+    // Independent XYZ-camera/D50 control: ColorMatrix=I, so PCS->working is P^-1.
+    const cv::Matx33d pcs(.7977,.1352,.0313,.2880,.7119,.0001,0,0,.8249);
+    const auto expected = pcs.inv();
+    for (int i=0;i<9;++i)
+        require(std::abs(corrected.camera_to_working[i]-expected.val[i]) < 1e-7,
+                "Direct inverse route differs from independent D50 expectation");
+    require(corrected.minimum < 0 && corrected.maximum > 1, "Inverse route lost signed/HDR coordinates");
+    require(corrected.rgb.at<cv::Vec3f>(0,0) == cv::Vec3f(0,0,0), "Inverse route changed black");
+    const auto exposed = dfee::dcp::develop_scene_linear(raw,profile,2,SceneColorRoute::InverseColorMatrix);
+    require(cv::norm(exposed.rgb,corrected.rgb*4,cv::NORM_INF) < 1e-6, "Inverse route lost exposure scaling");
+    profile.forward1[0] += .1;
+    profile.baseline_exposure_offset = 8;
+    profile.tone_curve = {{0,.4F},{1,.6F}};
+    profile.look.data = {30,2,2};
+    const auto unchanged = dfee::dcp::develop_scene_linear(raw,profile,0,SceneColorRoute::InverseColorMatrix);
+    require(cv::norm(unchanged.rgb,corrected.rgb,cv::NORM_INF) == 0, "Inverse route consumed forward/look/tone controls");
+    require(cv::norm(raw.camera,original,cv::NORM_INF) == 0, "Camera stage mutated input");
+    const auto context = nlohmann::json::parse(corrected.context_json);
+    require(context.at("uses_forward_matrix") == false && context["profile"]["has_forward1"] == true,
+            "Applied route or original profile provenance was misreported");
+    require(context["camera_color"]["requested"] == "inverse-color-matrix"
+        && context["camera_color"]["application"] == "direct_camera_to_working_before_analysis",
+        "Missing explicit camera selection/order");
+    bool failed = false;
+    try { (void)dfee::dcp::develop_scene_linear(raw,profile,0,static_cast<SceneColorRoute>(999)); }
+    catch (const std::invalid_argument&) { failed = true; }
+    require(failed, "Unknown camera route silently accepted");
+}
+
 void check_context(const dfee::dcp::SceneLinearRaw& output) {
     const auto context = nlohmann::json::parse(output.context_json);
     require(context.at("schema_version") == 1 && context.at("kind") == "research_raw_context_v1", "Versioned RAW context");
@@ -178,6 +221,7 @@ int main(int argc, char** argv) {
         if (argc != 1 && argc != 3) throw std::invalid_argument("Usage: dfee_scene_linear_tests [--raw input.raw]");
         test_linearity_headroom_and_look_independence();
         test_signed_gamut_and_validation();
+        test_explicit_inverse_camera_route();
         test_context_and_profile_provenance();
         test_offline_highlight_decode_isolation();
         if (argc == 3) {

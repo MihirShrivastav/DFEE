@@ -71,6 +71,8 @@ class PortraColorReferenceTests(unittest.TestCase):
         self.assertTrue(any(r.get("input_y_ev") == 4 for r in report["failures"]))
 
     def test_invalid_cases_fail_before_artifacts(self):
+        with self.assertRaises(ValueError):
+            run(Path("not-created"),["flower"],camera_color="unknown")
         for cases, overrides in (([],{}), (["flower","flower"],{}), (["unknown"],{}),
                                   (["flower"],{"night":1}), (["flower"],{"flower":float("nan")})):
             with self.assertRaises(ValueError):

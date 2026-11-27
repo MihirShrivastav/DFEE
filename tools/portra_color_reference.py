@@ -134,8 +134,11 @@ def effective_targets(metrics):
         "failures": [r for r in results if not r["passed"]]}
 
 
-def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge=768):
+def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge=768,
+        camera_color="inverse-color-matrix"):
     specs = variants(mode)
+    if camera_color not in raw.CAMERA_COLORS:
+        raise ValueError("Unknown camera-color route")
     if isinstance(long_edge, bool) or not isinstance(long_edge, int) or not 256 <= long_edge <= 1024:
         raise ValueError("Long edge must be an integer within [256,1024]")
     overrides = overrides or {}
@@ -148,7 +151,8 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge
     report = {"schema": "dfee.portra-color-reference.v2", "mode": mode, "long_edge": long_edge, "status": "running",
         "native_sha256": digest(raw.EXE), "runner_sha256": digest(Path(__file__)),
         "exposure_module_sha256": digest(Path(exposure.__file__)), "view": view.provenance,
-        "metrology": metrology.provenance, "placements": placements,
+        "metrology": metrology.provenance, "placements": placements, "camera_color": camera_color,
+        "analysis_order": "native camera characterization -> new scene revision -> fresh analysis -> unchanged character",
         "evidence": "authored_scan_like_Portra_interpretation_not_measured_chemistry",
         "app_changed": False, "shipping_profiles_changed": False, "visual_review": "pending", "cases": []}
     output.mkdir()
@@ -184,7 +188,7 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge
             _, transport = raw.run_case(Path("E:/new_raws") / CASES[case], root / "technical", "on",
                 bounded=True, clip_policy="auto", character={"long_edge": long_edge, "crop_edge": 256,
                     "trace_samples": True, "variants": [{"id": key, "recipe": recipe, "film_ev": placement+film_ev}
-                        for key, recipe, film_ev in specs]})
+                        for key, recipe, film_ev in specs]}, camera_color=camera_color)
             native = json.loads((root / "technical/report.json").read_text())
             scene, images, records = native["scene_input"], {}, {}
             for item in native["character"]:
@@ -197,7 +201,10 @@ def run(output, cases, overrides=None, mode="v2", controls_only=False, long_edge
                 image = load_crop(root / "technical", filename)
                 verify_character(item, scene, image)
                 images[key,region], records[key,region] = image, item
-            entry = {"case": case, "source": CASES[case], "native_seconds": transport["seconds"], "outputs": []}
+            entry = {"case": case, "source": CASES[case], "native_seconds": transport["seconds"],
+                "camera_color": native["scene_context"]["camera_color"],
+                "pixel_revision": scene["pixel_revision"],
+                "analysis_pixel_revision": native["film_analysis"]["pixel_revision"], "outputs": []}
             for region in ("overview","crop0","crop1"):
                 panels = []
                 for key, recipe, film_ev in specs:
@@ -264,6 +271,8 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=("v2", "v3", "v3-brackets", "curve01"), default="v2")
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--long-edge", type=int, default=768)
+    parser.add_argument("--camera-color", choices=raw.CAMERA_COLORS, default="inverse-color-matrix")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run(args.output, args.cases, parse_assignments(args.placement), args.mode, args.controls_only, args.long_edge)
+    run(args.output, args.cases, parse_assignments(args.placement), args.mode, args.controls_only, args.long_edge,
+        args.camera_color)

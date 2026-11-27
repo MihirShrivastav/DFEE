@@ -9,6 +9,41 @@ from tools import float_raw_reference as reference
 
 
 class FloatRawContractTests(unittest.TestCase):
+    def test_camera_route_is_verified_before_processing(self):
+        context = {"uses_forward_matrix":False,"camera_color": {
+            "schema":"dfee.camera-color-selection.v1","requested":"inverse-color-matrix",
+            "applied":"inverse-color-matrix-bradford.v1",
+            "application":"direct_camera_to_working_before_analysis",
+            "look_tone_or_hue_sat_used":False,"clipping_applied":False}}
+        reference.verify_camera_color(context,"inverse-color-matrix")
+        for key,value in (("requested","profile-matrix"),("applied","profile-forward-matrix.v1"),
+                ("clipping_applied",True),("application","after_analysis")):
+            changed = copy.deepcopy(context)
+            changed["camera_color"][key] = value
+            with self.assertRaises(ValueError):
+                reference.verify_camera_color(changed,"inverse-color-matrix")
+        with self.assertRaises(ValueError):
+            reference.verify_camera_color({},"inverse-color-matrix")
+        with self.assertRaises(ValueError):
+            reference.verify_camera_color({**context,"uses_forward_matrix":True},"inverse-color-matrix")
+        profile_context = copy.deepcopy(context)
+        profile_context["camera_color"]["requested"] = "profile-matrix"
+        reference.verify_camera_color(profile_context,"profile-matrix")
+        for invalid in (None, 0, "false"):
+            with self.assertRaises(ValueError):
+                reference.verify_camera_color({**profile_context,"uses_forward_matrix":invalid},"profile-matrix")
+
+    def test_route_identity_changes_revision_even_when_matrix_is_equal(self):
+        args = dict(source_sha256="raw",cfa_sha256="cfa",rgb_sha256="rgb",
+            workers=dict(native="n",runner="r",demosaic="d",repair="p"),mode="on",
+            clip_policy="auto",selected_policy="nominal",threshold=1.)
+        header = {"cfa_tile_rgb":[[0,1],[1,2]],"technical_context": {
+            "camera_to_working_matrix":[1]*9,"camera_color":{"requested":"profile-matrix"}}}
+        first = reference.scene_descriptor(header=header,**args)
+        header["technical_context"]["camera_color"]["requested"] = "inverse-color-matrix"
+        second = reference.scene_descriptor(header=header,**args)
+        self.assertNotEqual(first["pixel_revision"],second["pixel_revision"])
+
     def test_feature_envelope_binding_accounting_and_missingness(self):
         matrix = [.7977, .1352, .0313, .288, .7119, .0001, 0, 0, .8249]
         scene = dict(source_identity="raw", pixel_revision="pixels",

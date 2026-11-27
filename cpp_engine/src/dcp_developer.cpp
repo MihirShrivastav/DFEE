@@ -143,11 +143,17 @@ double illuminant_to_temperature(int light) {  // dng_camera_profile::Illuminant
     }
 }
 
-Mat3 map_white_matrix(const XY& w1, const XY& w2) {  // linearised Bradford
+Mat3 map_white_matrix(const XY& w1, const XY& w2, bool bounded = true) {  // linearised Bradford
     const Mat3 mb{0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296};
     Vec3 a = mul(mb, xy_to_xyz(w1)), b = mul(mb, xy_to_xyz(w2));
     Vec3 s{};
     for (int i = 0; i < 3; ++i) {
+        if (!bounded) {
+            if (!std::isfinite(a[i]) || !std::isfinite(b[i]) || a[i] <= 0 || b[i] <= 0)
+                throw std::invalid_argument("Unusable Bradford cone responses");
+            s[i] = b[i] / a[i];
+            continue;
+        }
         a[i] = std::max(a[i], 0.0);
         b[i] = std::max(b[i], 0.0);
         s[i] = std::clamp(a[i] > 0.0 ? b[i] / a[i] : 10.0, 0.1, 10.0);
@@ -1487,6 +1493,13 @@ cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOption
 }
 
 SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile, float exposure_ev) {
+    return develop_scene_linear(raw, profile, exposure_ev, SceneColorRoute::ProfileMatrix);
+}
+
+SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile, float exposure_ev,
+                                   SceneColorRoute route) {
+    if (route != SceneColorRoute::ProfileMatrix && route != SceneColorRoute::InverseColorMatrix)
+        throw std::invalid_argument("Unknown scene camera-color route");
     nlohmann::json decode_context;
     try {
         decode_context = nlohmann::json::parse(raw.decode_context_json);
@@ -1535,10 +1548,12 @@ SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
         value = std::clamp(normalized, 0.001, 1.0);
     }
     Mat3 camera_to_pcs;
-    if (spec.has_forward) {
+    const bool use_forward = route == SceneColorRoute::ProfileMatrix && spec.has_forward;
+    if (use_forward) {
         camera_to_pcs = mul(lerp(spec.f1, spec.f2, weight), invert(diag(camera_white)));
     } else {
-        Mat3 pcs_to_camera = mul(color, map_white_matrix(kD50, white));
+        Mat3 pcs_to_camera = mul(color, map_white_matrix(kD50, white,
+            route != SceneColorRoute::InverseColorMatrix));
         const double scale = max_entry(mul(pcs_to_camera, kPcsXYZ));
         if (!std::isfinite(scale) || scale <= 0.0)
             throw std::invalid_argument("Invalid camera profile normalization");
@@ -1596,7 +1611,12 @@ SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
         {"selected_camera_neutral", raw.neutral}, {"white_balance_fallback", raw.white_balance_fallback},
         {"inferred_white_xy", {white.x, white.y}}, {"white_is_measured_spd", false},
         {"calibration_weight_first", weight}, {"camera_white_applied", camera_white},
-        {"camera_white_clamped", white_clamped}, {"uses_forward_matrix", spec.has_forward},
+        {"camera_white_clamped", white_clamped}, {"uses_forward_matrix", use_forward},
+        {"camera_color", {{"schema", "dfee.camera-color-selection.v1"},
+            {"requested", route == SceneColorRoute::InverseColorMatrix ? "inverse-color-matrix" : "profile-matrix"},
+            {"applied", use_forward ? "profile-forward-matrix.v1" : "inverse-color-matrix-bradford.v1"},
+            {"application", "direct_camera_to_working_before_analysis"},
+            {"look_tone_or_hue_sat_used", false}, {"clipping_applied", false}}},
         {"profile", {{"name", profile.name}, {"camera", profile.camera},
             {"illuminants", {profile.illuminant1, profile.illuminant2}},
             {"color1", profile.color1}, {"color2", profile.color2},

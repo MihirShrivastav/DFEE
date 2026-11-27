@@ -31,6 +31,7 @@ from tools.halation_reference import save_json
 LOG = logging.getLogger("float-raw-reference")
 EXE = opposed.BUILD / "Release/dfee_float_raw_reference.exe"
 PROTOCOL = "dfee.float-raw-ipc.v1"
+CAMERA_COLORS = ("profile-matrix", "inverse-color-matrix")
 CORPUS = {
     "nikon": "5648671659.nef",
     "sony": "credit @ryanbreitkreutz _DSC0027.ARW",
@@ -44,6 +45,19 @@ CORPUS = {
 
 class UnsupportedCase(ValueError):
     pass
+
+
+def verify_camera_color(context, requested):
+    selection = context.get("camera_color", {})
+    applied = "profile-forward-matrix.v1" if context.get("uses_forward_matrix") is True else "inverse-color-matrix-bradford.v1"
+    if (requested not in CAMERA_COLORS or type(context.get("uses_forward_matrix")) is not bool
+            or selection.get("schema") != "dfee.camera-color-selection.v1"
+            or selection.get("requested") != requested or selection.get("applied") != applied
+            or selection.get("application") != "direct_camera_to_working_before_analysis"
+            or selection.get("look_tone_or_hue_sat_used") is not False
+            or selection.get("clipping_applied") is not False
+            or requested == "inverse-color-matrix" and context.get("uses_forward_matrix") is not False):
+        raise ValueError("Native camera-color selection does not match the requested route")
 
 
 def phase_from_header(header):
@@ -274,6 +288,7 @@ def verify_scene_report(report, descriptor, header, policy, threshold):
         scene["film_rendering_applied"] is False and scene["app_changed"] is False,
         scene["technical_context"]["camera_to_working_matrix"] == header["technical_context"]["camera_to_working_matrix"],
         scene["technical_context"]["profile"] == header["technical_context"]["profile"],
+        scene["technical_context"].get("camera_color") == header["technical_context"].get("camera_color"),
         report["exposure_summary"]["pixel_revision"] == descriptor["pixel_revision"],
         report["exposure_summary"]["positive_samples"] == stats["positive_y"],
     )
@@ -284,12 +299,16 @@ def verify_scene_report(report, descriptor, header, policy, threshold):
 
 
 def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nominal", reports_only=False,
-             character=None):
+             character=None, camera_color="profile-matrix"):
     if mode not in ("off", "on"):
         raise ValueError("Unsupported reconstruction mode")
+    if camera_color not in CAMERA_COLORS:
+        raise ValueError("Unknown camera-color route")
     started = time.perf_counter()
     source_sha256 = digest(source)
     command = [str(EXE), str(source), str(output)]
+    if camera_color != "profile-matrix":
+        command += ["--camera-color", camera_color]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         line = process.stdout.readline(65537)
@@ -302,6 +321,7 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         header = json.loads(line)
         if header.get("protocol") != PROTOCOL:
             raise ValueError("Unexpected CFA IPC protocol")
+        verify_camera_color(header["technical_context"],camera_color)
         phase = phase_from_header(header)
         if phase.startswith("XT") and not bounded:
             raise UnsupportedCase("X-Trans research requires explicit --bounds-backport")
@@ -324,7 +344,7 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         channels = tile_channels(field.shape,phase)
         balanced = np.asarray(field*gains[channels],dtype="<f4")
         del channels
-        trace = {"mode": mode, "camera_white": white.tolist(), "wb_gains": gains.tolist(),
+        trace = {"mode": mode, "camera_color": camera_color, "camera_white": white.tolist(), "wb_gains": gains.tolist(),
                  "source_cfa_sha256": original_sha, "capture": header}
         threshold,trace["clipping_policy"]=clipping_policy(header,field,phase,clip_policy)
         if mode == "on":
