@@ -12,6 +12,13 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-27 finished-tone targets: [target design 01](finished-tone-targets-01.md).
+Explicit display-linear neutral bands and a composite middle-slope goal replace
+generic "more contrast" tweaking. Reference PCHIP proposal meets those authored
+goals, and retained native control replay is bit-exact. No native curve/default or
+photo changed. Next review: one experimental native tone-only replacement and
+three-arm/five-case photographic check, unchanged palette/depth/camera/view.
+
 2026-11-27 photographic depth/readout batch: [18](implementation-18.md). Five RAWs,
 six arms and native crops completed; all retained baseline PNGs match exactly.
 Hold blanket brightness/depth-removal defaults. [Engine status 01](engine-build-status-01.md)

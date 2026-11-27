@@ -21,6 +21,10 @@ See [engine build status 01](engine-build-status-01.md) for implemented versus
 unfinished visible-look features and next decision gates; not all analysis
 signals or earlier spatial effects are integrated into this new path.
 
+[Finished tone targets 01](finished-tone-targets-01.md) defines explicit authored
+shadow/middle/highlight goals and a numerically feasible existing-PCHIP proposal.
+Native implementation and photographic acceptance remain the next review gate.
+
 ## Purpose
 
 Define a fresh boundary between technically processed RAW pixels and film

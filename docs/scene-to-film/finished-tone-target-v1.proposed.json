@@ -1,0 +1,34 @@
+{
+  "schema": "dfee.finished-tone-target.v1",
+  "id": "authored:portra800-finished-tone-target.v1",
+  "status": "proposed_not_a_rendering_default",
+  "evidence": "authored_photographic_goal_not_measured_Portra_sensitometry",
+  "input": "neutral_linear_ProPhoto_D50_Y_0.18_times_2_to_EV_after_explicit_input_placement",
+  "output": "display_linear_Y_D65_relative_to_white_after_pinned_ACES",
+  "view": {
+    "config": "cg-config-v4.0.0_aces-v2.0_ocio-v2.5",
+    "display": "sRGB - Display",
+    "view": "ACES 2.0 - SDR 100 nits (Rec.709)"
+  },
+  "readout_ev": 0,
+  "view_ev": 0,
+  "anchors": [
+    {"ev": -6, "min_y": 0.00002, "max_y": 0.0002, "purpose": "deep_black_separation_not_a_raised_floor"},
+    {"ev": -4, "min_y": 0.0008, "max_y": 0.003, "purpose": "deep_shadow_body"},
+    {"ev": -2, "min_y": 0.018, "max_y": 0.035, "purpose": "open_lower_midtones"},
+    {"ev": 0, "min_y": 0.14, "max_y": 0.17, "purpose": "brighter_finished_gray_without_global_EV_lift"},
+    {"ev": 2, "min_y": 0.44, "max_y": 0.54, "purpose": "diffuse_bright_tone_body"},
+    {"ev": 4, "min_y": 0.70, "max_y": 0.80, "purpose": "restrained_upper_highlights"},
+    {"ev": 6, "min_y": 0.90, "max_y": 0.96, "purpose": "bright_source_separation"},
+    {"ev": 8, "min_y": 0.97, "max_y": 1.0, "purpose": "approach_display_white_without_forced_clipping"}
+  ],
+  "midtone_logY_slope": {"at_ev": 0, "difference_step_ev": 0.125, "min": 1.05, "max": 1.35},
+  "proposal": {
+    "id": "authored:finished-tone-feasibility.v1",
+    "implementation": "existing_scene_EV_PCHIP_with_unit_endpoint_derivatives_and_linear_tails",
+    "knots": [[-12,-12],[-8,-7.75],[-5,-4.65],[-3,-2.85],[-2,-1.65],[-1,-0.55],[0,0.5],[1,1.55],[2,2.55],[4,4.15],[6,6.15],[8,8],[12,12]],
+    "palette_changed": false,
+    "black_floor_added": false,
+    "native_or_photographic_acceptance": "not_performed"
+  }
+}
