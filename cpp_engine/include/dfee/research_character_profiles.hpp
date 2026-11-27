@@ -69,4 +69,16 @@ inline CharacterProfile authored_curve01(const std::string& strength) {
     return p;
 }
 
+// Fixed ablation controls only; retained standard and shipping profiles are unchanged.
+inline CharacterProfile authored_depth02(double amplitude) {
+    if (amplitude != 0 && amplitude != .5)
+        throw std::invalid_argument("DEPTH-02 supports only zero and half controls");
+    auto p = authored_curve01("standard");
+    p.id = amplitude == 0 ? "authored:depth02-zero.v1" : "authored:depth02-half.v1";
+    for (auto& zone : p.zones)
+        for (auto& value : zone.hue_lightness_ev) value *= amplitude;
+    p.validate();
+    return p;
+}
+
 } // namespace dfee

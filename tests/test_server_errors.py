@@ -8,6 +8,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 import server
+from tools.raw_test_fixture import raw_fixture
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -38,11 +39,7 @@ class TestServerRawFailureHandling(unittest.TestCase):
         return path.name
 
     def _raw_filename(self) -> str:
-        return next(
-            entry.name
-            for entry in (BASE_DIR / "raw_files").iterdir()
-            if entry.is_file() and entry.suffix.lower() == ".arw"
-        )
+        return str(raw_fixture(BASE_DIR / "raw_files"))
 
     @staticmethod
     def _fake_select_ingest():

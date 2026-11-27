@@ -255,6 +255,8 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "depth02-zero") return dfee::authored_depth02(0);
+  if (name == "depth02-half") return dfee::authored_depth02(.5);
   if (name.starts_with("curve01-")) return dfee::authored_curve01(name.substr(8));
   if (name == "portra800-authored-v3" || name == "portra800-v3-hue" || name == "portra800-v3-chroma") {
     const auto v3 = dfee::authored_portra800_v3();

@@ -5,6 +5,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 import math
+import tempfile
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -18,6 +20,7 @@ from dfee.post_effects import apply_clarity, apply_dehaze, apply_texture
 from dfee.profile import FilmStockProfile, PrintStockProfile
 from dfee.renderer import FilmRenderer
 from dfee.solver import RenderPlanSolver
+from tools.raw_test_fixture import raw_fixture
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -40,6 +43,19 @@ class TestNativeBridge(unittest.TestCase):
     def setUp(self):
         self.session = dfee_native_bridge.create_session(BASE_DIR)
         self._temp_files: list[Path] = []
+        exports = tempfile.TemporaryDirectory(prefix="bridge-exports-", dir=BASE_DIR / "test-outputs")
+        self.addCleanup(exports.cleanup)
+        original_export = self.session.export_image
+
+        def export_in_scratch(request):
+            extensions = {"png8": ".png", "png16": ".png", "jpeg": ".jpg", "tiff": ".tif"}
+            if not request.output_path and request.export_format in extensions:
+                request = replace(request, output_path=str(Path(exports.name) / ("export" + extensions[request.export_format])))
+            return original_export(request)
+
+        export_patch = mock.patch.object(self.session, "export_image", side_effect=export_in_scratch)
+        export_patch.start()
+        self.addCleanup(export_patch.stop)
 
     def tearDown(self):
         for path in self._temp_files:
@@ -49,11 +65,7 @@ class TestNativeBridge(unittest.TestCase):
                 pass
 
     def _raw_filename(self) -> str:
-        return next(
-            entry.name
-            for entry in (BASE_DIR / "raw_files").iterdir()
-            if entry.is_file() and entry.suffix.lower() == ".arw"
-        )
+        return str(raw_fixture(BASE_DIR / "raw_files"))
 
     def _create_temp_raw_file(self, name: str, payload: bytes) -> str:
         path = BASE_DIR / "raw_files" / name

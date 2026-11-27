@@ -805,6 +805,32 @@ int main() {
         test_portra_v2_authored_targets();
         test_portra_v3_invariants();
         test_curve01_diagnostics_and_candidates();
+        const auto standard = dfee::authored_curve01("standard");
+        for (double amplitude : {0., .5}) {
+            const auto p = dfee::authored_depth02(amplitude);
+            require(p.tone_ev_curve == standard.tone_ev_curve, "DEPTH-02 preserves tone");
+            for (int z = 0; z < 3; ++z) {
+                require(p.zones[z].hue_shift_degrees == standard.zones[z].hue_shift_degrees &&
+                    p.zones[z].hue_chroma_gain == standard.zones[z].hue_chroma_gain &&
+                    p.zones[z].relative_chroma_curve == standard.zones[z].relative_chroma_curve &&
+                    p.zones[z].cast_per_lightness == standard.zones[z].cast_per_lightness,
+                    "DEPTH-02 preserves palette controls");
+                for (int h = 0; h < 12; ++h)
+                    require(p.zones[z].hue_lightness_ev[h] == amplitude * standard.zones[z].hue_lightness_ev[h],
+                        "Only the declared depth amplitude changes");
+            }
+            for (const auto& rgb : {std::array<float,3>{0,0,0}, {-.01F,.15F,.4F}, {8.F,2.F,.5F}}) {
+                const auto a = dfee::trace_character_sample(rgb,standard);
+                const auto b = dfee::trace_character_sample(rgb,p);
+                require(a.exposed == b.exposed && a.toned == b.toned && a.chroma_mapped == b.chroma_mapped,
+                    "Depth ablation leaves upstream samples exact");
+                if (rgb == std::array<float,3>{0,0,0})
+                    require(b.output == std::array<double,3>{0,0,0}, "Depth ablation preserves black");
+                if (amplitude == 0)
+                    require(b.chroma_mapped == b.density_mapped, "Disabled depth is exact bypass");
+            }
+        }
+        rejected([] { (void)dfee::authored_depth02(.25); });
         test_camera_correction_requires_fresh_analysis();
         std::cout << "Scene input: seventeen test groups passed (authored controls, not visual qualification)\n";
         return 0;
