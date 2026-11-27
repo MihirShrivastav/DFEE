@@ -94,6 +94,9 @@ Read in order:
 36. [Portra 800 parameter design v3](portra800-parameter-design-v3.md): audited
     v2 gaps, proposed effective-response windows, complete parameter pack and
     bounded tuning sequence; design only, not a renderer/default change.
+37. [Portra 800 profile v3](portra800-profile-v3.md): implemented offline candidate,
+    full proposal verification, hue/chroma ablations, effective target exception
+    and five-RAW review. V2 and shipping defaults remain unchanged.
 
 Items 7-9 form the exposure-dependent film behavior dossier. They document the
 approved research scope, not an approved custom solver or completed new emulation.

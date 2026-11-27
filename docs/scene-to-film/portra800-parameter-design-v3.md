@@ -3,6 +3,10 @@
 Date: 2026-11-27. Branch: `scene-analysis-v2`.
 Status: **proposed parameter design for review; no renderer or stock changed**.
 
+Implementation follow-up: [v3 results](portra800-profile-v3.md). The historical
+proposal and parameter pack below remain unchanged; the follow-up records actual
+execution and the narrow violet target miss, not retrospective design acceptance.
+
 Companions: [character guide](portra800-color-character-guide.md),
 [v2 implementation/results](portra800-profile-v2.md),
 [complete proposed parameter pack](portra800-parameters-v3.proposed.json).

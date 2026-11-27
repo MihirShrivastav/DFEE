@@ -176,3 +176,9 @@ No service, endpoint or new startup command is introduced by this document.
 Next: COLOR-01 tone/readout diagnosis and researched stock authoring. ANALYSIS-02
 and the approved ANALYSIS-03 local color controls are implemented in 10/11.
 No custom solver or automatic exposure-fitting policy is implicitly authorized.
+
+2026-11-27 progression: tone/exposure ownership and the conventional local controls
+are implemented; COLOR-03 now has [v3 implementation/review](portra800-profile-v3.md).
+The approved hue/chroma pack is an offline candidate with one narrow authored
+target miss, not app promotion. Current next gate is photographic appearance and
+broader corpus review. This supersedes the older COLOR-01 next-step sentence above.

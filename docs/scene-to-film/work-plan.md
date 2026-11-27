@@ -246,6 +246,15 @@ deliberately the next segment after contract review, not an unbounded parallel t
 
 ## Reproducible Inspection
 
+2026-11-27 approved v3 implemented: [Portra v3 results](portra800-profile-v3.md).
+Native pack matches the proposal; fixed-Y invariants and five-RAW hue/chroma
+ablations run. 76/77 authored target checks pass; violet gain 1.451632 narrowly
+exceeds 1.45 and remains explicitly failed. Retain the exact authored candidate
+for appearance review, preserve v2, hold app promotion. No scene-specific tuning,
+tone/view change, new solver or spatial/glow correction. Exposure follow-up and
+retention evidence are recorded in the results document. Next: actual-output user
+review and broader skin/mixed-light/pink coverage, not another infrastructure loop.
+
 2026-11-27 parameter design: [Portra v3 proposal](portra800-parameter-design-v3.md)
 translates the character guide into a full numeric pack and effective response
 windows. V2 audit shows violet spillover and limited stronger-warm-color expansion.
