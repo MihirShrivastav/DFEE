@@ -70,4 +70,21 @@ inline CharacterProfile authored_kodachrome64_shoulder(const std::string& name) 
     return p;
 }
 
+// Four-arm tonal-body study, with the original palette and gray knot held fixed.
+inline CharacterProfile authored_kodachrome64_body(const std::string& name) {
+    if (name == "original") return authored_kodachrome64_character01();
+    if (name == "mild") return authored_kodachrome64_shoulder("mild");
+    if (name != "body" && name != "body-mild")
+        throw std::invalid_argument("Unknown K64 body control");
+    auto p = authored_kodachrome64_shoulder(name == "body" ? "original" : "mild");
+    for (auto& knot : p.tone_ev_curve) {
+        if (knot[0] == -2.) knot[1] -= .05;
+        if (knot[0] == -1.) knot[1] -= .20;
+        if (knot[0] == 1.) knot[1] += .10;
+    }
+    p.id = "authored:kodachrome64-" + name + ".v1";
+    p.validate();
+    return p;
+}
+
 } // namespace dfee

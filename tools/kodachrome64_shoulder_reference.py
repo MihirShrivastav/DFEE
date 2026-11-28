@@ -137,21 +137,33 @@ def numerical(view):
             "curves": results, "profiles": data["profiles"], "stress": "pass"}
 
 
-def photo(output, case, profiles, view):
+def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
+          long_edge=128, crop_edge=96, roi=None, columns=3):
+    if (len(names) != len(recipes) or len(set(names)) != len(names) or not names
+            or type(columns) is not int or columns < 1 or len(names) % columns
+            or type(long_edge) is not int or not 16 <= long_edge <= 1024
+            or type(crop_edge) is not int or not 16 <= crop_edge <= 384):
+        raise ValueError("Invalid photographic comparison grid")
     prior_path = REPO/"test-outputs"/f"k64-color-{case}-20261128"/"technical/report.json"
     prior = json.loads(prior_path.read_text())
-    roi = (audit.crop_region(case, prior["scene_input"]["geometry"]) if case in ("flower", "portrait")
-           else list(prior["regions"][0]))
-    roi[2:] = [96, 96]
+    if roi is None:
+        roi = (audit.crop_region(case, prior["scene_input"]["geometry"]) if case in ("flower", "portrait")
+               else list(prior["regions"][0]))
+        roi[2:] = [crop_edge, crop_edge]
+    if (len(roi) != 4 or any(type(v) is not int for v in roi) or min(roi[:2]) < 0
+            or roi[2:] != [crop_edge, crop_edge]
+            or roi[0]+roi[2] > prior["scene_input"]["geometry"]["full_frame_width"]
+            or roi[1]+roi[3] > prior["scene_input"]["geometry"]["full_frame_height"]):
+        raise ValueError("Invalid photographic crop")
     placement = color.PLACEMENTS[case]
     technical = output/case
-    LOG.info("%s: original/mild/firm; fixed input %+.1f EV", case, placement)
+    LOG.info("%s: %s; fixed input %+.1f EV", case, "/".join(names), placement)
     _, transport = color.tone.raw.run_case(Path("E:/new_raws")/color.CASES[case], technical, "on",
         regions=[roi], bounded=True, clip_policy="auto", camera_color="inverse-color-matrix",
-        technical_long_edge=32, character={"long_edge":128, "crop_edge":96,
+        technical_long_edge=32, character={"long_edge":long_edge, "crop_edge":crop_edge,
             "trace_samples":True, "trace_crop_samples":True,
             "variants":[{"id":name, "recipe":recipe, "film_ev":placement}
-                        for name, recipe in zip(NAMES, RECIPES, strict=True)]})
+                        for name, recipe in zip(names, recipes, strict=True)]})
     native = json.loads((technical/"report.json").read_text())
     if any(native["scene_input"][k] != prior["scene_input"][k]
            for k in ("source_identity", "statistics", "geometry")):
@@ -159,10 +171,10 @@ def photo(output, case, profiles, view):
     images, summaries = {}, []
     for entry in native["character"]:
         name, region = entry["variant"], entry["region"]
-        if name not in NAMES or region not in ("overview", "crop0") or (name, region) in images:
+        if name not in names or region not in ("overview", "crop0") or (name, region) in images:
             raise ValueError("Unexpected shoulder image grid")
         if (any(entry["profile"][k] != v for k, v in profiles[name].items())
-                or entry["recipe"] != RECIPES[NAMES.index(name)] or entry["film_ev"] != placement):
+                or entry["recipe"] != recipes[names.index(name)] or entry["film_ev"] != placement):
             raise ValueError("Photograph changed shoulder profile/exposure")
         pixels = load_crop(technical, entry["filename"])
         verify_character(entry, native["scene_input"], pixels)
@@ -174,22 +186,23 @@ def photo(output, case, profiles, view):
                 raise ValueError("Shoulder trace/pixel mismatch")
             audit.validate_trace(trace, entry["profile"], placement)
         images[name, region] = pixels
-    if len(images) != 6:
+    if len(images) != len(names)*2:
         raise ValueError("Missing shoulder photograph arm")
     pruned = prune_proxies(technical)
     archived = archive_report(technical)
     for region in ("overview", "crop0"):
         panels = []
-        for name in NAMES:
+        for name in names:
             pixels = images[name, region]
             before = color.baseline.array_sha256(pixels)
             shown = view.render(pixels)
             if color.baseline.array_sha256(pixels) != before:
                 raise ValueError("View mutated photograph")
-            panels.append(panel(shown, f"{name} | film+0"))
+            panels.append(panel(shown, name))
             summaries.append({"variant":name, "region":region, "scene_sha256":before,
                               "display_min":float(shown.min()), "display_max":float(shown.max())})
-        write_png(output/f"{case}-{region}.png", np.concatenate(panels, axis=1))
+        rows = [np.concatenate(panels[i:i+columns], axis=1) for i in range(0, len(panels), columns)]
+        write_png(output/f"{case}-{region}.png", np.concatenate(rows, axis=0))
     return {"case":case, "placement_ev":placement, "creative_film_ev":0,
             "readout_ev":0, "view_ev":0, "roi":roi, "seconds":transport["seconds"],
             "camera_baseline_unchanged":True, "pruned_proxies":pruned,
