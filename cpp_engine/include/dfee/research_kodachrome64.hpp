@@ -53,4 +53,21 @@ inline CharacterProfile authored_kodachrome64_color_control(const std::string& n
     return p;
 }
 
+// Offline alternatives only: freeze the palette and reduce upper-tone lift.
+inline CharacterProfile authored_kodachrome64_shoulder(const std::string& name) {
+    auto p = authored_kodachrome64_character01();
+    if (name == "original") return p;
+    if (name != "mild" && name != "firm")
+        throw std::invalid_argument("Unknown K64 shoulder control");
+    const double scale = name == "mild" ? 1. : 2.;
+    for (auto& knot : p.tone_ev_curve) {
+        if (knot[0] == 2.) knot[1] -= .25 * scale;
+        if (knot[0] == 3.) knot[1] -= .30 * scale;
+        if (knot[0] == 5.) knot[1] -= .25 * scale;
+    }
+    p.id = "authored:kodachrome64-shoulder-" + name + ".v1";
+    p.validate();
+    return p;
+}
+
 } // namespace dfee

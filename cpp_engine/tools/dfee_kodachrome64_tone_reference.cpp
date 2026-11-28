@@ -6,6 +6,7 @@
 #include <limits>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <vector>
 
 namespace {
 void require(bool v, const char* why) { if (!v) throw std::runtime_error(why); }
@@ -37,15 +38,18 @@ void verify_color() {
     }
 }
 
-void color_samples() {
+void color_samples(bool shoulders = false) {
     using Json = nlohmann::json;
     const auto request = Json::parse(std::cin);
-    require(request.at("schema") == "dfee.k64-color-samples.v1", "Unknown color request");
+    require(request.at("schema") == (shoulders ? "dfee.k64-shoulder-samples.v1" : "dfee.k64-color-samples.v1"), "Unknown color request");
     const auto& samples = request.at("samples");
     require(samples.is_array() && !samples.empty() && samples.size() <= 20000, "Invalid color sample count");
     Json profiles = Json::object(), output = Json::object();
-    for (const auto& name : {"tone","palette","depth","full"}) {
-        const auto p = dfee::authored_kodachrome64_color_control(name);
+    const std::vector<std::string> names = shoulders ? std::vector<std::string>{"original","mild","firm"}
+        : std::vector<std::string>{"tone","palette","depth","full"};
+    for (const auto& name : names) {
+        const auto p = shoulders ? dfee::authored_kodachrome64_shoulder(name)
+            : dfee::authored_kodachrome64_color_control(name);
         profiles[name] = color_profile(p);
         auto rows = Json::array();
         for (const auto& sample : samples) {
@@ -62,7 +66,7 @@ void color_samples() {
         }
         output[name] = std::move(rows);
     }
-    std::cout << Json{{"schema","dfee.k64-color-controls.v1"},{"profiles",profiles},
+    std::cout << Json{{"schema",shoulders ? "dfee.k64-shoulder-controls.v1" : "dfee.k64-color-controls.v1"},{"profiles",profiles},
         {"rows",output},{"app_changed",false},{"stock_calibrated",false}}.dump() << '\n';
 }
 }
@@ -71,6 +75,7 @@ int main(int argc, char** argv) {
     try {
         verify_color();
         if (argc == 2 && std::string(argv[1]) == "--color-samples") { color_samples(); return 0; }
+        if (argc == 2 && std::string(argv[1]) == "--shoulder-samples") { color_samples(true); return 0; }
         require(argc == 1, "Expected no arguments or --color-samples");
         using Json = nlohmann::json;
         const auto profile = dfee::authored_kodachrome64_tone01();
