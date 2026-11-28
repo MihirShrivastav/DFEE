@@ -72,6 +72,12 @@ because it is written in our guide.
 
 ## Next Work In Order
 
+Progress: [27](implementation-27.md) delivers the original/mild/firm upper-tone
+comparison on six RAWs. Mild remains a comparison control, not an accepted new
+foundation; original upper-target misses are explicit. The improvement is modest.
+No family row is closed by this experiment; the remaining family-specific work
+below is still required.
+
 1. Review the bounded upper-tone alternatives proposed in [26](implementation-26.md)
    with palette/view fixed. Resolve the bright-color balance across the corpus,
    not by saturation compensation or a flower-specific correction. Any changed

@@ -5,6 +5,12 @@ legacy shipping renderer and not the separate optical/material comparator.
 
 ## Product Goal
 
+Latest K64 follow-up: [shoulder comparison 27](implementation-27.md) retains mild
+as an offline comparison control after six-photo review, not a replacement default.
+The brightness/color tradeoff and original target misses are explicit. Every
+[color-family completion row](kodachrome64-family-coverage-01.md) remains partial;
+family-specific palette qualification is next, not texture as a substitute.
+
 Produce convincing, attractive, stock-distinctive film photographs. We model
 observable effects with practical image transforms; we are not required to
 simulate chemistry, recover spectra or implement a negative/paper laboratory.

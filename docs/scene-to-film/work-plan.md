@@ -12,6 +12,19 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 K64 shoulder comparison delivered: [27](implementation-27.md).
+Original/mild/firm share exactly the same palette and view; 8,213 swatches per
+control replay through native traces. All six nominal RAWs have unchanged camera
+baselines and inspected compact overviews/native crops. Improvements are modest,
+not a completed palette; mild misses two original neutral windows, firm three.
+Retain mild as a comparison control, hold v1 replacement and final stock acceptance.
+Next: per-family hue/chroma/depth/compression evaluation with original/mild controls.
+48 PFMs pruned after checks; native JSON evidence retained losslessly in gzip.
+Session peak 1.71 MiB under the 2 MiB budget; retained photo/numeric evidence 0.87 MiB.
+All 424 research tests and fourteen native suites pass, no skips. Interrupted
+initial regression attempt is not a result; the separate final report is complete.
+Final aggregate 1022.71 MiB / 1024 MiB; further producer reservations need review.
+
 2026-11-28 K64 completeness requirement: the [family coverage ledger](kodachrome64-family-coverage-01.md)
 maps every color-family section of the guide to actual controls and missing
 qualification. All eleven rows remain partial, not accepted stock fidelity.

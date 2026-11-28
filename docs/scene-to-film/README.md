@@ -79,6 +79,13 @@ alternatives with an explicit brightness/color tradeoff, not global saturation.
 
 ## Purpose
 
+[Implementation 27](implementation-27.md) compares original/mild/firm K64 upper
+responses with exactly frozen palette and viewing. Six RAWs and native crops
+were inspected; the color improvement is modest and comes with lower highlight
+brightness. Original target misses remain visible. Mild is retained for the next
+family comparison, not promoted over v1; all [family completion rows](kodachrome64-family-coverage-01.md)
+remain partial. Native evidence is losslessly archived, not discarded.
+
 Define a fresh boundary between technically processed RAW pixels and film
 emulation. Reuse qualified implementation, not legacy rendering assumptions.
 There is no Adobe-like developed photograph between the new RAW input and film.
