@@ -12,6 +12,13 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 [Portra/K64 pairs](stock-comparison-01.md): four shared-decode,
+matched-exposure comparisons delivered, with all eight overview/native-crop PNGs
+reviewed. No profile or renderer changes. Four focused tests pass. Initial
+compact/full metadata mismatch is diagnosed and retained as failed evidence.
+Final batch is complete; all 24 float proxies pruned. The existing source-scale
+spatial/preview-parity next gate remains unchanged.
+
 2026-11-29 [acutance implementation 32](implementation-32.md): approved experiment
 implemented, K64 v2 tone/palette fixed. One minimal isolated contrib worker avoids
 cv2 conflicts. The initial weak-edge failure is retained; a synthetic-only control

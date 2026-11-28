@@ -5,6 +5,10 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+[Portra 800 / K64 comparison](stock-comparison-01.md): four matched RAW pairs,
+same early exposure and view, all spatial effects off. Reviewed overview and
+native crops show actual current tone/color differences; no profile retuning.
+
 [Acutance implementation 32](implementation-32.md) delivers the approved offline
 off/Gaussian/guided comparison with K64 v2 frozen, isolated hash-pinned dependencies,
 96 synthetic checks and four reviewed RAWs with native crops. Retain the restrained
