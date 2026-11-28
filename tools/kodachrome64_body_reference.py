@@ -27,8 +27,8 @@ FAMILIES = (("red", 30, .30), ("orange", 60, .30), ("yellow", 105, .30),
             ("violet", 300, .30), ("magenta", 330, .30), ("brown-warm", 60, .16),
             ("skin-coordinate-control", 45, .08), ("neutral", 0, 0))
 ROIS = {"flower":[2588,1732,128,128], "portrait":[2035,1420,128,128],
-        "daylight":[5800,4100,128,128], "reflective":[4758,1687,128,128],
-        "night":[3489,391,128,128], "boat":[2300,3300,128,128]}
+        "daylight":[900,4200,128,128], "reflective":[4758,1687,128,128],
+        "night":[3489,391,128,128], "boat":[3450,3650,128,128]}
 
 
 def verify_profiles(profiles):

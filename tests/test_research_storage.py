@@ -87,6 +87,8 @@ class ResearchStorageTests(unittest.TestCase):
         generated = self.repo / "test-outputs/tex01c-test"
         generated.mkdir()
         (generated / "report.json").write_text('{}')
+        (generated / "report.json.gz").write_bytes(b"archived-evidence")
+        (generated / "other.gz").write_bytes(b"disposable")
         (generated / "render.tif").write_bytes(b"generated")
         script = str(ROOT / "tools/clean-research-artifacts.ps1")
         base = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Repository", str(self.repo)]
@@ -96,6 +98,8 @@ class ResearchStorageTests(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertFalse((generated / "render.tif").exists())
         self.assertTrue((generated / "report.json").exists())
+        self.assertEqual((generated / "report.json.gz").read_bytes(), b"archived-evidence")
+        self.assertFalse((generated / "other.gz").exists())
         self.assertEqual(original.read_bytes(), b"untouched")
         self.assertTrue((active / "active.lib").exists())
         self.assertTrue(list((self.repo / "test-outputs/_retained").rglob("report.json")))

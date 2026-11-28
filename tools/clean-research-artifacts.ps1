@@ -86,7 +86,8 @@ if (Test-Path -LiteralPath $buildRoot) {
         $path = Assert-ChildPath $directory.FullName $buildRoot
         $files = @(Get-SafeFiles $path)
         foreach ($file in $files) {
-            if ($file.Extension.ToLowerInvariant() -in $metadataExtensions -and $file.Length -le 1MB) {
+            if (($file.Extension.ToLowerInvariant() -in $metadataExtensions -or
+                 $file.Name.EndsWith('.json.gz', [StringComparison]::OrdinalIgnoreCase)) -and $file.Length -le 1MB) {
                 Copy-Metadata $file $buildRoot 'build-reports'
             }
         }
@@ -111,7 +112,9 @@ if (Test-Path -LiteralPath $testRoot) {
         $path = Assert-ChildPath $directory.FullName $testRoot
         foreach ($file in Get-SafeFiles $path) {
             $extension = $file.Extension.ToLowerInvariant()
-            if ($extension -in $metadataExtensions -or ($extension -eq '.csv' -and $file.Length -le 1MB)) { continue }
+            if ($extension -in $metadataExtensions -or
+                $file.Name.EndsWith('.json.gz', [StringComparison]::OrdinalIgnoreCase) -or
+                ($extension -eq '.csv' -and $file.Length -le 1MB)) { continue }
             $relative = $file.FullName.Substring($path.Length).TrimStart('\')
             $keep = $extension -eq '.png' -and (
                 $directory.Name -eq 'hal02c-night-release' -or
