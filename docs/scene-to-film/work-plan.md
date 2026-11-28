@@ -12,14 +12,19 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
-2026-11-29 [acutance proposal 01](kodachrome64-acutance-review-01.md) completes the
-source/library audit. Legacy shaping is not a safe signed/HDR identity-default
-drop-in. Recommend existing OpenCV guided filtering versus Gaussian USM and off,
-with v2 frozen, followed by source-scale/tile/parity qualification before assembly.
-Both current OpenCV builds lack ximgproc; propose one hash-pinned isolated research
-venv rather than conflicting cv2 installations or skipping the candidate.
-Review the scope before renderer/dependency changes. No code, fixtures or renders
-changed. Existing tone/skin/family/camera/app gaps remain; no automatic promotion.
+2026-11-29 [acutance implementation 32](implementation-32.md): approved experiment
+implemented, K64 v2 tone/palette fixed. One minimal isolated contrib worker avoids
+cv2 conflicts. The initial weak-edge failure is retained; a synthetic-only control
+sweep leads to a 0.007 threshold with all 96 checks passing. Four RAWs and all twelve
+overview/native-crop comparisons reviewed. Retain guided filtering as an offline
+candidate, not app/default promotion. Authored source-origin tiles match exactly;
+view/reduction/filter-order differences are quantified, not concealed as parity.
+Next: photographic source-scale/preview consistency, native cloth and bokeh.
+Existing tone/skin/family/camera/app gaps stay explicit. Compact retention and
+reproduction commands are in 32; source photos and references are untouched.
+470 research tests and fourteen native suites pass. All 24 proxies pruned;
+photo session retains 13.14 MiB. Final aggregate 1003.95 / 1024 MiB, D: free
+18.19 GiB. No C: spill or shipping changes.
 
 2026-11-29 bounded response study: [31](implementation-31.md). Retained 243 v2
 samples replay exactly; 49 numerical isolation/safety checks pass on four controls.

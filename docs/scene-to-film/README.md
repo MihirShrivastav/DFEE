@@ -5,11 +5,15 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
-[Acutance audit/proposal 01](kodachrome64-acutance-review-01.md) compares established
-detail methods and identifies legacy clamps, nonidentity behavior and sampling
-risks. Recommend an isolated offline Gaussian/guided-filter comparison, then
-source-scale/parity qualification. Await scope review; no new filter, dependencies
-or renders have been introduced.
+[Acutance implementation 32](implementation-32.md) delivers the approved offline
+off/Gaussian/guided comparison with K64 v2 frozen, isolated hash-pinned dependencies,
+96 synthetic checks and four reviewed RAWs with native crops. Retain the restrained
+guided candidate offline; app/default and full-RAW sampling promotion remain held.
+Authored halo tiles agree, but source-first and output-grid filtering differ:
+photographic scale/parity and native fabric/bokeh evidence are the next gate.
+The preceding [audit/proposal](kodachrome64-acutance-review-01.md) remains the source
+and reuse-decision record. 470 research tests and fourteen native suites pass.
+No shipping rendering changes.
 
 [Tone/color interaction 31](implementation-31.md) isolates a small shadow/upper
 response alternative with the v2 palette fixed. Four RAWs and matched -1/0/+1 EV

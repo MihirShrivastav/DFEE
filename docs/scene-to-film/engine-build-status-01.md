@@ -26,11 +26,13 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
-2026-11-29 [acutance audit/proposal](kodachrome64-acutance-review-01.md) records
-the next gate: offline method comparison with explicit output/source-scale
-boundaries, noise/halo/color tests and eventual tile/resolution qualification.
-Existing legacy sharpening is not promoted, and no acutance implementation or
-dependency installation has occurred in this review step.
+2026-11-29 [acutance implementation 32](implementation-32.md) delivers the approved
+offline Gaussian/guided comparison, 96 synthetic checks and four reviewed RAWs
+with native crops. Guided filtering is retained as a restrained offline candidate,
+not calibrated K64 MTF or app/default behavior. The isolated contrib dependency
+does not change shipping links. Authored halo tiles match; source-first versus
+output-scale differences remain measurable. Full-RAW sampling/assembly, native
+fabric/bokeh and app qualification remain open. No old sharpening is promoted.
 
 2026-11-29 [bounded response 31](implementation-31.md) tests shadow/upper tone
 changes with the v2 palette fixed, including four RAWs and matched exposure

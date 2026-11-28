@@ -1,6 +1,10 @@
 # K64 Acutance: Audit And Proposed Experiment
 
 Date: 2026-11-29. Branch: `scene-analysis-v2`.
+Implementation follow-up: [32](implementation-32.md) records the subsequently
+approved comparison, actual findings and remaining source-scale promotion gate.
+The status below describes this original proposal, not the later implementation.
+
 Status: **research/proposal for review, not implementation approval or a new
 rendering result**. No renderer, profile, saved edit, dependency or default was
 changed. Keep K64 v2 as the fixed local look; the balanced alternative from
