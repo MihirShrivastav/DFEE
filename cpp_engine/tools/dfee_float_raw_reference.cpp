@@ -260,6 +260,9 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  if (name == "kodachrome64-response-shadow01") return dfee::authored_kodachrome64_response01("shadow");
+  if (name == "kodachrome64-response-upper01") return dfee::authored_kodachrome64_response01("upper");
+  if (name == "kodachrome64-response-balanced01") return dfee::authored_kodachrome64_response01("balanced");
   if (name == "kodachrome64-character02") return dfee::authored_kodachrome64_character02();
   if (name == "kodachrome64-body01") return dfee::authored_kodachrome64_body("body");
   if (name == "kodachrome64-body-mild01") return dfee::authored_kodachrome64_body("body-mild");

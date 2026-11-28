@@ -34,9 +34,10 @@ def validate_sources(sources, film_ev):
     return paths
 
 
-def verify_entry(entry, pixels, scene_input, profiles, film_ev):
+def verify_entry(entry, pixels, scene_input, profiles, film_ev, recipes=None):
+    recipes = RECIPES if recipes is None else recipes
     name = entry["variant"]
-    if (name not in RECIPES or entry["recipe"] != RECIPES[name]
+    if (name not in recipes or entry["recipe"] != recipes[name]
             or entry["film_ev"] != film_ev):
         raise ValueError("Holdout changed recipe or exposure")
     if name != "no-film" and any(entry["profile"][k] != v for k, v in profiles[name].items()):
@@ -56,14 +57,25 @@ def verify_entry(entry, pixels, scene_input, profiles, film_ev):
             raise ValueError("No-film control altered exposed samples")
 
 
-def photograph(source, output, profiles, view, film_ev):
+def photograph(source, output, profiles, view, film_ev, *, recipes=None, regions=None, columns=None):
+    recipes = RECIPES if recipes is None else recipes
+    columns = len(recipes) if columns is None else columns
+    if (not recipes or any(not isinstance(n,str) or not 1<=len(n)<=40
+            or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in n) for n in recipes)
+            or type(columns) is not int or columns < 1 or len(recipes) % columns
+            or set(profiles) != set(recipes)-{"no-film"}):
+        raise ValueError("Invalid holdout controls/grid")
+    evs = ({name:film_ev for name in recipes} if type(film_ev) in (int,float) else dict(film_ev))
+    if (set(evs) != set(recipes) or any(type(v) not in (int,float) or not np.isfinite(v)
+            or abs(v)>16 for v in evs.values())):
+        raise ValueError("Invalid holdout film exposures")
     technical = output/source.stem
-    LOG.info("%s: frozen no-film/old-palette/v2; film %+g EV", source.name, film_ev)
+    LOG.info("%s: frozen controls %s", source.name,evs)
     regions, transport = raw.run_case(source, technical, "on", bounded=True,
-        clip_policy="auto", camera_color="inverse-color-matrix", technical_long_edge=32,
+        clip_policy="auto", camera_color="inverse-color-matrix", technical_long_edge=32,regions=regions,
         character={"long_edge":384, "crop_edge":128, "trace_samples":True,
             "trace_crop_samples":True, "variants":[{"id":name, "recipe":recipe,
-                "film_ev":film_ev} for name, recipe in RECIPES.items()]})
+                "film_ev":evs[name]} for name, recipe in recipes.items()]})
     native = json.loads((technical/"report.json").read_text())
     images, inputs, summaries = {}, {}, []
     expected_regions = {"overview", *(f"crop{i}" for i in range(min(2,len(regions))))}
@@ -72,7 +84,7 @@ def photograph(source, output, profiles, view, film_ev):
         if region not in expected_regions or (name,region) in images:
             raise ValueError("Unexpected holdout image grid")
         pixels = shoulder.load_crop(technical, entry["filename"])
-        verify_entry(entry,pixels,native["scene_input"],profiles,film_ev)
+        verify_entry(entry,pixels,native["scene_input"],profiles,evs[name],recipes)
         source_traces = [t["input"] for t in entry["sample_traces"]]
         if region in inputs and inputs[region] != source_traces:
             raise ValueError("Controls used different scene samples")
@@ -84,17 +96,20 @@ def photograph(source, output, profiles, view, film_ev):
         images[name,region] = shoulder.panel(shown,name)
         summaries.append({"variant":name,"region":region,"scene_sha256":before,
             "display_min":float(shown.min()),"display_max":float(shown.max())})
-    if len(images) != len(RECIPES)*len(expected_regions):
+    if len(images) != len(recipes)*len(expected_regions):
         raise ValueError("Missing holdout images")
     pruned = shoulder.prune_proxies(technical)
     archive = shoulder.archive_report(technical)
     for region in sorted(expected_regions):
+        panels = [images[name,region] for name in recipes]
+        rows = [np.concatenate(panels[i:i+columns],axis=1) for i in range(0,len(panels),columns)]
         shoulder.write_png(output/f"{source.stem}-{region}.png",
-            np.concatenate([images[name,region] for name in RECIPES],axis=1))
-    return {"source":str(source),"status":"complete","film_ev":film_ev,
+            np.concatenate(rows,axis=0))
+    return {"source":str(source),"status":"complete",
+        "film_ev":film_ev if type(film_ev) in (int,float) else None,"variant_film_ev":evs,
         "readout_ev":0,"view_ev":0,"seconds":transport["seconds"],
         "source_identity":native["scene_input"]["source_identity"],"regions":regions,
-        "crop_note":"Automatic brightest-all-channel and center regions, reduced to 128 pixels; not native-scale or semantic qualification",
+        "crop_note":"See explicit regions; character crop edge 128. Regions larger than 128 are reduced, not native-scale or semantic qualification",
         "outputs":summaries,"pruned_proxies":pruned,"native_report_archive":archive,
         "visual_review":"pending"}
 

@@ -1,0 +1,12 @@
+{
+  "schema": "dfee.k64-response-study.v1",
+  "evidence": "authored_trial_not_measured_K14",
+  "baseline_id": "authored:kodachrome64-character.v2",
+  "shadow_knot_delta_ev": [[-5,0.20],[-3,0.12],[-2,0.04]],
+  "upper_knot_delta_ev": [[2,-0.20],[3,-0.25],[5,-0.15]],
+  "fixed": ["palette", "gray_knot", "gray_local_slope", "view", "input_placement"],
+  "bounds": {"gray_Y_relative_error": 0.000002, "gray_logY_slope_error": 0.000002,
+    "maximum_material_hue_change_degrees": 0.001, "maximum_material_CL_relative_error": 0.0001},
+  "decision": "compare_shadow_upper_and_combined_separately_no_default_promotion",
+  "note": "PCHIP neighboring intervals also change. Unchanged knots do not imply unchanged interpolation between them. Original tone target misses remain recorded."
+}

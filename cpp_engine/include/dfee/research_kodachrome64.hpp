@@ -107,6 +107,29 @@ inline CharacterProfile authored_kodachrome64_character02() {
     return p;
 }
 
+// Bounded tone/color interaction trial. The v2 palette and gray placement stay fixed.
+inline CharacterProfile authored_kodachrome64_response01(const std::string& name) {
+    auto p = authored_kodachrome64_character02();
+    if (name == "baseline") return p;
+    if (name != "shadow" && name != "upper" && name != "balanced")
+        throw std::invalid_argument("Unknown K64 response control");
+    for (auto& knot : p.tone_ev_curve) {
+        if (name != "upper") {
+            if (knot[0] == -5.) knot[1] += .20;
+            if (knot[0] == -3.) knot[1] += .12;
+            if (knot[0] == -2.) knot[1] += .04;
+        }
+        if (name != "shadow") {
+            if (knot[0] == 2.) knot[1] -= .20;
+            if (knot[0] == 3.) knot[1] -= .25;
+            if (knot[0] == 5.) knot[1] -= .15;
+        }
+    }
+    p.id = "authored:kodachrome64-response-" + name + ".v1";
+    p.validate();
+    return p;
+}
+
 inline CharacterProfile authored_kodachrome64_palette02_control(const std::string& name) {
     if (name == "baseline") return authored_kodachrome64_body("body-mild");
     if (name == "candidate") return authored_kodachrome64_character02();
