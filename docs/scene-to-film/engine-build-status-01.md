@@ -26,6 +26,13 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
+2026-11-29: [coordinated K64 palette 29](implementation-29.md) adds the v2
+authored candidate on the existing body/mild tone. All six RAWs use identical
+parameters with early film exposure brackets; 505 checks, 444 research tests and
+fourteen native suites pass. Retain for review, not app/default promotion.
+Final-view yellow/highlight richness and broader skin/family qualification remain
+open. Tone target misses remain explicit, and acutance is still separate work.
+
 Latest K64 contrast work: [28](implementation-28.md) measures seven tonal regions
 and eleven family-coordinate trajectories, then compares four native tone controls
 on six RAWs at useful overview scale. Central body contrast increases at identical

@@ -25,6 +25,13 @@ Tone and the final view can weaken an otherwise richer material response.
 
 ## Family Ledger
 
+2026-11-29 follow-up: [29](implementation-29.md) implements coordinated v2
+hue/chroma/depth controls and records effective family trajectories plus six-photo
+-1/0/+1 EV review. Red/cool-color body improves at nominal exposure; weak warm
+restraint is explicit. The sampled yellow gains material chroma but not displayed
+chroma. Skin warmth and missing purple/pink/earth/diverse-skin coverage remain
+open. This evidence advances control coverage; it does not close any row below.
+
 All rows remain **partial / not appearance-qualified**. Existing numerical checks
 establish bounded authored behavior; the remaining evidence below is required
 before claiming that the corresponding guide description is captured.

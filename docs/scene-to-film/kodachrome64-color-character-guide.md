@@ -11,6 +11,11 @@ Implementation follow-up: [25](implementation-25.md) now implements the bounded
 local color candidate and records actual numerical/photo results. This guide
 remains the appearance specification, not proof of historical stock calibration.
 
+[Coordinated palette follow-up 29](implementation-29.md) now evaluates v2 on six
+RAWs with fixed tone and exposure brackets. Moderate-color richness improves;
+displayed yellow/highlights and wider skin qualification remain open. Neither
+this guide nor that authored candidate establishes measured K64 fidelity.
+
 ## The Intended Character
 
 Our target is a fresh, normally processed, late-generation K-14 Kodachrome 64

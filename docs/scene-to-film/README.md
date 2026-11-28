@@ -5,6 +5,13 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+Latest: [K64 coordinated palette 29](implementation-29.md) implements one
+exposure/hue/chroma-dependent v2 candidate and reviews six RAWs at -1/0/+1 EV.
+505 numerical checks, 444 research tests and fourteen native suites pass.
+Retain the authored candidate for review, not default promotion or measured K64
+acceptance. Displayed yellow/highlights, warm-skin range and missing family
+coverage remain open; tone and acutance are not declared finished.
+
 Current camera-color result: [cross-camera review 01](camera-color-review-01.md)
 selects an inverse-ColorMatrix/Bradford offline candidate after seven RAWs across
 five manufacturers. [Stage v1](camera-color-stage-v1.md) requires fresh analysis

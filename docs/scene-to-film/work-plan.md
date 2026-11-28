@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 coordinated K64 palette delivered: [29](implementation-29.md).
+One frozen v2 profile on body/mild tone covers six RAWs and -1/0/+1 EV brackets;
+same-tone old-palette baselines match prior hashes exactly. 505 numerical checks,
+444 research tests and fourteen native suites pass. Retain v2 for review, not
+app/default promotion. Moderate colors gain body, weak warm colors stay restrained;
+one yellow gains material chroma but not displayed chroma. Next bounded gate:
+warm-skin strength, final-view yellow/gold/highlights, missing family evidence.
+Tone target misses and separate acutance remain open. Storage scanner's vanished
+directory race is fixed narrowly; the interrupted run is not a passing result.
+Final aggregate 1017.30 MiB / 1024 MiB, free 18.36 GiB; another 11 MiB batch
+requires reviewed headroom. Photo proxies pruned, compact evidence retained.
+
 2026-11-28 whole-response contrast implemented: [28](implementation-28.md).
 Four native controls preserve the palette and gray placement; 8,241 primary
 coordinates/control independently replay, seven regional slopes and eleven
