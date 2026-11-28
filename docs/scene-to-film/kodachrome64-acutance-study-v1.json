@@ -1,0 +1,11 @@
+{
+  "schema": "dfee.k64-acutance-study.v1",
+  "evidence": "authored_offline_readout_comparison_not_film_MTF_calibration",
+  "profile": "authored:kodachrome64-character.v2",
+  "controls": {"radius": 2, "amount": 0.35, "regularization": 0.0004, "threshold": 0.007, "shadow_floor_y": 0.01},
+  "arms": ["off", "gaussian", "guided"],
+  "filter_domain": "cube_root_linear_sRGB_Y",
+  "composition": "bounded_scalar_linear_RGB_gain_before_added_grain",
+  "synthetic_gates": {"guided_step_overshoot_fraction": 0.01, "guided_noise_std_ratio_max": 1.15, "guided_blurred_edge_max_delta_Y": 0.003, "tile_max_delta_linear": 0.000003},
+  "scope": "offline_only_no_app_default_or_source_scale_parity_claim"
+}
