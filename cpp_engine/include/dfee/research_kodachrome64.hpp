@@ -87,4 +87,44 @@ inline CharacterProfile authored_kodachrome64_body(const std::string& name) {
     return p;
 }
 
+// Coordinated authored palette on the body+mild tonal control, not new chemistry.
+inline CharacterProfile authored_kodachrome64_character02() {
+    auto p = authored_kodachrome64_body("body-mild");
+    p.id = "authored:kodachrome64-character.v2";
+    constexpr std::array<double,12> gains{1.12,1.06,.98,1.05,1.04,.98,1.02,1.12,1.18,1.02,.94,1.08};
+    constexpr std::array<double,12> shifts{0,-1,-1,-2,-4,-3,0,-2,-5,-1,2,1};
+    constexpr std::array<double,12> depth{-.16,-.04,0,-.025,-.10,-.14,-.12,-.18,-.22,-.12,-.02,-.10};
+    constexpr std::array<double,3> color_weight{.5,1.,.85}, depth_weight{.65,1.,.35};
+    for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+        p.zones[z].hue_chroma_gain[h] = 1 + color_weight[z] * (gains[h] - 1);
+        p.zones[z].hue_shift_degrees[h] = color_weight[z] * shifts[h];
+        p.zones[z].hue_lightness_ev[h] = depth_weight[z] * depth[h];
+    }
+    p.zones[0].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.172},{.30,.33},{.60,.58},{1,.80},{2,1.15},{4,1.75}};
+    p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.20},{.30,.385},{.60,.62},{1,.84},{2,1.2},{4,1.8}};
+    p.zones[2].relative_chroma_curve = {{0,0},{.03,.03},{.08,.08},{.16,.195},{.30,.37},{.60,.61},{1,.82},{2,1.18},{4,1.78}};
+    p.validate();
+    return p;
+}
+
+inline CharacterProfile authored_kodachrome64_palette02_control(const std::string& name) {
+    if (name == "baseline") return authored_kodachrome64_body("body-mild");
+    if (name == "candidate") return authored_kodachrome64_character02();
+    if (name != "palette" && name != "depth")
+        throw std::invalid_argument("Unknown K64 v2 palette control");
+    auto p = authored_kodachrome64_character02();
+    const auto baseline = authored_kodachrome64_body("body-mild");
+    for (int z = 0; z < 3; ++z) {
+        if (name == "palette") p.zones[z].hue_lightness_ev = baseline.zones[z].hue_lightness_ev;
+        else {
+            const auto depth = p.zones[z].hue_lightness_ev;
+            p.zones[z] = baseline.zones[z];
+            p.zones[z].hue_lightness_ev = depth;
+        }
+    }
+    p.id = "authored:kodachrome64-v2-" + name + ".v1";
+    p.validate();
+    return p;
+}
+
 } // namespace dfee

@@ -138,8 +138,11 @@ def numerical(view):
 
 
 def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
-          long_edge=128, crop_edge=96, roi=None, columns=3):
+          long_edge=128, crop_edge=96, roi=None, columns=3, film_offsets=None):
+    offsets = tuple(0. for _ in names) if film_offsets is None else tuple(film_offsets)
     if (len(names) != len(recipes) or len(set(names)) != len(names) or not names
+            or len(offsets) != len(names)
+            or any(type(v) not in (int, float) or not np.isfinite(v) or abs(v) > 16 for v in offsets)
             or type(columns) is not int or columns < 1 or len(names) % columns
             or type(long_edge) is not int or not 16 <= long_edge <= 1024
             or type(crop_edge) is not int or not 16 <= crop_edge <= 384):
@@ -162,8 +165,8 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
         regions=[roi], bounded=True, clip_policy="auto", camera_color="inverse-color-matrix",
         technical_long_edge=32, character={"long_edge":long_edge, "crop_edge":crop_edge,
             "trace_samples":True, "trace_crop_samples":True,
-            "variants":[{"id":name, "recipe":recipe, "film_ev":placement}
-                        for name, recipe in zip(names, recipes, strict=True)]})
+            "variants":[{"id":name, "recipe":recipe, "film_ev":placement+offset}
+                        for name, recipe, offset in zip(names, recipes, offsets, strict=True)]})
     native = json.loads((technical/"report.json").read_text())
     if any(native["scene_input"][k] != prior["scene_input"][k]
            for k in ("source_identity", "statistics", "geometry")):
@@ -174,7 +177,8 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
         if name not in names or region not in ("overview", "crop0") or (name, region) in images:
             raise ValueError("Unexpected shoulder image grid")
         if (any(entry["profile"][k] != v for k, v in profiles[name].items())
-                or entry["recipe"] != recipes[names.index(name)] or entry["film_ev"] != placement):
+                or entry["recipe"] != recipes[names.index(name)]
+                or entry["film_ev"] != placement+offsets[names.index(name)]):
             raise ValueError("Photograph changed shoulder profile/exposure")
         pixels = load_crop(technical, entry["filename"])
         verify_character(entry, native["scene_input"], pixels)
@@ -184,7 +188,7 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
             x, y = trace["proxy_xy"]
             if not np.array_equal(trace["output"], pixels[y, x]):
                 raise ValueError("Shoulder trace/pixel mismatch")
-            audit.validate_trace(trace, entry["profile"], placement)
+            audit.validate_trace(trace, entry["profile"], placement+offsets[names.index(name)])
         images[name, region] = pixels
     if len(images) != len(names)*2:
         raise ValueError("Missing shoulder photograph arm")
@@ -203,7 +207,8 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
                               "display_min":float(shown.min()), "display_max":float(shown.max())})
         rows = [np.concatenate(panels[i:i+columns], axis=1) for i in range(0, len(panels), columns)]
         write_png(output/f"{case}-{region}.png", np.concatenate(rows, axis=0))
-    return {"case":case, "placement_ev":placement, "creative_film_ev":0,
+    return {"case":case, "placement_ev":placement, "creative_film_ev":0 if not any(offsets) else None,
+            "film_offsets_ev":dict(zip(names, offsets, strict=True)),
             "readout_ev":0, "view_ev":0, "roi":roi, "seconds":transport["seconds"],
             "camera_baseline_unchanged":True, "pruned_proxies":pruned,
             "native_report_archive":archived,

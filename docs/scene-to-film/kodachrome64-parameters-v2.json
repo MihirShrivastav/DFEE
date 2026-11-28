@@ -1,0 +1,32 @@
+{
+  "schema": "dfee.kodachrome64-authored-parameters.v2",
+  "id": "authored:kodachrome64-character.v2",
+  "evidence": "authored_appearance_not_measured_K14",
+  "scope": "offline_candidate_not_shipping_default",
+  "tone_base": "authored:kodachrome64-body-mild.v1",
+  "hue_node_degrees": [0,30,60,90,120,150,180,210,240,270,300,330],
+  "mid_hue_chroma_gain": [1.12,1.06,0.98,1.05,1.04,0.98,1.02,1.12,1.18,1.02,0.94,1.08],
+  "mid_hue_shift_degrees": [0,-1,-1,-2,-4,-3,0,-2,-5,-1,2,1],
+  "mid_hue_lightness_ev": [-0.16,-0.04,0,-0.025,-0.10,-0.14,-0.12,-0.18,-0.22,-0.12,-0.02,-0.10],
+  "color_weight": [0.5,1.0,0.85],
+  "depth_weight": [0.65,1.0,0.35],
+  "relative_chroma_curves": [
+    [[0,0],[0.03,0.03],[0.08,0.08],[0.16,0.172],[0.30,0.33],[0.60,0.58],[1,0.80],[2,1.15],[4,1.75]],
+    [[0,0],[0.03,0.03],[0.08,0.08],[0.16,0.20],[0.30,0.385],[0.60,0.62],[1,0.84],[2,1.2],[4,1.8]],
+    [[0,0],[0.03,0.03],[0.08,0.08],[0.16,0.195],[0.30,0.37],[0.60,0.61],[1,0.82],[2,1.18],[4,1.78]]
+  ],
+  "authored_checks": {
+    "low_chroma_warm_gain": [0.90,1.15],
+    "moderate_gain": [1.10,1.55],
+    "extreme_gain_maximum": 1.18,
+    "maximum_absolute_hue_shift_degrees": 8,
+    "maximum_quarter_stop_hue_change_degrees": 2,
+    "neutral_increment_maximum": 0.000001
+  },
+  "cast": "zero",
+  "rational_compression": "off_existing_monotone_chroma_curves_only",
+  "scene_semantic_controls": "none",
+  "readout_ev": 0,
+  "view_ev": 0,
+  "note": "v2 targets are declared authoring goals, not relaxed v1 checks or a historical color measurement"
+}
