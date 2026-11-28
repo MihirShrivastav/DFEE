@@ -26,6 +26,12 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
+2026-11-29 [acutance audit/proposal](kodachrome64-acutance-review-01.md) records
+the next gate: offline method comparison with explicit output/source-scale
+boundaries, noise/halo/color tests and eventual tile/resolution qualification.
+Existing legacy sharpening is not promoted, and no acutance implementation or
+dependency installation has occurred in this review step.
+
 2026-11-29 [bounded response 31](implementation-31.md) tests shadow/upper tone
 changes with the v2 palette fixed, including four RAWs and matched exposure
 brackets. Black/gray and exact v2 controls are retained. Bright-color/shadow

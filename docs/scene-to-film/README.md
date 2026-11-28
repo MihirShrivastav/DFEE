@@ -5,6 +5,12 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+[Acutance audit/proposal 01](kodachrome64-acutance-review-01.md) compares established
+detail methods and identifies legacy clamps, nonidentity behavior and sampling
+risks. Recommend an isolated offline Gaussian/guided-filter comparison, then
+source-scale/parity qualification. Await scope review; no new filter, dependencies
+or renders have been introduced.
+
 [Tone/color interaction 31](implementation-31.md) isolates a small shadow/upper
 response alternative with the v2 palette fixed. Four RAWs and matched -1/0/+1 EV
 comparisons retain exact v2 controls. Benefits are modest, and upper brightness

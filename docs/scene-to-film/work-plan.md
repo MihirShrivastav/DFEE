@@ -12,6 +12,15 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 [acutance proposal 01](kodachrome64-acutance-review-01.md) completes the
+source/library audit. Legacy shaping is not a safe signed/HDR identity-default
+drop-in. Recommend existing OpenCV guided filtering versus Gaussian USM and off,
+with v2 frozen, followed by source-scale/tile/parity qualification before assembly.
+Both current OpenCV builds lack ximgproc; propose one hash-pinned isolated research
+venv rather than conflicting cv2 installations or skipping the candidate.
+Review the scope before renderer/dependency changes. No code, fixtures or renders
+changed. Existing tone/skin/family/camera/app gaps remain; no automatic promotion.
+
 2026-11-29 bounded response study: [31](implementation-31.md). Retained 243 v2
 samples replay exactly; 49 numerical isolation/safety checks pass on four controls.
 Four RAWs have v2/balanced matched -1/0/+1 EV comparisons and all nominal v2
