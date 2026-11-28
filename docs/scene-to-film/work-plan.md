@@ -12,6 +12,14 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 user priority: K64 tonal structure is first-class, not a shoulder-only
+or saturation pass. [Tone/palette review 02](kodachrome64-tone-palette-review-02.md)
+audits missing regional contrast constraints, rechecks Kodak/ACES evidence and
+proposes whole-response metrology followed by a four-arm body/upper-response
+comparison and family refinement. No coefficients or targets changed. Separate
+acutance remains open. Review the roadmap and reclaim owned research headroom
+before a useful-scale photographic batch; do not treat tiny overviews as qualification.
+
 2026-11-28 K64 shoulder comparison delivered: [27](implementation-27.md).
 Original/mild/firm share exactly the same palette and view; 8,213 swatches per
 control replay through native traces. All six nominal RAWs have unchanged camera

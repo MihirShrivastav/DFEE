@@ -114,6 +114,11 @@ warmth to every K64 render would combine two different contracts silently.
 
 ## Tone, Contrast And Reversal Behavior
 
+The [whole-response refinement roadmap](kodachrome64-tone-palette-review-02.md)
+requires regional composite contrast and colored-step separation, not only a
+gray slope or an upper-knot adjustment. The original first-pass tone targets
+remain intact; revised tonal-body parameters await review of that batch.
+
 ### Black And Shadow Body
 
 **Authored goal:** a convincing dark endpoint with gradation above it. Black

@@ -79,6 +79,11 @@ alternatives with an explicit brightness/color tradeoff, not global saturation.
 
 ## Purpose
 
+The [K64 tone/palette refinement roadmap](kodachrome64-tone-palette-review-02.md)
+extends contrast review to black/shadow emergence, lower-middle body, central
+separation and the upper response, then family-specific color. It is researched
+design for review, not new coefficients or a completed stock appearance.
+
 [Implementation 27](implementation-27.md) compares original/mild/firm K64 upper
 responses with exactly frozen palette and viewing. Six RAWs and native crops
 were inspected; the color improvement is modest and comes with lower highlight
