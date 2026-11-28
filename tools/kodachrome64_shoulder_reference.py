@@ -147,6 +147,9 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
             or type(long_edge) is not int or not 16 <= long_edge <= 1024
             or type(crop_edge) is not int or not 16 <= crop_edge <= 384):
         raise ValueError("Invalid photographic comparison grid")
+    placement = color.PLACEMENTS[case]
+    if any(not -16 <= placement+offset <= 16 for offset in offsets):
+        raise ValueError("Combined input placement and film EV outside supported range")
     prior_path = REPO/"test-outputs"/f"k64-color-{case}-20261128"/"technical/report.json"
     prior = json.loads(prior_path.read_text())
     if roi is None:
@@ -158,9 +161,8 @@ def photo(output, case, profiles, view, *, names=NAMES, recipes=RECIPES,
             or roi[0]+roi[2] > prior["scene_input"]["geometry"]["full_frame_width"]
             or roi[1]+roi[3] > prior["scene_input"]["geometry"]["full_frame_height"]):
         raise ValueError("Invalid photographic crop")
-    placement = color.PLACEMENTS[case]
     technical = output/case
-    LOG.info("%s: %s; fixed input %+.1f EV", case, "/".join(names), placement)
+    LOG.info("%s: %s; fixed input %+.1f EV; creative offsets %s", case, "/".join(names), placement, offsets)
     _, transport = color.tone.raw.run_case(Path("E:/new_raws")/color.CASES[case], technical, "on",
         regions=[roi], bounded=True, clip_policy="auto", camera_color="inverse-color-matrix",
         technical_long_edge=32, character={"long_edge":long_edge, "crop_edge":crop_edge,

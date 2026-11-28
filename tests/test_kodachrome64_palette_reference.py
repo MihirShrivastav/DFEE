@@ -69,7 +69,7 @@ class PaletteReferenceTests(unittest.TestCase):
             palette.run(Path("unused"), ["night", "night"])
 
     def test_photo_exposure_offsets_are_validated_before_decode(self):
-        for offsets in ((0,), (0,0,np.nan,1), (0,0,False,1)):
+        for offsets in ((0,), (0,0,np.nan,1), (0,0,False,1), (0,0,0,16)):
             with self.assertRaises(ValueError):
                 palette.shoulder.photo(Path("unused"),"flower",{},None,
                     names=("baseline","candidate","under","over"),recipes=("identity",)*4,

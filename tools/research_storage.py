@@ -27,22 +27,31 @@ def tree_bytes(path):
     if not path.exists() or is_link(path):
         return 0
     if path.is_file():
-        return path.stat().st_size
+        try:
+            return path.stat().st_size
+        except FileNotFoundError:
+            return 0
     total = 0
     pending = [path]
     while pending:
-        with os.scandir(pending.pop()) as entries:
-            for entry in entries:
-                child = Path(entry.path)
-                if entry.is_symlink() or is_link(child):
-                    continue
-                try:
-                    if entry.is_dir(follow_symlinks=False):
-                        pending.append(child)
-                    elif entry.is_file(follow_symlinks=False):
-                        total += entry.stat(follow_symlinks=False).st_size
-                except FileNotFoundError:
-                    continue  # A producer may atomically replace a temporary report.
+        directory = pending.pop()
+        if is_link(directory):
+            continue
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    try:
+                        child = Path(entry.path)
+                        if entry.is_symlink() or is_link(child):
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            pending.append(child)
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except FileNotFoundError:
+                        continue  # A producer may replace a temporary report.
+        except FileNotFoundError:
+            continue  # Test/proxy cleanup may remove a directory after enqueueing.
     return total
 
 

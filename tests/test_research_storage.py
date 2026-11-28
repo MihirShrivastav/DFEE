@@ -62,6 +62,37 @@ class ResearchStorageTests(unittest.TestCase):
         record = json.loads((self.output / ".dfee-research-run.json").read_text())
         self.assertEqual(record["status"], "complete")
 
+    def test_scanner_tolerates_queued_directory_disappearing(self):
+        (self.repo / "stable.bin").write_bytes(b"stable")
+        vanished = self.repo / "temporary"
+        vanished.mkdir()
+        original_scandir = os.scandir
+        def remove_before_scan(path):
+            if Path(path) == vanished:
+                vanished.rmdir()
+            return original_scandir(path)
+        with patch.object(storage.os, "scandir", side_effect=remove_before_scan):
+            self.assertEqual(storage.tree_bytes(self.repo), 6)
+
+    def test_scanner_permission_errors_remain_fail_closed(self):
+        with patch.object(storage.os, "scandir", side_effect=PermissionError("denied")):
+            with self.assertRaises(PermissionError):
+                storage.tree_bytes(self.repo)
+
+    def test_scanner_rechecks_queued_links(self):
+        child = self.repo / "replaced"
+        child.mkdir()
+        (child / "outside.bin").write_bytes(b"never-follow")
+        visits = 0
+        def replaced_after_enqueue(path):
+            nonlocal visits
+            if Path(path) == child:
+                visits += 1
+                return visits >= 2
+            return False
+        with patch.object(storage, "is_link", side_effect=replaced_after_enqueue):
+            self.assertEqual(storage.tree_bytes(self.repo), 0)
+
     def test_over_budget_child_is_stopped(self):
         code = "import pathlib,time; p=pathlib.Path('test-outputs/run'); p.mkdir(); (p/'dump.bin').write_bytes(b'x'*1048576); time.sleep(30)"
         start = time.monotonic()
