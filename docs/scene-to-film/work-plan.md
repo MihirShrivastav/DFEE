@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 bounded response study: [31](implementation-31.md). Retained 243 v2
+samples replay exactly; 49 numerical isolation/safety checks pass on four controls.
+Four RAWs have v2/balanced matched -1/0/+1 EV comparisons and all nominal v2
+overview hashes match prior renders. The benefit is modest; upper/balanced miss
+original windows at -1,+2,+3,+5 (v2 misses -1,+2,+3). Hold promotion, retain the
+comparison and original target ledger. Do not continue tiny curve tweaks or
+silently change targets. Next: researched acutance/detail-response proposal with
+native crops; family/skin, illumination and camera/app gaps stay explicit.
+458 research tests and fourteen native suites pass. All 56 float proxies pruned;
+photo evidence retained losslessly/compactly at 4.39 MiB. Final aggregate
+1010.63 / 1024 MiB, D: free 18.36 GiB. No source/reference cleanup or C: spill.
+
 2026-11-29 new holdouts: [30](implementation-30.md). Five of six newly supplied
 RAWs render under one unchanged v2 profile and shared +2 EV placement, compared
 with no-film and old-palette controls. All fifteen overview/crop comparisons

@@ -5,6 +5,13 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+[Tone/color interaction 31](implementation-31.md) isolates a small shadow/upper
+response alternative with the v2 palette fixed. Four RAWs and matched -1/0/+1 EV
+comparisons retain exact v2 controls. Benefits are modest, and upper brightness
+misses an additional original target: retain for comparison, hold promotion.
+Next major gap is separately researched acutance, not another saturation pass.
+458 research tests and fourteen native suites pass; no app/default changes.
+
 [Unseen RAW review 30](implementation-30.md) tries six newly added files with
 frozen K64 v2: five render and are reviewed; Sony RX10 V lacks the installed
 technical profile and remains explicitly pending. 450 research tests pass.

@@ -25,6 +25,13 @@ Tone and the final view can weaken an otherwise richer material response.
 
 ## Family Ledger
 
+[Response review 31](implementation-31.md) isolates tone/view interaction with
+all v2 color controls fixed. Four matched photographic exposure brackets show
+modest changes; material hue/C-L isolation passes, but upper brightness tradeoffs
+and an extra old target miss prevent automatic promotion. Near-white source
+detail/color is not reconstructed. All rows below remain partial; acutance work
+cannot substitute for missing family qualification.
+
 [Unseen RAW review 30](implementation-30.md) adds five successful fixed-profile
 holdouts: green sports kit/white uniforms, blue/rust paint, sunlit fair skin/red
 shirt, red/yellow architecture/sky, and blue van/foliage. Strong painted yellow

@@ -26,6 +26,13 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
+2026-11-29 [bounded response 31](implementation-31.md) tests shadow/upper tone
+changes with the v2 palette fixed, including four RAWs and matched exposure
+brackets. Black/gray and exact v2 controls are retained. Bright-color/shadow
+benefits are modest; the combined candidate is dimmer in upper tones and misses
+an additional original target. Hold replacement, retain comparison. Acutance is
+the next major feature proposal; this is not a completed K64 or app promotion.
+
 2026-11-29 [unseen RAW review 30](implementation-30.md): five new photographs
 render with frozen K64 v2, with no-film/same-tone old-palette comparisons and
 450 passing research tests. A sixth Sony RX10 V file needs its installed
