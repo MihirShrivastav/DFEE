@@ -26,6 +26,13 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
+Latest K64 contrast work: [28](implementation-28.md) measures seven tonal regions
+and eleven family-coordinate trajectories, then compares four native tone controls
+on six RAWs at useful overview scale. Central body contrast increases at identical
+gray placement; original target misses remain explicit. Retain body/body-mild
+as candidates, not final stock/app defaults. Actual family-specific palette
+refinement, finalist exposure brackets and separate acutance remain open.
+
 We have a functioning offline RAW-to-film-look prototype with corrected camera
 color, bound image analysis, local color behavior and an authored tonal foundation.
 It renders real photographs. We are in **composite look development and validation**,

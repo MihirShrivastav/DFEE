@@ -72,6 +72,11 @@ because it is written in our guide.
 
 ## Next Work In Order
 
+Progress: [28](implementation-28.md) adds whole-response contrast and four-arm
+body controls, plus scene/display Y/L/C/C-L and exposure/neighbor diagnostics for
+all eleven family rows. The palette is still frozen; coordinate coverage is not
+photographic stock acceptance. Family-specific coefficient refinement is next.
+
 Progress: [27](implementation-27.md) delivers the original/mild/firm upper-tone
 comparison on six RAWs. Mild remains a comparison control, not an accepted new
 foundation; original upper-target misses are explicit. The improvement is modest.

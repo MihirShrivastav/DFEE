@@ -79,6 +79,13 @@ alternatives with an explicit brightness/color tradeoff, not global saturation.
 
 ## Purpose
 
+[Implementation 28](implementation-28.md) delivers the approved whole-response
+metrology and body/shoulder matrix: stronger central contrast at fixed gray,
+seven regional responses, eleven family diagnostics and six-photo review.
+Original target misses and ROI coverage limits are explicit; no stock/app default
+is replaced. Next is actual family-specific palette refinement, not texture as
+a substitute. Lossless archives and cleanup regression protect retained evidence.
+
 The [K64 tone/palette refinement roadmap](kodachrome64-tone-palette-review-02.md)
 extends contrast review to black/shadow emergence, lower-middle body, central
 separation and the upper response, then family-specific color. It is researched

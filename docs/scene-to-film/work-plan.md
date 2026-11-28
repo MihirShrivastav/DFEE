@@ -12,6 +12,20 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-28 whole-response contrast implemented: [28](implementation-28.md).
+Four native controls preserve the palette and gray placement; 8,241 primary
+coordinates/control independently replay, seven regional slopes and eleven
+family-coordinate trajectories are recorded. Gray slope rises 1.3432 -> 1.5267
+for body, with explicit -1 EV original-target miss; body-mild additionally misses
+the old +2/+3 windows. Six RAWs reviewed at 384-pixel overview/native 128 crops;
+crop inspection misses and extra landscape/horizon probes are labeled, not
+material qualification. Retain body/body-mild for next palette pass, no defaults.
+Next: actual family hue/chroma/depth/compression refinement, then finalist brackets.
+433 research tests and fourteen native suites pass. Lossless report archival
+reclaims 16.94 MiB; cleanup now preserves JSON archives with regression coverage.
+Final retained aggregate 1012.58 MiB / 1024 MiB, 18.38 GiB free; no float proxies
+remain from the main or extra crop run. Another 16 MiB batch needs headroom review.
+
 2026-11-28 user priority: K64 tonal structure is first-class, not a shoulder-only
 or saturation pass. [Tone/palette review 02](kodachrome64-tone-palette-review-02.md)
 audits missing regional contrast constraints, rechecks Kodak/ACES evidence and

@@ -2,6 +2,10 @@
 
 Date: 2026-11-28. Branch: `scene-analysis-v2`.
 Status: researched roadmap for user review, not approved new coefficients.
+Follow-up: the user approved this roadmap. [28](implementation-28.md) delivers
+whole-response metrology and the four-arm tonal-body comparison. Family-specific
+palette authoring and finalist brackets remain subsequent gates; original targets
+and stock/app defaults are unchanged.
 Companions: [character guide](kodachrome64-color-character-guide.md),
 [family coverage](kodachrome64-family-coverage-01.md),
 [upper-tone experiment](implementation-27.md).
