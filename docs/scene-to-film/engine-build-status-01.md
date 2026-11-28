@@ -26,6 +26,13 @@ look. This checklist must be reviewed before claiming that the engine is complet
 
 ## Where We Are
 
+2026-11-29 [unseen RAW review 30](implementation-30.md): five new photographs
+render with frozen K64 v2, with no-film/same-tone old-palette comparisons and
+450 passing research tests. A sixth Sony RX10 V file needs its installed
+technical camera profile; no substitute or new camera conversion was introduced.
+Holdout appearance supports retaining v2 for review, not completed stock fidelity
+or app integration. Remaining skin/bright-color/family and acutance gates stand.
+
 2026-11-29: [coordinated K64 palette 29](implementation-29.md) adds the v2
 authored candidate on the existing body/mild tone. All six RAWs use identical
 parameters with early film exposure brackets; 505 checks, 444 research tests and

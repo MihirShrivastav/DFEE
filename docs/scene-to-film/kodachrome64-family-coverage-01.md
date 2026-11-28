@@ -25,6 +25,14 @@ Tone and the final view can weaken an otherwise richer material response.
 
 ## Family Ledger
 
+[Unseen RAW review 30](implementation-30.md) adds five successful fixed-profile
+holdouts: green sports kit/white uniforms, blue/rust paint, sunlit fair skin/red
+shirt, red/yellow architecture/sky, and blue van/foliage. Strong painted yellow
+is visibly retained; this does not close bright/near-neutral yellow. Automatic
+128-pixel review crops are reduced from larger regions, not native-scale or
+semantic qualification. Missing diverse skin, purple/pink and dedicated earth/
+wood coverage remains. Sony RX10 V was not rendered due to absent technical DCP.
+
 2026-11-29 follow-up: [29](implementation-29.md) implements coordinated v2
 hue/chroma/depth controls and records effective family trajectories plus six-photo
 -1/0/+1 EV review. Red/cool-color body improves at nominal exposure; weak warm

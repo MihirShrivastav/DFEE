@@ -12,6 +12,17 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 new holdouts: [30](implementation-30.md). Five of six newly supplied
+RAWs render under one unchanged v2 profile and shared +2 EV placement, compared
+with no-film and old-palette controls. All fifteen overview/crop comparisons
+reviewed; crops are reduced automatic locations, not native-scale qualification.
+One Sony RX10 V is explicitly pending a matching installed technical profile;
+do not substitute RX10 IV characterization. 450 research tests pass. Strong
+yellow/red paint works here, without closing the bright/near-neutral-yellow
+question. Retain v2, review warm skin and missing families; no app promotion.
+Verified historical report compression reclaims 10.13 MiB. New photo evidence
+retains 3.32 MiB; all 60 proxies pruned. Final aggregate 1010.53 / 1024 MiB.
+
 2026-11-29 coordinated K64 palette delivered: [29](implementation-29.md).
 One frozen v2 profile on body/mild tone covers six RAWs and -1/0/+1 EV brackets;
 same-tone old-palette baselines match prior hashes exactly. 505 numerical checks,
