@@ -11,7 +11,9 @@ brackets, restrained finish and render-command selection. The
 [character guide](gold200-color-character-guide.md) and
 [G1 cast qualification](gold200-cast-foundation-01.md) retain the evidence and
 mechanism boundaries. App migration remains separate; this is authored appearance,
-not measured film chemistry.
+not measured film chemistry. The subsequent v2 candidate corrects barely visible
+warmth and excessive blue/cyan gain; v1 remains frozen for comparison. The
+`gold200` command now selects v2 for user visual review, not an exact-calibration claim.
 
 **Render your own RAW:** [command guide](render-raw.md), for example
 `.\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2`.

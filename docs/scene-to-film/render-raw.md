@@ -87,8 +87,12 @@ These remain authored appearances, not measured film calibrations.
 ## Gold 200
 
 The [complete implementation and review](gold200-implementation-02.md) records
-Gold's independent `gold200-full01` curve, hue/chroma/depth treatment, restrained
-exposure-dependent neutral cast and `authored:gold200-finish.v1`. It is not a
+Gold's independent curve and revised `gold200-combined02` hue/chroma/depth
+treatment, visible exposure-dependent warmth and `authored:gold200-finish.v1`.
+The v2 revision reduces excessive blue/cyan reinforcement while retaining full
+warm reds/yellows and weaker casts at the exposure extremes. Tone, WB, exposure
+placement and finish are unchanged; v1 remains a frozen native research control.
+It is not a
 Portra/K64 preset with a yellow overlay, and it does not use the old shipping
 Gold YAML. Highlights roll off smoothly; reds/yellows are fuller, greens denser
 and blues/cyans clearer. Color compression remains ordered at high chroma.

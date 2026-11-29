@@ -9,7 +9,7 @@ from tools import render_raw as renderer
 
 class RenderRawTests(unittest.TestCase):
     def test_gold_profile_and_separate_exposure_controls(self):
-        self.assertEqual(renderer.stock_contract("gold200")["recipe"],"gold200-full01")
+        self.assertEqual(renderer.stock_contract("gold200")["recipe"],"gold200-combined02")
         self.assertEqual(renderer.exposure_controls(2,1,-1),3)
         self.assertEqual(renderer.exposure_controls(2,0,0),2)
         for controls in ((12,12,0),(0,True,0),(0,0,float("nan")),(0,0,13)):

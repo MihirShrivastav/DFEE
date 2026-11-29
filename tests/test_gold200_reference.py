@@ -83,7 +83,7 @@ class Gold200Tests(unittest.TestCase):
         self.assertEqual(stock_contract("gold200")["finish"],gold.FINISH)
         from tools.render_raw import profile_hash
         self.assertEqual(profile_hash(gold.native_samples([[.18,.18,.18]])["profiles"]["full"]),
-            stock_contract("gold200")["profile_sha256"])
+            "1904b6efb44d340eb3f5e24e4ed360fb27d346c441ce021d5636028deb6348b6")
 
     def test_gold_finish_grain_is_repeatable_and_zero_is_exact(self):
         image = np.full((32,48,3),.18,np.float32)
@@ -98,6 +98,15 @@ class Gold200Tests(unittest.TestCase):
 
 
 class Gold200V2Tests(unittest.TestCase):
+    def test_selected_offline_profile_is_complete_native_v2(self):
+        from tools.render_raw import stock_contract, profile_hash
+        contract = stock_contract("gold200")
+        profile = gold.native_samples([[.18,.18,.18]],revision=2)["profiles"]["combined"]
+        self.assertEqual(contract["recipe"],"gold200-combined02")
+        self.assertEqual(contract["profile_id"],profile["id"])
+        self.assertEqual(contract["profile_sha256"],profile_hash(profile))
+        self.assertEqual(contract["finish"],gold.FINISH)
+
     def test_baseline_hash_tone_and_ablation_ownership(self):
         from tools.render_raw import profile_hash
         data = gold.native_samples([[.18,.18,.18],[.2,.04,.03]],revision=2)

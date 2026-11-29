@@ -12,6 +12,15 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **Gold v2 warmth/palette revision**: [targets and staged findings](gold200-implementation-02.md).
+User rejected v1's barely visible warmth and blue-heavy palette. V1 remains
+frozen; new cast-only/palette-only/combined controls retain its exact tone and
+finishing. Six fixed-placement RAWs plus three exposure sweeps and two native-
+crop finish checks are reviewed. Offline `gold200` advances to the combined v2
+candidate for user review; no desktop or prior-stock changes. See the linked
+record for full profile hash, final tests, clean exports and remaining limits.
+This supersedes v1 appearance-acceptance language below, not its historical tests.
+
 2026-11-29 **Complete Gold offline build**: [implementation, decisions and commands](gold200-implementation-02.md).
 Independent Gold tone/roll-off, hue/chroma compression and density, restrained
 exposure-dependent cast; six RAWs and controlled -2..+3 EV/readout sweeps; separate

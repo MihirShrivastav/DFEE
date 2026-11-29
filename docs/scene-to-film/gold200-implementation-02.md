@@ -417,3 +417,51 @@ numerical evaluation; its failed guard record is retained, not a profile failure
 The first camper comparison's v1 baseline pixels are exactly equal to the
 previous reviewed v1 panel. New profile hashes and photographic findings follow
 after the cross-photo gate; the user command still selects v1 at this stage.
+
+### Cross-Photo Review And Offline V2 Selection
+
+`test-outputs/gold200-v2-photos-20261129` contains six fixed-placement RAW
+comparisons: camper, flower, studio portrait, Sony forest portrait, lighthouse,
+night. Panels are v1 baseline / new cast on v1 palette, then new palette with
+v1 cast / combined v2. All six overviews were opened by the assistant, alongside
+camper paint/ground, cheek and lamp-boundary crops. Profile objects match the
+synthetic evaluator, and nine sampled pixels per output are checked against
+isolated native evaluation. No per-photo parameter changes or WB adjustments.
+
+Observed direction: less electric blue/cyan reinforcement, warmer neutral-looking
+ground and more coherent warm reds/earth; skin remains warm and detailed, purple
+clothing remains purple. The combined candidate retains bright flower colors
+without the earlier blue dominance. These are scoped subjective observations,
+not proof of an exact Gold scan or an unqualified claim of perfect skin fidelity.
+The Sony background's pre-existing uncertain pink highlights remain a separate
+input/highlight limitation; no special whitening was added to hide them.
+
+In the camper proxy, the new palette-only versus combined comparison isolates
+the cast over the same palette. On 68,315 pixels selected by the same low-RGB-
+spread diagnostic mask, mean RGB change is [+1.448,-.255,-2.750] encoded levels;
+mean absolute channel change 1.484, versus .136 in the v1 trial. Full-frame max
+channel change is 15. This measures visible additional warmth without claiming
+the mask identifies sand or a calibrated gray card. Source hue remains relevant:
+we did not replace the ground with a beige material color.
+
+`test-outputs/gold200-v2-exposure-finish-20261129/brackets` contains camper,
+portrait and night film EV -2..+3, with both fixed readout and explicit inverse-EV
+compensation. Compensation is not a per-image brightness fit. Assistant opened
+the compensated overviews: cast/color transitions are smooth; bright colors
+become gentler at high exposure rather than abruptly changing hue. The `finish`
+child contains paired base/finish portrait/night overviews and native crops.
+Fine grain remains visible on cheek/lamp-edge crops without a new broad glow or
+detached edge. Existing finish coefficients and algorithms are unchanged.
+
+The offline `gold200` contract now selects `gold200-combined02`, full profile
+`authored:gold200-combined.v2`, SHA-256
+`78405689b44b8fbf940724eee556d79ada709b6327468fdf9296d32e066c625b`.
+Tone curve, input characterization, clipping policy, placement/readout defaults,
+grain/bloom/halation and prior stock contracts remain unchanged. V1 coefficients,
+recipes, schema and exports remain frozen controls; only the offline Gold
+selection advances. Desktop/shipping Gold YAML is not changed.
+
+Decision: **retain combined v2 as the offline candidate for user visual review**.
+This is a demonstrable cast/palette correction, not a declaration that the film
+look is now universally perfect. Review the actual clean photos; further changes
+need a concrete appearance failure rather than another generic saturation pass.
