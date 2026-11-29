@@ -6,6 +6,7 @@
 #include "dfee/film_character.hpp"
 #include "dfee/research_character_profiles.hpp"
 #include "dfee/research_kodachrome64.hpp"
+#include "dfee/research_gold200.hpp"
 #include "dfee/monotone_response.hpp"
 #include "research_storage.hpp"
 #include <algorithm>
@@ -260,6 +261,9 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  for (const auto& control : {"identity", "tone", "palette", "cast-off", "full"})
+    if (name == std::string("gold200-") + control + "01")
+      return dfee::authored_gold200(control);
   if (name == "kodachrome64-response-shadow01") return dfee::authored_kodachrome64_response01("shadow");
   if (name == "kodachrome64-response-upper01") return dfee::authored_kodachrome64_response01("upper");
   if (name == "kodachrome64-response-balanced01") return dfee::authored_kodachrome64_response01("balanced");
