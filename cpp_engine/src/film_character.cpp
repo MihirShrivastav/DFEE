@@ -50,10 +50,15 @@ Json profile_json(const CharacterProfile& p) {
             {"hue_shift_degrees", z.hue_shift_degrees}, {"compression_strength", z.compression_strength},
             {"hue_lightness_ev", z.hue_lightness_ev}, {"relative_chroma_curve", z.relative_chroma_curve},
             {"compression_threshold", z.compression_threshold}, {"cast_per_lightness", z.cast_per_lightness}});
-    return {{"id", p.id}, {"enabled", p.enabled}, {"evidence", "authored_not_stock_calibration"},
+    Json result = {{"id", p.id}, {"enabled", p.enabled}, {"evidence", "authored_not_stock_calibration"},
         {"zones_shadow_mid_highlight", zones}, {"hue_nodes", "12_uniform_radian_centres_from_zero"},
         {"hue_kernel", "normalized_periodic_exp_4_cos_minus_one"}, {"tone_ev_curve", p.tone_ev_curve},
         {"response_revision", "local-response.v2"}};
+    if (p.cast_protection_relative_chroma > 0) {
+        result["cast_protection_relative_chroma"] = p.cast_protection_relative_chroma;
+        result["response_revision"] = "local-response.v3";
+    }
+    return result;
 }
 
 struct CompiledCharacter {
@@ -157,6 +162,13 @@ std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, cons
     }
     if (trace) trace->density_mapped = modified ? character_oklab_to_scene(lab) : output;
     if (cast_a != 0 || cast_b != 0) {
+        if (c.profile.cast_protection_relative_chroma > 0) {
+            // Protect existing chromaticities without selecting objects or hues.
+            const double relative = features.oklch[1] / features.oklch[0];
+            const double knee = c.profile.cast_protection_relative_chroma;
+            const double weight = knee / std::hypot(knee, relative);
+            cast_a *= weight * weight; cast_b *= weight * weight;
+        }
         lab[1] += lab[0] * cast_a; lab[2] += lab[0] * cast_b;
         modified = true;
     }
@@ -190,6 +202,7 @@ double character_compress_chroma(double r, double t, double k) {
 }
 
 void CharacterProfile::validate() const {
+    bounded(cast_protection_relative_chroma, 0, 1);
     if (id.empty() || id.size() > 128 || std::ranges::any_of(id, [](unsigned char c) { return c < 32; }))
         throw std::invalid_argument("Invalid character profile identity");
     for (const auto& p : tone_ev_curve) {

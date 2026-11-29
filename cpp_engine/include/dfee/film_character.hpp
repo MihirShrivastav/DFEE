@@ -23,6 +23,8 @@ struct CharacterProfile {
     std::array<CharacterZone, 3> zones;
     // Input/output exposure stops relative to Y=0.18. Empty means exact identity.
     std::vector<std::array<double, 2>> tone_ev_curve;
+    // Zero preserves the legacy cast. Otherwise this source C/L gives half opacity.
+    double cast_protection_relative_chroma = 0;
     void validate() const;
     [[nodiscard]] bool identity() const;
 };

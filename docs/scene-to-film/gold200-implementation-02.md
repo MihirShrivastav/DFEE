@@ -187,6 +187,63 @@ were deleted or copied into new collections.
 
 ## Execution Plan
 
+### Protected Cast Candidate: V8 (2026-11-30)
+
+User approved the opt-in cast-protection correction after diagnosis, before
+implementation. V7 remains the selected offline default until visual review.
+
+**Confirmed stage interactions, not a new WB diagnosis:** archived boat samples
+already have a cool blue input, but v7 cast weakens it and raises red relative to
+green. At one sky sample, C/L falls .1159 to .0823 at the cast alone. View RGB
+changes [129.5,146.1,177.1] to [137.4,145.3,166.5] (0..255 units). The source is
+not a reference measurement of the real sky, but this additional loss is ours.
+
+`test-outputs/gold200-v7-color-diagnosis-20261130` contains an explicit native
+128-pixel bright-paint crop at oriented full-frame [2800,1400] and stage traces.
+One sample starts at viewed [241.25,32.52,24.20], source EV .987. Tone alone
+raises it to [255,97.94,78.13]; color mapping increases C/L .4192 to .4393, then
+density/cast finish at C/L .4705 and viewed [255,82.83,56.18]. Thus neither a
+claimed RAW clipping defect nor ACES alone explains the change: our aggressive
+positive tone placement, color boost and unprotected cast interact. The existing
+view's display red ceiling is not proof of sensor saturation. No whitening or
+highlight reconstruction was added.
+
+Reuse decision: saturation-dependent toning is established in
+[RawTherapee's documentation](https://rawpedia.pixls.us/color_toning/).
+Reuse our source Oklab C/L and local evaluator, not another decoder or a custom
+solver. No GPL implementation code copied or new library linked. Keep the pinned
+[ACES chroma/view transform](https://docs.acescentral.com/system-components/output-transforms/technical-details/chroma-compression/)
+unchanged; film-color authoring and display-gamut mapping remain separate.
+
+**Additive reference contract:** `cast_protection_relative_chroma` in
+`CharacterProfile`, default 0 (exact legacy behavior). A positive authored knee k
+scales the cast vector by `k*k / (k*k + source_relative_chroma^2)`, using source
+analysis before tone/palette/density. It never selects objects, images or named
+hues. Bounded [0,1], finite; 0 is off, k is the half-opacity C/L. Validation and
+independent replay cover this; `hypot` avoids squaring a large input in native
+evaluation. Constant work per pixel, no extra image buffers or neighborhood pass.
+
+Only enabled profiles serialize the field and advertise `local-response.v3`.
+Profiles with the default 0 retain their exact previous JSON/hash and evaluator
+arithmetic; earlier recipes and shipping settings are not silently reauthored.
+Archived v7 bright-paint outputs remain bit-exact under the rebuilt evaluator.
+An independently implemented Python replay agrees with the new native path.
+
+V8 ablations: baseline = exact v7; cast = protection only with k=.065; palette =
+softer medium/high-chroma curves, red hue rotations returned toward input, and
+stronger existing warm-family selective depth; combined = both. Tone curve,
+neutral cast vectors, WB, camera characterization, viewing, grain and optics are
+unchanged. These coefficients are an authored candidate, not measured chemistry.
+Warm-family darkening is explicitly a risk for skin and must be reviewed, not
+accepted merely because a sample loses its hot red appearance.
+
+Two focused protected-cast tests pass in .33 seconds: isolated ownership and old
+hash, decreasing cast influence, finite/bounded controls, signed/HDR/black,
+independent replay and content/EV equivalence. No full regression batch yet.
+Photographic gate: boat, reflective car and portrait under matched v7/v8 settings,
+with a fresh independent critique. Evidence directory:
+`test-outputs/gold200-protected-cast-v8-20261130` (48 MiB guarded session).
+
 ### Additional V7 Scene Check: 2026-11-30
 
 User requested other photos after the initial three-scene review. Rendered the

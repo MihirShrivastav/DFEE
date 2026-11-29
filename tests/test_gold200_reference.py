@@ -134,7 +134,7 @@ class Gold200V2Tests(unittest.TestCase):
             self.assertLess(result["neutral_EV0_delta_RGB_8bit"][2],-2)
 
     def test_revision_and_protocol_bounds(self):
-        for revision in (True,0,8,"2"):
+        for revision in (True,0,9,"2"):
             with self.assertRaises(ValueError):
                 gold.native_samples([[1,1,1]],revision=revision)
             with self.assertRaises(ValueError):
@@ -189,6 +189,50 @@ class Gold200VisualCandidateTests(unittest.TestCase):
                 self.assertEqual(
                     [r["output"] for r in shifted["rows"][name]],
                     [r["output"] for r in scaled["rows"][name]])
+
+
+class Gold200ProtectedCastTests(unittest.TestCase):
+    def test_isolated_protection_and_frozen_v7_contract(self):
+        from tools.render_raw import profile_hash, stock_contract
+        coords = [(0.,r,float(h)) for r in (0.,.03,.065,.12,.30,.60) for h in range(0,360,30)]
+        data = gold.native_samples(gold.color.swatches(coords),revision=8)
+        gold.verify_replay(data)
+        profiles = data["profiles"]
+        self.assertEqual(profile_hash(profiles["baseline"]),stock_contract("gold200")["profile_sha256"])
+        self.assertEqual(profiles["baseline"]["response_revision"],"local-response.v2")
+        self.assertNotIn("cast_protection_relative_chroma",profiles["baseline"])
+        for a,b in (("baseline","cast"),("palette","combined")):
+            pa,pb = copy.deepcopy(profiles[a]),copy.deepcopy(profiles[b])
+            for p in (pa,pb):
+                p.pop("id")
+                p.pop("cast_protection_relative_chroma",None)
+                p.pop("response_revision")
+            self.assertEqual(pa,pb)
+        for name in ("cast","combined"):
+            rows = data["rows"][name]
+            pre = np.array([r["precast_oklab"] for r in rows])
+            post = np.array([r["output_oklab"] for r in rows])
+            delta = np.linalg.norm((post[:,1:]-pre[:,1:])/pre[:,:1],axis=1).reshape(6,12)
+            self.assertTrue(np.all(np.diff(delta,axis=0)<0))
+            self.assertLess(float(delta[-1].max()),float(delta[0].min())*.02)
+
+    def test_native_bounds_identity_and_exposure_locality(self):
+        result = subprocess.run([str(gold.cast.EXE),"--self-test"],capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        source = np.array([[0,0,0],[-1,-1,-1],[-.1,.2,4],[8,.3,.2],[.2,.04,.03]],np.float32)
+        base = gold.native_samples(source,revision=8)
+        gold.verify_replay(base)
+        shifted = gold.native_samples(source,2,revision=8)
+        scaled = gold.native_samples(source*4,revision=8)
+        alone = gold.native_samples(source[-1:],2,revision=8)
+        for name in gold.V2_NAMES:
+            rows = base["rows"][name]
+            self.assertEqual(rows[0]["output"],[0,0,0])
+            self.assertEqual(rows[1]["output"],[-1,-1,-1])
+            self.assertTrue(np.isfinite([r["output"] for r in rows]).all())
+            self.assertEqual([r["output"] for r in shifted["rows"][name]],
+                [r["output"] for r in scaled["rows"][name]])
+            self.assertEqual(shifted["rows"][name][-1],alone["rows"][name][0])
 
 
 if __name__=="__main__":

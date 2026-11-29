@@ -59,6 +59,13 @@ void self_test() {
     bool rejected = false;
     try { p.validate(); } catch (const std::invalid_argument&) { rejected = true; }
     require(rejected, "Nonfinite cast accepted");
+    for (double bad : {-1., 1.01, std::numeric_limits<double>::quiet_NaN()}) {
+        p = control("exposure", false);
+        p.cast_protection_relative_chroma = bad;
+        rejected = false;
+        try { p.validate(); } catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "Invalid cast protection accepted");
+    }
 }
 
 Json gold_profile(const dfee::CharacterProfile& p) {
@@ -68,10 +75,15 @@ Json gold_profile(const dfee::CharacterProfile& p) {
         {"hue_lightness_ev",z.hue_lightness_ev},{"relative_chroma_curve",z.relative_chroma_curve},
         {"compression_strength",z.compression_strength},{"compression_threshold",z.compression_threshold},
         {"cast_per_lightness",z.cast_per_lightness}});
-    return {{"id",p.id},{"enabled",p.enabled},{"tone_ev_curve",p.tone_ev_curve},
+    Json result = {{"id",p.id},{"enabled",p.enabled},{"tone_ev_curve",p.tone_ev_curve},
         {"zones_shadow_mid_highlight",zones},{"evidence","authored_not_stock_calibration"},
         {"hue_nodes","12_uniform_radian_centres_from_zero"},
         {"hue_kernel","normalized_periodic_exp_4_cos_minus_one"},{"response_revision","local-response.v2"}};
+    if (p.cast_protection_relative_chroma > 0) {
+        result["cast_protection_relative_chroma"] = p.cast_protection_relative_chroma;
+        result["response_revision"] = "local-response.v3";
+    }
+    return result;
 }
 
 void samples(bool gold = false, int revision = 1) {
@@ -95,6 +107,7 @@ void samples(bool gold = false, int revision = 1) {
         const auto p = [&]() {
             if (!gold) return control(name, tone);
             switch (revision) {
+                case 8: return dfee::authored_gold200_v8(name);
                 case 7: return dfee::authored_gold200_v7(name);
                 case 6: return dfee::authored_gold200_v6(name);
                 case 5: return dfee::authored_gold200_v5(name);
@@ -141,18 +154,13 @@ int main(int argc, char** argv) {
             std::cout << "Diagnostic cast safety controls passed\n";
             return 0;
         }
-        require(argc == 2 && (std::string(argv[1]) == "--samples" || std::string(argv[1]) == "--gold-samples"
-            || std::string(argv[1]) == "--gold2-samples" || std::string(argv[1]) == "--gold3-samples"
-            || std::string(argv[1]) == "--gold4-samples" || std::string(argv[1]) == "--gold5-samples"
-            || std::string(argv[1]) == "--gold6-samples" || std::string(argv[1]) == "--gold7-samples"),
-            "Expected --self-test, --samples or --gold[2|3|4|5|6|7]-samples");
-        const bool gold2 = std::string(argv[1]) == "--gold2-samples";
-        const bool gold3 = std::string(argv[1]) == "--gold3-samples";
-        const bool gold4 = std::string(argv[1]) == "--gold4-samples";
-        const bool gold5 = std::string(argv[1]) == "--gold5-samples";
-        const bool gold6 = std::string(argv[1]) == "--gold6-samples";
-        const bool gold7 = std::string(argv[1]) == "--gold7-samples";
-        samples(gold7 || gold6 || gold5 || gold4 || gold3 || gold2 || std::string(argv[1]) == "--gold-samples", gold7 ? 7 : gold6 ? 6 : gold5 ? 5 : gold4 ? 4 : gold3 ? 3 : gold2 ? 2 : 1);
+        require(argc == 2, "Expected one diagnostic mode");
+        const std::string option(argv[1]);
+        int revision = option == "--samples" ? 0 : option == "--gold-samples" ? 1 : -1;
+        for (int i = 2; i <= 8; ++i)
+            if (option == "--gold" + std::to_string(i) + "-samples") revision = i;
+        require(revision >= 0, "Expected --samples, --gold-samples or --gold[2..8]-samples");
+        samples(revision > 0, std::max(1, revision));
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Cast reference: " << error.what() << '\n';
