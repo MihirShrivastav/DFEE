@@ -12,9 +12,9 @@ Qualified cast mechanism: [G1](gold200-cast-foundation-01.md).
   identity, tone-only, palette-only, cast-off and full controls.
 - [x] G2b: numerical stage replay, neutral targets, color/exposure continuity,
   neutral-centered casts, signed/HDR, exact off and old-stock isolation.
-- [ ] G3: six RAWs, fixed-placement and compensated film-exposure brackets;
+- [x] G3: six RAWs, fixed-placement and compensated film-exposure brackets;
   inspect actual images and relevant crops, refine only on demonstrated failures.
-- [ ] G4a: separate restrained grain/bloom/halation finish; review off/on and native
+- [x] G4a: separate restrained grain/bloom/halation finish; review off/on and native
   crops. Preserve existing algorithms and prior stock finish coefficients.
 - [ ] G4b: `gold200` command, full-profile hash, explicit placement/film/readout EV,
   clean user exports, regression tests and final accept/revise/hold decision.
@@ -110,3 +110,82 @@ $py = 'cpp_engine/out/build/windows-msvc-vcpkg/research-python/film-reference-ve
 
 G2 numerical controls are accepted. Photographic/finish acceptance is a separate
 gate below, not implied by these passes. No app/default or old-stock changes.
+
+## G3: Photographic Review
+
+`test-outputs/gold200-photos-v2-20261129`: six complete full-size technical
+decodes (lighthouse, night, reflective car, portrait, flower, boat), four local
+controls each at 512-pixel edge, selected 128-pixel crops. Columns/rows are
+identity, tone / cast-off, full. The profile object matches the synthetic
+contract exactly, including metadata and coefficients; no per-photo retuning.
+
+Assistant opened all six overviews and selected sky, architectural neutral,
+chrome/paint, portrait and lamp crops. Sky/water have deeper blue/cyan separation;
+flower reds/yellows are full, foliage is denser and varied, skin retains a warm
+appearance, and chrome remains distinct from red paint. The small neutral cast
+is intentionally much less visible than palette/tone. No broad purple wash,
+new dark outlines or sign-wide glow were visible. These are subjective scoped
+findings, not proof of a uniquely correct Gold appearance. Saturated reds are
+deliberately strong; broader red fabrics/skin still need user review.
+
+The initial portrait crop covered hair, not a cheek. Finish/final bracket review
+uses `[1750,2400,128,128]` for actual cheek texture. The initial lamp crop mostly
+covered its core; final review adds `[3550,350,128,128]` for the light boundary.
+The complete face is inspected in the overview, not claimed as a native full-face
+qualification. No source/reference photos were altered to improve the result.
+
+`test-outputs/gold200-brackets-20261129` retains the initial inverse-EV compensated
+sweep. Its labels ev0..ev5 are variant indices: film EV -2/-1/0/+1/+2/+3, not
+the actual EV labels. The final sweep is separately and explicitly labeled:
+`test-outputs/gold200-brackets-final-20261129`. Portrait, flower and night each
+include six exposures, inverse-EV compensated panels and `*-fixed.png` panels
+at unchanged readout EV 0, plus native crops. This records both exposure and
+readout effects rather than mistaking compensation for a change in chemistry.
+Compensation is exactly minus creative film EV, not an image/median/skin fit and
+not a promise of matched brightness through a nonlinear curve.
+
+Within the compensated sweep, heavier exposure gently softens bright color and
+tonal separation; there is no abrupt neutral cast jump. Fixed-readout exposure
+changes are naturally much larger. Night is dark at the declared placement;
+there is no automatic brightening or tungsten spectrum inference. Unreliable
+highlights retain the existing explicit policy and its limitations.
+
+One RAW decode per case/experiment; local controls follow the existing reduced
+linear proxy route. Whole-image traces are checked against isolated native pixel
+responses in the final bracket/finish runner. This qualifies source locality,
+not full-resolution nonlinear sampling commutation.
+
+## G4a: Finish Review
+
+`test-outputs/gold200-finish-20261129`: portrait, flower and night, paired base/
+finish overviews and native 128-pixel crops. Existing optics run before Gold
+characterization; source exposure is applied once, and analysis is refreshed
+after spatial processing. Existing deterministic grain runs after ACES, in
+linearized display RGB, with a fixed source identity and native crop origin.
+No additional acutance/sharpening and no new grain algorithm.
+
+The full finish is `authored:gold200-finish.v1`: strength .22, size .28, roughness
+.40, chroma .08; bloom .006 at .08 mm virtual-frame sigma; halation effective
+gain .0003 at .035 mm with return vector [1,.15,.03]. These are authored positive
+readout controls. `target_pgi:44` is an internal generator setting, not a Kodak
+measurement or conversion. The 36 mm virtual long edge is an appearance geometry,
+not a claim about the source camera's sensor or film-base dimensions.
+
+Assistant opened cheek/flower/lamp-edge crops and finish overviews. Native grain
+is visible and fine; reduced previews correctly attenuate it. Tone/palette remain
+recognizable; no broad red glow or detached lamp boundary was seen. Finish is
+accepted for the offline Gold preset. Exact zero-grain identity, repeatability,
+source/crop coordinates and full exposure/analysis ownership are also checked.
+
+Reproduce additional sessions (always use new directory names):
+
+```powershell
+& $py tools/research_storage.py run --output test-outputs/gold-brackets-new --limit-mib 64 -- $py tools/gold200_reference.py --output test-outputs/gold-brackets-new --mode brackets --cases flower portrait night
+& $py tools/research_storage.py run --output test-outputs/gold-finish-new --limit-mib 64 -- $py tools/gold200_reference.py --output test-outputs/gold-finish-new --mode finish --cases portrait flower night
+```
+
+This evidence is compact and regenerable: float proxies were pruned after review
+image creation and native JSON losslessly archived. Early sessions did not retain
+individual proxy hashes; their retained native archives and commands remain.
+The final runner additionally records the exact removed proxy names/hashes/sizes
+and archive path. Earlier crops must not be mistaken for available float maps.

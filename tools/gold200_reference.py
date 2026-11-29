@@ -29,7 +29,7 @@ RECIPES = {n: "gold200-"+n+"01" for n in NAMES}
 LOG = logging.getLogger("gold200-reference")
 # All finish controls are authored appearance choices, not measured film constants.
 FINISH = {
-    "id": "authored:gold200-finish.v1", "status": "candidate_authored_finish", "seed": 918273,
+    "id": "authored:gold200-finish.v1", "status": "frozen_authored_finish", "seed": 918273,
     "spatial": {"bloom_fraction": .006, "bloom_sigma_mm": .08, "halation_gain": .0003,
         "halation_sigma_mm": .035, "return_color": [1., .15, .03]},
     "grain": {"strength": .22, "size": .28, "roughness": .40, "chroma_strength": .08,
@@ -37,8 +37,8 @@ FINISH = {
         "shadow_response": .65, "midtone_response": 1., "highlight_response": .22,
         "underexposure_coarsening": .2, "overexposure_smoothing": .2, "peak_zone": "midtones"},
     "acutance": False, "evidence": "authored readout; PGI control is not measured Kodak granularity"}
-ROIS = {"portrait": [2000,1380,128,128], "flower": [2500,1650,128,128],
-    "night": [3330,260,128,128]}
+ROIS = {"portrait": [[1750,2400,128,128]], "flower": [[2500,1650,128,128]],
+    "night": [[3330,260,128,128],[3550,350,128,128]]}
 
 
 def native_samples(samples, film_ev=0.):
@@ -190,10 +190,11 @@ def photograph(case, output, view, profiles, mode):
         return {"long_edge":512 if mode!="brackets" else 384,"crop_edge":128,
             "trace_samples":True,"trace_crop_samples":True,"variants":variants}
     regions,timing = raw.run_case(Path("E:/new_raws")/color.CASES[case],technical,"on",bounded=True,
-        regions=[ROIS[case]] if case in ROIS else None,clip_policy="auto",camera_color="inverse-color-matrix",
+        regions=ROIS.get(case),clip_policy="auto",camera_color="inverse-color-matrix",
         technical_long_edge=32,character=request)
     native = json.loads((technical/"report.json").read_text())
-    images, stats = {}, []
+    images, fixed_images, stats = {}, {}, []
+    retention = {}
     try:
         for entry in native["character"]:
             name,region = entry["variant"],entry["region"]
@@ -212,9 +213,15 @@ def photograph(case, output, view, profiles, mode):
                 x,y = t["proxy_xy"]
                 if not np.array_equal(t["output"],pixels[y,x]):
                     raise ValueError("RAW trace/pixel mismatch")
+            sample_check = native_samples([t["input"] for t in entry["sample_traces"]],entry["film_ev"])
+            replay_rows = sample_check["rows"][control]
+            if not np.array_equal([r["output"] for r in replay_rows],[t["output"] for t in entry["sample_traces"]]):
+                raise ValueError("Whole-image response differs from isolated pixel response")
             # Brackets include a declared inverse EV readout, not a brightness fit.
             readout_ev = -(variant["film_ev"]-placement) if mode=="brackets" else 0.
             shown = view.render((pixels.astype(float)*2.**readout_ev).astype(np.float32))
+            if mode=="brackets":
+                fixed_images[name,region] = view.render(pixels)
             if name=="finish":
                 shown,evidence = finishing.readout(shown,native["scene_input"],output/(case+"-"+region+"-grain"),
                     FINISH,regions[int(region[4:])][:2] if region.startswith("crop") else None)
@@ -224,16 +231,22 @@ def photograph(case, output, view, profiles, mode):
                 "display_range":[float(shown.min()),float(shown.max())],
                 "grain":evidence if name=="finish" else None})
         for region in sorted({r for _,r in images}):
-            panels = [panel(images[v["id"],region],v["id"]+(" | readout compensated" if mode=="brackets" else "")) for v in variants]
+            labels = {v["id"]:(f"film {v['film_ev']-placement:+g} / readout {placement-v['film_ev']:+g} EV"
+                if mode=="brackets" else v["id"]) for v in variants}
+            panels = [panel(images[v["id"],region],labels[v["id"]]) for v in variants]
             columns = 3 if mode=="brackets" else 2
             rows = [np.concatenate(panels[i:i+columns],axis=1) for i in range(0,len(panels),columns)]
             write_png(output/(case+"-"+region+".png"),np.concatenate(rows,axis=0))
+            if mode=="brackets":
+                panels = [panel(fixed_images[v["id"],region],f"film {v['film_ev']-placement:+g} / readout 0 EV") for v in variants]
+                write_png(output/(case+"-"+region+"-fixed.png"),np.concatenate([
+                    np.concatenate(panels[i:i+columns],axis=1) for i in range(0,len(panels),columns)],axis=0))
         return {"case":case,"placement_ev":placement,"seconds":timing["seconds"],"source_identity":native["scene_input"]["source_identity"],
             "regions":regions,"outputs":stats,"visual_review":"pending","crop_edge":128,
-            "spatial":controls,"finish":FINISH if mode=="finish" else None}
+            "spatial":controls,"finish":FINISH if mode=="finish" else None,"retention":retention}
     finally:
-        prune_proxies(technical)
-        archive_report(technical)
+        retention["pruned_proxies"] = prune_proxies(technical)
+        retention["native_report_archive"] = archive_report(technical)
 
 
 def run(output, cases, mode):

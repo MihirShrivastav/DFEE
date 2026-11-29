@@ -70,6 +70,21 @@ class Gold200Tests(unittest.TestCase):
             "58476e9e04a41999a341ce480884e1f6bdfb2c7ec02bbdcfb5c4f2b01ff7c9f0")
         self.assertFalse(gold.FINISH["acutance"])
         self.assertLess(gold.FINISH["spatial"]["halation_gain"],.001)
+        self.assertEqual(stock_contract("gold200")["finish"],gold.FINISH)
+        from tools.render_raw import profile_hash
+        self.assertEqual(profile_hash(gold.native_samples([[.18,.18,.18]])["profiles"]["full"]),
+            stock_contract("gold200")["profile_sha256"])
+
+    def test_gold_finish_grain_is_repeatable_and_zero_is_exact(self):
+        image = np.full((32,48,3),.18,np.float32)
+        scene = {"pixels":{"width":6000,"height":4000},"source_identity":"sha256:"+"7"*64}
+        on,report = gold.finishing.grain_pipe(image,scene,gold.FINISH,[1750,2400])
+        again,_ = gold.finishing.grain_pipe(image,scene,gold.FINISH,[1750,2400])
+        off,_ = gold.finishing.grain_pipe(image,scene,gold.FINISH,[1750,2400],strength=0)
+        np.testing.assert_array_equal(on,again)
+        np.testing.assert_array_equal(off,image)
+        self.assertGreater(float(np.std(on-image)),0)
+        self.assertEqual(report["origin_xy"],[1750,2400])
 
 
 if __name__=="__main__":

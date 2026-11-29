@@ -8,6 +8,23 @@
       "profile_id": "authored:finished-tone-feasibility.v1",
       "profile_sha256": "315e583e7537c01b3e044052ea5f934a5449051247e910a2f2d484baf5219667"
     },
+    "gold200": {
+      "label": "Kodak Gold 200",
+      "recipe": "gold200-full01",
+      "profile_id": "authored:gold200-full.v1",
+      "profile_sha256": "1904b6efb44d340eb3f5e24e4ed360fb27d346c441ce021d5636028deb6348b6",
+      "finish": {
+        "id": "authored:gold200-finish.v1", "status": "frozen_authored_finish", "seed": 918273,
+        "spatial": {"bloom_fraction": 0.006, "bloom_sigma_mm": 0.08, "halation_gain": 0.0003,
+          "halation_sigma_mm": 0.035, "return_color": [1.0, 0.15, 0.03]},
+        "grain": {"strength": 0.22, "size": 0.28, "roughness": 0.4, "chroma_strength": 0.08,
+          "target_pgi": 44, "clumpiness": 0.36, "micro_grit": 0.18, "layer_correlation": 0.82,
+          "shadow_response": 0.65, "midtone_response": 1.0, "highlight_response": 0.22,
+          "underexposure_coarsening": 0.2, "overexposure_smoothing": 0.2, "peak_zone": "midtones"},
+        "acutance": false,
+        "evidence": "authored readout; PGI control is not measured Kodak granularity"
+      }
+    },
     "k64": {
       "label": "Kodachrome 64",
       "recipe": "kodachrome64-punch-combined02",
