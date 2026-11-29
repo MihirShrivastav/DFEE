@@ -261,6 +261,9 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
           "PFM readback changed scene data");
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
+  for (const auto& control : {"cast", "palette", "combined"})
+    if (name == std::string("gold200-") + control + "02")
+      return dfee::authored_gold200_v2(control);
   for (const auto& control : {"identity", "tone", "palette", "cast-off", "full"})
     if (name == std::string("gold200-") + control + "01")
       return dfee::authored_gold200(control);

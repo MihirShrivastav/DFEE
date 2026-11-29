@@ -375,3 +375,45 @@ qualitative exposure examples, not matched-color targets.
    app change or grain/optics retune is part of this color revision.
 
 This entry is a research/proposal milestone, not an implemented v2 or a new render.
+
+## V2 Implementation Targets (Approved Revision)
+
+User approved the roadmap. V1 coefficients, old protocol and RAW recipes remain
+unchanged. Add baseline / cast-only / palette-only / combined v2 controls with
+identical v1 tone, WB, placement, readout and finishing. All new coefficients are
+authored appearance choices; the existing evaluator is reused without a solver.
+
+Targets declared before rendering: nominal input EV 0, C/L .16 cast-free palette
+gain for hue 240 (blue) in 1.15..1.60; hues 30/90 (red/yellow) in 1.20..1.65.
+Low-chroma warm gain at C/L .03/.08 no more than 1.30. Ordered compression, hue
+wrap continuity and source locality remain required. Relative neutral cast norm
+at EV 0 must be .012.. .025; below .003 at EV -5 and below .010 at +5. Maximum
+cast norm .025 and rate .015/EV. V2 replaces neither v1's bounds nor its results:
+the stronger bounds are a new approved appearance experiment, not a retroactive
+pass for old tests. Compare the actual viewed neutral drift; at middle gray the
+blue-channel change must be visible (2..15 encoded 8-bit levels), not just nonzero.
+Retain the original neutral brightness windows and gray-slope targets. Inspect
+cream/yellow whites, dirty blue, orange skin, dark color collapse and spatial
+artifacts photographically; numerical acceptance is not appearance acceptance.
+
+V2 local response is implemented as a separate `authored_gold200_v2` factory.
+Native `--gold2-samples` uses `dfee.gold200-samples.v2` /
+`dfee.gold200-controls.v2`; v1 CLI/schema and coefficients are unchanged. The
+existing research runner adds `--revision 2` and first-class camper/forest cases,
+without another decoder, dependency environment or separate batch framework.
+
+`test-outputs/gold200-v2-numerical-final-20261129/numerical.json` passes the new
+targets: cast norm maximum .019823, rate .007033/EV; gray encoded RGB displacement
+[+3.061,-.425,-5.618] levels. Palette nominal C/L gains are red 1.416, yellow
+1.401, blue 1.381; low-chroma warm maximum 1.198. Composite gray log-Y slope
+1.38186 and all original brightness windows pass. Independent per-stage replay
+error is below 1e-6; compression ordering, hue wrap, exact black, signed/HDR,
+EV equivalence and content locality pass. All four ablations have bit-exact
+identical pre-color toned samples, not just equal stored curve coefficients.
+
+Twelve focused Gold tests pass, including four new v2 protocol/ablation/oracle/
+actual-view checks. An initial runner syntax error was corrected before any
+numerical evaluation; its failed guard record is retained, not a profile failure.
+The first camper comparison's v1 baseline pixels are exactly equal to the
+previous reviewed v1 panel. New profile hashes and photographic findings follow
+after the cross-photo gate; the user command still selects v1 at this stage.

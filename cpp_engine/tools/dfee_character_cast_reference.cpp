@@ -74,9 +74,10 @@ Json gold_profile(const dfee::CharacterProfile& p) {
         {"hue_kernel","normalized_periodic_exp_4_cos_minus_one"},{"response_revision","local-response.v2"}};
 }
 
-void samples(bool gold = false) {
+void samples(bool gold = false, int revision = 1) {
     const auto request = Json::parse(std::cin);
-    require(request.at("schema") == (gold ? "dfee.gold200-samples.v1" : "dfee.cast-samples.v1"), "Unknown cast request schema");
+    const auto gold_schema = revision == 2 ? "dfee.gold200-samples.v2" : "dfee.gold200-samples.v1";
+    require(request.at("schema") == (gold ? gold_schema : "dfee.cast-samples.v1"), "Unknown cast request schema");
     const auto& input = request.at("samples");
     require(input.is_array() && !input.empty() && input.size() <= 20000, "Expected 1-20000 samples");
     require(!request.contains("tone") || request["tone"].is_boolean(), "Tone must be boolean");
@@ -86,11 +87,12 @@ void samples(bool gold = false) {
     require(std::isfinite(film_ev) && std::abs(film_ev) <= 16, "Film EV outside finite bounds");
     Json profiles = Json::object(), rows = Json::object();
     require(!gold || !tone, "Gold has its own tone controls");
-    const std::vector<std::string> names = gold
+    const std::vector<std::string> names = gold && revision == 2
+        ? std::vector<std::string>{"baseline","cast","palette","combined"} : gold
         ? std::vector<std::string>{"identity","tone","palette","cast-off","full"}
         : std::vector<std::string>{"off","constant","exposure","disabled"};
     for (const auto& name : names) {
-        const auto p = gold ? dfee::authored_gold200(name) : control(name, tone);
+        const auto p = gold ? (revision == 2 ? dfee::authored_gold200_v2(name) : dfee::authored_gold200(name)) : control(name, tone);
         profiles[name] = gold ? gold_profile(p) : profile(p);
         auto results = Json::array();
         for (const auto& sample : input) {
@@ -114,7 +116,8 @@ void samples(bool gold = false) {
         }
         rows[name] = std::move(results);
     }
-    std::cout << Json{{"schema", gold ? "dfee.gold200-controls.v1" : "dfee.cast-controls.v1"}, {"profiles", profiles},
+    const auto gold_response = revision == 2 ? "dfee.gold200-controls.v2" : "dfee.gold200-controls.v1";
+    std::cout << Json{{"schema", gold ? gold_response : "dfee.cast-controls.v1"}, {"profiles", profiles},
         {"rows", rows}, {"film_ev", film_ev}, {"tone", tone},
         {"stock_calibrated", false}, {"app_changed", false}}.dump() << '\n';
 }
@@ -127,9 +130,11 @@ int main(int argc, char** argv) {
             std::cout << "Diagnostic cast safety controls passed\n";
             return 0;
         }
-        require(argc == 2 && (std::string(argv[1]) == "--samples" || std::string(argv[1]) == "--gold-samples"),
-            "Expected --self-test, --samples or --gold-samples");
-        samples(std::string(argv[1]) == "--gold-samples");
+        require(argc == 2 && (std::string(argv[1]) == "--samples" || std::string(argv[1]) == "--gold-samples"
+            || std::string(argv[1]) == "--gold2-samples"),
+            "Expected --self-test, --samples, --gold-samples or --gold2-samples");
+        const bool gold2 = std::string(argv[1]) == "--gold2-samples";
+        samples(gold2 || std::string(argv[1]) == "--gold-samples", gold2 ? 2 : 1);
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Cast reference: " << error.what() << '\n';

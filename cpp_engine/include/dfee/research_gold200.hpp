@@ -40,4 +40,33 @@ inline CharacterProfile authored_gold200(const std::string& control = "full") {
     p.validate();
     return p;
 }
+
+// V1 remains immutable. These ablations isolate the authored warmth/palette revision.
+inline CharacterProfile authored_gold200_v2(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v2 control");
+    auto p = authored_gold200("full");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v2";
+    if (control == "palette" || control == "combined") {
+        constexpr std::array<double,12> gains{1.22,1.12,1.05,1.16,1.12,1.08,1.03,1.06,1.10,1.04,1.02,1.14};
+        constexpr std::array<double,12> shifts{1,2,0,-1,-4,-3,-1,-2,-3,-1,1,1};
+        constexpr std::array<double,12> depths{-.27,-.08,-.02,-.08,-.25,-.30,-.26,-.29,-.32,-.23,-.08,-.19};
+        constexpr std::array<double,3> color_weight{.65,1.,.8}, depth_weight{.75,1.,.55};
+        for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+            p.zones[z].hue_chroma_gain[h] = 1 + color_weight[z]*(gains[h]-1);
+            p.zones[z].hue_shift_degrees[h] = color_weight[z]*shifts[h];
+            p.zones[z].hue_lightness_ev[h] = depth_weight[z]*depths[h];
+        }
+        p.zones[1].relative_chroma_curve = {{0,0},{.03,.03},{.08,.081},{.16,.195},
+            {.3,.375},{.6,.58},{1,.80},{2,1.24},{4,1.88}};
+    }
+    if (control == "cast" || control == "combined") {
+        p.zones[0].cast_per_lightness = {-.0005,.0010};
+        p.zones[1].cast_per_lightness = {.0050,.0220};
+        p.zones[2].cast_per_lightness = {.0015,.0070};
+    }
+    p.validate();
+    return p;
+}
 } // namespace dfee

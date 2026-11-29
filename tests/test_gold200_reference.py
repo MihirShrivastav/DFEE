@@ -97,5 +97,55 @@ class Gold200Tests(unittest.TestCase):
         self.assertEqual(report["origin_xy"],[1750,2400])
 
 
+class Gold200V2Tests(unittest.TestCase):
+    def test_baseline_hash_tone_and_ablation_ownership(self):
+        from tools.render_raw import profile_hash
+        data = gold.native_samples([[.18,.18,.18],[.2,.04,.03]],revision=2)
+        profiles = data["profiles"]
+        self.assertEqual(profile_hash(profiles["baseline"]),
+            "1904b6efb44d340eb3f5e24e4ed360fb27d346c441ce021d5636028deb6348b6")
+        for name in gold.V2_NAMES:
+            self.assertEqual(profiles[name]["tone_ev_curve"],profiles["baseline"]["tone_ev_curve"])
+            self.assertEqual([r["toned"] for r in data["rows"][name]],[r["toned"] for r in data["rows"]["baseline"]])
+        for a,b in (("baseline","cast"),("palette","combined")):
+            pa,pb = copy.deepcopy(profiles[a]),copy.deepcopy(profiles[b])
+            pa.pop("id")
+            pb.pop("id")
+            for p in (pa,pb):
+                for zone in p["zones_shadow_mid_highlight"]:
+                    zone["cast_per_lightness"] = [0,0]
+            self.assertEqual(pa,pb)
+        gold.verify_replay(data)
+
+    def test_declared_v2_targets_through_actual_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = gold.numerical_v2(gold.baseline.AcesView(),Path(tmp))
+            self.assertTrue(result["passed"])
+            self.assertTrue(all(result["checks"].values()))
+            self.assertLess(result["neutral_EV0_delta_RGB_8bit"][2],-2)
+
+    def test_revision_and_protocol_bounds(self):
+        for revision in (True,0,3,"2"):
+            with self.assertRaises(ValueError):
+                gold.native_samples([[1,1,1]],revision=revision)
+            with self.assertRaises(ValueError):
+                gold.run(Path("unused"),[],"numerical",revision)
+        request = {"schema":"dfee.gold200-samples.v2","samples":[[.18,.18,.18]]}
+        for bad in ({**request,"schema":"dfee.gold200-samples.v1"},
+                    {**request,"samples":[[False,0,0]]},{**request,"film_ev":True},
+                    {**request,"film_ev":17},{**request,"tone":True}):
+            result = subprocess.run([str(gold.cast.EXE),"--gold2-samples"],input=json.dumps(bad),
+                capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(result.stdout,"")
+
+    def test_combined_oracle_catches_cast_or_palette_tampering(self):
+        data = gold.native_samples(gold.color.swatches([(0,.08,45),(0,.3,240),(4,.6,30)]),revision=2)
+        gold.verify_replay(data)
+        data["profiles"]["combined"]["zones_shadow_mid_highlight"][1]["cast_per_lightness"][1] += .01
+        with self.assertRaises(ValueError):
+            gold.verify_replay(data)
+
+
 if __name__=="__main__":
     unittest.main()
