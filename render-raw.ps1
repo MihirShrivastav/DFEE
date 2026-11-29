@@ -8,6 +8,8 @@ param(
     [double]$Exposure = 0,
     [ValidateRange(128, 1024)]
     [int]$Size = 1024,
+    [ValidateSet('stock', 'off')]
+    [string]$Finish = 'stock',
     [string]$Output
 )
 
@@ -20,7 +22,8 @@ $arguments = @(
     (Join-Path $PSScriptRoot 'tools/render_raw.py'), $File,
     '--stock', $Stock,
     '--exposure', $Exposure.ToString([System.Globalization.CultureInfo]::InvariantCulture),
-    '--size', $Size.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+    '--size', $Size.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+    '--finish', $Finish
 )
 if ($Output) {
     $arguments += @('--output', $Output)

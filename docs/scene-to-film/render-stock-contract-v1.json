@@ -12,7 +12,20 @@
       "label": "Kodachrome 64",
       "recipe": "kodachrome64-character02",
       "profile_id": "authored:kodachrome64-character.v2",
-      "profile_sha256": "1ae4e7a85ddd14af30a6dcb8f34ad3f27e4940fb12334bc65012076fd4294492"
+      "profile_sha256": "1ae4e7a85ddd14af30a6dcb8f34ad3f27e4940fb12334bc65012076fd4294492",
+      "finish": {
+        "id": "authored:k64-finish.v1",
+        "status": "frozen_authored_finish",
+        "seed": 918273,
+        "spatial": {"bloom_fraction": 0.008, "bloom_sigma_mm": 0.10, "halation_gain": 0.0005,
+          "halation_sigma_mm": 0.035, "return_color": [1.0, 0.08, 0.015]},
+        "grain": {"strength": 0.16, "size": 0.23, "roughness": 0.35, "chroma_strength": 0.06,
+          "target_pgi": 20, "clumpiness": 0.3, "micro_grit": 0.18, "layer_correlation": 0.85,
+          "shadow_response": 0.6, "midtone_response": 1.0, "highlight_response": 0.2,
+          "underexposure_coarsening": 0.15, "overexposure_smoothing": 0.15, "peak_zone": "midtones"},
+        "acutance": false,
+        "evidence": "authored restrained readout; PGI control is not Kodak RMS granularity"
+      }
     }
   }
 }

@@ -324,6 +324,8 @@ def run_case(source, output, mode, regions=None, bounded=False, clip_policy="nom
         if header.get("protocol") != PROTOCOL:
             raise ValueError("Unexpected CFA IPC protocol")
         verify_camera_color(header["technical_context"],camera_color)
+        if callable(character):
+            character = character(header)
         phase = phase_from_header(header)
         if phase.startswith("XT") and not bounded:
             raise UnsupportedCase("X-Trans research requires explicit --bounds-backport")

@@ -14,8 +14,9 @@ You can also supply just the filename if the file is in `E:\new_raws`:
 ```
 
 Each command prints the path to a clean `render.png`. Results are saved in a
-uniquely named folder under `test-outputs`, alongside a settings/provenance
-`report.json` and compact technical evidence. Original RAWs are read-only.
+uniquely named folder under `user-exports`, alongside a settings/provenance
+`settings.json`. Compact technical evidence stays in `test-outputs`; it is not
+mixed into your export folder. Original RAWs are read-only.
 There are no labels or side-by-side panels in the rendered photo.
 
 ## Options
@@ -26,7 +27,8 @@ There are no labels or side-by-side panels in the rendered photo.
 | Second argument | `portra800` or `k64`. |
 | `-Exposure` | Early input exposure, -12 to +12 EV. Default **0**, with no automatic brightness matching. Positive values brighten the input before stock tone/color processing. |
 | `-Size` | Output long edge, 128 to 1024 pixels; default **1024**. The current offline native adapter does not support full-resolution exports. |
-| `-Output` | Optional new directory under `test-outputs`, for example `-Output test-outputs/my-k64-test`. Existing directories are rejected, never overwritten. |
+| `-Finish` | `stock` (default): includes the frozen K64 finish. `off`: original tone/color-only rendering. Portra remains tone/color-only. |
+| `-Output` | Optional new directory under `user-exports`, for example `-Output user-exports/my-k64-photo`. Existing directories are rejected, never overwritten. |
 
 Exposure is not inferred from the filename or chosen by stock. The recent
 comparisons used +1 EV for portrait/night and +2 EV for flower/daylight/car.
@@ -54,16 +56,79 @@ characterization, approved automatic clipped-highlight policy and pinned ACES
 view are reused unchanged. Source values remain signed/HDR until viewing; the
 final output is an **8-bit sRGB PNG**, not a linear master, TIFF or RAW file.
 
-Grain, halation, bloom and acutance are off, exactly as in the comparison.
-This command renders the frozen stock tone/color looks; it does not silently
-promote separately experimental spatial assemblies or switch to the old app path.
+K64 now includes its reviewed fine-grain, minimal-bloom and very weak halation
+finish by default. Use `-Finish off` to reproduce the tone/color-only comparison.
+Portra is unchanged, and additional acutance/sharpening stays disabled.
 These remain authored appearances, not measured film calibrations.
+
+## Frozen K64 Finish
+
+The K64 palette, curves, toe/shoulder and color-depth profile remain exactly v2;
+only the final texture/optical assembly is added. Finish ID:
+`authored:k64-finish.v1`, stored in the existing stock contract.
+
+| Component | Frozen setting / decision |
+| --- | --- |
+| Grain | Strength 0.16, size 0.23, roughness 0.35, chroma strength 0.06. Fine, restrained, mostly luminance texture with its peak in midtones. |
+| Bloom | 0.008 redistribution fraction, 0.10 mm virtual-gate sigma. Minimal softening around bright transitions, not a broad glow overlay. |
+| Halation | 0.0005 effective returned-Y gain, 0.035 mm sigma. Deliberately weak; not a CineStill-like red halo. |
+| Acutance | Off. The extra-detail arm adds little at these settings and is not source-scale/preview qualified. Do not force it into the default merely to enable every available stage. |
+
+[Kodak E-88](https://125px.com/docs/film/kodak/e88-2009_06.pdf) describes extremely
+fine grain and high sharpness. That supports the direction, not these numerical
+settings. In particular the internal `target_pgi: 20` is an authored generator
+control, **not** Kodak's RMS granularity or a conversion of that measurement.
+Bloom and return coefficients are authored, not measured K64 optical data.
+
+Processing order: scene exposure once -> existing full-frame bloom/return ->
+fresh bound analysis -> unchanged K64 tone/color -> unchanged ACES view ->
+fine grain. No object-color detection, highlight whitening, new solver or late
+screen blend. Geometry comes from the actual oriented native capture header,
+not approximate EXIF dimensions or a second decoder. Source capture/highlight
+evidence is retained; unrecoverable brightness remains unknown.
+
+Reviewed comparisons: `test-outputs/k64-finish-review-20261129`, six PNGs covering
+portrait, flower/daylight and night overview/native crops. Columns are base,
+fine finish, finish plus detail. The accepted middle arm preserves the look and
+adds fine native-scale texture without conspicuous broad halos, pore enhancement
+or lamp-outline artifacts in these examples. The extra-detail arm is not enabled.
+Native-crop encoded RMS changes are 0.00699 / 0.00471 / 0.00277. Grain is naturally
+much quieter in reduced overviews; its variance is not boosted to make it visible.
+
+512-to-256 grain-only sampling checks on a shared viewed baseline give linear
+RMS delta disagreements 0.0000946 / 0.0000430 / 0.0000602. These quantify the
+remaining order dependence; they do not prove full-resolution nonlinear parity.
+The existing native grain tests separately check crop alignment, deterministic
+identity, strength behavior and area projection. Noise/source focus is not
+automatically reconstructed or classified.
+
+Completed command-line exports were inspected at
+`user-exports/k64-finished-flower/render.png` (1024 pixels) and
+`user-exports/k64-finished-unseen/render.png` (your `001.ARW`, 640 pixels).
+The latter adds a real portrait/foliage/bright-background holdout without retuning.
+
+**Decision: freeze this authored K64 look for the offline renderer and move on
+to the next stock.** Full-resolution export, desktop migration, stronger
+illumination/spectral fidelity and universal zoom parity remain shared engine
+work; they are not represented as completed or a reason for endless K64 tweaking.
+No further K64 adjustment is planned unless a specific new photograph reveals a
+reproducible problem.
+
+The same grain code now accepts a bounded float32 binary pipe (`--pipe`, protocol
+`dfee.grain-pipe.v1`), retaining its existing file CLI and controls. This avoids
+large grain intermediates on disk. File/pipe outputs and zero-strength identity
+are checked exactly. Both experimental grain implementations must be enabled;
+their flags and binary hash are recorded. It is an I/O change, not new grain math.
 
 The versioned [stock contract](render-stock-contract-v1.json) pins complete native
 profile IDs/hashes. It does not depend on old `test-outputs` reports or photos.
 Changed profiles fail explicitly instead of silently substituting another look.
 The settings report records input exposure, view, source identity/geometry,
 producer hashes, display clamping and pruned intermediates.
+It also links to the retained research evidence directory. Completed images are
+copied and hash-verified before removing the duplicate processing PNG. Publication
+is refused for failed renders or mismatching bytes. Export folders are ignored
+by Git and are user-owned, not research-cleanup targets.
 
 The established native IPC requires a review region, so a temporary 16x16
 corner crop is supplied and checked. It is not composited into the photo or
@@ -115,10 +180,31 @@ Successful PowerShell smoke runs:
 - Both report `complete`, both guards exit zero, no PFMs remain. All eight
   temporary float files (12,723,173 bytes) were hash-recorded and pruned.
   Sampled session peaks: 9,556,682 / 3,373,915 bytes. Retained final sessions:
-  1,199,508 / 466,223 bytes.
+  1,199,508 / 466,223 bytes before the later export-folder change.
 - Seven focused tests and the complete **481-test research suite** pass, with
   zero errors, failures or skips (92.04 seconds). Expected negative storage and
   missing-PFM tests emit diagnostics; these are not suite failures. Native code
   was not changed or rebuilt for this wrapper.
 - Final aggregate: 1009.83 MiB / 1024 MiB, D: free 18.16 GiB. The guard, not
   silent cleanup or a C: spill, controls subsequent render headroom.
+
+Export-folder follow-up: the two successful smoke images are now under
+`user-exports/portra800-flower/render.png` and
+`user-exports/k64-portrait/render.png`, each with `settings.json`. Byte hashes
+were verified, and original processing directories contain `export.json` pointing
+to these destinations rather than duplicate PNGs. Eight focused tests pass,
+including publication and overwrite protection; the earlier 481-test full-suite
+result above predates this small destination change.
+
+K64 completion checks: eleven focused tests pass, including native/file-vs-pipe
+equality, repeatability, zero-strength identity, malformed pipe inputs and exact
+header-based gate orientation. The complete research suite passes 485 tests,
+zero failures/errors/skips (152.17 seconds); all fourteen native suites pass
+(63.62 seconds). The final pipe build-flag metadata addition is also checked in
+the focused tests. No desktop build or saved-edit changes.
+
+Two completed historical material-response reports were losslessly gzip-archived
+to reserve headroom, with exact hashes in
+`test-outputs/k64-final-retention-20261129/report.json`. Their original JSON bytes
+remain recoverable as `report.json.gz`; no image references or user files were
+removed. Final storage status is recorded in the work plan.

@@ -65,7 +65,8 @@ class RenderRawTests(unittest.TestCase):
             python = root/"python.exe"
             python.touch()
             with patch.object(renderer,"REPO",root), patch.object(renderer,"PYTHON",python), \
-                    patch.object(renderer.research_storage,"run",return_value=0) as guard:
+                    patch.object(renderer.research_storage,"run",return_value=0) as guard, \
+                    patch.object(renderer,"publish") as publish:
                 self.assertEqual(renderer.main([str(source),"--stock","k64","--exposure","2"]),0)
                 repo,output,command,limit = guard.call_args.args
                 self.assertEqual(repo,root)
@@ -74,6 +75,29 @@ class RenderRawTests(unittest.TestCase):
                 self.assertEqual(command[0],str(python))
                 self.assertIn("--worker",command)
                 self.assertIn(str(source.resolve()),command)
+                self.assertEqual(publish.call_args.args[1].parent,root/"user-exports")
+
+    def test_export_is_verified_and_existing_exports_are_protected(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp, patch.object(renderer,"REPO",Path(tmp)):
+            root = Path(tmp)
+            work = root/"test-outputs/work"
+            work.mkdir(parents=True)
+            payload = b"test image bytes"
+            (work/"render.png").write_bytes(payload)
+            (work/"report.json").write_text(json.dumps({"status":"complete",
+                "render_sha256":hashlib.sha256(payload).hexdigest()}))
+            target = renderer.export_path(Path("source.nef"),"k64",root/"user-exports/my-export")
+            renderer.publish(work,target)
+            self.assertEqual((target/"render.png").read_bytes(),payload)
+            self.assertTrue((target/"settings.json").is_file())
+            self.assertFalse((work/"render.png").exists())
+            self.assertTrue((work/"export.json").is_file())
+            with self.assertRaises(ValueError):
+                renderer.publish(work,target)
+            with self.assertRaises(ValueError):
+                renderer.export_path(Path("source.nef"),"k64",root/"test-outputs/nope")
 
     def test_bad_input_fails_before_guard(self):
         with patch.object(renderer.research_storage,"run") as guard:
@@ -92,10 +116,62 @@ class RenderRawTests(unittest.TestCase):
                 with self.assertRaises(raw.UnsupportedCase):
                     renderer.render(Path("test.nef"),"k64",0,640,output)
                 self.assertEqual(decode.call_args.kwargs["regions"],[[0,0,16,16]])
-                self.assertTrue(decode.call_args.kwargs["character"]["trace_crop_samples"])
+                request = decode.call_args.kwargs["character"]
+                self.assertTrue(callable(request))
+                self.assertTrue(request({"width":640,"height":480,"output_flip":0})["trace_crop_samples"])
             report = json.loads((output/"report.json").read_text())
             self.assertEqual(report["status"],"unsupported")
             self.assertFalse((output/"render.png").exists())
+
+    def test_finish_frame_uses_exact_oriented_native_header(self):
+        from tools import kodachrome64_finish as finish
+        config = finish.settings()
+        for flip,expected in ((0,[36.,24.]),(5,[24.,36.]),(6,[24.,36.])):
+            self.assertEqual(finish.spatial({"width":6000,"height":4000,"output_flip":flip},config)["frame_mm"],expected)
+        self.assertFalse(config["acutance"])
+
+    def test_grain_pipe_matches_existing_file_worker_and_off_is_exact(self):
+        import json
+        import subprocess
+        import cv2
+        import numpy as np
+        from tools import kodachrome64_finish as finish
+        config = finish.settings()
+        scene = {"pixels":{"width":64,"height":48},"source_identity":"sha256:"+"1"*64}
+        source = np.random.default_rng(64).random((24,32,3),dtype=np.float32)
+        result,metadata = finish.grain_pipe(source,scene,config,[3,5])
+        again,_ = finish.grain_pipe(source,scene,config,[3,5])
+        off,_ = finish.grain_pipe(source,scene,config,[3,5],strength=0)
+        np.testing.assert_array_equal(off,source)
+        np.testing.assert_array_equal(result,again)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cv2.imwrite(str(root/"input.pfm"),source[:,:,::-1])
+            request = {"schema":"dfee.readout-grain-request.v1","full_wh":[64,48],
+                "source_id":finish.grain.source_id(scene["source_identity"]),"seed":config["seed"],
+                "jobs":[{"id":"test","input":str(root/"input.pfm"),"sampling":"native-crop",
+                    "origin_xy":[3,5],**config["grain"]}]}
+            (root/"request.json").write_text(json.dumps(request))
+            subprocess.run([str(finish.grain.EXE),str(root/"request.json"),str(root/"output")],check=True,capture_output=True)
+            np.testing.assert_array_equal(result,finish.helpers.load_crop(root/"output","test.pfm"))
+        self.assertEqual(metadata["origin_xy"],[3,5])
+
+    def test_grain_pipe_rejects_malformed_payload_and_invalid_controls(self):
+        import json
+        import subprocess
+        import numpy as np
+        from tools import kodachrome64_finish as finish
+        image = np.full((2,2,3),.18,np.float32)
+        request = {"schema":"dfee.grain-pipe.v1","render_wh":[2,2],"full_wh":[2,2],
+            "source_id":1,"seed":1,"sampling":"whole-frame-area","origin_xy":[0,0],"controls":finish.settings()["grain"]}
+        payload = image.tobytes()
+        for header,body in ((request,payload[:-1]),(request,payload+b"x"),
+                            ({**request,"schema":"wrong"},payload),
+                            ({**request,"controls":{**request["controls"],"strength":-1}},payload)):
+            result = subprocess.run([str(finish.grain.EXE),"--pipe"],input=json.dumps(header).encode()+b"\n"+body,
+                capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(result.stdout,b"")
 
 
 if __name__=="__main__":

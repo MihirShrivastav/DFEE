@@ -11,6 +11,10 @@
 #include <limits>
 #include <numeric>
 #include <regex>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 namespace {
 using Json = nlohmann::json;
@@ -123,6 +127,60 @@ void self_test() {
         {"projected_rms",rms_difference(preview,projected)}}.dump() << '\n';
 }
 
+dfee::MaterialEffectsPlan effects_from(const Json& job) {
+    dfee::MaterialEffectsPlan effects;
+    effects.grain_strength = job.at("strength").get<float>();
+    effects.grain_size = job.at("size").get<float>();
+    effects.grain_roughness = job.at("roughness").get<float>();
+    effects.grain_chroma_strength = job.at("chroma_strength").get<float>();
+    effects.grain_target_pgi = job.value("target_pgi",37.F);
+    effects.grain_clumpiness = job.value("clumpiness",.45F);
+    effects.grain_micro_grit = job.value("micro_grit",.22F);
+    effects.grain_layer_correlation = job.value("layer_correlation",.75F);
+    effects.grain_shadow_response = job.value("shadow_response",.72F);
+    effects.grain_midtone_response = job.value("midtone_response",1.F);
+    effects.grain_highlight_response = job.value("highlight_response",.28F);
+    effects.grain_underexposure_coarsening = job.value("underexposure_coarsening",.25F);
+    effects.grain_overexposure_smoothing = job.value("overexposure_smoothing",.25F);
+    effects.grain_peak_zone = job.value("peak_zone",std::string("lower_mid_to_mid"));
+    return effects;
+}
+
+void pipe_run() {
+#ifdef _WIN32
+    _setmode(_fileno(stdin),_O_BINARY);
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
+    char line[65537];
+    std::cin.getline(line,sizeof(line));
+    require(bool(std::cin),"Missing or oversized grain pipe header");
+    const auto request = Json::parse(line);
+    require(request.at("schema") == "dfee.grain-pipe.v1","Unknown grain pipe schema");
+    const auto wh = request.at("render_wh").get<std::array<int,2>>();
+    require(wh[0]>0 && wh[1]>0 && wh[0]<=2048 && wh[1]<=2048,"Invalid grain pipe extent");
+    const auto full = request.at("full_wh").get<std::array<int,2>>();
+    const auto xy = request.at("origin_xy").get<std::array<int,2>>();
+    const auto sampling = request.at("sampling").get<std::string>();
+    require(sampling=="whole-frame-area" || sampling=="native-crop","Unknown pipe sampling");
+    const dfee::GrainFieldIdentity identity{dfee::GrainIdentityPolicy::Material,
+        static_cast<std::uint32_t>(positive_integer(request.at("seed"),std::numeric_limits<std::uint32_t>::max())),
+        positive_integer(request.at("source_id"),std::numeric_limits<std::uint64_t>::max())};
+    Image image(wh[0],wh[1],3);
+    const auto bytes = static_cast<std::streamsize>(image.pixels.size()*sizeof(float));
+    std::cin.read(reinterpret_cast<char*>(image.pixels.data()),bytes);
+    require(std::cin.gcount()==bytes,"Truncated grain pipe image");
+    require(std::cin.peek()==std::char_traits<char>::eof(),"Trailing grain pipe bytes");
+    const auto output = readout_grain(image,{full[0],full[1],xy[0],xy[1],sampling=="whole-frame-area"},
+                                     identity,effects_from(request.at("controls")));
+    std::cout << Json{{"schema","dfee.grain-pipe.v1"},{"render_wh",wh},{"full_wh",full},
+        {"grain_field_enabled",bool(DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT)},
+        {"grain_structure_enabled",bool(DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT)},
+        {"source_id",identity.source_id},{"seed",identity.seed},{"sampling",sampling},{"origin_xy",xy},
+        {"controls",request.at("controls")},{"exact_identity",output.pixels==image.pixels}}.dump() << '\n';
+    std::cout.write(reinterpret_cast<const char*>(output.pixels.data()),bytes);
+    require(bool(std::cout),"Grain pipe output failed");
+}
+
 void run(const fs::path& request_path, const fs::path& output) {
     std::ifstream stream(request_path);
     const auto request = Json::parse(stream);
@@ -152,21 +210,7 @@ void run(const fs::path& request_path, const fs::path& output) {
             require(mode == "whole-frame-area" || mode == "native-crop","Unknown grain sampling");
             const auto xy = job.at("origin_xy").get<std::array<int,2>>();
             const GrainGeometry geometry{wh[0],wh[1],xy[0],xy[1],mode == "whole-frame-area"};
-            dfee::MaterialEffectsPlan effects;
-            effects.grain_strength = job.at("strength").get<float>();
-            effects.grain_size = job.at("size").get<float>();
-            effects.grain_roughness = job.at("roughness").get<float>();
-            effects.grain_chroma_strength = job.at("chroma_strength").get<float>();
-            effects.grain_target_pgi = job.value("target_pgi",37.F);
-            effects.grain_clumpiness = job.value("clumpiness",.45F);
-            effects.grain_micro_grit = job.value("micro_grit",.22F);
-            effects.grain_layer_correlation = job.value("layer_correlation",.75F);
-            effects.grain_shadow_response = job.value("shadow_response",.72F);
-            effects.grain_midtone_response = job.value("midtone_response",1.F);
-            effects.grain_highlight_response = job.value("highlight_response",.28F);
-            effects.grain_underexposure_coarsening = job.value("underexposure_coarsening",.25F);
-            effects.grain_overexposure_smoothing = job.value("overexposure_smoothing",.25F);
-            effects.grain_peak_zone = job.value("peak_zone",std::string("lower_mid_to_mid"));
+            const auto effects = effects_from(job);
             const auto input = load(job.at("input").get<std::string>());
             const auto rendered = readout_grain(input,geometry,identity,effects);
             save(destination,rendered);
@@ -199,6 +243,7 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 2 && std::string(argv[1]) == "--pipe") pipe_run();
         else if (argc == 3) run(argv[1],argv[2]);
         else throw std::invalid_argument("Usage: dfee_readout_grain_reference REQUEST.json NEW_OUTPUT | --self-test");
         return 0;

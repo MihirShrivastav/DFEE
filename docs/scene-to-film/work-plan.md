@@ -12,6 +12,27 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **K64 authored offline look frozen**: unchanged v2 tone/palette plus
+fine grain, minimal bloom and very weak halation, enabled in the existing RAW
+command. Extra acutance stays off after comparison. Six overview/native-crop
+comparisons and two CLI exports reviewed, including user `001.ARW`; no per-photo
+retuning. See [frozen finish and evidence](render-raw.md#frozen-k64-finish).
+Existing native grain now supports binary transport, exact against its file API,
+avoiding large float artifacts. Actual native header supplies oriented geometry;
+exposure is applied once and analysis refreshed. 485 research tests and fourteen
+native suites pass; eleven focused tests cover the final adapter. Next: another
+stock. Full-resolution/app migration and universal sampling parity remain shared
+engine work, not a claim of completed measured K64 calibration.
+Final aggregate: 1009.86 / 1024 MiB, D: free 18.15 GiB. Two historical material
+reports are retained losslessly as gzip; no photos or image references removed.
+
+2026-11-29 export-folder follow-up: finished single-RAW renders now publish to
+fresh `user-exports` directories with `render.png` and `settings.json`; technical
+processing remains guarded in `test-outputs`. Verified image copies replace
+duplicate processing PNGs, with explicit `export.json` records. Existing user
+exports are never overwritten or included in research cleanup. The two earlier
+smoke renders were published there without re-rendering. Eight focused tests pass.
+
 2026-11-29 [single-RAW command](render-raw.md): `render-raw.ps1` and
 `tools/render_raw.py` accept a filename, `portra800`/`k64`, input EV and size.
 Clean 8-bit PNG output, automatic guarded child process, unique directories,

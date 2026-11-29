@@ -67,6 +67,7 @@ aqtinstall.log
 
 # Large photographic assets / scratch — never commit these (they bloat .git history)
 raw_files/
+user-exports/
 comparision/
 film stock boxarts/
 *.tif
