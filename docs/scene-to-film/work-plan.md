@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **Gold G1 cast foundation delivered**: [findings and commands](gold200-cast-foundation-01.md).
+One isolated native diagnostic reuses the actual evaluator; 8,381 synthetic
+coordinates/control, dense neutral response, tone/EV/readout isolation and two
+reviewed RAW brackets. Exact off/disabled/black behavior, signed/HDR safety and
+source locality pass. Final regression run: 496 research tests, no failures,
+errors or skips; fifteen native suites pass. Reuse three-zone casts for first
+Gold authoring; no demonstrated
+target requires an extension. These are small authored diagnostic controls, not
+Gold coefficients or completed Gold renders. No stock/default/app changes.
+Next G2: independent Gold curve/roll-off, palette, compression/depth and neutral
+trajectory, reviewed as one appearance; do not let cast hide flat tone.
+
 2026-11-29 **Gold 200 documentation started** following acceptance of the stronger
 K64 appearance. [Character/exposure guide](gold200-color-character-guide.md)
 audits the existing three-zone cast and legacy Gold assumptions, defines the

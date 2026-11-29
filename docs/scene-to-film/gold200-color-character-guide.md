@@ -1,7 +1,9 @@
 # Gold 200: Character And Exposure-Dependent Color
 
 Date: 2026-11-29. Branch: `scene-analysis-v2`.
-Status: **research and proposed appearance contract; no implementation or new renders**.
+Status: **appearance contract; no Gold stock profile implemented**. The subsequent
+[G1 cast foundation](gold200-cast-foundation-01.md) qualifies the existing mechanism
+with synthetic controls and diagnostic RAW comparisons, not a finished Gold look.
 
 ## Purpose And Scope
 
@@ -319,15 +321,16 @@ Compare real Gold references throughout authoring, not only at the final gate.
 
 | Step | Deliverable | Gate |
 | --- | --- | --- |
-| G0: evidence and contract | This guide, source register and engine audit | Documentation only; current milestone. |
-| G1: cast foundation | Qualified existing blend or a demonstrated gap and reviewed minimal extension; neutral/off-neutral atlas and stage diagnostics | Exact off replay, exposure/readout ownership and bounded continuous response. No stock default yet. |
+| G0: evidence and contract | This guide, source register and engine audit | Documentation delivered. |
+| G1: cast foundation | [Qualified existing blend and diagnostic atlas/photos](gold200-cast-foundation-01.md) | Scoped mechanism accepted; no extension or Gold stock default. |
 | G2: complete Gold authoring | Independent tone/roll-off plus color-family/depth/compression and cast parameters, with evidence labels | Nominal exposure must look convincing; do not use cast to hide flat tone. |
 | G3: exposure and holdouts | Fixed and explicitly compensated brackets, diverse photographic checks and compact findings | Coherent Gold identity across photos/exposure; unresolved families recorded honestly. |
 | G4: finish and user command | Reviewed grain/bloom/halation, versioned profile/hash and `gold200` selection | Finished export inspected; regressions and prior stocks unchanged. App promotion remains separate. |
 
-The next implementation task is **G1**, not a finished Gold preset with arbitrary
-warm coefficients. G1 can reuse the existing evaluator; a new interpolation or
-response representation requires a concrete failed requirement and review first.
+The next implementation task is **G2**: independent Gold tone/palette/depth/cast
+authoring, not arbitrary warmth added to another stock. G1 reuses the existing
+evaluator; a new interpolation or response representation still requires a
+concrete failed requirement and review first.
 
 ### Open Questions
 
@@ -344,7 +347,8 @@ response representation requires a concrete failed requirement and review first.
 
 ### Storage And Reproduction
 
-This milestone creates no RAW renders, proxies, new environment or build tree.
+The G0 documentation milestone created no RAW renders, proxies, new environment
+or build tree. Subsequent diagnostic RAW work is recorded separately in G1.
 Reference acquisition used the shared research Python and
 `tools/research_storage.py run --output test-outputs/gold200-documentation-20261129 --limit-mib 2 -- COMMAND`.
 The exact acquisition command is retained in that directory's guard manifest;

@@ -7,8 +7,10 @@ no app migration**.
 
 **Next stock: Gold 200.** The [character and exposure-dependent color guide](gold200-color-character-guide.md)
 defines tone/roll-off, color families, color depth, neutral drift, exposure/readout
-ownership, evidence limits and the staged implementation gates. Documentation
-only: no new-path Gold profile, cast-engine extension or command option is implemented.
+ownership, evidence limits and the staged implementation gates. The subsequent
+[G1 cast foundation](gold200-cast-foundation-01.md) qualifies the existing mechanism
+on synthetic controls and two diagnostic RAW brackets. No new-path Gold profile,
+cast-engine extension or command option is implemented. Next: complete Gold authoring.
 
 **Render your own RAW:** [command guide](render-raw.md), for example
 `.\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2`.
