@@ -5,18 +5,19 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
-**Next stock: Gold 200.** The [character and exposure-dependent color guide](gold200-color-character-guide.md)
-defines tone/roll-off, color families, color depth, neutral drift, exposure/readout
-ownership, evidence limits and the staged implementation gates. The subsequent
-[G1 cast foundation](gold200-cast-foundation-01.md) qualifies the existing mechanism
-on synthetic controls and two diagnostic RAW brackets. No new-path Gold profile,
-cast-engine extension or command option is implemented. Next: complete Gold authoring.
+**Gold 200 offline build:** the [implementation and review](gold200-implementation-02.md)
+delivers an independent tone/palette/depth/compression/cast profile, exposure
+brackets, restrained finish and render-command selection. The
+[character guide](gold200-color-character-guide.md) and
+[G1 cast qualification](gold200-cast-foundation-01.md) retain the evidence and
+mechanism boundaries. App migration remains separate; this is authored appearance,
+not measured film chemistry.
 
 **Render your own RAW:** [command guide](render-raw.md), for example
 `.\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2`.
-Select Portra 800 or K64; clean PNG output, automatic guard and temporary cleanup.
+Select Portra 800, K64 or Gold 200; clean PNG output, automatic guard and temporary cleanup.
 Finished photos and settings go to `user-exports`, separate from research evidence.
-Current limit: 1024-pixel long edge. K64 includes its frozen fine finish;
+Current limit: 1024-pixel long edge. K64 and Gold include their frozen finishes;
 `-Finish off` keeps the original tone/color-only render. Portra is unchanged.
 
 [Portra 800 / K64 comparison](stock-comparison-01.md): four matched RAW pairs,

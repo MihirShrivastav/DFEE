@@ -12,6 +12,21 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **Complete Gold offline build**: [implementation, decisions and commands](gold200-implementation-02.md).
+Independent Gold tone/roll-off, hue/chroma compression and density, restrained
+exposure-dependent cast; six RAWs and controlled -2..+3 EV/readout sweeps; separate
+fine grain/minimal bloom/very weak halation reviewed on native crops. `gold200`
+joins the render command with separately recorded placement, film EV and readout
+EV. Portra/K64 coefficients and app/saved edits remain unchanged. Exact calibration,
+broader skin/lighting coverage, desktop migration and full-resolution export are
+not claimed. Final checks: 506 research tests (zero failures/errors/skips), all
+15 native suites, exact unchanged Portra/K64 PNGs. Seven unique RAWs including a
+Sony portrait holdout were reviewed. Clean Gold flower/portrait/holdout exports
+are in `user-exports/gold200-*`. Accept authored offline v1 for user review;
+broader skin/mixed-light coverage and shared highlight reliability remain open.
+Retained research is about 23.41 MiB, D: free 19.18 GiB. This supersedes the
+G2-next-task statements below.
+
 2026-11-29 **Gold G1 cast foundation delivered**: [findings and commands](gold200-cast-foundation-01.md).
 One isolated native diagnostic reuses the actual evaluator; 8,381 synthetic
 coordinates/control, dense neutral response, tone/EV/readout isolation and two

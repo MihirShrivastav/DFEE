@@ -1,8 +1,9 @@
 import copy
 import json
-from pathlib import Path
 import subprocess
 import unittest
+from pathlib import Path
+import tempfile
 
 import numpy as np
 
@@ -10,6 +11,15 @@ from tools import gold200_reference as gold
 
 
 class Gold200Tests(unittest.TestCase):
+    def test_modes_cases_and_existing_output_fail_before_rendering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for cases,mode in (([],"photos"),(["flower","flower"],"photos"),
+                               (["missing"],"finish"),(["flower"],"unknown")):
+                with self.assertRaises(ValueError):
+                    gold.run(Path(tmp)/"new",cases,mode)
+            with self.assertRaises(ValueError):
+                gold.run(gold.REPO/"test-outputs",[],"numerical")
+
     def test_independent_profile_and_ablation(self):
         data = gold.native_samples([[.18,.18,.18],[.4,.1,.02]])
         full = copy.deepcopy(data["profiles"]["full"])

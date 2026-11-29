@@ -327,10 +327,10 @@ Compare real Gold references throughout authoring, not only at the final gate.
 | G3: exposure and holdouts | Fixed and explicitly compensated brackets, diverse photographic checks and compact findings | Coherent Gold identity across photos/exposure; unresolved families recorded honestly. |
 | G4: finish and user command | Reviewed grain/bloom/halation, versioned profile/hash and `gold200` selection | Finished export inspected; regressions and prior stocks unchanged. App promotion remains separate. |
 
-The next implementation task is **G2**: independent Gold tone/palette/depth/cast
-authoring, not arbitrary warmth added to another stock. G1 reuses the existing
-evaluator; a new interpolation or response representation still requires a
-concrete failed requirement and review first.
+G2-G4 are delivered in the [complete offline build record](gold200-implementation-02.md):
+independent tone/palette/depth/cast authoring, exposure review, finish and command
+integration. No new interpolation/solver was needed. The open evidence questions
+below remain limitations of appearance fidelity, not silently solved calibration.
 
 ### Open Questions
 

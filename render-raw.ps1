@@ -2,10 +2,14 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$File,
     [Parameter(Mandatory = $true, Position = 1)]
-    [ValidateSet('portra800', 'k64')]
+    [ValidateSet('portra800', 'k64', 'gold200')]
     [string]$Stock,
     [ValidateRange(-12, 12)]
     [double]$Exposure = 0,
+    [ValidateRange(-12, 12)]
+    [double]$FilmExposure = 0,
+    [ValidateRange(-12, 12)]
+    [double]$ReadoutExposure = 0,
     [ValidateRange(128, 1024)]
     [int]$Size = 1024,
     [ValidateSet('stock', 'off')]
@@ -22,6 +26,8 @@ $arguments = @(
     (Join-Path $PSScriptRoot 'tools/render_raw.py'), $File,
     '--stock', $Stock,
     '--exposure', $Exposure.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+    '--film-exposure', $FilmExposure.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+    '--readout-exposure', $ReadoutExposure.ToString([System.Globalization.CultureInfo]::InvariantCulture),
     '--size', $Size.ToString([System.Globalization.CultureInfo]::InvariantCulture),
     '--finish', $Finish
 )

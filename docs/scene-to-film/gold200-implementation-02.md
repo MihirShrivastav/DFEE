@@ -16,7 +16,7 @@ Qualified cast mechanism: [G1](gold200-cast-foundation-01.md).
   inspect actual images and relevant crops, refine only on demonstrated failures.
 - [x] G4a: separate restrained grain/bloom/halation finish; review off/on and native
   crops. Preserve existing algorithms and prior stock finish coefficients.
-- [ ] G4b: `gold200` command, full-profile hash, explicit placement/film/readout EV,
+- [x] G4b: `gold200` command, full-profile hash, explicit placement/film/readout EV,
   clean user exports, regression tests and final accept/revise/hold decision.
 
 ## Authored Targets Declared Before Rendering
@@ -189,3 +189,84 @@ image creation and native JSON losslessly archived. Early sessions did not retai
 individual proxy hashes; their retained native archives and commands remain.
 The final runner additionally records the exact removed proxy names/hashes/sizes
 and archive path. Earlier crops must not be mistaken for available float maps.
+
+## G4b: Command, Regression And Decision
+
+`render-raw.ps1` and `tools/render_raw.py` accept `gold200`, pinned to the full
+native `authored:gold200-full.v1` profile hash
+`1904b6efb44d340eb3f5e24e4ed360fb27d346c441ce021d5636028deb6348b6`.
+The finish is stored in the same versioned stock contract. A test checks the
+qualification preset/contract equality; a changed native profile fails visibly.
+No dependence on ephemeral research reports to select a look.
+
+`-Exposure` retains its old input-placement meaning. `-FilmExposure` is separately
+recorded creative exposure: both sum to one early exposure operation. Their sum
+must remain within native [-16,+16] EV. `-ReadoutExposure` operates after the
+character response but before ACES, not on encoded pixels. All controls reject
+nonfinite/out-of-range values before the guard/producer is launched. Defaults
+remain zero; old zero-readout commands retain the exact prior pixel path.
+
+Clean, hash-verified exports were opened by the assistant:
+
+| Export | Controls / observation |
+| --- | --- |
+| `user-exports/gold200-flower/render.png` | 1024 edge, placement +2; complete finish. Full flower reds/yellows, clearer water/sky and denser foliage. |
+| `user-exports/gold200-portrait/render.png` | 640 edge, placement +1, film +1, readout -1; complete finish. Checks the new nonzero readout path and a space-containing RAW filename through the actual PowerShell launcher. Warm skin/makeup, fine texture. |
+| `user-exports/gold200-unseen/render.png` | Sony `001.ARW`, 640 edge, placement +2; held out from Gold authoring. Skin, purple cardigan and forest look coherent without profile changes. |
+
+The Sony holdout's pale pink near-white background patches are also visible in
+the earlier `user-exports/k64-finished-unseen/render.png`. They are not newly
+introduced by the Gold profile. Their precise residual highlight origin was not
+re-investigated here: do not claim them as correct neutral whites or silently
+whiten them. Shared highlight reliability remains an explicit limitation and a
+separate follow-up, not a reason to tune Gold around this single source.
+
+From PowerShell (see [command guide](render-raw.md) for CMD syntax):
+
+```powershell
+.\render-raw.ps1 '9503186366.rw2' gold200 -Exposure 2
+.\render-raw.ps1 '9503186366.rw2' gold200 -Exposure 2 -FilmExposure 1 -ReadoutExposure -1 -Finish off
+```
+
+Default exports go to new `user-exports` folders; no overwrites or labels in the
+photo. Technical processing is guarded and all temporary PFMs removed. App,
+installer, saved edits and shipping Gold YAML remain unchanged. Existing custom
+Portra/K64 selections and finish settings are unchanged.
+
+Final regressions: **506 research tests, zero failures/errors/skips**, 120.76 s
+(`test-outputs/gold200-final-regressions-20261129/report.json`). All **15 native
+CTest suites pass**, 29.84 s; JUnit record in
+`test-outputs/gold200-native-final-20261129/ctest.xml`. Eight Gold checks cover
+protocol/bounds, independent stage replay and ablations, locality/EV, compression
+ordering, exact black/identity, pinning, deterministic grain and mode/output
+validation. Existing exposure/storage/halation/baseline/grain suites are included.
+App-specific endpoint/bridge regression groups are not claimed as part of this
+offline milestone.
+
+Fresh K64 640-pixel and Portra 1024-pixel flower exports are **PNG byte-exact**
+with `k64-deeper-flower` and `portra800-flower`, respectively. Both prior stock
+contract objects also compare exactly against commit `1cd9456`, not merely their
+labels. Extra guarded test exports are in `user-exports/gold-regression-*`.
+
+The final numerical rerun at `test-outputs/gold200-numerical-final-20261129`
+passes unchanged targets. Completion/integrity/manual-review record:
+`test-outputs/gold200-completion-20261129/report.json`. Producer reports retain
+`visual_review: pending` because they do not automate human judgment; the dated
+completion record and this document supply that separate assistant review.
+
+Final retained research aggregate is about **23.41 MiB / 1024 MiB**, with **19.18
+GiB free**. Peak nominal and final-bracket sessions were 19.45 / 15.48 MiB within
+their explicit 64 MiB budgets. All completed image sessions have zero remaining
+PFMs; native archives/compact reports/comparisons remain. No RAW copies, new
+dependencies/build trees, bulk C: artifacts or reference rebaselines.
+
+**Decision: ACCEPT authored Gold v1 for the offline renderer and user visual
+review.** Tone, color, exposure behavior and finish are implemented and tested;
+do not label this an exact measured Gold reproduction. No endless tuning or
+custom solver is scheduled without a specific reproducible appearance failure.
+
+Next gate: user review of the clean exports, then broader skin/mixed-light/high-
+chroma photographic coverage. Exact camera exposure calibration, native full-
+resolution export, residual uncertain-highlight handling and desktop integration
+remain shared engine tasks. No hidden histogram retuning, semantic tints,
+reconstructed spectra or extra acutance are claimed as completed stock features.

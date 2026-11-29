@@ -250,6 +250,8 @@ def photograph(case, output, view, profiles, mode):
 
 
 def run(output, cases, mode):
+    if mode not in ("numerical","photos","brackets","finish") or (mode!="numerical" and not cases):
+        raise ValueError("Choose a known mode and nonempty photographic cases")
     if len(set(cases))!=len(cases) or any(c not in color.CASES for c in cases):
         raise ValueError("Choose distinct known cases")
     output = research_storage.validate_output(REPO,output)
@@ -273,6 +275,15 @@ def run(output, cases, mode):
         report["status"] = "complete"
     except Exception as error:
         report.update(status="failed",error=str(error))
+        # Decode failures can occur before photograph's local cleanup begins.
+        report["failure_cleanup"] = []
+        for case in cases:
+            technical = output/case
+            if technical.is_dir() and not research_storage.is_link(technical):
+                record = {"case":case,"pruned_proxies":prune_proxies(technical)}
+                if (technical/"report.json").is_file():
+                    record["native_report_archive"] = archive_report(technical)
+                report["failure_cleanup"].append(record)
         raise
     finally:
         save_json(output/"report.json",report)

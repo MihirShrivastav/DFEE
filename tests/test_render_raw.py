@@ -8,6 +8,31 @@ from tools import render_raw as renderer
 
 
 class RenderRawTests(unittest.TestCase):
+    def test_gold_profile_and_separate_exposure_controls(self):
+        self.assertEqual(renderer.stock_contract("gold200")["recipe"],"gold200-full01")
+        self.assertEqual(renderer.exposure_controls(2,1,-1),3)
+        self.assertEqual(renderer.exposure_controls(2,0,0),2)
+        for controls in ((12,12,0),(0,True,0),(0,0,float("nan")),(0,0,13)):
+            with self.assertRaises(ValueError):
+                renderer.exposure_controls(*controls)
+
+    def test_exposure_arguments_reach_guarded_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"test-outputs").mkdir()
+            source = root/"photo.nef"
+            source.touch()
+            python = root/"python.exe"
+            python.touch()
+            with patch.object(renderer,"REPO",root),patch.object(renderer,"PYTHON",python), \
+                    patch.object(renderer.research_storage,"run",return_value=0) as guard, \
+                    patch.object(renderer,"publish"):
+                self.assertEqual(renderer.main([str(source),"--stock","gold200","--exposure","2",
+                    "--film-exposure","1","--readout-exposure","-1"]),0)
+                command = guard.call_args.args[2]
+                self.assertEqual(command[command.index("--film-exposure")+1],"1.0")
+                self.assertEqual(command[command.index("--readout-exposure")+1],"-1.0")
+
     def test_known_stocks_are_versioned_and_do_not_depend_on_test_outputs(self):
         self.assertEqual(renderer.stock_contract("portra800")["recipe"],"finished-tone01")
         self.assertEqual(renderer.stock_contract("k64")["recipe"],"kodachrome64-punch-combined02")

@@ -30,7 +30,7 @@ def profile_hash(profile):
 def stock_contract(stock):
     data = json.loads(CONTRACT.read_text())
     if data.get("schema")!="dfee.render-stock-contract.v1" or stock not in data.get("stocks",{}):
-        raise ValueError("Choose stock portra800 or k64")
+        raise ValueError("Choose stock portra800, k64 or gold200")
     return data["stocks"][stock]
 
 
@@ -46,6 +46,17 @@ def validate_options(filename,stock,exposure,size):
     if not source.is_file():
         raise ValueError(f"RAW file not found: {filename}")
     return source.resolve()
+
+
+def exposure_controls(placement,film,readout):
+    """Keep scene placement/creative exposure separate from readout compensation."""
+    if any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>12
+           for v in (placement,film,readout)):
+        raise ValueError("Exposure controls must be finite within [-12,12] EV")
+    total = placement+film
+    if abs(total)>16:
+        raise ValueError("Combined input and film exposure must stay within [-16,16] EV")
+    return total
 
 
 def output_path(source,stock,output=None):
@@ -112,7 +123,7 @@ def validate_entry(entry,contract,ev,region="overview"):
         raise ValueError("Native stock profile, placement or trace contract changed; do not silently substitute a look")
 
 
-def render(source,stock,exposure,size,output,finish_mode="stock"):
+def render(source,stock,exposure,size,output,finish_mode="stock",film_exposure=0.,readout_exposure=0.):
     import numpy as np
     from tools import float_raw_reference as raw
     from tools import raw_baseline_reference as baseline
@@ -124,24 +135,29 @@ def render(source,stock,exposure,size,output,finish_mode="stock"):
     from tools import kodachrome64_finish as finishing
 
     contract = stock_contract(stock)
-    enabled = stock=="k64" and finish_mode=="stock"
+    total_exposure = exposure_controls(exposure,film_exposure,readout_exposure)
+    if finish_mode not in ("stock","off"):
+        raise ValueError("Finish must be stock or off")
+    enabled = bool(contract.get("finish")) and finish_mode=="stock"
     finish_config = contract.get("finish") if enabled else None
     if enabled and finish_config.get("status")!="frozen_authored_finish":
-        raise ValueError("K64 finishing configuration is not frozen")
+        raise ValueError("Stock finishing configuration is not frozen")
     view = baseline.AcesView()
     frozen = {str(p):digest(p) for p in (Path(__file__),CONTRACT,raw.EXE)}
     output.mkdir()
     technical = output/"technical"
     report = {"schema":"dfee.raw-film-render.v1","status":"running","source":str(source),
-        "stock":stock,"stock_contract":contract,"input_exposure_ev":exposure,"view_ev":0,"readout_ev":0,
+        "stock":stock,"stock_contract":contract,"input_exposure_ev":exposure,"view_ev":0,"readout_ev":readout_exposure,
+        "film_exposure_ev":film_exposure,"total_early_exposure_ev":total_exposure,
         "requested_long_edge":size,"output_encoding":"8-bit sRGB PNG; ACES encoded once",
         "effects":{"grain":enabled,"halation":enabled,"bloom":enabled,"acutance":False},
         "finish":finish_config,
         "view":view.provenance,"producer_sha256":frozen,"app_changed":False}
     try:
-        LOG.info("Rendering %s with %s, input %+g EV, long edge %d",source.name,contract["label"],exposure,size)
+        LOG.info("Rendering %s with %s, placement %+g / film %+g / readout %+g EV, long edge %d",
+            source.name,contract["label"],exposure,film_exposure,readout_exposure,size)
         character = {"long_edge":size,"crop_edge":128,"trace_samples":True,"trace_crop_samples":True,
-            "variants":[{"id":"selected","recipe":contract["recipe"],"film_ev":exposure}]}
+            "variants":[{"id":"selected","recipe":contract["recipe"],"film_ev":total_exposure}]}
         spatial_controls = {}
         def request(header):
             spatial_controls.update(finishing.spatial(header,finish_config))
@@ -156,9 +172,9 @@ def render(source,stock,exposure,size,output,finish_mode="stock"):
         if len(entries)!=2 or {e["region"] for e in entries}!={"overview","crop0"}:
             raise ValueError("Expected one selected overview and one temporary protocol crop")
         for candidate in entries:
-            validate_entry(candidate,contract,0 if enabled else exposure,candidate["region"])
+            validate_entry(candidate,contract,0 if enabled else total_exposure,candidate["region"])
             if enabled:
-                finishing.verify_spatial(candidate,native["scene_input"],exposure,spatial_controls)
+                finishing.verify_spatial(candidate,native["scene_input"],total_exposure,spatial_controls)
         entry = next(e for e in entries if e["region"]=="overview")
         scene = load_crop(technical,entry["filename"])
         verify_character(entry,entry["spatial_scene"] if enabled else native["scene_input"],scene)
@@ -169,7 +185,9 @@ def render(source,stock,exposure,size,output,finish_mode="stock"):
                 raise ValueError("Native traced output differs from rendered pixels")
             if not np.allclose(trace["exposed"],np.asarray(trace["input"])*2.**entry["film_ev"],rtol=1e-12,atol=1e-12):
                 raise ValueError("Unexpected input exposure")
-        display = view.render(scene)
+        # Avoid even a redundant copy on old zero-compensation commands.
+        view_input = scene if readout_exposure==0 else (scene.astype(float)*2.**readout_exposure).astype(np.float32)
+        display = view.render(view_input)
         if before!=baseline.array_sha256(scene):
             raise ValueError("Display viewing changed the underlying scene")
         report.update(source_identity=native["scene_input"]["source_identity"],
@@ -204,25 +222,30 @@ def render(source,stock,exposure,size,output,finish_mode="stock"):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filename",help="RAW path, or a filename in E:/new_raws")
-    parser.add_argument("--stock",required=True,choices=("portra800","k64"))
+    parser.add_argument("--stock",required=True,choices=("portra800","k64","gold200"))
     parser.add_argument("--exposure",type=float,default=0.,help="Early input exposure in EV; default 0, no auto placement")
+    parser.add_argument("--film-exposure",type=float,default=0.,help="Creative film exposure in EV, added before stock response")
+    parser.add_argument("--readout-exposure",type=float,default=0.,help="Readout compensation in EV, after stock response and before viewing")
     parser.add_argument("--size",type=int,default=1024,help="Long edge, 128..1024; default 1024 (not full-resolution export)")
-    parser.add_argument("--finish",choices=("stock","off"),default="stock",help="K64 stock finish (default) or tone/color only")
+    parser.add_argument("--finish",choices=("stock","off"),default="stock",help="Reviewed stock finish (default) or tone/color only")
     parser.add_argument("--output",type=Path,help="New export directory under user-exports; default unique generated name")
     parser.add_argument("--worker",action="store_true",help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         source = validate_options(args.filename,args.stock,args.exposure,args.size)
+        exposure_controls(args.exposure,args.film_exposure,args.readout_exposure)
         if args.worker:
             output = output_path(source,args.stock,args.output)
-            render(source,args.stock,args.exposure,args.size,output,args.finish)
+            render(source,args.stock,args.exposure,args.size,output,args.finish,args.film_exposure,args.readout_exposure)
             return 0
         destination = export_path(source,args.stock,args.output)
         output = output_path(source,args.stock)
         if not PYTHON.is_file():
             raise ValueError(f"Shared research interpreter missing: {PYTHON}; see docs/scene-to-film/render-raw.md")
         command = [str(PYTHON),str(Path(__file__).resolve()),str(source),"--stock",args.stock,
-            "--exposure",str(args.exposure),"--size",str(args.size),"--finish",args.finish,"--output",str(output),"--worker"]
+            "--exposure",str(args.exposure),"--film-exposure",str(args.film_exposure),
+            "--readout-exposure",str(args.readout_exposure),"--size",str(args.size),
+            "--finish",args.finish,"--output",str(output),"--worker"]
         limit_mib = max(4,math.ceil(args.size**2*12/research_storage.MIB)+2)
         code = research_storage.run(REPO,output,command,limit_mib*research_storage.MIB)
         if code==0:

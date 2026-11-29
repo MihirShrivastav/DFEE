@@ -5,6 +5,7 @@ From `D:\Codebases\DFEE` in PowerShell:
 ```powershell
 .\render-raw.ps1 'E:\new_raws\9503186366.rw2' portra800 -Exposure 2
 .\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2
+.\render-raw.ps1 'E:\new_raws\9503186366.rw2' gold200 -Exposure 2
 ```
 
 You can also supply just the filename if the file is in `E:\new_raws`:
@@ -24,16 +25,37 @@ There are no labels or side-by-side panels in the rendered photo.
 | Argument | Meaning |
 | --- | --- |
 | First argument | RAW path, or a filename in `E:\new_raws`. Quote paths containing spaces. |
-| Second argument | `portra800` or `k64`. |
+| Second argument | `portra800`, `k64` or `gold200`. |
 | `-Exposure` | Early input exposure, -12 to +12 EV. Default **0**, with no automatic brightness matching. Positive values brighten the input before stock tone/color processing. |
+| `-FilmExposure` | Creative film EV, default **0**. Added to input placement before optics/analysis/stock response; combined early EV must be within -16..+16. |
+| `-ReadoutExposure` | Compensation after stock tone/color but before ACES, default **0**. This changes output brightness without changing the exposure that selected the material response. |
 | `-Size` | Output long edge, 128 to 1024 pixels; default **1024**. The current offline native adapter does not support full-resolution exports. |
-| `-Finish` | `stock` (default): includes the frozen K64 finish. `off`: original tone/color-only rendering. Portra remains tone/color-only. |
+| `-Finish` | `stock` (default): reviewed Gold/K64 grain, bloom and weak halation. `off`: tone/color only. Portra remains tone/color-only. |
 | `-Output` | Optional new directory under `user-exports`, for example `-Output user-exports/my-k64-photo`. Existing directories are rejected, never overwritten. |
 
 Exposure is not inferred from the filename or chosen by stock. The recent
 comparisons used +1 EV for portrait/night and +2 EV for flower/daylight/car.
 Those are explicit review choices, not automatically correct values for your
 photos. Start at 0 and adjust to taste; a technically rendered RAW can be dark.
+
+For an exposure-dependent Gold variant, keep placement fixed and vary film EV;
+optionally compensate during readout. This does not simulate push development:
+
+```powershell
+.\render-raw.ps1 '9503186366.rw2' gold200 -Exposure 2 -FilmExposure 1 -ReadoutExposure -1
+```
+
+Input and film EV are deliberately additive at this stage, not two repeated
+exposure operations. Readout EV is separate. Inverse EV compensation does not
+guarantee identical brightness through a nonlinear film curve; there is no hidden
+histogram matching. Existing commands retain their zero-compensation behavior.
+
+From **Command Prompt / CMD**, invoke PowerShell explicitly; typing a `.ps1`
+filename alone may open its file association instead of running the script:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File .\render-raw.ps1 "E:\new_raws\9503186366.rw2" gold200 -Exposure 2
+```
 
 Direct Python command, with automatic use of the existing research interpreter
 and storage guard:
@@ -61,6 +83,25 @@ K64 now includes its reviewed fine-grain, minimal-bloom and very weak halation
 finish by default. Use `-Finish off` to reproduce the tone/color-only comparison.
 Portra is unchanged, and additional acutance/sharpening stays disabled.
 These remain authored appearances, not measured film calibrations.
+
+## Gold 200
+
+The [complete implementation and review](gold200-implementation-02.md) records
+Gold's independent `gold200-full01` curve, hue/chroma/depth treatment, restrained
+exposure-dependent neutral cast and `authored:gold200-finish.v1`. It is not a
+Portra/K64 preset with a yellow overlay, and it does not use the old shipping
+Gold YAML. Highlights roll off smoothly; reds/yellows are fuller, greens denser
+and blues/cyans clearer. Color compression remains ordered at high chroma.
+
+Grain is stronger/coarser than the reviewed K64 finish but still restrained;
+bloom/halation are weak, not CineStill-style glow. These finish settings are
+authored visual controls, not measured Kodak granularity or scattering constants.
+Use `-Finish off` to isolate tone and color. No desktop/app behavior changes.
+
+The guide includes six nominal RAWs, film-exposure/readout sweeps and native
+finish crops. The export command pins the complete profile hash, fails on a stale
+native build, records both exposure stages and prunes float intermediates. Mixed
+lighting, diverse skin and exact scan matching are not universally qualified.
 
 ## Frozen K64 Finish
 
