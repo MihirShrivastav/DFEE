@@ -1,0 +1,18 @@
+{
+  "schema": "dfee.render-stock-contract.v1",
+  "evidence": "frozen_authored_profiles_not_measured_stock_calibration",
+  "stocks": {
+    "portra800": {
+      "label": "Portra 800",
+      "recipe": "finished-tone01",
+      "profile_id": "authored:finished-tone-feasibility.v1",
+      "profile_sha256": "315e583e7537c01b3e044052ea5f934a5449051247e910a2f2d484baf5219667"
+    },
+    "k64": {
+      "label": "Kodachrome 64",
+      "recipe": "kodachrome64-character02",
+      "profile_id": "authored:kodachrome64-character.v2",
+      "profile_sha256": "1ae4e7a85ddd14af30a6dcb8f34ad3f27e4940fb12334bc65012076fd4294492"
+    }
+  }
+}

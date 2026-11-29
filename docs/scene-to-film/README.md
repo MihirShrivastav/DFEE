@@ -5,6 +5,11 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+**Render your own RAW:** [command guide](render-raw.md), for example
+`.\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2`.
+Select Portra 800 or K64; clean PNG output, automatic guard and temporary cleanup.
+Current limit: 1024-pixel long edge, stock tone/color only, spatial effects off.
+
 [Portra 800 / K64 comparison](stock-comparison-01.md): four matched RAW pairs,
 same early exposure and view, all spatial effects off. Reviewed overview and
 native crops show actual current tone/color differences; no profile retuning.

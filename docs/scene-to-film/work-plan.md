@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 [single-RAW command](render-raw.md): `render-raw.ps1` and
+`tools/render_raw.py` accept a filename, `portra800`/`k64`, input EV and size.
+Clean 8-bit PNG output, automatic guarded child process, unique directories,
+versioned profile hashes independent of old research sessions, and intermediate
+cleanup. No engine, stock coefficients, app or spatial defaults changed.
+Current native limit is explicit: 1024-pixel long edge, not full-resolution export.
+Both PowerShell smoke runs passed; K64 is pixel-exact with its earlier comparison.
+Seven focused tests and all 481 research tests pass, zero skips. The initial
+empty-ROI protocol failure is diagnosed and covered by a regression; the tiny
+temporary native ROI is discarded. Final aggregate 1009.83 / 1024 MiB, free
+18.16 GiB. Existing source-scale/spatial/app completion gates remain unchanged.
+
 2026-11-29 [Portra/K64 pairs](stock-comparison-01.md): four shared-decode,
 matched-exposure comparisons delivered, with all eight overview/native-crop PNGs
 reviewed. No profile or renderer changes. Four focused tests pass. Initial
