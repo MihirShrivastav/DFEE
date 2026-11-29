@@ -187,6 +187,48 @@ were deleted or copied into new collections.
 
 ## Execution Plan
 
+### Additional V7 Scene Check: 2026-11-30
+
+User requested other photos after the initial three-scene review. Rendered the
+unchanged selected profile with stock grain/bloom/halation, 1024-pixel long edge,
+film/readout EV zero. Existing placements: boat +2, night +1, reflective car +2.
+These are additional scenes for v7, not previously unused RAWs for the project.
+All three exports completed on the first attempt; settings verify the exact v7
+hash and 1024x683 geometry. No rebuild, profile tuning or regression batch.
+
+| Scene / source | Clean export directory under `user-exports` | Independent score |
+| --- | --- | --- |
+| Boat / `8860123883.nef` | `gold200-v7-boat` | 6.5/10 |
+| Night / `4592278954.raf` | `gold200-v7-night` | 7.5/10 |
+| Reflective car / `0905196799.nef` | `gold200-v7-reflective-car` | 7/10 |
+
+Each directory contains `render.png` and full `settings.json`. Fresh reviewer
+`01a228b9-3ad5-78f3-8a08-19804edddf04` received only technical no-film reference
+panels and clean candidates, without previous scores, parameters or verdicts.
+Reference: top-left panels in `test-outputs/gold200-photos-v2-20261129` for the
+matching scene. References are unfinished ~512-pixel technical renders, not camera
+JPEGs/scene truth; texture attribution is limited by finish and resolution.
+
+Observed weaknesses: boat sky lavender-gray and broad daylight palette somewhat
+veiled; night sky texture assertive and pedestrian-light orange strong; car's
+bright red paint electric/coral with less comfortable tonal separation. Reviewer
+did not establish hard clipping or a mandatory correction from these views.
+Source darkness, existing lamp halo/core and mixed chrome reflections must not
+be misclassified as new effects. No obvious halos, banding or tint boundaries.
+Confidence moderate; these scores remain recorded without retesting for approval.
+
+Decision: keep v7 unchanged for user comparison, but **do not generalize the prior
+8.2/10 scoped acceptance to all scenes**. More work remains for broad look
+consistency. Next focused investigation: trace bright red chroma/density versus
+the technical reference and material/view stages; separately establish whether
+the boat's lavender-gray sky is inherited or introduced. Do not solve either
+with global yellowing/desaturation or a photo-specific preset. Night grain is an
+optional refinement, not a reason to retune all finishing during this color check.
+
+Post-session storage: 69.58 MiB research retained, 19.07 GiB free. Float proxies
+were pruned by the existing command; reports and compressed traces remain. No
+source photos, prior exports or visual references modified.
+
 - [x] G2a: independent Gold tone, toe/shoulder and color/depth/chroma parameters;
   identity, tone-only, palette-only, cast-off and full controls.
 - [x] G2b: numerical stage replay, neutral targets, color/exposure continuity,
