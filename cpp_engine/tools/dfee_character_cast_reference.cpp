@@ -107,6 +107,8 @@ void samples(bool gold = false, int revision = 1) {
         const auto p = [&]() {
             if (!gold) return control(name, tone);
             switch (revision) {
+                case 10: return dfee::authored_gold200_v10(name);
+                case 9: return dfee::authored_gold200_v9(name);
                 case 8: return dfee::authored_gold200_v8(name);
                 case 7: return dfee::authored_gold200_v7(name);
                 case 6: return dfee::authored_gold200_v6(name);
@@ -157,9 +159,9 @@ int main(int argc, char** argv) {
         require(argc == 2, "Expected one diagnostic mode");
         const std::string option(argv[1]);
         int revision = option == "--samples" ? 0 : option == "--gold-samples" ? 1 : -1;
-        for (int i = 2; i <= 8; ++i)
+        for (int i = 2; i <= 10; ++i)
             if (option == "--gold" + std::to_string(i) + "-samples") revision = i;
-        require(revision >= 0, "Expected --samples, --gold-samples or --gold[2..8]-samples");
+        require(revision >= 0, "Expected --samples, --gold-samples or --gold[2..10]-samples");
         samples(revision > 0, std::max(1, revision));
         return 0;
     } catch (const std::exception& error) {

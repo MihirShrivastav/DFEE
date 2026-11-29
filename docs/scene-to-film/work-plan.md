@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-30 **Protected Gold cast: candidate held for review**:
+[diagnosis, additive contract and v8-v10 findings](gold200-implementation-02.md).
+Confirmed that the cast cancels blue chroma/reinforces reds, while tone and color
+boost compound bright paint. User approved opt-in chroma protection and focused
+profile refinement. Matched previews improve car/skin/blue separation; latest
+paired review overall 7.6/10, not the 8/10 target. Standard command remains v7;
+no default or desktop promotion. Seven focused tests pass; clean finish-off
+previews delivered. Next: user visual review, then a small finish/night check if
+preferred. Do not keep raising global color/contrast to overcome inherited haze.
+
 2026-11-30 **Gold critique-driven v7**: [iteration record](gold200-implementation-02.md).
 Five candidate revisions followed fresh subagent image critiques, not numerical
 passes as appearance approval. Final scoped review: overall 8.2/10, camper 8.5,

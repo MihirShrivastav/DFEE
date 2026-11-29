@@ -96,6 +96,8 @@ std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, cons
         bypass = true;
         return output;
     }
+    const double source_relative_chroma = c.profile.cast_protection_relative_chroma > 0
+        ? std::hypot(lab[1], lab[2]) / lab[0] : 0;
     bool modified = false;
     if (!c.tone.identity()) {
         const double ev = *features.exposure_ev;
@@ -164,9 +166,8 @@ std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, cons
     if (cast_a != 0 || cast_b != 0) {
         if (c.profile.cast_protection_relative_chroma > 0) {
             // Protect existing chromaticities without selecting objects or hues.
-            const double relative = features.oklch[1] / features.oklch[0];
             const double knee = c.profile.cast_protection_relative_chroma;
-            const double weight = knee / std::hypot(knee, relative);
+            const double weight = knee / std::hypot(knee, source_relative_chroma);
             cast_a *= weight * weight; cast_b *= weight * weight;
         }
         lab[1] += lab[0] * cast_a; lab[2] += lab[0] * cast_b;
@@ -298,15 +299,17 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
         }
     }
     Json consumed = Json::array(), modules = Json::array();
+    const bool protected_cast = compiled.cast && profile.cast_protection_relative_chroma > 0;
     if (!identity) {
         consumed = {"local_exposure", "fixed_exposure_weights", "positive_lightness"};
-        if (compiled.chroma_gain || compiled.selective_gain || compiled.compression || compiled.chroma_curve) consumed.push_back("chroma");
+        if (compiled.chroma_gain || compiled.selective_gain || compiled.compression || compiled.chroma_curve || protected_cast) consumed.push_back("chroma");
         if (compiled.selective_gain || compiled.hue_shift || compiled.density) { consumed.push_back("hue"); consumed.push_back("hue_reliability"); }
-        if (compiled.compression || compiled.chroma_curve) consumed.push_back("relative_chroma");
+        if (compiled.compression || compiled.chroma_curve || protected_cast) consumed.push_back("relative_chroma");
         if (compiled.chroma_gain || compiled.selective_gain) modules.push_back("chroma_gain");
         if (compiled.hue_shift) modules.push_back("hue_shift");
         if (compiled.compression) modules.push_back("compression");
         if (compiled.cast) modules.push_back("cast");
+        if (protected_cast) modules.push_back("cast_chroma_protection");
         if (compiled.density) modules.push_back("hue_lightness");
         if (compiled.chroma_curve) modules.push_back("chroma_response");
         if (!compiled.tone.identity()) modules.push_back("scene_tone");
@@ -320,7 +323,7 @@ CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& a
             {"pixel_footprint_xy", {double(grid.width) / width, double(grid.height) / height}}, {"sampling", "AREA_RGB_then_local_features"}}},
         {"consumed_capabilities", consumed}, {"active_modules", modules},
         {"unconsumed_capabilities", {"global_color_occupancy", "global_tonal_summary", "spatial_estimates", "capture_reliability_summary"}},
-        {"relative_chroma_consumption", !identity && (compiled.compression || compiled.chroma_curve) ? "matched_double_color_pair_C_over_L" : "not_requested"},
+        {"relative_chroma_consumption", !identity && (compiled.compression || compiled.chroma_curve || protected_cast) ? "matched_double_color_pair_C_over_L" : "not_requested"},
         {"control_selection", "once_from_exposed_input_not_recomputed_after_tone_or_density"},
         {"density_semantics", "Oklab_L_times_exp2_EV_over_3_at_constant_C_not_physical_density"},
         {"pixels", result.rgb.pixel_count()}, {"processed_pixels", processed}, {"unsupported_color_bypass_pixels", bypass},

@@ -212,4 +212,33 @@ inline CharacterProfile authored_gold200_v8(const std::string& control = "combin
     p.validate();
     return p;
 }
+inline CharacterProfile authored_gold200_v9(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v9 control");
+    auto p = authored_gold200_v8("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v9";
+    // No new cast: preserve the reviewed neutral/colored-material separation.
+    if (control == "palette" || control == "combined")
+        for (int z : {1,2}) for (int h = 6; h <= 9; ++h)
+            p.zones[z].hue_lightness_ev[h] -= .25;
+    p.validate();
+    return p;
+}
+inline CharacterProfile authored_gold200_v10(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v10 control");
+    auto p = authored_gold200_v9("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v10";
+    if (control == "palette" || control == "combined")
+        for (int z : {1,2}) {
+            for (int h = 6; h <= 9; ++h) p.zones[z].hue_chroma_gain[h] += .12;
+            p.zones[z].hue_shift_degrees[7] -= 2;
+            p.zones[z].hue_shift_degrees[8] -= 4;
+            p.zones[z].hue_shift_degrees[9] -= 4;
+        }
+    p.validate();
+    return p;
+}
 } // namespace dfee

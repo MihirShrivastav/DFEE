@@ -134,7 +134,7 @@ class Gold200V2Tests(unittest.TestCase):
             self.assertLess(result["neutral_EV0_delta_RGB_8bit"][2],-2)
 
     def test_revision_and_protocol_bounds(self):
-        for revision in (True,0,9,"2"):
+        for revision in (True,0,11,"2"):
             with self.assertRaises(ValueError):
                 gold.native_samples([[1,1,1]],revision=revision)
             with self.assertRaises(ValueError):
@@ -192,6 +192,21 @@ class Gold200VisualCandidateTests(unittest.TestCase):
 
 
 class Gold200ProtectedCastTests(unittest.TestCase):
+    def test_candidate_chain_neutral_and_warm_color_locality(self):
+        source = gold.color.swatches([(0.,0.,0.),(0.,.12,30.),(0.,.12,45.),
+            (0.,.12,60.),(0.,.12,240.),(0.,.12,270.)])
+        previous = gold.native_samples(source,revision=8)
+        for revision in (9,10):
+            candidate = gold.native_samples(source,revision=revision)
+            self.assertEqual(candidate["profiles"]["baseline"],previous["profiles"]["combined"])
+            self.assertEqual(candidate["rows"]["baseline"],previous["rows"]["combined"])
+            gold.verify_replay(candidate)
+            before = np.array([r["output"] for r in previous["rows"]["combined"]])
+            after = np.array([r["output"] for r in candidate["rows"]["combined"]])
+            self.assertTrue(np.array_equal(before[0],after[0]))
+            self.assertLess(float(np.max(np.abs(after[1:4]-before[1:4]))),.003)
+            previous = candidate
+
     def test_isolated_protection_and_frozen_v7_contract(self):
         from tools.render_raw import profile_hash, stock_contract
         coords = [(0.,r,float(h)) for r in (0.,.03,.065,.12,.30,.60) for h in range(0,360,30)]
@@ -219,7 +234,8 @@ class Gold200ProtectedCastTests(unittest.TestCase):
     def test_native_bounds_identity_and_exposure_locality(self):
         result = subprocess.run([str(gold.cast.EXE),"--self-test"],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)
-        source = np.array([[0,0,0],[-1,-1,-1],[-.1,.2,4],[8,.3,.2],[.2,.04,.03]],np.float32)
+        source = np.array([[0,0,0],[-1,-1,-1],[-.1,.2,4],[8,.3,.2],
+            [1e-30,2e-30,4e-30],[1e10,2e10,4e10],[.2,.04,.03]],np.float32)
         base = gold.native_samples(source,revision=8)
         gold.verify_replay(base)
         shifted = gold.native_samples(source,2,revision=8)

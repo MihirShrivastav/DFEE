@@ -8,6 +8,13 @@ Qualified cast mechanism: [G1](gold200-cast-foundation-01.md).
 
 ## Current Visual Gate: Scoped Offline Acceptance
 
+Latest work (2026-11-30): protected-cast candidates v8-v10 implement the approved
+color-interaction correction. V10 is preferred in paired reviews but scores
+7.6/10 overall, below the declared 8/10 bar. **Hold promotion**: the standard
+`gold200` command remains v7. This is a reviewed candidate delivery, not a claim
+that broad Gold appearance has been finalized. Clean material previews and the
+remaining issues are recorded in the protected-cast section below.
+
 2026-11-30: v7 clears the declared overall visual bar at 8.2/10 with no mandatory
 correction in the three reviewed scenes. This supersedes the v2 rejection below,
 not its historical record. The offline command now selects v7; user acceptance,
@@ -243,6 +250,85 @@ independent replay and content/EV equivalence. No full regression batch yet.
 Photographic gate: boat, reflective car and portrait under matched v7/v8 settings,
 with a fresh independent critique. Evidence directory:
 `test-outputs/gold200-protected-cast-v8-20261130` (48 MiB guarded session).
+
+V8 paired critique (`01a228c7-2462-77c1-9d84-146c1500296c`): boat A 6.0 / B 6.5,
+car A 6.5 / B 7.5, portrait A 7.0 / B 7.5. A is the exact same-size unfinished
+v7 control, B is v8; separate no-film references were provided. Scores are not
+directly comparable to other reviewers' earlier absolute ratings. Cleaner blue
+separation, fuller scarlet paint, and better rosy skin/golden hair/red lip
+differentiation are improvements. Portrait loses some honey warmth, but retains
+enough to read as authored rather than simply neutralized. No mandatory artifacts
+established. Main remaining concern: boat still lacks chromatic depth. Warm
+neutral ramp remains smooth. No promotion based on these moderate scores alone.
+
+V9 therefore retains v8's cast, warm-family response and tone; only mid/high
+cyan-through-blue selective lightness gains .25 EV depth, using the existing
+periodic hue response. No global saturation, exposure, WB, dehaze or semantic
+selection. Same three scenes are rechecked. V8 remains a frozen control;
+`cast` is intentionally a no-op in v9, isolating the color-depth change.
+
+V9 paired review (`01a228cb-409f-7412-a30d-e74ce87d39d3`): boat A 7.0 / B 7.3,
+car A 7.2 / B 7.4, portrait A 7.5 / B 7.5. Small outdoor improvement rather than
+simply darkening; the muted reference skies and dense source shadows remain.
+No mandatory artifact correction demonstrated. Evidence:
+`test-outputs/gold200-protected-depth-v9-20261130`.
+
+V10 retains v9 tone, cast and warm-family response. Mid/high cyan-blue gains add
+.12; three cool hue nodes move a further 2..4 degrees away from violet. This is
+fixed hue/exposure authoring, not sky detection or dehazing. A fresh paired review
+(`01a228cf-fd5e-7131-8187-f2d59aad1af9`) rates boat 7.0 -> 7.5, car 7.3 -> 7.6,
+portrait 7.5 -> 7.8; overall B 7.6, moderate confidence. B is richer/cohesive rather
+than unnaturally blue or simply darker. Red paint, metal and dry ground remain
+distinct; portrait retains blush/highlights/cooler shadows rather than uniform
+orange. The sky approaches conspicuous grading but is not electric; more global
+blue/warmth/shadow density is specifically discouraged. No mandatory artifacts
+at overview scale; warm ramp remains smooth. Evidence:
+`test-outputs/gold200-protected-color-v10-20261130`.
+
+**Decision: retain v10 for user visual review, not default promotion.** The
+8/10 photographic target is not met, and different reviewers' scores must not be
+combined into a fabricated progression. The concrete cast/boost interactions are
+improved, but inherited haze, dense source shadows and broader stock identity
+are not thereby solved. Stop coefficient nudging for this delivery: next gate is
+user review of these clean previews, followed by a small stock-finished/night
+check if this direction is preferred. Do not force sunny weather, whitening or
+extra glow to make the score rise.
+
+Candidate: `authored:gold200-combined.v10`, hash
+`10490752411bbf1fc84089bdee78fbf9596cb8028b70a20f2e20c25699c59624`.
+The matched-double source Oklab pair now supplies protection C/L before any tone
+change, avoiding a division by the analyzer's lower-precision lightness on
+extreme signed/dark samples. Relative-chroma consumption and the protected-cast
+module are explicitly reported. Old opt-out arithmetic and profile hashes stay
+unchanged. Earlier masked previews retain their original binary provenance;
+they were not silently regenerated after this precision tightening.
+
+Final focused checks: 7 tests pass in 1.78 seconds. They cover the new control's
+bounds, neutral/warm locality, isolated ablations, independent replay, frozen
+candidate baselines, source C/L attenuation, very dark/bright/signed inputs,
+exact black, EV/content locality, malformed protocols and the unchanged v7 pin.
+No full regression batch or stock-finish retuning.
+
+Clean exports (512-pixel long edge, **tone/color only; finish off**):
+
+- `user-exports/gold200-v10-material-boat/render.png`
+- `user-exports/gold200-v10-material-reflective/render.png`
+- `user-exports/gold200-v10-material-portrait/render.png`
+
+Each has a matching `settings.json` with explicit preview schema, full profile,
+source identity, early exposure, geometry, worker provenance and PNG hash.
+The guarded delivery copies verified existing candidates, not another RAW decode;
+original review evidence is preserved. Reproduce with a fresh research directory:
+
+```powershell
+$py = 'cpp_engine/out/build/windows-msvc-vcpkg/research-python/film-reference-venv/Scripts/python.exe'
+& $py tools/research_storage.py run --output test-outputs/gold200-protected-new --limit-mib 48 -- $py tools/gold200_reference.py --output test-outputs/gold200-protected-new --revision 10 --mode photos --cases boat reflective portrait
+```
+
+Final research storage 91.07 MiB / 1 GiB, 19.05 GiB free. Generated float proxies
+pruned after each run; compact reports, compressed traces and selected images
+retained. Desktop, saved edits, other stocks, source photos and standard CLI
+selection remain unchanged. No new dependencies or duplicate environments.
 
 ### Additional V7 Scene Check: 2026-11-30
 
