@@ -6,6 +6,61 @@ absolute camera exposure calibration and measured film chemistry are not claimed
 Sources/character: [guide](gold200-color-character-guide.md).
 Qualified cast mechanism: [G1](gold200-cast-foundation-01.md).
 
+## Current Visual Gate: Revise
+
+2026-11-29: the user rejects v2's cast/crossover as visually insufficient. This
+supersedes the assistant's positive appearance assessment below; numerical passes
+do not establish a convincing Gold look. The offline command still selects v2;
+that selection is not visual acceptance or desktop promotion.
+
+Use critique-driven iteration for Gold and subsequent stocks:
+
+1. Give a fresh subagent the no-film reference and candidate, without tuning
+   history, coefficients or the implementer's verdict. Label reference provenance;
+   a technical RAW rendering is not an original camera JPEG or scene ground truth.
+2. Request a candid overall score, confidence, observed strengths/deficits in
+   color families, cast, density, contrast, roll-off and texture, and three ranked
+   visual changes. A score is subjective feedback, not a calibration measurement.
+3. Separate visible evidence from inferred stock character. One image cannot
+   establish crossover; use a neutral exposure ramp and matched brackets when
+   that behavior is at issue. Do not require a reviewer to invent split-toning.
+4. Make one focused candidate addressing the critique, compare on the same photo
+   and ramp, then request another independent critique without the previous verdict.
+5. Expand to photographic holdouts and regression checks only after meaningful
+   visual progress. Independent critique supplements, not replaces, user review.
+
+No new bulk render or regression batch is required for this initial critique.
+
+### Independent Critique: Camper, Round 1
+
+Fresh subagent `01a2288b-f8b5-7ab3-a798-962a0f11884b` received only the image
+locations, reference provenance and a neutral evaluation brief, without this
+thread, profile parameters or earlier verdicts. Inputs: top-left no-film panel of
+`test-outputs/gold-warm-camper-20261129/warm-camper-overview.png` and standalone
+`user-exports/gold200-v2-camper/render.png`. Different display sizes and the
+reference's unfinished surface limit fine texture/contrast attribution.
+
+Verdict: **5/10, moderate confidence**, not convincingly stock-specific. Observed
+blue dominance and petrol/navy painted shadows; chalky gray foreground sand;
+rust-red weight but somewhat closed colored shadows. Warmth is concentrated in
+already warm materials, with little integration into pale tones. Retained
+strengths: recognizable paint colors and detail, controlled highlights, no blanket
+yellow wash, fake faded blacks or conspicuous glow. Fine grain is visible but
+slightly noise-like at this scale; do not retune finish from this comparison alone.
+
+Ranked next visual targets:
+
+1. Restrain middle/dark blue chroma and recover painted-panel differentiation.
+2. Give pale sunlit tones a modest warm-gray/straw balance, not yellow-white.
+3. Improve lower-mid/shadow separation without removing the black anchor.
+
+The reviewer explicitly could not establish exposure-dependent crossover from
+one image. These are authored look targets, not measured Kodak properties. Next
+candidate should isolate cast from palette/density changes on this same scene,
+with a neutral exposure ramp; no broad batch until independent critique shows
+meaningful progress. No coefficients, contract selection or exports changed in
+this review round.
+
 ## Execution Plan
 
 - [x] G2a: independent Gold tone, toe/shoulder and color/depth/chroma parameters;
