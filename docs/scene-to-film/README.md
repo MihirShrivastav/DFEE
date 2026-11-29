@@ -5,6 +5,11 @@ Started: 2026-11-26. Branch: `scene-analysis-v2`.
 Status: **native adapter and offline runner handoffs qualified on scoped inputs;
 no app migration**.
 
+**Next stock: Gold 200.** The [character and exposure-dependent color guide](gold200-color-character-guide.md)
+defines tone/roll-off, color families, color depth, neutral drift, exposure/readout
+ownership, evidence limits and the staged implementation gates. Documentation
+only: no new-path Gold profile, cast-engine extension or command option is implemented.
+
 **Render your own RAW:** [command guide](render-raw.md), for example
 `.\render-raw.ps1 'E:\new_raws\9503186366.rw2' k64 -Exposure 2`.
 Select Portra 800 or K64; clean PNG output, automatic guard and temporary cleanup.

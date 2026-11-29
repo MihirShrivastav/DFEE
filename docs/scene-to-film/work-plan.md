@@ -12,6 +12,18 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **Gold 200 documentation started** following acceptance of the stronger
+K64 appearance. [Character/exposure guide](gold200-color-character-guide.md)
+audits the existing three-zone cast and legacy Gold assumptions, defines the
+whole tone/palette/texture target, and separates local exposure, creative film
+EV, readout compensation and illumination. Four R1 exposure scans were opened;
+ordinary exposure differences are not exaggerated into a mandatory cast shift.
+G0 documentation is delivered; no Gold rendering or engine changes. Next gate G1:
+qualify neutral/off-neutral exposure response and establish whether the current
+blend actually needs an extension before authoring a full Gold profile. Broader
+skin/mixed-light evidence and repeatable cast direction remain open. Preserve
+K64, Portra, shipping Gold and prior edits; no histogram-driven stock retuning.
+
 2026-11-29 **K64 look reopened and strengthened** after user review identified
 remaining washout. [Reassessment](kodachrome64-punch-review.md) includes four
 photographer-identified K64 scan references, two four-arm tone/density iterations,
