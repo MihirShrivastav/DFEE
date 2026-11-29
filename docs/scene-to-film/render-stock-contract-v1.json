@@ -10,9 +10,9 @@
     },
     "k64": {
       "label": "Kodachrome 64",
-      "recipe": "kodachrome64-character02",
-      "profile_id": "authored:kodachrome64-character.v2",
-      "profile_sha256": "1ae4e7a85ddd14af30a6dcb8f34ad3f27e4940fb12334bc65012076fd4294492",
+      "recipe": "kodachrome64-punch-combined02",
+      "profile_id": "authored:kodachrome64-punch-combined.v2",
+      "profile_sha256": "58476e9e04a41999a341ce480884e1f6bdfb2c7ec02bbdcfb5c4f2b01ff7c9f0",
       "finish": {
         "id": "authored:k64-finish.v1",
         "status": "frozen_authored_finish",

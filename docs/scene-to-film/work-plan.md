@@ -12,6 +12,22 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-29 **K64 look reopened and strengthened** after user review identified
+remaining washout. [Reassessment](kodachrome64-punch-review.md) includes four
+photographer-identified K64 scan references, two four-arm tone/density iterations,
+and fixed-profile lighthouse/boat holdouts. The first revision was too modest;
+the second gives deeper blue/green response and stronger tonal separation.
+Offline `k64` now selects `kodachrome64-punch-combined02`; the prior profile stays
+unchanged. Fine-grain/bloom/halation settings, Portra and the desktop app stay
+unchanged. This supersedes the claim below that K64 appearance was finished.
+Photographic acceptance is not inferred from mid-gray slope or safety tests.
+489 research tests and fourteen native suites pass; after the full-profile hash
+correction, fifteen focused checks and a finished 640-pixel flower export pass.
+Reviewed export: `user-exports/k64-deeper-flower/render.png`. Final research usage
+1011.17 MiB, with no new environment or retained float proxies.
+Next gate: user review of the stronger look, broader skin/lighting coverage and
+the existing full-resolution/app parity work; not more blind saturation boosts.
+
 2026-11-29 **K64 authored offline look frozen**: unchanged v2 tone/palette plus
 fine grain, minimal bloom and very weak halation, enabled in the existing RAW
 command. Extra acutance stays off after comparison. Six overview/native-crop

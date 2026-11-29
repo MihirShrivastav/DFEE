@@ -10,7 +10,7 @@ from tools import render_raw as renderer
 class RenderRawTests(unittest.TestCase):
     def test_known_stocks_are_versioned_and_do_not_depend_on_test_outputs(self):
         self.assertEqual(renderer.stock_contract("portra800")["recipe"],"finished-tone01")
-        self.assertEqual(renderer.stock_contract("k64")["recipe"],"kodachrome64-character02")
+        self.assertEqual(renderer.stock_contract("k64")["recipe"],"kodachrome64-punch-combined02")
         for stock in ("portra800","k64"):
             self.assertEqual(len(renderer.stock_contract(stock)["profile_sha256"]),64)
         with self.assertRaises(ValueError):

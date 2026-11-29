@@ -264,6 +264,12 @@ dfee::CharacterProfile character_recipe(const std::string& name) {
   if (name == "kodachrome64-response-upper01") return dfee::authored_kodachrome64_response01("upper");
   if (name == "kodachrome64-response-balanced01") return dfee::authored_kodachrome64_response01("balanced");
   if (name == "kodachrome64-character02") return dfee::authored_kodachrome64_character02();
+  for (const auto& control : {"baseline", "tone", "color", "combined"})
+    if (name == std::string("kodachrome64-punch-") + control + "01")
+      return dfee::authored_kodachrome64_punch01(control);
+  for (const auto& control : {"baseline", "tone", "color", "combined"})
+    if (name == std::string("kodachrome64-punch-") + control + "02")
+      return dfee::authored_kodachrome64_punch02(control);
   if (name == "kodachrome64-body01") return dfee::authored_kodachrome64_body("body");
   if (name == "kodachrome64-body-mild01") return dfee::authored_kodachrome64_body("body-mild");
   if (name == "kodachrome64-shoulder-mild01") return dfee::authored_kodachrome64_shoulder("mild");

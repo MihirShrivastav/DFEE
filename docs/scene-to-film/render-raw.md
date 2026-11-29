@@ -50,8 +50,9 @@ scripts, use the direct Python command rather than changing machine policy.
 ## Pipeline And Limits
 
 This uses the **new offline scene-referred engine**, with the frozen profiles
-from the [matched comparison](stock-comparison-01.md): Portra `finished-tone01`
-and K64 v2 `kodachrome64-character02`. The technical decode, inverse-ColorMatrix
+from the reviewed stock contracts: Portra `finished-tone01` and the stronger
+K64 `kodachrome64-punch-combined02` from the
+[density/contrast reassessment](kodachrome64-punch-review.md). The technical decode, inverse-ColorMatrix
 characterization, approved automatic clipped-highlight policy and pinned ACES
 view are reused unchanged. Source values remain signed/HDR until viewing; the
 final output is an **8-bit sRGB PNG**, not a linear master, TIFF or RAW file.
@@ -63,8 +64,10 @@ These remain authored appearances, not measured film calibrations.
 
 ## Frozen K64 Finish
 
-The K64 palette, curves, toe/shoulder and color-depth profile remain exactly v2;
-only the final texture/optical assembly is added. Finish ID:
+The texture/optical settings below remain frozen; the later density/contrast
+reassessment changes K64 tone/color separately. Earlier finish comparisons used
+the original v2 profile, which remains available as a native research control.
+Finish ID:
 `authored:k64-finish.v1`, stored in the existing stock contract.
 
 | Component | Frozen setting / decision |
@@ -81,7 +84,7 @@ control, **not** Kodak's RMS granularity or a conversion of that measurement.
 Bloom and return coefficients are authored, not measured K64 optical data.
 
 Processing order: scene exposure once -> existing full-frame bloom/return ->
-fresh bound analysis -> unchanged K64 tone/color -> unchanged ACES view ->
+fresh bound analysis -> selected K64 tone/color -> unchanged ACES view ->
 fine grain. No object-color detection, highlight whitening, new solver or late
 screen blend. Geometry comes from the actual oriented native capture header,
 not approximate EXIF dimensions or a second decoder. Source capture/highlight

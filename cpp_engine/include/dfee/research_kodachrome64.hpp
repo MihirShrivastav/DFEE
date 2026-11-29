@@ -130,6 +130,52 @@ inline CharacterProfile authored_kodachrome64_response01(const std::string& name
     return p;
 }
 
+// Appearance study: independently attribute tonal body and selective color density.
+// Parameters are authored from photographic review, not measured K-14 chemistry.
+inline CharacterProfile authored_kodachrome64_punch01(const std::string& name) {
+    auto p = authored_kodachrome64_character02();
+    if (name == "baseline") return p;
+    if (name != "tone" && name != "color" && name != "combined")
+        throw std::invalid_argument("Unknown K64 punch control");
+    p.id = "authored:kodachrome64-punch-" + name + ".v1";
+    if (name != "color") {
+        p.tone_ev_curve = {{-12,-12},{-8,-8.6},{-5,-5.4},{-3,-3.3},{-2,-2.25},
+            {-1,-1.05},{0,.5},{1,1.70},{2,2.75},{3,4.30},{5,6.10},{8,8.2},{12,12}};
+    }
+    if (name != "tone") {
+        constexpr std::array<double,12> gains{1.24,1.08,1.00,1.12,1.16,1.12,1.10,1.25,1.32,1.06,.94,1.14};
+        constexpr std::array<double,12> depth{-.30,-.06,-.02,-.08,-.25,-.30,-.26,-.38,-.48,-.28,-.04,-.18};
+        constexpr std::array<double,3> color_weight{.65,1.,1.}, depth_weight{.75,1.,.85};
+        for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+            p.zones[z].hue_chroma_gain[h] = 1 + color_weight[z] * (gains[h] - 1);
+            p.zones[z].hue_lightness_ev[h] = depth_weight[z] * depth[h];
+        }
+    }
+    p.validate();
+    return p;
+}
+
+inline CharacterProfile authored_kodachrome64_punch02(const std::string& name) {
+    auto p = authored_kodachrome64_punch01(name);
+    if (name == "baseline") return p;
+    p.id = "authored:kodachrome64-punch-" + name + ".v2";
+    if (name != "color") {
+        p.tone_ev_curve = {{-12,-12},{-8,-8.6},{-5,-5.4},{-3,-3.4},{-2,-2.4},
+            {-1,-1.2},{0,.5},{1,1.8},{2,3.0},{3,4.9},{5,6.7},{8,8.2},{12,12}};
+    }
+    if (name != "tone") {
+        constexpr std::array<double,12> gains{1.24,1.08,1.00,1.13,1.30,1.30,1.25,1.55,1.65,1.24,.94,1.14};
+        constexpr std::array<double,12> depth{-.30,-.06,-.02,-.10,-.42,-.50,-.42,-.62,-.75,-.42,-.04,-.18};
+        constexpr std::array<double,3> weights{.65,1.,1.}, depth_weights{.75,1.,.85};
+        for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+            p.zones[z].hue_chroma_gain[h] = 1 + weights[z] * (gains[h] - 1);
+            p.zones[z].hue_lightness_ev[h] = depth_weights[z] * depth[h];
+        }
+    }
+    p.validate();
+    return p;
+}
+
 inline CharacterProfile authored_kodachrome64_palette02_control(const std::string& name) {
     if (name == "baseline") return authored_kodachrome64_body("body-mild");
     if (name == "candidate") return authored_kodachrome64_character02();
