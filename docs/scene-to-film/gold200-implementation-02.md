@@ -270,3 +270,27 @@ chroma photographic coverage. Exact camera exposure calibration, native full-
 resolution export, residual uncertain-highlight handling and desktop integration
 remain shared engine tasks. No hidden histogram retuning, semantic tints,
 reconstructed spectra or extra acutance are claimed as completed stock features.
+
+## Follow-Up: Visible Warm Cast Check
+
+2026-11-29, user requested a photograph demonstrating visible Gold warmth.
+Selected `1549597643.nef` (silver/painted camper and neutral-looking ground) from
+embedded previews, then used the actual technical RAW path at fixed +2 EV.
+No profile, WB, exposure-placement policy or finish coefficients changed.
+`test-outputs/gold-warm-camper-20261129` retains identity/tone/cast-off/full
+overviews and crops; assistant opened the overview. Clean stock-finish export:
+`user-exports/gold200-warm-cast-test/render.png` (640 edge).
+
+The current cast is **not visibly strong** here. On the 512-edge, finish-off
+comparison, maximum cast-on/off channel difference is 2 encoded 8-bit levels.
+67,547 low-RGB-spread pixels (channel spread <15 levels, mean intensity 70..235)
+have mean RGB change [+0.143,-0.030,-0.235] levels and mean absolute channel
+change 0.136 levels. This mask is a diagnostic proxy, not a measured neutral card.
+Palette/contrast changes are much more obvious than the neutral cast itself.
+
+The earlier acceptance of safe/continuous cast behavior must not be read as
+acceptance of visibly distinctive Gold warmth. This trial establishes a concrete
+appearance-authoring gap: review a stronger, bounded exposure-dependent neutral
+trajectory on multiple photos/neutral ramps, keeping hue/palette and WB separate.
+Do not manufacture a successful example by choosing already-warm lighting or
+adding a photo-specific yellow grade. No retuning is implemented in this trial.
