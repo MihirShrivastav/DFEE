@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-30 **Gold look ownership reopened**: [FilmLab/new-path audit and proposed roadmap](gold200-look-ownership-review-01.md).
+The user prefers stronger stock transformation over preservation of the no-film
+appearance. Shipping FilmLab already owns a more complete tone/color/depth stack;
+the new path has real tone/color controls, but inherited lift, hue-only density,
+cast protection and final-view interaction need coordinated review. Reuse existing
+operators first; chroma-dependent density is a conditional extension, not an
+approved solver. Local analysis is consumed; global summaries remain diagnostics,
+not hidden retuning. Next: review the roadmap, then a small matched tone/depth
+comparison before broad tests. No code, defaults or renders changed in this audit.
+
 2026-11-30 **Protected Gold cast: candidate held for review**:
 [diagnosis, additive contract and v8-v10 findings](gold200-implementation-02.md).
 Confirmed that the cast cancels blue chroma/reinforces reds, while tone and color
