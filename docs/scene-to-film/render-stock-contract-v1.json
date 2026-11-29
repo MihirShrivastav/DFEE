@@ -10,9 +10,9 @@
     },
     "gold200": {
       "label": "Kodak Gold 200",
-      "recipe": "gold200-combined02",
-      "profile_id": "authored:gold200-combined.v2",
-      "profile_sha256": "78405689b44b8fbf940724eee556d79ada709b6327468fdf9296d32e066c625b",
+      "recipe": "gold200-combined07",
+      "profile_id": "authored:gold200-combined.v7",
+      "profile_sha256": "7c4cc98e282fc3c9b2d358e84b0e68680bc81b09db19a056648d343436e6d047",
       "finish": {
         "id": "authored:gold200-finish.v1", "status": "frozen_authored_finish", "seed": 918273,
         "spatial": {"bloom_fraction": 0.006, "bloom_sigma_mm": 0.08, "halation_gain": 0.0003,

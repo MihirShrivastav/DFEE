@@ -92,7 +92,18 @@ void samples(bool gold = false, int revision = 1) {
         ? std::vector<std::string>{"identity","tone","palette","cast-off","full"}
         : std::vector<std::string>{"off","constant","exposure","disabled"};
     for (const auto& name : names) {
-        const auto p = gold ? (revision == 5 ? dfee::authored_gold200_v5(name) : revision == 4 ? dfee::authored_gold200_v4(name) : revision == 3 ? dfee::authored_gold200_v3(name) : revision == 2 ? dfee::authored_gold200_v2(name) : dfee::authored_gold200(name)) : control(name, tone);
+        const auto p = [&]() {
+            if (!gold) return control(name, tone);
+            switch (revision) {
+                case 7: return dfee::authored_gold200_v7(name);
+                case 6: return dfee::authored_gold200_v6(name);
+                case 5: return dfee::authored_gold200_v5(name);
+                case 4: return dfee::authored_gold200_v4(name);
+                case 3: return dfee::authored_gold200_v3(name);
+                case 2: return dfee::authored_gold200_v2(name);
+                default: return dfee::authored_gold200(name);
+            }
+        }();
         profiles[name] = gold ? gold_profile(p) : profile(p);
         auto results = Json::array();
         for (const auto& sample : input) {
@@ -132,13 +143,16 @@ int main(int argc, char** argv) {
         }
         require(argc == 2 && (std::string(argv[1]) == "--samples" || std::string(argv[1]) == "--gold-samples"
             || std::string(argv[1]) == "--gold2-samples" || std::string(argv[1]) == "--gold3-samples"
-            || std::string(argv[1]) == "--gold4-samples" || std::string(argv[1]) == "--gold5-samples"),
-            "Expected --self-test, --samples or --gold[2|3|4|5]-samples");
+            || std::string(argv[1]) == "--gold4-samples" || std::string(argv[1]) == "--gold5-samples"
+            || std::string(argv[1]) == "--gold6-samples" || std::string(argv[1]) == "--gold7-samples"),
+            "Expected --self-test, --samples or --gold[2|3|4|5|6|7]-samples");
         const bool gold2 = std::string(argv[1]) == "--gold2-samples";
         const bool gold3 = std::string(argv[1]) == "--gold3-samples";
         const bool gold4 = std::string(argv[1]) == "--gold4-samples";
         const bool gold5 = std::string(argv[1]) == "--gold5-samples";
-        samples(gold5 || gold4 || gold3 || gold2 || std::string(argv[1]) == "--gold-samples", gold5 ? 5 : gold4 ? 4 : gold3 ? 3 : gold2 ? 2 : 1);
+        const bool gold6 = std::string(argv[1]) == "--gold6-samples";
+        const bool gold7 = std::string(argv[1]) == "--gold7-samples";
+        samples(gold7 || gold6 || gold5 || gold4 || gold3 || gold2 || std::string(argv[1]) == "--gold-samples", gold7 ? 7 : gold6 ? 6 : gold5 ? 5 : gold4 ? 4 : gold3 ? 3 : gold2 ? 2 : 1);
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Cast reference: " << error.what() << '\n';

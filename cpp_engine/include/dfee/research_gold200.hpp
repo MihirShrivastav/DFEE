@@ -146,4 +146,41 @@ inline CharacterProfile authored_gold200_v5(const std::string& control = "combin
     p.validate();
     return p;
 }
+inline CharacterProfile authored_gold200_v6(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v6 control");
+    auto p = authored_gold200_v5("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v6";
+    if (control == "palette" || control == "combined") {
+        for (int z = 0; z < 3; ++z) {
+            p.zones[z].hue_chroma_gain[0] = .98;
+            p.zones[z].hue_chroma_gain[1] = .88;
+            p.zones[z].hue_chroma_gain[2] = .96;
+            p.zones[z].hue_shift_degrees[4] = -1;
+            p.zones[z].hue_shift_degrees[5] = 0;
+            p.zones[z].hue_shift_degrees[6] = 1;
+        }
+    }
+    if (control == "cast" || control == "combined")
+        p.zones[1].cast_per_lightness = {.015,.034};
+    p.validate();
+    return p;
+}
+inline CharacterProfile authored_gold200_v7(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v7 control");
+    auto p = authored_gold200_v6("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v7";
+    // Cast-only is intentionally a no-op: this round retains the reviewed cast.
+    if (control == "palette" || control == "combined") {
+        for (int h = 2; h <= 8; ++h)
+            p.zones[1].hue_lightness_ev[h] -= h <= 3 ? .04 : .10;
+        p.zones[1].hue_chroma_gain[7] += .04;
+        p.zones[1].hue_chroma_gain[8] += .04;
+    }
+    p.validate();
+    return p;
+}
 } // namespace dfee

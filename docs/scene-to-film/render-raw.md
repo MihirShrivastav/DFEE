@@ -87,11 +87,14 @@ These remain authored appearances, not measured film calibrations.
 ## Gold 200
 
 The [complete implementation and review](gold200-implementation-02.md) records
-Gold's independent curve and revised `gold200-combined02` hue/chroma/depth
+Gold's independent curve and revised `gold200-combined07` hue/chroma/depth
 treatment, visible exposure-dependent warmth and `authored:gold200-finish.v1`.
-The v2 revision reduces excessive blue/cyan reinforcement while retaining full
-warm reds/yellows and weaker casts at the exposure extremes. Tone, WB, exposure
-placement and finish are unchanged; v1 remains a frozen native research control.
+The v7 candidate follows independent photographic critique: warmer pale tones,
+less orange/blue dominance, a gentler deep toe and more outdoor color density.
+Final review: 8.2/10 overall, with portrait amber coupling still an optional
+refinement. WB, exposure placement and finish are unchanged; earlier versions
+remain frozen native research controls. This is an authored offline look, not
+measured film calibration or a desktop promotion.
 It is not a
 Portra/K64 preset with a yellow overlay, and it does not use the old shipping
 Gold YAML. Highlights roll off smoothly; reds/yellows are fuller, greens denser

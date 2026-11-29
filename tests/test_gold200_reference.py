@@ -98,11 +98,11 @@ class Gold200Tests(unittest.TestCase):
 
 
 class Gold200V2Tests(unittest.TestCase):
-    def test_selected_offline_profile_is_complete_native_v2(self):
+    def test_selected_offline_profile_is_complete_native_v7(self):
         from tools.render_raw import stock_contract, profile_hash
         contract = stock_contract("gold200")
-        profile = gold.native_samples([[.18,.18,.18]],revision=2)["profiles"]["combined"]
-        self.assertEqual(contract["recipe"],"gold200-combined02")
+        profile = gold.native_samples([[.18,.18,.18]],revision=7)["profiles"]["combined"]
+        self.assertEqual(contract["recipe"],"gold200-combined07")
         self.assertEqual(contract["profile_id"],profile["id"])
         self.assertEqual(contract["profile_sha256"],profile_hash(profile))
         self.assertEqual(contract["finish"],gold.FINISH)
@@ -134,7 +134,7 @@ class Gold200V2Tests(unittest.TestCase):
             self.assertLess(result["neutral_EV0_delta_RGB_8bit"][2],-2)
 
     def test_revision_and_protocol_bounds(self):
-        for revision in (True,0,6,"2"):
+        for revision in (True,0,8,"2"):
             with self.assertRaises(ValueError):
                 gold.native_samples([[1,1,1]],revision=revision)
             with self.assertRaises(ValueError):
@@ -160,7 +160,7 @@ class Gold200VisualCandidateTests(unittest.TestCase):
     def test_frozen_baselines_and_independent_stage_replay(self):
         source = [[0,0,0],[-1,-1,-1],[.18,.18,.18],[.1,.2,3],[.2,.04,.03]]
         previous = gold.native_samples(source,revision=2)
-        for revision in (3,4,5):
+        for revision in (3,4,5,6,7):
             candidate = gold.native_samples(source,revision=revision)
             self.assertEqual(candidate["profiles"]["baseline"],previous["profiles"]["combined"])
             self.assertEqual(candidate["rows"]["baseline"],previous["rows"]["combined"])
@@ -174,7 +174,7 @@ class Gold200VisualCandidateTests(unittest.TestCase):
 
     def test_cast_is_isolated_and_exposure_ownership_is_unchanged(self):
         source = np.array([[.005,.005,.005],[.18,.18,.18],[.7,.7,.7],[.2,.04,.03]],np.float32)
-        for revision in (3,4,5):
+        for revision in (3,4,5,6,7):
             data = gold.native_samples(source,revision=revision)
             for a,b in (("baseline","cast"),("palette","combined")):
                 pa,pb = copy.deepcopy(data["profiles"][a]),copy.deepcopy(data["profiles"][b])

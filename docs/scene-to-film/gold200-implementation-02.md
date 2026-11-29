@@ -6,7 +6,12 @@ absolute camera exposure calibration and measured film chemistry are not claimed
 Sources/character: [guide](gold200-color-character-guide.md).
 Qualified cast mechanism: [G1](gold200-cast-foundation-01.md).
 
-## Current Visual Gate: Revise
+## Current Visual Gate: Scoped Offline Acceptance
+
+2026-11-30: v7 clears the declared overall visual bar at 8.2/10 with no mandatory
+correction in the three reviewed scenes. This supersedes the v2 rejection below,
+not its historical record. The offline command now selects v7; user acceptance,
+night/extreme-highlight coverage and desktop promotion remain separate gates.
 
 2026-11-29: the user rejects v2's cast/crossover as visually insufficient. This
 supersedes the assistant's positive appearance assessment below; numerical passes
@@ -107,6 +112,78 @@ $py = 'cpp_engine/out/build/windows-msvc-vcpkg/research-python/film-reference-ve
 
 V5 has not reached the declared 8/10 bar. Two holdouts (portrait and flower) are
 the next visual gate, not automatic contract promotion or another full test batch.
+
+V5 holdout review (`01a2289e-2ebc-7be0-858c-d9d17a9606d3`), evidence
+`test-outputs/gold200-visual-holdouts5-20261130`: portrait 7.5/10, flower 8/10,
+moderate confidence. Portrait skin remained believable but orange-brown dominance
+reduced skin/makeup/hair differentiation. Flower had no major objection; green
+variety could be better preserved. No obvious halo, posterization or dirty
+highlight cast at overview scale. This is real progress, but not a blanket pass.
+
+V6 therefore retains v5's complete tone curve, reduces orange-family gain and
+mid-exposure cast slightly, and reduces green-to-yellow hue displacement. The
+change is a fixed hue/exposure response, not face detection or per-photo grading.
+It is being rechecked on the same camper, portrait and flower, with clean candidate
+images saved separately from the control panels. No grain or optics retuning.
+
+V6 evidence: `test-outputs/gold200-visual-round6-20261130`. Independent camper
+review (`01a228a1-0872-7262-b6b5-8fc14fe73347`) scored 7.5/10, no mandatory
+correction; optional more outdoor midtone substance. Independent holdout review
+(`01a228a1-c0d8-7800-9255-8f4481f381d3`) scored portrait 8/10, flower 7.5/10,
+no mandatory corrections. Skin/makeup/hair differentiation was now convincing;
+flower water/vegetation remained somewhat light. Confidence moderate, not a
+precision measurement. Scores are retained even where a later scene score falls.
+
+V7 retains v6 tone/cast and adds only .04 EV mid-zone selective depth at yellow/
+ochre hue nodes and .10 EV at green-through-blue nodes, plus .04 mid-zone blue
+gain. Periodic hue blending and source-exposure weights remain unchanged. This
+targets photographic substance without a global saturation/contrast push. Cast
+and baseline panels intentionally have identical pixels in this round. The
+palette-only and combined panels also coincide: no new cast is being claimed.
+
+Final v7 review (`01a228a4-dff2-77d1-a865-c2dfd19b7320`), fresh and blinded to
+history/target: **8.2/10 overall**, camper **8.5**, portrait **7.8**, flower **8.3**,
+moderate overall confidence. No mandatory changes. Warm pale materials, grounded
+shadows, separated blues/reds/yellows and outdoor density were convincing; the
+portrait's amber skin/hair/lip overlap remains an optional refinement, not hidden
+as a numerical pass. Ramp smooth at overview scale, with no obvious banding,
+cast jumps, halos or dirty highlight wash. These ratings are one reviewer's
+judgment, not an objective accuracy score or proof of exact stock identity.
+
+Evidence: `test-outputs/gold200-visual-round7-20261130`; clean images are
+`camper-candidate.png`, `portrait-candidate.png`, `flower-candidate.png`. Prior
+rounds, including flat scores and reservations, remain available. No unchanged
+candidate was repeatedly sent to different reviewers to fish for a better score.
+
+Decision: **accept v7 as the offline authored Gold candidate for user review**.
+Contract recipe `gold200-combined07`, profile `authored:gold200-combined.v7`, hash
+`7c4cc98e282fc3c9b2d358e84b0e68680bc81b09db19a056648d343436e6d047`.
+No new solver, decoder, WB, exposure placement or finishing algorithm. No claim
+of exhaustive lighting/skin coverage; do not tune away known input limitations.
+Next gate: user comparison of clean renders, then a small night/extreme-light
+holdout before any broader promotion. Do not start another broad batch by default.
+
+Final delivery checks: 17 focused profile/command tests pass in 1.8 seconds,
+including the exact selected native profile hash. Portra/K64 contracts and Gold
+finish compare exactly equal to the previous committed contract. Full regression
+and large photographic batches were deliberately not repeated.
+
+Clean 1024-pixel, stock-finished export (opened and inspected):
+`user-exports/gold200-reviewed-v7-camper/render.png`, with complete settings JSON.
+The first export attempt failed before development with a truncated binary IPC
+payload (742 / 136323072 floats); the unchanged command succeeded on retry.
+Retain failed run `test-outputs/render-1549597643-gold200-20261129T185210Z-9e81cd`
+and successful run `test-outputs/render-1549597643-gold200-20261129T185457Z-1de6c0`.
+The intermittent transport cause is **not established or fixed**. No decoding,
+transport or look changes were made to conceal it. Investigate streaming/large
+pipe transfer reliability if it recurs, before calling transport robust. Python's
+[subprocess guidance](https://docs.python.org/3/library/subprocess.html) was
+checked; it does not establish the cause of this particular failure.
+
+Final retained research: 69.41 MiB of the 1 GiB budget, 19.09 GiB free. Each
+iteration pruned regenerable float proxies, preserving selected images and
+compressed trace reports. No source photos, reference fixtures or active builds
+were deleted or copied into new collections.
 
 ## Execution Plan
 

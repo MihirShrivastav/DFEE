@@ -12,6 +12,14 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-30 **Gold critique-driven v7**: [iteration record](gold200-implementation-02.md).
+Five candidate revisions followed fresh subagent image critiques, not numerical
+passes as appearance approval. Final scoped review: overall 8.2/10, camper 8.5,
+portrait 7.8, flower 8.3; no mandatory visual corrections, optional portrait amber
+separation remains. Offline command selects v7; shipping profiles, saved edits,
+other stocks and finish are unchanged. Scores are subjective, not calibration;
+night/extreme-light and broader skin coverage remain subsequent gates.
+
 2026-11-29 **Gold v2 warmth/palette revision**: [targets and staged findings](gold200-implementation-02.md).
 User rejected v1's barely visible warmth and blue-heavy palette. V1 remains
 frozen; new cast-only/palette-only/combined controls retain its exact tone and
