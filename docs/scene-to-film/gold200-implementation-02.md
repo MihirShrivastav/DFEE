@@ -294,3 +294,84 @@ appearance-authoring gap: review a stronger, bounded exposure-dependent neutral
 trajectory on multiple photos/neutral ramps, keeping hue/palette and WB separate.
 Do not manufacture a successful example by choosing already-warm lighting or
 adding a photo-specific yellow grade. No retuning is implemented in this trial.
+
+## Proposed Revision: Warmth And Color Relationships
+
+2026-11-29: user rejects the camper's color relationships as well as its absent
+visible cast. Treat v1 as a tested baseline, **not an accepted final Gold look**.
+This supersedes the earlier appearance-acceptance language; safety/numerical
+results remain valid for exactly the v1 parameters that were tested.
+
+### Root Cause And Evidence
+
+The cast is too small for the requested authored appearance. The palette also
+combines hue gain, nonlinear relative-chroma mapping and selective density.
+Checking only individual gain coefficients understated the combined result.
+On authored nominal samples at EV 0 and input Oklab C/L .16, the final cast-off
+C/L multipliers are 1.502 at hue 30, 1.465 at 60, 1.504 at 90, 1.799 at 195,
+1.865 at 240 and 1.770 at 255 degrees. These are **engine sample measurements**,
+not measurements of the camper or of Gold film. Selective density also changes
+C/L, so these are not simply the profile's saturation-slider values.
+
+The actual camper already demonstrates the outcome: conspicuous clean blue/cyan
+reinforcement with little neutral warmth. A stronger yellow cast alone would
+leave that imbalance intact and could make the sky dirty or skin orange.
+Existing evaluator controls can express a revision; no new solver is justified.
+
+### Appearance Targets For Review
+
+These are proposed authored targets for a warm Gold-inspired print/scan look,
+not universal emulsion behavior or a recovery of scene surface reflectances.
+
+| Family / feature | Revision direction | Guardrail |
+| --- | --- | --- |
+| Blue painted camper / sky | Rich, substantial blue and blue-cyan with separated shades; reduce excessive combined chroma growth and unconditional cyan displacement | Not electric/poster-like, but not steel-gray or desaturated merely to contrast with warmth |
+| Red paint | Warm, full-bodied red/red-orange; retain dark-red body and lighter red distinctions | No fluorescent plateau, blanket orange rotation or conversion of all reds to brown |
+| Sand / earth | Preserve its source hue while letting pale earth and sunlit low-chroma tones feel warm cream/beige; retain darker earth detail | The material is identified by the user, not inferred from RGB; no sand segmentation or beige replacement of genuinely white surfaces |
+| Yellow / orange | Golden yellows and warm orange with clear hue distinctions and bright-to-dense transitions | Avoid double-counting hue-family chroma and neutral warmth |
+| Skin | Warm peach/brown/pink undertones with form; test light skin and the Sony holdout | No face-specific recoloring or orange mask |
+| Neutral locus | Noticeable warm middle/upper-middle response, weaker toward deep black and extreme highlights | Not a uniform yellow overlay, fabricated teal shadows, hard exposure thresholds or recolored clipped cores |
+| Tone / depth | Preserve v1 tonal body initially; separate chroma growth from colored-surface density | Do not repeat the washed-out/bleach-bypass failure or crush colors to make them appear deep |
+
+### Refreshed Source Review
+
+- [Kodak E-7022, March 2022](https://kodakprofessional.com/sites/default/files/wysiwyg/E7022-1.pdf),
+  rechecked 2026-11-29: supports saturated colorful results, fine grain and
+  sharpness; does not specify a universal amber cast or digital hue coefficients.
+- [Parallax's own Gold test](https://parallaxphotographic.coop/kodak-gold-200-film-review/):
+  reports warm red/yellow emphasis, primary-color distinctions and good contrast
+  in its sunny Olympus mju II/C-41 example. This is photographic observation,
+  not a controlled comparison with this RAW or a source of numeric coefficients.
+- [Lee Webb's own Gold review](https://www.myfavouritelens.com/kodak-gold-200-35mm-film-review/):
+  reports warmth, bright but not overpowering colors, natural skin and useful
+  contrast. Scan balancing is not qualified; do not treat that interpretation as
+  invariant chemistry or import another emulator's computed chart numbers.
+
+The article texts were reopened. Direct acquisition of their selected image
+files returned HTTP 403 in
+`test-outputs/gold-palette-reference-review-20261129`; no new visual review of
+those images is claimed. The already opened Ikigai scans remain available as
+qualitative exposure examples, not matched-color targets.
+
+### Concrete Implementation Roadmap (Pending User Review)
+
+1. Freeze v1 and its clean exports as controls. Define new, explicit neutral-
+   locus and effective hue/chroma/depth targets in feature coordinates. Do not
+   silently enlarge v1's .0035 cast bound and call the same test unchanged.
+2. Create separately versioned cast-only, palette-only and combined candidates
+   using the existing evaluator. Rebalance blue/cyan gain, compression, depth
+   and hue displacement together; author warm reds/yellows/earth independently.
+   Start with tone, WB, input placement, readout and finish fixed.
+3. Evaluate neutral/colored exposure ramps, neighboring hues, low-chroma warmth,
+   cast magnitude/rate and combined output under the pinned ACES view. Inspect
+   actual cast displacement rather than merely confirming that it is bounded.
+4. Review matched camper, flower, studio portrait, Sony forest portrait, lighthouse
+   and night comparisons at fixed EV, plus explicit exposure/readout brackets.
+   Reject dirty blues, orange skin, fluorescent reds, yellow whites, banding and
+   muddy shadows. No per-photo coefficients or scene-median fitting.
+5. Promote only after the combined appearance meets the reviewed targets across
+   photos; rerun native/research suites, verify other stock hashes/outputs, then
+   update the offline Gold pin and retain concise evidence. No new environment,
+   app change or grain/optics retune is part of this color revision.
+
+This entry is a research/proposal milestone, not an implemented v2 or a new render.

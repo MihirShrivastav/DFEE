@@ -1,9 +1,11 @@
 # Gold 200: Character And Exposure-Dependent Color
 
 Date: 2026-11-29. Branch: `scene-analysis-v2`.
-Status: **appearance contract; no Gold stock profile implemented**. The subsequent
-[G1 cast foundation](gold200-cast-foundation-01.md) qualifies the existing mechanism
-with synthetic controls and diagnostic RAW comparisons, not a finished Gold look.
+Status: **Gold v1 is implemented offline; cast/palette appearance revision is proposed**.
+The [build and review record](gold200-implementation-02.md) distinguishes numerical
+qualification from the subsequent photographic rejection of barely visible
+warmth. [G1](gold200-cast-foundation-01.md) qualifies the underlying cast mechanism,
+not a guarantee of convincing stock character.
 
 ## Purpose And Scope
 
