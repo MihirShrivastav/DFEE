@@ -12,6 +12,15 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-30 **Plain-English plan and current Gold cleanup**:
+The new [film look development folder](../film-look-development/README.md) owns
+the user-facing plan and stop rules; the [Gold sequence](../film-look-development/gold200-plan.md)
+records completed work and the next gate. V10 combined now has a complete explicit
+profile, independent of old revision builders. Its profile hash and representative
+stage outputs are exact; three focused tests pass and both research tools build.
+Historical controls and default v7 remain unchanged. No renders or look changes.
+Next: establish a cohesive finished tone/depth response, not another cast patch.
+
 2026-11-30 **Gold look ownership reopened**: [FilmLab/new-path audit and proposed roadmap](gold200-look-ownership-review-01.md).
 The user prefers stronger stock transformation over preservation of the no-film
 appearance. Shipping FilmLab already owns a more complete tone/color/depth stack;

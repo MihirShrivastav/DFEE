@@ -98,6 +98,21 @@ class Gold200Tests(unittest.TestCase):
 
 
 class Gold200V2Tests(unittest.TestCase):
+    def test_consolidated_v10_preserves_profile_and_stage_behavior(self):
+        from tools.render_raw import profile_hash
+        samples = [[0,0,0],[-1,-1,-1],[-.1,.2,4],[.18,.18,.18],
+                   [.02,.1,.4],[.4,.1,.02],[8,.3,.2]]
+        for ev in (-2,0,2):
+            data = gold.native_samples(samples,ev,revision=10)
+            self.assertEqual(profile_hash(data["profiles"]["combined"]),
+                "10490752411bbf1fc84089bdee78fbf9596cb8028b70a20f2e20c25699c59624")
+            # The historical palette arm has the same complete settings as v10 combined.
+            palette = copy.deepcopy(data["profiles"]["palette"])
+            palette["id"] = data["profiles"]["combined"]["id"]
+            self.assertEqual(palette,data["profiles"]["combined"])
+            self.assertEqual(data["rows"]["palette"],data["rows"]["combined"])
+            gold.verify_replay(data)
+
     def test_selected_offline_profile_is_complete_native_v7(self):
         from tools.render_raw import stock_contract, profile_hash
         contract = stock_contract("gold200")
