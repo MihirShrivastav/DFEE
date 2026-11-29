@@ -28,6 +28,9 @@ NAMES = ("identity", "tone", "palette", "cast-off", "full")
 RECIPES = {n: "gold200-"+n+"01" for n in NAMES}
 V2_NAMES = ("baseline", "cast", "palette", "combined")
 V2_RECIPES = {"baseline":"gold200-full01", **{n:"gold200-"+n+"02" for n in V2_NAMES[1:]}}
+V3_RECIPES = {"baseline":"gold200-combined02", **{n:"gold200-"+n+"03" for n in V2_NAMES[1:]}}
+V4_RECIPES = {"baseline":"gold200-combined03", **{n:"gold200-"+n+"04" for n in V2_NAMES[1:]}}
+V5_RECIPES = {"baseline":"gold200-combined04", **{n:"gold200-"+n+"05" for n in V2_NAMES[1:]}}
 CASES = {**color.CASES,"camper":"1549597643.nef","forest":"001.ARW"}
 PLACEMENTS = {**color.PLACEMENTS,"camper":2.,"forest":2.}
 LOG = logging.getLogger("gold200-reference")
@@ -50,10 +53,10 @@ def native_samples(samples, film_ev=0., revision=1):
     if (values.ndim != 2 or values.shape[1] != 3 or not 1 <= len(values) <= 20000
             or not np.isfinite(values).all() or np.max(np.abs(values)) > 1e20
             or type(film_ev) not in (int,float) or not np.isfinite(film_ev) or abs(film_ev) > 16
-            or type(revision) is not int or revision not in (1,2)):
+            or type(revision) is not int or revision not in (1,2,3,4,5)):
         raise ValueError("Expected finite RGB samples and EV within [-16,16]")
     names = NAMES if revision==1 else V2_NAMES
-    result = subprocess.run([str(cast.EXE), "--gold-samples" if revision==1 else "--gold2-samples"], input=json.dumps({
+    result = subprocess.run([str(cast.EXE), "--gold-samples" if revision==1 else f"--gold{revision}-samples"], input=json.dumps({
         "schema": f"dfee.gold200-samples.v{revision}", "samples": values.tolist(), "film_ev": film_ev}),
         text=True, capture_output=True, check=True)
     data = json.loads(result.stdout)
@@ -280,7 +283,7 @@ def numerical_v2(view, output):
 
 def photograph(case, output, view, profiles, mode, revision=1):
     placement = PLACEMENTS[case]
-    recipes = RECIPES if revision==1 else V2_RECIPES
+    recipes = {1:RECIPES,2:V2_RECIPES,3:V3_RECIPES,4:V4_RECIPES,5:V5_RECIPES}[revision]
     visible = ("identity","tone","cast-off","full") if revision==1 else V2_NAMES
     selected = "full" if revision==1 else "combined"
     technical = output/case
@@ -357,8 +360,10 @@ def photograph(case, output, view, profiles, mode, revision=1):
 
 
 def run(output, cases, mode, revision=1):
-    if type(revision) is not int or revision not in (1,2):
-        raise ValueError("Gold revision must be 1 or 2")
+    if type(revision) is not int or revision not in (1,2,3,4,5):
+        raise ValueError("Gold revision must be 1, 2, 3, 4 or 5")
+    if revision>=3 and mode=="numerical":
+        raise ValueError("Visual candidates use photos with their neutral ramp")
     if mode not in ("numerical","photos","brackets","finish") or (mode!="numerical" and not cases):
         raise ValueError("Choose a known mode and nonempty photographic cases")
     if len(set(cases))!=len(cases) or any(c not in CASES for c in cases):
@@ -371,6 +376,18 @@ def run(output, cases, mode, revision=1):
         "evidence":"authored_appearance_not_measured_stock","app_changed":False,"view":view.provenance,
         "producer_sha256":frozen,"cases":[],"visual_review":"pending"}
     try:
+        if revision>=3:
+            ev = np.linspace(-6,5,353)
+            ramp = native_samples(.18*np.exp2(ev[:,None])*np.ones((1,3)),revision=revision)
+            verify_replay(ramp)
+            panels = []
+            for name in V2_NAMES:
+                pixels = np.asarray([r["output"] for r in ramp["rows"][name]],np.float32)[None,:,:]
+                shown = view.render(pixels)
+                panels.append(panel(np.repeat(shown,80,axis=0),name+" | EV -6..+5"))
+            write_png(output/"neutral-ramp.png",np.concatenate(panels,axis=0))
+            save_json(output/"neutral-ramp.json",{"ev":ev.tolist(),"profiles":ramp["profiles"],
+                "rows":ramp["rows"],"interpretation":"authored crossover, not measured film chemistry"})
         if mode=="numerical":
             report["numerical"] = numerical(view,output) if revision==1 else numerical_v2(view,output)
         else:
@@ -402,7 +419,7 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--mode",choices=("numerical","photos","brackets","finish"),default="numerical")
-    parser.add_argument("--revision",type=int,choices=(1,2),default=1)
+    parser.add_argument("--revision",type=int,choices=(1,2,3,4,5),default=1)
     parser.add_argument("--cases",nargs="*",choices=tuple(CASES),default=None)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")

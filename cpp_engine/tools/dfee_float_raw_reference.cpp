@@ -262,6 +262,15 @@ void write_scene(const fs::path &path, const cv::Mat &rgb) {
 }
 dfee::CharacterProfile character_recipe(const std::string& name) {
   for (const auto& control : {"cast", "palette", "combined"})
+    if (name == std::string("gold200-") + control + "05")
+      return dfee::authored_gold200_v5(control);
+  for (const auto& control : {"cast", "palette", "combined"})
+    if (name == std::string("gold200-") + control + "04")
+      return dfee::authored_gold200_v4(control);
+  for (const auto& control : {"cast", "palette", "combined"})
+    if (name == std::string("gold200-") + control + "03")
+      return dfee::authored_gold200_v3(control);
+  for (const auto& control : {"cast", "palette", "combined"})
     if (name == std::string("gold200-") + control + "02")
       return dfee::authored_gold200_v2(control);
   for (const auto& control : {"identity", "tone", "palette", "cast-off", "full"})

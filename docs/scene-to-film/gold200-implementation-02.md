@@ -61,6 +61,53 @@ with a neutral exposure ramp; no broad batch until independent critique shows
 meaningful progress. No coefficients, contract selection or exports changed in
 this review round.
 
+### Critique-Driven Candidates: 2026-11-30
+
+Working target declared before iteration: 8/10 with no major visual objections,
+followed by a small photographic holdout check. Scores are subjective and reviewer
+variance is not a measured improvement. Each candidate gets a fresh reviewer,
+without prior scores, tuning history or an approval target. No repeated rating of
+an unchanged candidate to obtain a favorable score.
+
+| Candidate | Fresh reviewer | Score | Feedback and next action |
+| --- | --- | --- | --- |
+| v3 | `01a22897-eb96-7782-a7f6-8333b062c37c` | 6.5/10 | Blue families improved; pale tones subdued, orange-red heavy, recesses dark. Refine balance. |
+| v4 | `01a2289a-3f6b-70f1-9ef0-5f4c1c13c054` | 6.5/10 | Pale tones brighter but yellow-gray, orange still dominant. Not sufficient progress. |
+| v5 | `01a2289c-a9eb-7e12-b7b0-9e24cd304f00` | 7.5/10 | Convincing warm/cool relationship and creamy pale tones, no mandatory correction or obvious artifacts. Optional extra near-black separation; check holdouts before further tuning. |
+
+Evidence: `test-outputs/gold200-visual-round{3,4,5}-20261130`. Each contains one
+camper overview, two native crops, neutral ramp and compact provenance. New
+candidate rows use the same 512-pixel geometry as the existing no-film reference;
+finish is off throughout to isolate the local response. Panels: previous candidate,
+cast-only, tone/palette-only, combined. Each baseline is the exact preceding
+profile, not a moving recreation. Cast-only changes no tone or palette fields.
+
+V3 reduced blue chroma reinforcement/selective darkening, opened colored shadows
+and introduced stronger exposure-dependent warmth with a mildly cooler shadow
+tail. V4 reduced red/orange gain and brightened pale tones. V5 rotated warm hues
+slightly back from orange, softened warm-color darkening, moved the cast away
+from olive toward amber, and eased the deep toe without adding a black floor.
+All are authored hypotheses using existing native operators, not chemistry claims.
+Kodak E-7022 was rechecked: saturation/sharpness/latitude are manufacturer claims;
+these cast vectors, hue shifts and toe coefficients are not measured by Kodak.
+
+The existing runner/native protocols gained explicit revision 3/4/5 controls;
+v1/v2, prior stocks, CLI contract and finish remain unchanged. Three focused tests
+pass (2.2 seconds): frozen preceding baselines, independent stage replay, signed/
+HDR and exact-black controls, cast isolation, EV equivalence and protocol bounds.
+No full regression batch. Source-linked float proxies are pruned after each run;
+only compact reports, ramps, comparisons and compressed trace reports remain.
+
+Reproduce one candidate (substitute 3/4/5 and a fresh output directory):
+
+```powershell
+$py = 'cpp_engine/out/build/windows-msvc-vcpkg/research-python/film-reference-venv/Scripts/python.exe'
+& $py tools/research_storage.py run --output test-outputs/gold200-review-new --limit-mib 32 -- $py tools/gold200_reference.py --output test-outputs/gold200-review-new --revision 5 --mode photos --cases camper
+```
+
+V5 has not reached the declared 8/10 bar. Two holdouts (portrait and flower) are
+the next visual gate, not automatic contract promotion or another full test batch.
+
 ## Execution Plan
 
 - [x] G2a: independent Gold tone, toe/shoulder and color/depth/chroma parameters;

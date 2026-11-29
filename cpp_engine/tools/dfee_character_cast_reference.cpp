@@ -76,7 +76,7 @@ Json gold_profile(const dfee::CharacterProfile& p) {
 
 void samples(bool gold = false, int revision = 1) {
     const auto request = Json::parse(std::cin);
-    const auto gold_schema = revision == 2 ? "dfee.gold200-samples.v2" : "dfee.gold200-samples.v1";
+    const auto gold_schema = "dfee.gold200-samples.v" + std::to_string(revision);
     require(request.at("schema") == (gold ? gold_schema : "dfee.cast-samples.v1"), "Unknown cast request schema");
     const auto& input = request.at("samples");
     require(input.is_array() && !input.empty() && input.size() <= 20000, "Expected 1-20000 samples");
@@ -87,12 +87,12 @@ void samples(bool gold = false, int revision = 1) {
     require(std::isfinite(film_ev) && std::abs(film_ev) <= 16, "Film EV outside finite bounds");
     Json profiles = Json::object(), rows = Json::object();
     require(!gold || !tone, "Gold has its own tone controls");
-    const std::vector<std::string> names = gold && revision == 2
+    const std::vector<std::string> names = gold && revision >= 2
         ? std::vector<std::string>{"baseline","cast","palette","combined"} : gold
         ? std::vector<std::string>{"identity","tone","palette","cast-off","full"}
         : std::vector<std::string>{"off","constant","exposure","disabled"};
     for (const auto& name : names) {
-        const auto p = gold ? (revision == 2 ? dfee::authored_gold200_v2(name) : dfee::authored_gold200(name)) : control(name, tone);
+        const auto p = gold ? (revision == 5 ? dfee::authored_gold200_v5(name) : revision == 4 ? dfee::authored_gold200_v4(name) : revision == 3 ? dfee::authored_gold200_v3(name) : revision == 2 ? dfee::authored_gold200_v2(name) : dfee::authored_gold200(name)) : control(name, tone);
         profiles[name] = gold ? gold_profile(p) : profile(p);
         auto results = Json::array();
         for (const auto& sample : input) {
@@ -116,7 +116,7 @@ void samples(bool gold = false, int revision = 1) {
         }
         rows[name] = std::move(results);
     }
-    const auto gold_response = revision == 2 ? "dfee.gold200-controls.v2" : "dfee.gold200-controls.v1";
+    const auto gold_response = "dfee.gold200-controls.v" + std::to_string(revision);
     std::cout << Json{{"schema", gold ? gold_response : "dfee.cast-controls.v1"}, {"profiles", profiles},
         {"rows", rows}, {"film_ev", film_ev}, {"tone", tone},
         {"stock_calibrated", false}, {"app_changed", false}}.dump() << '\n';
@@ -131,10 +131,14 @@ int main(int argc, char** argv) {
             return 0;
         }
         require(argc == 2 && (std::string(argv[1]) == "--samples" || std::string(argv[1]) == "--gold-samples"
-            || std::string(argv[1]) == "--gold2-samples"),
-            "Expected --self-test, --samples, --gold-samples or --gold2-samples");
+            || std::string(argv[1]) == "--gold2-samples" || std::string(argv[1]) == "--gold3-samples"
+            || std::string(argv[1]) == "--gold4-samples" || std::string(argv[1]) == "--gold5-samples"),
+            "Expected --self-test, --samples or --gold[2|3|4|5]-samples");
         const bool gold2 = std::string(argv[1]) == "--gold2-samples";
-        samples(gold2 || std::string(argv[1]) == "--gold-samples", gold2 ? 2 : 1);
+        const bool gold3 = std::string(argv[1]) == "--gold3-samples";
+        const bool gold4 = std::string(argv[1]) == "--gold4-samples";
+        const bool gold5 = std::string(argv[1]) == "--gold5-samples";
+        samples(gold5 || gold4 || gold3 || gold2 || std::string(argv[1]) == "--gold-samples", gold5 ? 5 : gold4 ? 4 : gold3 ? 3 : gold2 ? 2 : 1);
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Cast reference: " << error.what() << '\n';

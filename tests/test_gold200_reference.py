@@ -134,7 +134,7 @@ class Gold200V2Tests(unittest.TestCase):
             self.assertLess(result["neutral_EV0_delta_RGB_8bit"][2],-2)
 
     def test_revision_and_protocol_bounds(self):
-        for revision in (True,0,3,"2"):
+        for revision in (True,0,6,"2"):
             with self.assertRaises(ValueError):
                 gold.native_samples([[1,1,1]],revision=revision)
             with self.assertRaises(ValueError):
@@ -154,6 +154,41 @@ class Gold200V2Tests(unittest.TestCase):
         data["profiles"]["combined"]["zones_shadow_mid_highlight"][1]["cast_per_lightness"][1] += .01
         with self.assertRaises(ValueError):
             gold.verify_replay(data)
+
+
+class Gold200VisualCandidateTests(unittest.TestCase):
+    def test_frozen_baselines_and_independent_stage_replay(self):
+        source = [[0,0,0],[-1,-1,-1],[.18,.18,.18],[.1,.2,3],[.2,.04,.03]]
+        previous = gold.native_samples(source,revision=2)
+        for revision in (3,4,5):
+            candidate = gold.native_samples(source,revision=revision)
+            self.assertEqual(candidate["profiles"]["baseline"],previous["profiles"]["combined"])
+            self.assertEqual(candidate["rows"]["baseline"],previous["rows"]["combined"])
+            gold.verify_replay(candidate)
+            for name in gold.V2_NAMES:
+                rows = candidate["rows"][name]
+                self.assertEqual(rows[0]["output"],[0,0,0])
+                self.assertEqual(rows[1]["output"],[-1,-1,-1])
+                self.assertTrue(np.isfinite([r["output"] for r in rows]).all())
+            previous = candidate
+
+    def test_cast_is_isolated_and_exposure_ownership_is_unchanged(self):
+        source = np.array([[.005,.005,.005],[.18,.18,.18],[.7,.7,.7],[.2,.04,.03]],np.float32)
+        for revision in (3,4,5):
+            data = gold.native_samples(source,revision=revision)
+            for a,b in (("baseline","cast"),("palette","combined")):
+                pa,pb = copy.deepcopy(data["profiles"][a]),copy.deepcopy(data["profiles"][b])
+                for p in (pa,pb):
+                    p.pop("id")
+                    for zone in p["zones_shadow_mid_highlight"]:
+                        zone["cast_per_lightness"] = [0,0]
+                self.assertEqual(pa,pb)
+            shifted = gold.native_samples(source,2,revision=revision)
+            scaled = gold.native_samples(source*4,revision=revision)
+            for name in gold.V2_NAMES:
+                self.assertEqual(
+                    [r["output"] for r in shifted["rows"][name]],
+                    [r["output"] for r in scaled["rows"][name]])
 
 
 if __name__=="__main__":

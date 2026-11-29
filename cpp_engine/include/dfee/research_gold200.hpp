@@ -69,4 +69,81 @@ inline CharacterProfile authored_gold200_v2(const std::string& control = "combin
     p.validate();
     return p;
 }
+// Review candidate: preserve v2 as a control; no shipping contract promotion.
+inline CharacterProfile authored_gold200_v3(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v3 control");
+    auto p = authored_gold200_v2("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v3";
+    if (control == "palette" || control == "combined") {
+        p.tone_ev_curve = {{-12,-12},{-8,-7.8},{-5,-4.75},{-3,-2.8},{-2,-1.65},
+            {-1,-.55},{0,.5},{1,1.85},{2,3.05},{3,4.25},{5,5.9},{8,8.1},{12,12}};
+        constexpr std::array<double,12> gains{1.18,1.10,1.06,1.15,1.10,1.04,.95,.91,.94,.98,1.02,1.10};
+        constexpr std::array<double,12> depths{-.19,-.05,0,-.04,-.18,-.20,-.16,-.13,-.14,-.16,-.06,-.14};
+        constexpr std::array<double,3> color_weight{.45,1.,.75}, depth_weight{.40,.8,.45};
+        for (int z = 0; z < 3; ++z) for (int h = 0; h < 12; ++h) {
+            p.zones[z].hue_chroma_gain[h] = 1 + color_weight[z]*(gains[h]-1);
+            p.zones[z].hue_lightness_ev[h] = depth_weight[z]*depths[h];
+        }
+    }
+    if (control == "cast" || control == "combined") {
+        p.zones[0].cast_per_lightness = {-.004,-.006};
+        p.zones[1].cast_per_lightness = {.008,.042};
+        p.zones[2].cast_per_lightness = {.006,.032};
+    }
+    p.validate();
+    return p;
+}
+inline CharacterProfile authored_gold200_v4(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v4 control");
+    auto p = authored_gold200_v3("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v4";
+    if (control == "palette" || control == "combined") {
+        p.tone_ev_curve = {{-12,-12},{-8,-7.6},{-5,-4.35},{-3,-2.55},{-2,-1.5},
+            {-1,-.45},{0,.65},{1,2.05},{2,3.30},{3,4.45},{5,6.0},{8,8.1},{12,12}};
+        for (int z = 0; z < 3; ++z) {
+            p.zones[z].hue_chroma_gain[0] = 1.04;
+            p.zones[z].hue_chroma_gain[1] = 1.00;
+            p.zones[z].hue_shift_degrees[0] = 0;
+            p.zones[z].hue_shift_degrees[1] = 0;
+        }
+    }
+    if (control == "cast" || control == "combined") {
+        p.zones[1].cast_per_lightness = {.009,.045};
+        p.zones[2].cast_per_lightness = {.007,.035};
+    }
+    p.validate();
+    return p;
+}
+inline CharacterProfile authored_gold200_v5(const std::string& control = "combined") {
+    if (control != "baseline" && control != "cast" && control != "palette" && control != "combined")
+        throw std::invalid_argument("Unknown Gold 200 v5 control");
+    auto p = authored_gold200_v4("combined");
+    if (control == "baseline") return p;
+    p.id = "authored:gold200-" + control + ".v5";
+    if (control == "palette" || control == "combined") {
+        p.tone_ev_curve = {{-12,-12},{-8,-6.8},{-5,-3.95},{-3,-2.4},{-2,-1.45},
+            {-1,-.45},{0,.65},{1,2.05},{2,3.30},{3,4.45},{5,6.0},{8,8.1},{12,12}};
+        for (int z = 0; z < 3; ++z) {
+            p.zones[z].hue_chroma_gain[0] = 1.0;
+            p.zones[z].hue_chroma_gain[1] = .94;
+            p.zones[z].hue_chroma_gain[2] = 1.02;
+            p.zones[z].hue_shift_degrees[0] = -3;
+            p.zones[z].hue_shift_degrees[1] = -5;
+            p.zones[z].hue_shift_degrees[2] = -2;
+            p.zones[z].hue_lightness_ev[0] *= .5;
+            p.zones[z].hue_lightness_ev[1] *= .5;
+        }
+    }
+    if (control == "cast" || control == "combined") {
+        p.zones[0].cast_per_lightness = {-.002,-.005};
+        p.zones[1].cast_per_lightness = {.017,.038};
+        p.zones[2].cast_per_lightness = {.013,.030};
+    }
+    p.validate();
+    return p;
+}
 } // namespace dfee
