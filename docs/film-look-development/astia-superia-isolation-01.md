@@ -191,3 +191,47 @@ Candidate previews: `test-outputs/superia-chroma-v2-<scene>-1130/stages/v2/40_fi
 where scene is `flower`, `portrait`, `garden`, `car` or `night`. The control
 paths are listed in prior sections. Test variants are temporary and use the
 existing profile, not a separate Superia v2 stock or a physical simulation.
+
+## Superia Promotion Decision: Hold
+
+The candidate is **not approved for the Superia default**, and the stock must
+not be described as fully migrated to v2. Current v2-mode rendering uses the
+existing exposure-zone behavior and post-tone chroma option, not the complete
+scene-analysis research features. A zero-default field and a temporary candidate
+do not constitute a finished stock migration.
+
+Follow-up checked film exposure -1 and +1 EV on the pink portrait, garden and
+red car, in addition to the previous zero-EV examples. Each was paired with the
+unchanged Superia control. Independent portrait review saw warmer/oranger skin
+at -1 and 0 EV. At +1, both control and candidate showed obvious skin-highlight
+loss; the review cannot attribute that pre-existing problem to the candidate.
+Another reviewer saw stronger red on the car at both exposures and less apparent
+variation in the candidate's bright paint at +1. A fixed JPEG crop of that car
+had 0.10% red values >=250 for the control and 0.11% for the candidate; this is
+an encoded-proxy observation, not proof of sensor clipping or perceptual detail.
+The garden gained color and some warmth, including hair and skin. The candidate
+has no established matched-film accuracy and its global chroma threshold is not
+a reliable skin or material classifier.
+
+An additional full-CFA portrait (`DAO_5332.nef`) was checked with control and
+candidate; it is another fair-skinned subject, so diverse skin-tone coverage is
+still missing. Results are not a claim about darker complexions. Outputs are
+`test-outputs/superia-evcheck-<portrait|garden|car>-<minus1|plus1>-<control|superia_chroma_test>-1130/stages/v2/40_final.jpg`
+and `test-outputs/superia-newportrait-<control|candidate>-1130/stages/v2/40_final.jpg`.
+These are 1024-long-edge previews with grain and halation requested off.
+
+The full-resolution control export (`5184x3888` JPEG) completed, and its
+area-reduced image differed from the 1024x768 preview by mean 2.314 and 95th
+percentile 5 encoded channel levels. This includes decoding, sampling and JPEG
+differences, not a strict parity guarantee. The candidate export was rejected by
+the native memory safeguard: estimated 1.2 GB peak versus a 396 MB safe budget
+while the system reported low memory. No safeguard was bypassed. Thus candidate
+preview/export behavior and full-resolution color detail remain unverified.
+
+Next gate: trace the +1 EV highlight loss in the unchanged control through the
+input, placement, tone and output stages; do not blame or compensate with the
+red option. Compare candidate/control exports when memory permits, and evaluate
+different complexions and illuminants. Revise the red response only after stating
+the specific failure and verifying its cause. No stock defaults or saved edits
+were changed. Existing saved edits will change only when an approved migration
+is released and its compatibility impact is documented.

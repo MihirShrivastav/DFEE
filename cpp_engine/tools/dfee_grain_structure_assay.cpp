@@ -201,9 +201,10 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 struct Probe { const char* name; float strength, size, roughness; };
 
 void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
-                   const std::string& stock, float density, bool v2_only = false) {
+                   const std::string& stock, float density, bool v2_only = false, float film_ev = 0.0F) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(std::isfinite(density) && density >= 0.0F && density <= 200.0F, "density must be between 0 and 200");
+    require(std::isfinite(film_ev) && film_ev >= -4.0F && film_ev <= 4.0F, "film exposure must be between -4 and 4 EV");
     require(fs::create_directory(output), "stage comparison output must be new");
     dfee::EngineSession session(root);
     dfee::NativePreviewRenderRequest request;
@@ -214,6 +215,7 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
     request.halation_strength = 0;
     request.bloom = 0;
     request.film_color_density = density;
+    request.film_exposure_ev = film_ev;
     for (int version : {1, 2}) {
         if (v2_only && version == 1) continue;
         const auto directory = output / ("v" + std::to_string(version));
@@ -243,7 +245,7 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
 }
 
 void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& output,
-                     const std::string& stock, const std::string& variant) {
+                     const std::string& stock, const std::string& variant, float film_ev) {
     require(stock.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos,
             "stock must be a profile identifier");
     require(variant == "control" || variant == "density_off" || variant == "compression_off" ||
@@ -281,7 +283,43 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;
     stream.close();
-    stage_compare(scratch, raw, output / "stages", stock, 100.0F, true);
+    stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev);
+}
+
+void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
+                          const std::string& stock) {
+    require(fs::is_regular_file(raw), "RAW source must exist");
+    require(fs::create_directory(output), "export output must be new");
+    dfee::EngineSession session(root);
+    const auto selected = session.select_file({raw.string()});
+    require(selected.ok, "cannot select export input");
+    dfee::NativeExportRequest request;
+    request.filename = raw.string();
+    request.stock = stock;
+    request.effect_pipeline_version = "filmic_v4";
+    request.scene_analysis_version = 2;
+    request.grain_strength = 0;
+    request.halation_strength = 0;
+    request.bloom = 0;
+    request.export_format = "jpeg";
+    request.jpeg_quality = 95;
+    request.embed_metadata = false;
+    request.write_report = false;
+    request.output_path = output / "export.jpg";
+    const auto exported = session.export_image(request);
+    require(exported.ok, ("export failed: " + exported.error.code + " " + exported.error.detail).c_str());
+    dfee::NativeLookProxyRequest preview;
+    preview.look = request;
+    preview.max_edge = 1024;
+    preview.include_grain = false;
+    preview.use_draft_source = false;
+    const auto rendered = session.render_look_proxy(preview);
+    require(rendered.ok, ("preview failed: " + rendered.error.detail).c_str());
+    cv::Mat rgb(rendered.height, rendered.width, CV_8UC3, const_cast<std::uint8_t*>(rendered.rgb8.data()));
+    cv::Mat bgr;
+    cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+    require(cv::imwrite((output / "preview.png").string(), bgr), "cannot save preview");
+    std::cout << "export and preview complete" << std::endl;
 }
 
 void analysis_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
@@ -699,8 +737,11 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
-        else if (argc == 7 && std::string(argv[1]) == "--profile-isolate")
-            profile_isolate(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], argv[6]);
+        else if (argc == 6 && std::string(argv[1]) == "--profile-export-check")
+            profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
+        else if ((argc == 7 || argc == 8) && std::string(argv[1]) == "--profile-isolate")
+            profile_isolate(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], argv[6],
+                            argc == 8 ? std::stof(argv[7]) : 0.0F);
         else if ((argc == 6 || argc == 7) && std::string(argv[1]) == "--stage-compare")
             stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
                           argc == 7 ? std::stof(argv[6]) : 100.0F);
