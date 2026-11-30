@@ -32,6 +32,15 @@ the fully disabled group. This is a subjective observation, not a validated
 Astia reproduction. Skin, white balance, difficult shadows and additional scenes
 still need review; no shipping profile was changed.
 
+Two independent visual reviewers compared the retained v2 images. The portrait
+reviewer preferred current: the candidate adds warmth to skin and makes the
+raspberry background more dominant; the current face can look pale. The flower
+reviewer also narrowly preferred current: the candidate's red-orange flower is
+more assertive, while olive foliage and dense shadows remain unresolved in both.
+These are subjective assessments, not matched-film authentication. Decision:
+do not promote the half-strength candidate. Investigate shadow/foliage and
+skin/color separation separately rather than applying a blanket color change.
+
 - Current portrait: `test-outputs/astia-isolate-portrait-20261130/v2/40_final.jpg`
 - Half-strength portrait: `test-outputs/astia-half-portrait-1130/stages/v2/40_final.jpg`
 - Current flower: `test-outputs/astia-isolate-flower-20261130/v2/40_final.jpg`
@@ -65,6 +74,31 @@ tests do not justify copying any Astia value or making a Superia correction.
 The next Superia gate is an independent photographic evaluation and a concrete
 observed shortcoming, followed by a narrowly targeted candidate if needed.
 
+### Superia-specific red test
+
+The [manufacturer bulletin](https://asset.fujifilm.com/www/us/files/2025-06/8abba3dd9d004f44d1e9c7fdbdf5c520/films_superia-xtra400_datasheet_01.pdf)
+describes balanced grays and skin; the linked photographer's scans show vivid
+reds and report possible ruddy skin. Those images are not matched references.
+As a diagnostic hypothesis, the temporary `superia_red_test` profile changes
+only red/orange midtone compression from 0.30 to 0.18. This is a Superia-only
+experiment, not transferred from Astia, not a shipped profile and not a new v2
+feature. Using the current partial v2 integration, mean absolute JPEG difference
+from the current Superia output is 3.947/255 on the portrait and 0.321/255 on
+the flower. This is not a quality score. The greater portrait change highlights
+the risk that a broad hue adjustment affects skin; verify under different light
+and skin tones before considering a profile change. Color, tone and future
+feature use still need stock-specific design and photographic review.
+
+An independent portrait reviewer preferred the baseline: the test intensifies
+the backdrop and pink fabric, with some added redness around cheeks and hands.
+The reviewer saw no major change in tone or detail. This single-photo opinion
+does not establish authentic Superia behavior. Decision: do not promote this
+broad red adjustment; identify a more selective feature-backed response and
+evaluate it on different skin tones, red objects and exposure levels first.
+
+- Candidate portrait: `test-outputs/superia-redtest-portrait-1130/stages/v2/40_final.jpg`
+- Candidate flower: `test-outputs/superia-redtest-flower-1130/stages/v2/40_final.jpg`
+
 ## Reproduction
 
 Use the active build and guarded storage runner; `<output>` must be a new child
@@ -78,3 +112,4 @@ Variants: `control`, `density_off`, `compression_off` (shoulder and crosstalk),
 `color_compression_off`, `color_compression_half`, and `coupling_off`. The
 temporary YAML and stage JPEGs are research artifacts, not app profiles. The
 half variant requires the five corresponding existing profile parameters.
+`superia_red_test` is restricted to `superia_400`.
