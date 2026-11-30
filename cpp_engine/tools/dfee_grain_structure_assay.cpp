@@ -201,7 +201,8 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 struct Probe { const char* name; float strength, size, roughness; };
 
 void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
-                   const std::string& stock, float density, bool v2_only = false, float film_ev = 0.0F) {
+                   const std::string& stock, float density, bool v2_only = false, float film_ev = 0.0F,
+                   bool auto_grain = false) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(std::isfinite(density) && density >= 0.0F && density <= 200.0F, "density must be between 0 and 200");
     require(std::isfinite(film_ev) && film_ev >= -4.0F && film_ev <= 4.0F, "film exposure must be between -4 and 4 EV");
@@ -211,7 +212,7 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
     request.filename = raw.string();
     request.stock = stock;
     request.effect_pipeline_version = "filmic_v4";
-    request.grain_strength = 0;
+    if (!auto_grain) request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
     request.film_color_density = density;
@@ -252,9 +253,11 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "color_compression_off" || variant == "color_compression_half" ||
             variant == "coupling_off" || variant == "superia_red_test" ||
             variant == "superia_chroma_test" || variant == "superia_source_v2" ||
-            variant == "superia_source_v2_half" || variant == "superia_palette_v1", "unknown isolation variant");
+            variant == "superia_source_v2_half" || variant == "superia_palette_v1" ||
+            variant == "superia_palette_grain", "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
-             variant != "superia_source_v2_half" && variant != "superia_palette_v1") || stock == "superia_400",
+             variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
+             variant != "superia_palette_grain") || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
@@ -285,7 +288,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.75F;
     if (variant == "superia_source_v2_half")
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.375F;
-    if (variant == "superia_palette_v1") {
+    if (variant == "superia_palette_v1" || variant == "superia_palette_grain") {
         auto color = profile["hue_saturation_response"];
         color["red_source_chroma_protection"] = 0.375F;
         color["yellow_green_muting"] = 0.12F;
@@ -300,7 +303,8 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;
     stream.close();
-    stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev);
+    stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev,
+                  variant == "superia_palette_grain");
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
