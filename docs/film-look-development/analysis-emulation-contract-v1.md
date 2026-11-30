@@ -5,6 +5,13 @@ governs the existing FilmLab renderer, not the separate scene-to-film research
 renderer. Goal: give a stock a consistent description of a picture while keeping
 the stock, rather than the picture's overall statistics, responsible for its look.
 
+Implementation update: `EmulationExposureV2` now provides the shared local
+exposure handoff to existing color-response and crossover consumers. It validates
+proxy geometry and finite values and applies material EV once to the lookup, not
+the pixels. This is one implemented slice, not the complete feature contract.
+It works with the existing developed-input luminance proxy, not the research
+pipeline's scene-referred values. No stock or desktop default was changed.
+
 ## What exists today
 
 The desktop requests `filmic_v4` and `scene_analysis_version=2`. Its native
@@ -92,6 +99,12 @@ the full image after nonlinear transforms, so record sampling and tolerance.
   approving the tone/color migration.
 
 ## Evidence and limits
+
+After the shared-exposure handoff was introduced, all eight Astia portrait
+stage JPEGs (four stages at each analysis version) were byte-identical to the
+retained pre-change outputs. This checks that example, not all stock/input modes.
+The candidate run is `test-outputs/astia-contract-portrait-20261130`; the baseline
+is `test-outputs/astia-stage-portrait-20261130`. Outputs remain regenerable.
 
 The retained active-build stage comparison uses one profile and same controls,
 with grain and halation requested off, at analysis versions 1 and 2. For Astia,

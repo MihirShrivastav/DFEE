@@ -1,6 +1,7 @@
 #include "dfee/renderer.hpp"
 #include "dfee/characteristic_curve.hpp"
 #include "dfee/color_spaces.hpp"
+#include "dfee/emulation_analysis.hpp"
 #include "dfee/mask_sample.hpp"
 #include "dfee/parallel.hpp"
 
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string_view>
@@ -956,9 +958,9 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
     // Zone masks may be a lower-resolution proxy (export path); sampled scale-aware below.
     const int mask_w = rgb_linear.width;
     const int mask_h = rgb_linear.height;
-    if (response.exposure_referenced_zones && zone_masks.exposure_ev.empty()) {
-        throw std::invalid_argument("Exposure-referenced color requires an exposure proxy");
-    }
+    std::optional<EmulationExposureV2> exposure;
+    if (response.exposure_referenced_zones)
+        exposure.emplace(zone_masks.exposure_ev, mask_w, mask_h, response.material_exposure_ev);
     static const auto exposure_weights_lut = [] {
         std::array<std::array<float, 3>, 2048> table{};
         for (std::size_t i = 0; i < table.size(); ++i)
@@ -1055,8 +1057,7 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         const int my = static_cast<int>(i / mask_w);
         float shadow_zone, mid_zone, hi_zone, z3, z5;
         if (response.exposure_referenced_zones) {
-            const float ev = sample_mask_scaled(zone_masks.exposure_ev, mx, my, mask_w, mask_h)
-                + response.material_exposure_ev;
+            const float ev = exposure->at(mx, my);
             const float position = clampf((ev + 20.0F) / 40.0F, 0.0F, 1.0F) * (exposure_weights_lut.size() - 1);
             const auto low = static_cast<std::size_t>(position);
             const auto high = std::min(low + 1, exposure_weights_lut.size() - 1);

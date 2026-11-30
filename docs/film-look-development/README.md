@@ -55,6 +55,18 @@ isolate Astia tone and color operators; validate controls, different inputs and
 preview/export; then visually review the upgraded stock. Grain remains under
 review and halation and other slide/monochrome stocks remain separate work.
 
+**Latest implementation:** shared v2 local exposure handoff is in place for
+color response and crossover. Existing portrait stage outputs matched byte for
+byte; this does not establish all-stock compatibility. Richer color, reliability
+and geometry provenance are not yet connected. No Astia look change has been
+made: the color stage visibly reduces pink fabric/background and skin warmth,
+but its individual operators still need isolation before choosing a correction.
+Portra 400 and HP5 Plus stage-comparison smoke renders completed at both analysis
+versions (`test-outputs/contract-negative-20261130` and
+`test-outputs/contract-mono-20261130`); these are not before/after visual
+regressions. Analysis, native core and session tests passed; the native core RAW
+fixture test was skipped because `DFEE_TEST_RAW` was not set.
+
 **Next gate:** review this contract, then implement its first Astia consumer and
 produce a small set of controlled comparisons. No stock/default changes are
 authorized by these documents alone. Two unsuccessful focused attempts to solve

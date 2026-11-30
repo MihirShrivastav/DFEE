@@ -6,6 +6,7 @@
 #include "dfee/bias.hpp"
 #include "dfee/bridge_utils.hpp"
 #include "dfee/color_spaces.hpp"
+#include "dfee/emulation_analysis.hpp"
 #include "dfee/mask_sample.hpp"
 #include "dfee/native_error.hpp"
 #include "dfee/parallel.hpp"
@@ -2243,6 +2244,9 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
     }
     if (params.exposure_referenced && has_cross && (exposure_proxy == nullptr || exposure_proxy->empty()))
         throw std::invalid_argument("Exposure-referenced crossover requires an exposure proxy");
+    std::optional<EmulationExposureV2> exposure;
+    if (params.exposure_referenced && has_cross)
+        exposure.emplace(*exposure_proxy, rendered.width, rendered.height, params.material_exposure_ev);
 
     constexpr float kSat = 0.10F;      // max OKLab a/b offset at sat = 100
     constexpr float kLum = 0.15F;      // max OKLab L offset at lum = 100
@@ -2283,9 +2287,8 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
     for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
         float shadow_exposure_gain = sh_exp_gain, highlight_exposure_gain = hi_exp_gain;
         if (params.exposure_referenced && has_cross) {
-            const float local_key = std::clamp(sample_mask_scaled(*exposure_proxy,
-                static_cast<int>(i % rendered.width), static_cast<int>(i / rendered.width), rendered.width, rendered.height)
-                + params.material_exposure_ev, -1.0F, 1.0F);
+            const float local_key = std::clamp(exposure->at(
+                static_cast<int>(i % rendered.width), static_cast<int>(i / rendered.width)), -1.0F, 1.0F);
             shadow_exposure_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, -local_key);
             highlight_exposure_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, local_key);
         }

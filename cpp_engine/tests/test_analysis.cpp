@@ -1,5 +1,6 @@
 #include "dfee/analyzer.hpp"
 #include "dfee/bias.hpp"
+#include "dfee/emulation_analysis.hpp"
 #include "dfee/renderer.hpp"
 #include "dfee/solver.hpp"
 
@@ -20,6 +21,27 @@ dfee::ColorAnalysis color_analysis(const dfee::Image& image) {
     const dfee::ImageStateAnalyzer analyzer;
     const auto zones = analyzer.generate_zone_masks(dfee::compute_luminance(image), 0.18F);
     return analyzer.analyze_color(image, zones);
+}
+
+void test_emulation_exposure_contract() {
+    dfee::LuminanceImage proxy(2, 1);
+    proxy.values = {-2.0F, 2.0F};
+    const dfee::EmulationExposureV2 fit(proxy, 2, 1, 1.0F);
+    require(fit.at(0, 0) == -1.0F && fit.at(1, 0) == 3.0F,
+        "Material exposure must be applied once to the lookup coordinate");
+    const dfee::EmulationExposureV2 export_view(proxy, 4, 1, 1.0F);
+    require(std::abs(export_view.at(1, 0)) < 1.0e-6F &&
+            std::abs(export_view.at(2, 0) - 2.0F) < 1.0e-6F,
+        "Proxy sampling must follow the shared preview/export geometry");
+    bool rejected = false;
+    try { dfee::EmulationExposureV2 invalid(proxy, 0, 1, 0.0F); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "Invalid geometry must be rejected");
+    proxy.values[0] = std::numeric_limits<float>::quiet_NaN();
+    rejected = false;
+    try { dfee::EmulationExposureV2 invalid(proxy, 2, 1, 0.0F); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "Nonfinite exposure proxy must be rejected");
 }
 
 void test_neutral_palette() {
@@ -203,6 +225,7 @@ void test_material_response_is_independent_of_composition() {
 
 int main() {
     try {
+        test_emulation_exposure_contract();
         test_neutral_palette();
         test_chroma_exposure_and_joint_distribution();
         test_neutral_background_does_not_change_palette();
