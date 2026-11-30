@@ -242,3 +242,34 @@ and portrait skin remained plausible with some added warmth. Night red trails
 approached an electric appearance. This review used JPEGs, not actual film
 scans or matched exposures. Decision: retain as a scratch candidate, and test
 exposure-dependent restraint and skin before promotion.
+
+## Grain Visibility Trial
+
+The scratch-only `superia_grain_rich_v1` uses the red-balance color candidate
+and raises grain strength from 0.50 to 0.75 and size from 0.65 to 0.85. This
+changes stock parameters, not the source-referenced grain algorithm. The active
+native build has `DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT=ON`.
+
+The beach fit preview is `test-outputs/superia-rich-beach-1201/stages/v2/40_final.jpg`;
+the garden preview is `test-outputs/superia-rich-garden-1201/stages/v2/40_final.jpg`.
+Full-size beach grain-on and grain-off JPEGs and their previews are under
+`test-outputs/superia-rich-export-1201/` and
+`test-outputs/superia-rich-export-off-1201/`, respectively. Exports use the
+same scratch profile; grain is the only requested difference. These generated
+files are regenerable and retained for direct review within the storage budget.
+Area-reduced export versus preview mean absolute encoded-channel differences
+were 2.43/255 for grain-on and 2.27/255 for grain-off, p95 5 in both cases;
+sampling and JPEG differences prevent a pixel-parity claim.
+
+The native-scale sky has visible texture but appears quite uniform and strong.
+The larger setting alone does not establish realistic, varied film grain or a
+match to an unmatched reference scan. This is not a shipping default. Inspect
+additional skin, shadows and print-size output and investigate grain structure
+before selecting settings. Noise amplitude, particle geometry and visual output
+scale need to be judged separately.
+An independent reviewer inspected both exports and native-scale sky, water and
+flower crops. They found the texture dense and uniform in the sky, less intrusive
+on water, and competing with fine petal detail. No prominent isolated colored
+speckles or obvious repeating pattern were seen. The reviewer did not inspect a
+film reference, so this is not a stock-fidelity verdict. Do not promote this
+strength/size change as a grain-structure improvement.

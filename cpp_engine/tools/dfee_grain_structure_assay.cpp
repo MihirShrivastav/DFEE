@@ -256,12 +256,12 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "superia_source_v2_half" || variant == "superia_palette_v1" ||
             variant == "superia_palette_grain" || variant == "superia_print_v1" ||
             variant == "superia_print_grain_v1" || variant == "superia_red_balance_v1" ||
-            variant == "superia_red_balance_grain_v1", "unknown isolation variant");
+            variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1", "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
              variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
              variant != "superia_palette_grain" && variant != "superia_print_v1" &&
              variant != "superia_print_grain_v1" && variant != "superia_red_balance_v1" &&
-             variant != "superia_red_balance_grain_v1") || stock == "superia_400",
+             variant != "superia_red_balance_grain_v1" && variant != "superia_grain_rich_v1") || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
@@ -309,7 +309,8 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["strength"] = 0.50F;
         profile["grain"]["size"] = 0.65F;
     }
-    if (variant == "superia_red_balance_v1" || variant == "superia_red_balance_grain_v1") {
+    if (variant == "superia_red_balance_v1" || variant == "superia_red_balance_grain_v1" ||
+        variant == "superia_grain_rich_v1") {
         profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.15F;
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.375F;
         profile["density"]["strength"] = 0.42F;
@@ -318,17 +319,21 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["strength"] = 0.50F;
         profile["grain"]["size"] = 0.65F;
     }
+    if (variant == "superia_grain_rich_v1") {
+        profile["grain"]["strength"] = 0.75F;
+        profile["grain"]["size"] = 0.85F;
+    }
     std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;
     stream.close();
     stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev,
                   variant == "superia_palette_grain" || variant == "superia_print_grain_v1" ||
-                  variant == "superia_red_balance_grain_v1");
+                  variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1");
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
-                          const std::string& stock) {
+                          const std::string& stock, bool auto_grain = false) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(fs::create_directory(output), "export output must be new");
     dfee::EngineSession session(root);
@@ -339,7 +344,7 @@ void profile_export_check(const fs::path& root, const fs::path& raw, const fs::p
     request.stock = stock;
     request.effect_pipeline_version = "filmic_v4";
     request.scene_analysis_version = 2;
-    request.grain_strength = 0;
+    if (!auto_grain) request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
     request.export_format = "jpeg";
@@ -352,7 +357,7 @@ void profile_export_check(const fs::path& root, const fs::path& raw, const fs::p
     dfee::NativeLookProxyRequest preview;
     preview.look = request;
     preview.max_edge = 1024;
-    preview.include_grain = false;
+    preview.include_grain = auto_grain;
     preview.use_draft_source = false;
     const auto rendered = session.render_look_proxy(preview);
     require(rendered.ok, ("preview failed: " + rendered.error.detail).c_str());
@@ -780,6 +785,8 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
         else if (argc == 6 && std::string(argv[1]) == "--profile-export-check")
             profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
+        else if (argc == 6 && std::string(argv[1]) == "--profile-export-check-grain")
+            profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], true);
         else if ((argc == 7 || argc == 8) && std::string(argv[1]) == "--profile-isolate")
             profile_isolate(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], argv[6],
                             argc == 8 ? std::stof(argv[7]) : 0.0F);
