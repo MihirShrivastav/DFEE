@@ -167,6 +167,34 @@ void test_bias_abstains_without_distributed_neutral_evidence() {
     require(result.blue_excess_index == 0.0F, "Blue objects must not supply a camera-bias correction");
 }
 
+void test_opt_in_red_chroma_protection() {
+    dfee::Image image(3, 1);
+    const std::array<std::array<float, 3>, 3> colors{{
+        {0.20F, 0.20F, 0.20F}, {0.30F, 0.20F, 0.16F}, {0.80F, 0.05F, 0.02F}}};
+    for (int x = 0; x < 3; ++x)
+        for (int c = 0; c < 3; ++c) image.at(x, 0, c) = colors[x][c];
+    const auto zones = dfee::ImageStateAnalyzer().generate_zone_masks(dfee::compute_luminance(image), 0.18F);
+    dfee::FilmResponsePlan plan;
+    plan.exposure_referenced_zones = true;
+    plan.red_orange_compression = 0.5F;
+    const dfee::FilmRenderer renderer;
+    const auto baseline = renderer.apply_color_response_and_coupling(image, zones, plan);
+    plan.red_orange_chroma_protection = 0.75F;
+    const auto active = renderer.apply_color_response_and_coupling(image, zones, plan);
+    const auto difference = [&](int x) {
+        float total = 0;
+        for (int c = 0; c < 3; ++c) total += std::abs(active.at(x, 0, c) - baseline.at(x, 0, c));
+        return total;
+    };
+    require(difference(0) < 1.0e-6F, "Neutral must not receive a hue-specific adjustment");
+    require(difference(2) > difference(1) + 1.0e-4F, "Strong red must respond more than a low-chroma warm patch");
+    plan.exposure_referenced_zones = false;
+    const auto legacy_active = renderer.apply_color_response_and_coupling(image, zones, plan);
+    plan.red_orange_chroma_protection = 0.0F;
+    const auto legacy_baseline = renderer.apply_color_response_and_coupling(image, zones, plan);
+    require(legacy_active.pixels == legacy_baseline.pixels, "Legacy analysis mode must ignore the new option");
+}
+
 void test_material_response_is_independent_of_composition() {
     const auto stock = dfee::load_film_stock_profile(std::filesystem::path(DFEE_REPO_ROOT)
         / "profiles/stocks/portra_400.yaml");
@@ -233,6 +261,7 @@ int main() {
         test_highlight_components_preserve_peaks_and_bound_storage();
         test_noise_estimate_does_not_confuse_coherent_detail();
         test_bias_abstains_without_distributed_neutral_evidence();
+        test_opt_in_red_chroma_protection();
         test_material_response_is_independent_of_composition();
         std::cout << "Scene analysis tests passed\n";
         return 0;

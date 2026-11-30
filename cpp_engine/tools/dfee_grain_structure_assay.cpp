@@ -248,8 +248,10 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             "stock must be a profile identifier");
     require(variant == "control" || variant == "density_off" || variant == "compression_off" ||
             variant == "color_compression_off" || variant == "color_compression_half" ||
-            variant == "coupling_off" || variant == "superia_red_test", "unknown isolation variant");
-    require(variant != "superia_red_test" || stock == "superia_400", "red test requires superia_400");
+            variant == "coupling_off" || variant == "superia_red_test" ||
+            variant == "superia_chroma_test", "unknown isolation variant");
+    require((variant != "superia_red_test" && variant != "superia_chroma_test") || stock == "superia_400",
+            "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
     fs::create_directories(scratch / "profiles" / "stocks");
@@ -273,6 +275,8 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
     }
     if (variant == "superia_red_test")
         profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.18F;
+    if (variant == "superia_chroma_test")
+        profile["hue_saturation_response"]["red_orange_chroma_protection"] = 0.75F;
     std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;

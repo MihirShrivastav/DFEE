@@ -239,6 +239,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "color_response.blue_cast_suppression", "color_response.green_magenta_stabilization",
         "color_response.pan_weight_r", "color_response.pan_weight_g", "color_response.pan_weight_b",
         "hue_saturation_response.saturation_boost", "hue_saturation_response.red_orange_midtone_compression",
+        "hue_saturation_response.red_orange_chroma_protection",
         "hue_saturation_response.yellow_green_muting", "hue_saturation_response.cyan_blue_highlight_compression",
         "hue_saturation_response.neon_compression", "hue_saturation_response.highlight_desaturation",
         "grain.size", "grain.strength", "grain.roughness", "grain.chroma_strength", "grain.texture_masking",

@@ -162,3 +162,32 @@ was nearly unchanged. The reviewer preferred baseline for garden and brick, with
 no strong preference elsewhere. These are subjective view-scale JPEG reviews,
 not matched-film tests. Keep both candidates on hold. The new scenes improve
 coverage but do not replace exposure sweeps, diverse skin tones and export tests.
+
+## Superia chroma-dependent candidate
+
+The previous broad red test also warmed skin and brick. A new shared, opt-in
+renderer option weakens existing red/orange compression progressively for
+higher-OKLCh-chroma pixels, using a smooth transition. It is active only in
+the existing exposure-referenced analysis mode and defaults to zero for every
+profile. It uses the renderer's post-tone color, not the separate scene-analysis
+research object's local hue/chroma data; it is not the full v2 migration or
+semantic skin detection. A high-chroma skin pixel can still be affected.
+
+The Superia-only research candidate sets `red_orange_chroma_protection` to
+0.75 in a temporary profile. Thresholds 0.10 and 0.22 OKLCh chroma are authored
+experiment values, not measured Superia properties. No shipped profile changed.
+The control flower output remains byte-identical to the prior control.
+
+Independent portrait and garden review: saturated pink fabric and background
+become stronger; arms and hair look slightly warmer. Skin appears broadly
+natural in these two images, not proof for other skin tones or lighting.
+Independent car, flower and night review: red paint and petals gain color, but
+bright car paint and intense red-orange lights risk losing color nuance. The
+reviewer did not measure clipping. This is a selective tool, not yet an approved
+Superia look; evaluate exposure, additional skin tones and full-resolution exports,
+and address the bright-color tradeoff before considering promotion.
+
+Candidate previews: `test-outputs/superia-chroma-v2-<scene>-1130/stages/v2/40_final.jpg`,
+where scene is `flower`, `portrait`, `garden`, `car` or `night`. The control
+paths are listed in prior sections. Test variants are temporary and use the
+existing profile, not a separate Superia v2 stock or a physical simulation.

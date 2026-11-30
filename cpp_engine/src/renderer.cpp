@@ -974,6 +974,8 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         * response.emulsion_density_sensitivity;
     const float chroma_boost = (1.0F + (response.chroma_boost - 1.0F) * fc) * (1.0F + kEmulsionDensityGain * n_dens);
     const float red_comp = response.red_orange_compression * fc;
+    const float red_chroma_protection = response.exposure_referenced_zones
+        ? std::clamp(response.red_orange_chroma_protection, 0.0F, 1.0F) : 0.0F;
     const float blue_comp = response.blue_cyan_compression * fc;
     const float yellow_green_muting = response.yellow_green_muting * fc;
     const float neon_comp = response.neon_compression * fc;
@@ -1087,7 +1089,8 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         const float weight_red_orange = red_cos * red_cos;
         const float weight_blue_cyan = blue_cos * blue_cos;
         const float weight_yellow_green = yellow_green_cos * yellow_green_cos;
-        float c_new = chroma * (1.0F - red_comp * weight_red_orange * z3);
+        const float red_gate = 1.0F - red_chroma_protection * smoothstep01(0.10F, 0.22F, lch.c);
+        float c_new = chroma * (1.0F - red_comp * red_gate * weight_red_orange * z3);
         c_new *= 1.0F - blue_comp * weight_blue_cyan * z5;
         c_new *= 1.0F - yellow_green_muting * weight_yellow_green * mid_zone;
 

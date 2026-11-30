@@ -663,6 +663,7 @@ RenderPlan RenderPlanSolver::solve(
         .highlight_desaturation = highlight_desaturation,
         .blue_cyan_compression = get_numeric(stock_profile.numeric_values, "hue_saturation_response.cyan_blue_highlight_compression", 0.0F),
         .red_orange_compression = get_numeric(stock_profile.numeric_values, "hue_saturation_response.red_orange_midtone_compression", 0.0F),
+        .red_orange_chroma_protection = std::clamp(get_numeric(stock_profile.numeric_values, "hue_saturation_response.red_orange_chroma_protection", 0.0F), 0.0F, 1.0F),
         .yellow_green_muting = get_numeric(stock_profile.numeric_values, "hue_saturation_response.yellow_green_muting", 0.0F),
         .neon_compression = get_numeric(stock_profile.numeric_values, "hue_saturation_response.neon_compression", 0.0F),
         .chroma_boost = get_numeric(stock_profile.numeric_values, "hue_saturation_response.saturation_boost", 1.0F),
