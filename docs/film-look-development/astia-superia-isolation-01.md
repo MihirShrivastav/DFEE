@@ -143,3 +143,22 @@ diverse darker skin tones, overcast/mixed illumination, an expanded natural-gree
 scene and controlled exposure brackets. Future changes must be checked across a
 varied set including those gaps; no one photo or score is enough to approve a
 profile. Render artifacts are regenerable under the research storage budget.
+
+### User-selected additional RAWs
+
+Rendered `P1011077.RW2` (person and flower garden), `P1031566.RW2` (illuminated
+night ride), `1959333264.arw` (brick building and blue trim) and
+`9344998941.rw2` (waterfront, bright building and deep foreground shadows).
+Each has a v2-mode baseline and its own stock's candidate. Paths follow
+`test-outputs/requested-<lowercase-stem>-<stock>-<variant>-1130/stages/v2/40_final.jpg`;
+variants are the same as above. Grain and halation were requested off.
+
+Independent Astia review preferred baseline for garden and ride: the candidate
+intensified warm hair and foliage, and made bright colored ride lights harsher.
+The building and waterfront differences were smaller; deep shadows remained in
+both. Independent Superia review found its red test subtly warms the garden
+subject and flowers, intensifies ride lights and makes brick warmer; waterfront
+was nearly unchanged. The reviewer preferred baseline for garden and brick, with
+no strong preference elsewhere. These are subjective view-scale JPEG reviews,
+not matched-film tests. Keep both candidates on hold. The new scenes improve
+coverage but do not replace exposure sweeps, diverse skin tones and export tests.
