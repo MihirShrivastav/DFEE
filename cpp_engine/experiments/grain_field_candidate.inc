@@ -104,7 +104,10 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         GrainNoiseCacheKey key;
         GrainFieldIdentity identity;
         std::shared_ptr<const GrainFieldData> field;
+        bool correlated_research;
     };
+    const char* research_env = std::getenv("DFEE_RESEARCH_CORRELATED_GRAIN");
+    const bool correlated_research = research_env && std::string(research_env) == "1";
     static thread_local std::optional<CacheEntry> filmic_grain_noise_cache;
 
     cv::Mat noise_r;
@@ -117,7 +120,8 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
     if (filmic_grain_noise_cache && filmic_grain_noise_cache->key.matches(cache_key) &&
         filmic_grain_noise_cache->identity.policy == identity.policy &&
         filmic_grain_noise_cache->identity.seed == identity.seed &&
-        filmic_grain_noise_cache->identity.source_id == identity.source_id) {
+        filmic_grain_noise_cache->identity.source_id == identity.source_id &&
+        filmic_grain_noise_cache->correlated_research == correlated_research) {
         GrainField field;
         field.data_ = filmic_grain_noise_cache->field;
         field.cache_hit_ = true;
@@ -130,7 +134,9 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         // The structure path anchors authored sizes and expands only the upper range.
         const float roughness = std::clamp(effects.grain_roughness, 0.0F, 1.0F);
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
-        const cv::Mat disc_kernel = grain_structure_kernel(effects.grain_size, scale_factor, roughness);
+        const cv::Mat disc_kernel = correlated_research
+            ? grain_correlated_research_kernel(effects.grain_size, scale_factor)
+            : grain_structure_kernel(effects.grain_size, scale_factor, roughness);
         const int grain_kr = disc_kernel.rows / 2;
 #else
         const float grain_cell = std::clamp(effects.grain_size, 0.05F, 2.0F) * std::max(scale_factor, 0.35F);
@@ -262,7 +268,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
                 if (planes[i]->datastart == planes[j]->datastart) unique = false;
             if (unique) data->info.unique_storage_bytes += planes[i]->total() * planes[i]->elemSize();
         }
-        filmic_grain_noise_cache = CacheEntry{cache_key, identity, std::move(data)};
+        filmic_grain_noise_cache = CacheEntry{cache_key, identity, std::move(data), correlated_research};
     }
     GrainField field;
     field.data_ = filmic_grain_noise_cache->field;

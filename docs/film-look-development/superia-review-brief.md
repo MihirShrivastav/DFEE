@@ -273,3 +273,28 @@ on water, and competing with fine petal detail. No prominent isolated colored
 speckles or obvious repeating pattern were seen. The reviewer did not inspect a
 film reference, so this is not a stock-fidelity verdict. Do not promote this
 strength/size change as a grain-structure improvement.
+
+## Correlated Grain Prototype
+
+An opt-in research kernel uses a positive two-scale Gaussian correlation filter
+on the existing noise field. This is an authored approximation inspired by
+correlated-noise film grain methods, not an AV1 implementation or calibrated
+film model. See [AV1's film-grain synthesis description](https://github.com/AOMediaCodec/SVT-AV1/blob/main/Docs/Appendix-Film-Grain-Synthesis.md)
+and [Newson et al.](https://edit.ipol.im/pub/art/2017/192/). The latter's GPL
+implementation was not copied. The source-referenced projection, density
+response, cache and tiling are reused. The `DFEE_RESEARCH_CORRELATED_GRAIN=1`
+environment switch is research-only and defaults off; the cache distinguishes
+the two kernels. The assay sets it only for explicit correlated variants.
+
+`superia_grain_correlated_v1` and `superia_grain_rich_v1` use identical authored
+stock settings (strength 0.75, size 0.85) and color. Final prototype previews:
+`test-outputs/superia-correlated-final-beach-1201/stages/v2/40_final.jpg` and
+`test-outputs/superia-correlated-final-garden-1201/stages/v2/40_final.jpg`.
+The full-size beach export is in `test-outputs/superia-correlated-final-export-1201/export.jpg`;
+the existing-kernel comparison is `test-outputs/superia-rich-export-1201/export.jpg`.
+The prototype is substantially coarser and visible at fit size, potentially too
+prominent in sky; it is not approved as a film match. A first iteration failed
+the size-correlation test; the revised size response passes the existing spatial
+suite with the research flag enabled. The default spatial suites also passed.
+No controlled comparative runtime or independent film-reference review has been
+performed. Do not change app defaults without broader review and performance tests.

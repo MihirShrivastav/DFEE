@@ -34,3 +34,26 @@
     kernel /= cv::norm(kernel, cv::NORM_L2);
     return kernel;
 }
+
+// Research-only positive correlated-noise kernel; coefficients are authored,
+// not a calibrated grain-size distribution.
+[[nodiscard]] static cv::Mat grain_correlated_research_kernel(float size, float scale) {
+    const float bounded_size = std::clamp(size, 0.05F, 2.0F);
+    const float upper_size = std::max(0.0F, bounded_size - 0.65F);
+    const float sigma = std::clamp((0.35F + 0.35F * std::sqrt(bounded_size) + 0.5F * upper_size * upper_size) *
+        std::max(scale, 0.35F), 0.35F, 2.5F);
+    const float broad = sigma * 1.8F;
+    const int radius = static_cast<int>(std::ceil(3.0F * broad));
+    cv::Mat fine(2 * radius + 1, 2 * radius + 1, CV_32F);
+    cv::Mat coarse(fine.size(), CV_32F);
+    for (int y = -radius; y <= radius; ++y) for (int x = -radius; x <= radius; ++x) {
+        const float d = static_cast<float>(x * x + y * y);
+        fine.at<float>(y + radius, x + radius) = std::exp(-d / (2.0F * sigma * sigma));
+        coarse.at<float>(y + radius, x + radius) = std::exp(-d / (2.0F * broad * broad));
+    }
+    fine /= cv::sum(fine)[0];
+    coarse /= cv::sum(coarse)[0];
+    cv::Mat kernel = 0.8F * fine + 0.2F * coarse;
+    kernel /= cv::norm(kernel, cv::NORM_L2);
+    return kernel;
+}
