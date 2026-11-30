@@ -113,3 +113,33 @@ Variants: `control`, `density_off`, `compression_off` (shoulder and crosstalk),
 temporary YAML and stage JPEGs are research artifacts, not app profiles. The
 half variant requires the five corresponding existing profile parameters.
 `superia_red_test` is restricted to `superia_400`.
+
+## Broader photographic check
+
+Added three scenes to the original studio portrait and coastal flower: night
+lamp/signs (`4592278954.raf`), sunlit reflective red car (`0905196799.nef`),
+and a second portrait in hard light (`3183888274.arw`). Each stock was checked
+against its own candidate at the same settings; no stock's look or coefficients
+were transferred. Both use the current partial v2 integration. Outputs are
+`test-outputs/breadth-<scene>-<stock>-<variant>-1130/stages/v2/40_final.jpg`,
+where scene is `night`, `car`, or `portrait2`; stock and variant are `astia_100`
+with `control` or `color_compression_half`, and `superia_400` with `control` or
+`superia_red_test`. Grain and halation were requested off. The lamp core is
+clipped/uncertain and cannot validate recovered highlight color or halation.
+
+- Astia independent review: the candidate makes car paint and signals more
+  vivid, risking overstatement; the second portrait has warmer skin and a more
+  saturated shirt. Neither version clearly improves deep shadows. Together with
+  the earlier studio portrait and flower review, hold this candidate.
+- Superia independent review: the red test intensifies the car and shirt; bright
+  red paint becomes less nuanced in places. In the second portrait skin change
+  looks small; the earlier studio portrait showed some additional redness. Night
+  signal change is subtle and the lamp core remains featureless. This is a
+  scene-dependent tradeoff, not a validated improvement; hold the candidate.
+
+These subjective JPEG reviews are not matched-film calibration, full-resolution
+export qualification, exposure sweeps or proof of correctness. The set lacks
+diverse darker skin tones, overcast/mixed illumination, an expanded natural-green
+scene and controlled exposure brackets. Future changes must be checked across a
+varied set including those gaps; no one photo or score is enough to approve a
+profile. Render artifacts are regenerable under the research storage budget.
