@@ -94,3 +94,45 @@ portrait, then assess whether a smaller response preserves useful separation.
 Separately trace the existing +1 EV portrait highlight loss; do not attribute it
 to this candidate without evidence. Actual film-reference comparison, wider
 skin-tone coverage, exposure-dependent hue and neutral balance remain open.
+
+## Reference Review And Half-Strength Trial
+
+Two independent reviewers visually inspected actual Superia X-TRA 400 scans
+from [Carlos Garcia's review](https://carlosgrphoto.com/2018/07/07/fujifilm-fujicolor-superia-x-tra-400-review/),
+including flags, green vans, landscapes and a portrait. Strong reds and varied
+greens are plausible in these scans, but different light, subjects, exposure,
+processing and scans prevent a calibrated comparison or an inferred compression
+curve. These examples are from one photographer, not a representative survey.
+
+Both reviewers found the car's red credible but questioned whether the strongest
+candidate makes the sunlit paint too uniform. The portrait's red remains
+plausible but competes more with the magenta fabric; the garden maintains varied
+color. Neither reviewer could establish exact film saturation, density or color
+compression from unmatched photographs. The night scene is dominated by mixed
+lighting and bright highlights, so its stock fidelity remains uncertain.
+
+The existing control and full candidate are identical through the saved tone
+stage. Their first JPEG difference is at `30_color`, after dye contamination
+and the combined color-response stage. In a fixed car paint rectangle
+`(440,200)-(690,270)`, mean absolute RGB difference versus control is 11.77/255
+at `30_color`, 15.46 at `31_density`, 15.38 at `32_hue_saturation`, and 9.58
+at `33_compression`. A portrait backdrop rectangle `(20,100)-(100,450)` gives
+7.80, 11.11, 11.85 and 10.95 respectively. These are encoded JPEG differences,
+not measures of film density, clipping, or perceptual color separation; the
+stages interact and the values do not prove which stage loses gradation.
+
+A scratch-profile half-strength trial changes only source chroma protection from
+0.75 to 0.375, leaving shipping profiles untouched. Preview outputs are
+`test-outputs/superia-half-car-1201/stages/v2/40_final.jpg` and
+`test-outputs/superia-half-portrait-1201/stages/v2/40_final.jpg`. In the same
+rectangles its final mean RGB difference from control is 6.01/255 for the car
+and 5.14 for the portrait, versus 9.19 and 10.56 for full strength. Both
+reviewers described it as a plausible compromise, not a demonstrated improvement
+in film fidelity or compression. No broader stock promotion is justified yet.
+
+At +1 EV the unchanged portrait already appears blown in `10_baseline`, which
+is after pre-film adjustments and normalization. Stage dumps are display-encoded
+JPEGs, so this does **not** establish whether underlying linear data is clipped,
+nor distinguish source clipping from placement or display encoding. A float-stage
+trace is needed before changing highlight handling. The half-strength trial has
+not yet been checked on exposure brackets, additional skin tones or exports.
