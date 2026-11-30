@@ -254,10 +254,12 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "coupling_off" || variant == "superia_red_test" ||
             variant == "superia_chroma_test" || variant == "superia_source_v2" ||
             variant == "superia_source_v2_half" || variant == "superia_palette_v1" ||
-            variant == "superia_palette_grain", "unknown isolation variant");
+            variant == "superia_palette_grain" || variant == "superia_print_v1" ||
+            variant == "superia_print_grain_v1", "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
              variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
-             variant != "superia_palette_grain") || stock == "superia_400",
+             variant != "superia_palette_grain" && variant != "superia_print_v1" &&
+             variant != "superia_print_grain_v1") || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
@@ -299,12 +301,18 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         gains["cyan"] = 0.08F;
         gains["blue"] = 0.08F;
     }
+    if (variant == "superia_print_v1" || variant == "superia_print_grain_v1") {
+        profile["compression"]["strength"] = 0.90F;
+        profile["compression"]["threshold"] = 0.32F;
+        profile["grain"]["strength"] = 0.50F;
+        profile["grain"]["size"] = 0.65F;
+    }
     std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;
     stream.close();
     stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev,
-                  variant == "superia_palette_grain");
+                  variant == "superia_palette_grain" || variant == "superia_print_grain_v1");
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,

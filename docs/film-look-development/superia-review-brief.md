@@ -184,3 +184,29 @@ yellow-green response and hue-family gains across exposure without collapsing
 foliage into one yellow-green; separately assess the existing tone curve, cast
 and highlight loss. Do not interpret this palette-only trial as a completed V2
 stock or change existing edits based on it.
+
+## Stronger Compression And Grain Trial
+
+The scratch-only `superia_print_v1` / `superia_print_grain_v1` candidate starts
+from the existing stock, changing compression strength 0.52 to 0.90, threshold
+0.45 to 0.32, grain strength 0.28 to 0.50 and grain size 0.38 to 0.65. These
+are authored evaluation settings, not measurements of Superia. It does not
+include `superia_palette_v1` changes. Crosstalk, tone, and casts remain at stock
+values. The paired variants differ only in whether grain is enabled. Halation
+and bloom are off. Stage previews have a 1024-pixel long edge.
+
+The beach, garden and night renders are under
+`test-outputs/superia-print-<scene>-1201/stages/v2/40_final.jpg`; grain-off
+controls are in `test-outputs/superia-print-off-<scene>-1201/stages/v2/40_final.jpg`.
+The grain-on versus off mean absolute encoded channel differences are 1.98,
+2.40 and 1.20/255 respectively. They establish different JPEG output, not
+physical grain fidelity. The changed compression remains pixel-local and does
+not simulate optical spatial blending. Inspect full-resolution exports and
+additional exposures before considering any shipping change; preview grain
+alone does not qualify texture, scale consistency or genuine film accuracy.
+An independent reviewer found the grain noticeable in the beach sky, where it
+could resemble an even noise overlay; the garden grain is visible but its film
+structure cannot be judged from a reduced preview. The grain-off color changes
+looked subtle across all three scenes, so the intended compression improvement
+is not demonstrated. The reviewer could not visually inspect actual film scans
+in that session. Do not promote on the basis of these previews.
