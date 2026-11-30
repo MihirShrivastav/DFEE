@@ -199,6 +199,52 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 
 struct Probe { const char* name; float strength, size, roughness; };
 
+void analysis_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
+                      const std::string& stock) {
+    require(fs::is_regular_file(raw), "RAW source must exist");
+    require(fs::create_directory(output), "analysis comparison output must be new");
+    dfee::EngineSession session(root);
+    dfee::NativeLookProxyRequest request;
+    request.look.filename = raw.string();
+    request.look.stock = stock;
+    request.look.effect_pipeline_version = "filmic_v4";
+    request.look.grain_strength = 0;
+    request.look.halation_strength = 0;
+    request.look.bloom = 0;
+    request.max_edge = 1024;
+    request.use_draft_source = true;
+    Json report{{"schema", "dfee.analysis-compare.v1"}, {"status", "running"},
+        {"input", raw.string()}, {"stock", stock}, {"renders", Json::array()}};
+    try {
+        for (int mode : {1, 2, 3}) for (int crossover : {0, 100}) {
+            const int version = mode == 3 ? 1 : mode;
+            request.look.scene_analysis_version = version;
+            request.look.adaptive = mode != 3;
+            request.look.crossover = static_cast<float>(crossover);
+            const auto result = session.render_look_proxy(request);
+            require(result.ok, ("analysis comparison: " + result.error.detail).c_str());
+            cv::Mat rgb(result.height, result.width, CV_8UC3,
+                const_cast<std::uint8_t*>(result.rgb8.data()));
+            cv::Mat bgr;
+            cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+            const auto name = "v" + std::to_string(version) + (mode == 3 ? "-adaptive-off" : "")
+                + "-crossover-" + std::to_string(crossover) + ".png";
+            require(cv::imwrite((output / name).string(), bgr), "cannot save analysis comparison");
+            report["renders"].push_back({{"filename", name}, {"analysis_version", version},
+                {"crossover", crossover}, {"adaptive", request.look.adaptive},
+                {"width", result.width}, {"height", result.height}});
+            std::cout << "analysis comparison " << name << std::endl;
+        }
+        report["status"] = "complete";
+    } catch (const std::exception& error) {
+        report["status"] = "failed";
+        report["error"] = error.what();
+        std::ofstream(output / "report.json") << report.dump(2) << '\n';
+        throw;
+    }
+    std::ofstream(output / "report.json") << report.dump(2) << '\n';
+}
+
 // Regrain an existing grain-off export to isolate control response from tone/RAW
 // development. These are diagnostic crops, not full-pipeline export parity tests.
 void control_sweep(const fs::path& root, const fs::path& input, const fs::path& output) {
@@ -568,6 +614,8 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 6 && std::string(argv[1]) == "--analysis-compare")
+            analysis_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 5 && std::string(argv[1]) == "--control-sweep")
             control_sweep(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
         else if ((argc == 5 || argc == 6) && std::string(argv[1]) == "--control-renders")
