@@ -132,7 +132,8 @@ public:
         const ZoneMasks& zone_masks,
         const FilmResponsePlan& response,
         NativeEngineMetadata* metadata = nullptr,
-        const char* timing_prefix = nullptr) const;
+        const char* timing_prefix = nullptr,
+        const Image* analysis_source = nullptr) const;
 
     [[nodiscard]] Image apply_luminance_chroma_coupling(
         const Image& rgb_linear,

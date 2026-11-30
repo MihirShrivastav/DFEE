@@ -418,11 +418,17 @@ std::array<float, 3> exposure_zone_weights(float exposure_ev) {
 }
 
 SceneColorSample analyze_scene_color_sample(const std::array<float, 3>& rgb) {
+    return analyze_working_color_sample(rgb, WorkingRgbSpace::LinearProphotoD50);
+}
+
+SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space) {
     if (std::ranges::any_of(rgb, [](float v) { return !std::isfinite(v) || std::abs(v) > 1.0e20F; }))
         throw std::invalid_argument("Invalid technical scene color sample");
     SceneColorSample result;
-    result.signed_y = .2880 * rgb[0] + .7119 * rgb[1] + .0001 * rgb[2];
-    const auto color = working_rgb_to_linear_srgb(rgb, WorkingRgbSpace::LinearProphotoD50);
+    result.signed_y = space == WorkingRgbSpace::LinearProphotoD50
+        ? .2880 * rgb[0] + .7119 * rgb[1] + .0001 * rgb[2]
+        : working_rgb_luminance(rgb, space);
+    const auto color = working_rgb_to_linear_srgb(rgb, space);
     result.oklch = rgb_to_oklch_pixel(color[0], color[1], color[2], true);
     if (result.oklch[0] > 0)
         result.relative_chroma = result.oklch[1] / std::max(result.oklch[0], 1.0e-6F);

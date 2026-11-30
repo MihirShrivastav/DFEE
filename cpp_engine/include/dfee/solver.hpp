@@ -103,6 +103,7 @@ struct FilmResponsePlan {
     float blue_cyan_compression = 0.0F;
     float red_orange_compression = 0.0F;
     float red_orange_chroma_protection = 0.0F;
+    float red_source_chroma_protection = 0.0F;
     float yellow_green_muting = 0.0F;
     float neon_compression = 0.0F;
     float chroma_boost = 1.0F;

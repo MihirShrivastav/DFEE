@@ -2923,7 +2923,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 zone_masks,
                 render_plan.film_response,
                 &engine,
-                color_stage.c_str());
+                color_stage.c_str(), source.rgb_linear);
         }
         if (options.dump_stages) dump_stage(rendered, "30_color");
         if (render_plan.stock_type != "monochrome" && is_subtractive_effect_pipeline_impl(request.effect_pipeline_version)) {
@@ -3443,11 +3443,17 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 const auto budget_override = parse_env_memory_budget_bytes("DFEE_NATIVE_EXPORT_MEMORY_BUDGET_MB");
                 const auto memory_snapshot = query_native_memory_snapshot();
                 const auto& decoded = full_decode_cache_->decoded;
-                const std::uint64_t estimated_peak = estimate_export_peak_bytes(
+                std::uint64_t estimated_peak = estimate_export_peak_bytes(
                     decoded.rgb_linear.width,
                     decoded.rgb_linear.height,
                     canonical_format,
                     true);
+                if (stock_profile.has_value() && request.scene_analysis_version == 2 &&
+                    stock_profile->numeric_values.contains("hue_saturation_response.red_source_chroma_protection") &&
+                    stock_profile->numeric_values.at("hue_saturation_response.red_source_chroma_protection") > 0.0F) {
+                    const auto pixels = static_cast<std::uint64_t>(decoded.rgb_linear.width) * decoded.rgb_linear.height;
+                    estimated_peak += std::min<std::uint64_t>(pixels, 2048ULL * 2048ULL) * 5ULL * sizeof(float);
+                }
                 const std::uint64_t safe_budget = budget_override.has_value()
                     ? *budget_override
                     : compute_safe_export_budget_bytes(memory_snapshot);
@@ -3592,7 +3598,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 // directly (scale-aware), so we never materialize the ~1.8 GB of full-res
                 // mask channels. The small proxy masks (working_*) stay alive through the
                 // render; free only the now-unused analysis image buffers.
-                analysis_rgb = Image();
+                if (!render_plan->film_response.exposure_referenced_zones ||
+                    render_plan->film_response.red_source_chroma_protection <= 0.0F)
+                    analysis_rgb = Image();
                 analysis_luminance = LuminanceImage();
                 analysis_clipping_masks = DecodedRawChannelMasks();
 
@@ -3674,7 +3682,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                                 working_zone_masks,
                                 render_plan->film_response,
                                 &response.engine,
-                                "export_image_render_stage_color_response");
+                                "export_image_render_stage_color_response", &analysis_rgb);
+                            analysis_rgb = Image();
                         }
                     }
                     trace_mem(project_root_, "after_color_response");

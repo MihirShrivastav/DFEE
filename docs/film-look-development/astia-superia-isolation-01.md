@@ -235,3 +235,41 @@ different complexions and illuminants. Revise the red response only after statin
 the specific failure and verifying its cause. No stock defaults or saved edits
 were changed. Existing saved edits will change only when an approved migration
 is released and its compatibility impact is documented.
+
+## Source-aware V2 Feature Trial
+
+On user request, the experimental shared renderer now consumes the same local
+relative-chroma and hue-reliability definitions as research scene analysis,
+adapted explicitly to the desktop's developed linear-sRGB input. This is not a
+technical scene-linear ProPhoto input or recovered source spectrum. The color
+stage still uses its existing post-tone hue, and fixed exposure zones remain the
+exposure input. Two proxy maps are computed only for profiles that explicitly
+request the new option; invalid/missing source input is rejected. Preview uses
+its input proxy; export uses its working analysis proxy and includes extra proxy
+memory in the export estimate. Unknown highlight reliability is not invented.
+
+The common `red_source_chroma_protection` option is off by default. The temporary
+Superia candidate sets it to 0.75, with authored relative-chroma thresholds 0.15
+and 0.45. This is an experiment in controlling the existing stock response, not
+measured Superia chemistry, semantic skin protection or the full v2 contract.
+No shipping profile changed. The unchanged Superia flower control was byte
+identical to its earlier baseline. Core, scene input, scene linear and analysis
+tests passed, including neutral and missing-input checks.
+
+Candidate previews for portrait, garden, flower, car and night are under
+`test-outputs/superia-source-v2-<scene>-1130/stages/v2/40_final.jpg`. Portrait
+and car also have `-minus1` and `-plus1` paths, paired with the earlier unchanged
+Superia exposure controls. Independent reviewers found the new candidate close
+to the previous one in portrait: reds remain strong and skin still slightly
+warms. On car and night, red/orange colors are stronger but car paint can look
+more uniform. The +1 portrait remains visibly blown in both control and candidate;
+this trial does not fix or establish the cause of that existing problem.
+
+The full-resolution candidate JPEG export (5184x3888) completed. Area-reduced
+export versus 1024x768 preview differed by mean 2.312 and p95 5 encoded levels;
+the earlier unchanged control was 2.314 and 5. These are sampling/JPEG-affected
+comparisons, not proof of native pixel parity or visual equivalence. Diverse skin
+tones, mixed light, more cameras and independently matched film examples remain
+open. Decision: retain the common feature path as opt-in research, but do not
+promote the candidate or call the whole Superia stock v2-complete. Richer input
+features alone have not demonstrated a fix for the skin or paint tradeoff.

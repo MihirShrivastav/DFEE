@@ -951,7 +951,8 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
     const ZoneMasks& zone_masks,
     const FilmResponsePlan& response,
     NativeEngineMetadata* metadata,
-    const char* timing_prefix) {
+    const char* timing_prefix,
+    const Image* analysis_source) {
     if (rgb_linear.channels != 3) {
         throw std::invalid_argument("apply_color_response_and_coupling_pipeline expects a 3-channel RGB image");
     }
@@ -961,6 +962,24 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
     std::optional<EmulationExposureV2> exposure;
     if (response.exposure_referenced_zones)
         exposure.emplace(zone_masks.exposure_ev, mask_w, mask_h, response.material_exposure_ev);
+    const float source_protection = response.exposure_referenced_zones
+        ? std::clamp(response.red_source_chroma_protection, 0.0F, 1.0F) : 0.0F;
+    LuminanceImage source_chroma, source_reliability;
+    if (source_protection > 0.0F) {
+        if (analysis_source == nullptr || analysis_source->channels != 3 || analysis_source->empty() ||
+            analysis_source->pixels.size() != analysis_source->pixel_count() * 3U ||
+            !std::all_of(analysis_source->pixels.begin(), analysis_source->pixels.end(),
+                [](float v) { return std::isfinite(v) && std::abs(v) <= 1.0e20F; }))
+            throw std::invalid_argument("Source-aware color requires a valid developed linear-sRGB analysis image");
+        source_chroma = LuminanceImage(analysis_source->width, analysis_source->height);
+        source_reliability = LuminanceImage(analysis_source->width, analysis_source->height);
+        parallel_for_index(static_cast<std::ptrdiff_t>(analysis_source->pixel_count()), [&](std::ptrdiff_t i) {
+            const auto f = analyze_working_color_sample({analysis_source->pixels[i * 3],
+                analysis_source->pixels[i * 3 + 1], analysis_source->pixels[i * 3 + 2]}, WorkingRgbSpace::LinearSrgb);
+            source_chroma.values[i] = f.relative_chroma;
+            source_reliability.values[i] = f.hue_reliability;
+        });
+    }
     static const auto exposure_weights_lut = [] {
         std::array<std::array<float, 3>, 2048> table{};
         for (std::size_t i = 0; i < table.size(); ++i)
@@ -1089,7 +1108,12 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         const float weight_red_orange = red_cos * red_cos;
         const float weight_blue_cyan = blue_cos * blue_cos;
         const float weight_yellow_green = yellow_green_cos * yellow_green_cos;
-        const float red_gate = 1.0F - red_chroma_protection * smoothstep01(0.10F, 0.22F, lch.c);
+        float red_gate = 1.0F - red_chroma_protection * smoothstep01(0.10F, 0.22F, lch.c);
+        if (source_protection > 0.0F) {
+            const float relative_chroma = sample_mask_scaled(source_chroma, mx, my, mask_w, mask_h);
+            const float reliability = sample_mask_scaled(source_reliability, mx, my, mask_w, mask_h);
+            red_gate *= 1.0F - source_protection * reliability * smoothstep01(0.15F, 0.45F, relative_chroma);
+        }
         float c_new = chroma * (1.0F - red_comp * red_gate * weight_red_orange * z3);
         c_new *= 1.0F - blue_comp * weight_blue_cyan * z5;
         c_new *= 1.0F - yellow_green_muting * weight_yellow_green * mid_zone;
@@ -1586,8 +1610,9 @@ Image FilmRenderer::apply_color_response_and_coupling(
     const ZoneMasks& zone_masks,
     const FilmResponsePlan& response,
     NativeEngineMetadata* metadata,
-    const char* timing_prefix) const {
-    return apply_color_response_and_coupling_pipeline(rgb_linear, zone_masks, response, metadata, timing_prefix);
+    const char* timing_prefix,
+    const Image* analysis_source) const {
+    return apply_color_response_and_coupling_pipeline(rgb_linear, zone_masks, response, metadata, timing_prefix, analysis_source);
 }
 
 Image FilmRenderer::apply_luminance_chroma_coupling(

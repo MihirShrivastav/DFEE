@@ -193,6 +193,21 @@ void test_opt_in_red_chroma_protection() {
     plan.red_orange_chroma_protection = 0.0F;
     const auto legacy_baseline = renderer.apply_color_response_and_coupling(image, zones, plan);
     require(legacy_active.pixels == legacy_baseline.pixels, "Legacy analysis mode must ignore the new option");
+
+    plan.exposure_referenced_zones = true;
+    plan.red_source_chroma_protection = 0.75F;
+    bool rejected = false;
+    try { (void)renderer.apply_color_response_and_coupling(image, zones, plan); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "Source-aware option must reject missing analysis input");
+    const auto source_active = renderer.apply_color_response_and_coupling(image, zones, plan, nullptr, nullptr, &image);
+    require(std::abs(source_active.at(2, 0, 0) - baseline.at(2, 0, 0)) > 1.0e-4F,
+        "Source relative chroma must change a saturated red");
+    for (int c = 0; c < 3; ++c)
+        require(std::abs(source_active.at(0, 0, c) - baseline.at(0, 0, c)) < 1.0e-6F,
+            "Unreliable neutral hue must not trigger source-aware response");
+    const auto neutral = dfee::analyze_working_color_sample({0.2F, 0.2F, 0.2F}, dfee::WorkingRgbSpace::LinearSrgb);
+    require(neutral.hue_reliability == 0.0F, "Neutral input hue must be unreliable");
 }
 
 void test_material_response_is_independent_of_composition() {

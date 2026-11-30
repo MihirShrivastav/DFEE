@@ -67,6 +67,9 @@ struct SceneColorSample {
 
 // Technical scene coordinates only; no floor is presented as an observed EV.
 [[nodiscard]] SceneColorSample analyze_scene_color_sample(const std::array<float, 3>& rgb);
+// Same local color features in a declared working space. Developed sRGB values
+// describe the app input, not recovered scene radiance.
+[[nodiscard]] SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space);
 
 struct ColorAnalysis {
     float sat_shadow_mean = 0.0F;

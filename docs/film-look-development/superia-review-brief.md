@@ -1,0 +1,96 @@
+# Superia X-TRA 400: review brief
+
+## What we are judging
+
+We want a convincing photograph made on Fujicolor Superia X-TRA 400 and viewed
+as a well-balanced color-negative print or scan. The stock should own its tone
+and palette; the unfilmed RAW is context, not the target. Review current and
+candidate independently against this brief, then compare them. Use actual film
+photographs for visual context, not as matched calibration. Exposure, scene,
+emulsion generation, aging, lab, scanning and edits can all change a reference.
+
+## Evidence and uncertainty
+
+- [Fujifilm's bulletin](https://asset.fujifilm.com/www/us/files/2025-06/8abba3dd9d004f44d1e9c7fdbdf5c520/films_superia-xtra400_datasheet_01.pdf)
+  describes daylight ISO 400 color negative, smooth skin and gray balance across
+  tones, wide exposure latitude and a print-oriented result. It does not specify
+  our digital RGB transforms or prove a universal green cast.
+- [Carlos Garcia's film photographs](https://carlosgrphoto.com/2018/07/07/fujifilm-fujicolor-superia-x-tra-400-review/)
+  show multiple scenes; the photographer reports vivid reds and greens, balanced
+  blues and occasional ruddy skin. Those are photographer/scan observations,
+  not universal measured facts. [The Darkroom gallery](https://thedarkroom.com/film/superia-x-tra-400/photo-gallery/)
+  offers additional diverse film examples with variable capture and processing.
+- Our profile targets X-TRA 400 but does not establish a measured generation or
+  calibrated scan. Strong color, color compression and exposure-dependent behavior
+  are review goals; their exact shape and strength remain authored hypotheses.
+
+## Review criteria
+
+For each image, identify what works, what falls short and why it matters for
+Superia; use image features as evidence for a stock trait, not as the goal itself.
+
+1. **Tone:** Is there believable color-negative depth and midtone separation,
+   with a smooth toe and highlight shoulder? Flag blocked meaningful shadow
+   texture, brittle clipping, gray wash or flat contrast, but do not assume a
+   genuinely dark scene must be light. Assess exposure brackets separately.
+2. **Palette and density:** Are colors lively and substantial without uniformly
+   boosting saturation or making the photograph look digitally neon? Do bright
+   and dark parts of the same color have believable depth and separation?
+3. **Color families:** Examine reds, greens and blues when present. Reds can be
+   assertive but must retain variation; foliage should keep multiple greens rather
+   than one fluorescent or muddy mass; sky/water should remain recognizably blue.
+   Yellow, magenta and warm materials must not all converge into the same hue.
+   These are hypotheses to check against film examples, not exact shift claims.
+4. **Compression and hue:** Check whether highly saturated neighboring colors
+   retain distinctions, and whether changes between shadows, mids and highlights
+   are smooth. Flag abrupt hue bands, flat clipped reds or loss of color gradation.
+   Do not infer the exact compression curve or hue shifts from one unpaired scan.
+5. **Skin, neutrals and cast:** Look for plausible skin variation and clean gray
+   balance, while retaining illumination. A mild tint can be photographic; a
+   blanket green/yellow grade, plastic orange skin or magenta whites needs scrutiny.
+   Do not treat every warmth difference as wrong, or infer a stock cast from a
+   colored object. Check multiple skin tones when available.
+6. **Exposure:** Compare -1/0/+1 film EV with output settings held fixed. Note
+   how color depth, hue and rolloff change; separate failures already present in
+   the baseline or clipped source from effects introduced by the candidate.
+7. **Scope:** Grain, halation and bloom are off in these previews; do not use them
+   as evidence for or against the tone/color model. Preview JPEGs do not qualify
+   full-resolution texture, actual RAW highlight reconstruction or exact film.
+
+## Required reviewer output
+
+- Give a stock-character verdict per scene for current and candidate separately,
+  with the specific color family or tonal trait supporting it.
+- State whether the candidate improves or worsens Superia character and which
+  other trait it compromises. If a trait is not visible or evidence is weak,
+  say unknown rather than inventing it. Avoid generic preference or single scores.
+- End with cross-scene findings, contradictory evidence, and a targeted next
+  change to investigate. Do not propose more saturation merely because it is
+  stronger; no stock is a reference for another stock.
+
+## Contextual Review: Source-Aware Candidate
+
+Two independent reviewers assessed the retained control and source-aware
+candidate previews against this brief. Their review was based on the linked
+manufacturer and photographer descriptions; one explicitly could not inspect
+the film photographs themselves. Neither reviewed matched exposure brackets.
+This is a qualitative review, not a measured film match.
+
+| Scene | Current stock character | Candidate and tradeoff |
+| --- | --- | --- |
+| Studio portrait | Plausible negative-style skin and distinct pink fabric and red backdrop, but not uniquely identifiable as Superia. | Reds become stronger, consistent with a documented photographer observation, but the backdrop looks more uniform and closer to the fabric. Skin remains plausible, with some added warmth. |
+| Garden portrait | Varied greens and distinct pink, peach and white flowers support a lively palette. | Warm colors look slightly stronger; the reviewers observed a warmer, more yellow-green impression, but this observation does not establish that the red-focused code directly changes greens. Small face and bright petals limit skin and highlight judgments. |
+| Red car | Red paint has density and variation, with very deep foliage and underside in both versions. | More assertive red, but the bright paint appears more uniform and its orange-to-red variation less apparent. Neither review established actual channel clipping. |
+| Coastal flower | Red-orange tips, yellow petals, greens and blue water remain distinguishable. | Brighter red gives more impact while those families remain distinct, although the small red area limits assessment of gradation. |
+| Night fairground | Orange lights and magenta remain distinct; some highlights already appear near-white. | Small increase in warm-color intensity, but no convincing evidence of a more faithful stock rendering. Source clipping and mixed lighting complicate judgment. |
+
+**Decision:** Keep the feature opt-in and do not change Superia's shipping
+profile. Greater red intensity is not proof of better color compression or
+stock fidelity; in particular, apparent lost variation needs tracing before a
+corrective parameter change. The shared option is a limited experiment, not
+complete V2 emulation. Next, inspect red and magenta gradients through the
+individual renderer stages at controlled exposure, including the car and
+portrait, then assess whether a smaller response preserves useful separation.
+Separately trace the existing +1 EV portrait highlight loss; do not attribute it
+to this candidate without evidence. Actual film-reference comparison, wider
+skin-tone coverage, exposure-dependent hue and neutral balance remain open.
