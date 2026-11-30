@@ -298,3 +298,37 @@ the size-correlation test; the revised size response passes the existing spatial
 suite with the research flag enabled. The default spatial suites also passed.
 No controlled comparative runtime or independent film-reference review has been
 performed. Do not change app defaults without broader review and performance tests.
+
+## Exposure Reference: Garcia
+
+[Carlos Garcia's Superia X-TRA 400 review](https://carlosgrphoto.com/2018/07/07/fujifilm-fujicolor-superia-x-tra-400-review/)
+identifies ISO 800 examples as one stop under box speed and ISO 200 examples as
+one stop over. The author reports stronger red/green and less pleasing skin in
+the underexposed examples, and softer red/green and preferable skin in the
+overexposed examples. This is one photographer's experience of film, processing
+and scanning, not a measured response curve.
+
+The labeled examples were visually inspected: the underexposed fluorescent
+interior is dark and green, while another underexposed street scene has deep reds
+and cooler, bright pavement. The overexposed portrait has pale pink skin with
+facial modeling; an overexposed red storefront has muted red/magenta wood and
+bright pavement. These are different scenes, not matched exposure brackets. The
+interior lighting itself may cause green; do not attribute its cast solely to
+underexposure or apply it to every dark image.
+
+Existing FilmLab control portrait renders at -1 and +1 film EV are in
+`test-outputs/superia-evcheck-portrait-minus1-control-1130/stages/v2/40_final.jpg`
+and `test-outputs/superia-evcheck-portrait-plus1-control-1130/stages/v2/40_final.jpg`.
+The -1 render darkens skin and increases its depth. The +1 render loses broad
+forehead, hand and arm highlight modeling rather than merely becoming pastel.
+The JPEG `10_baseline` already looks blown at +1; it is display-encoded after
+pre-film normalization, so the source of clipping is not yet established.
+Different scenes and scan choices prevent a direct film match or proof that one
+stop of the control equals one stop of camera exposure.
+
+Next gate: trace floating-point exposure and channel values before and after
+pre-film placement, stock tone and output in the +1 control; use recoverable
+daylight samples and a separate clipped control. Only then test a restrained
+exposure-dependent red/green response and crossover against -1/0/+1 renders,
+keeping neutrals and multiple skin tones credible. Do not use a global green
+overlay, automatic exposure matching, or claimed recovered highlight detail.
