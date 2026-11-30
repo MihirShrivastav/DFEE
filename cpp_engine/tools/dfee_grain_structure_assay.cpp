@@ -200,8 +200,9 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 struct Probe { const char* name; float strength, size, roughness; };
 
 void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
-                   const std::string& stock) {
+                   const std::string& stock, float density) {
     require(fs::is_regular_file(raw), "RAW source must exist");
+    require(std::isfinite(density) && density >= 0.0F && density <= 200.0F, "density must be between 0 and 200");
     require(fs::create_directory(output), "stage comparison output must be new");
     dfee::EngineSession session(root);
     dfee::NativePreviewRenderRequest request;
@@ -211,6 +212,7 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
     request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
+    request.film_color_density = density;
     for (int version : {1, 2}) {
         const auto directory = output / ("v" + std::to_string(version));
         require(fs::create_directory(directory), "cannot create stage directory");
@@ -225,6 +227,9 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
         require(fs::is_regular_file(directory / "10_baseline.jpg") &&
                 fs::is_regular_file(directory / "20_tone.jpg") &&
                 fs::is_regular_file(directory / "30_color.jpg") &&
+                fs::is_regular_file(directory / "31_density.jpg") &&
+                fs::is_regular_file(directory / "32_hue_saturation.jpg") &&
+                fs::is_regular_file(directory / "33_compression.jpg") &&
                 fs::is_regular_file(directory / "40_final.jpg"), "missing stage output");
         std::cout << "stage comparison v" << version << std::endl;
     }
@@ -650,8 +655,9 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
-        else if (argc == 6 && std::string(argv[1]) == "--stage-compare")
-            stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
+        else if ((argc == 6 || argc == 7) && std::string(argv[1]) == "--stage-compare")
+            stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
+                          argc == 7 ? std::stof(argv[6]) : 100.0F);
         else if (argc == 6 && std::string(argv[1]) == "--analysis-compare")
             analysis_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 5 && std::string(argv[1]) == "--control-sweep")

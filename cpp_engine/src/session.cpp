@@ -2930,15 +2930,18 @@ std::optional<Image> EngineSession::run_film_pipeline(
             ScopedStageTimer substage(engine, p + "_film_stage_density");
             rendered = renderer.apply_subtractive_density(rendered, render_plan.film_response);
         }
+        if (options.dump_stages) dump_stage(rendered, "31_density");
         if (render_plan.stock_type != "monochrome" && is_subtractive_effect_pipeline_impl(request.effect_pipeline_version)) {
             // Before compression, so its chroma shoulder self-limits any hue over-boost.
             ScopedStageTimer substage(engine, p + "_film_stage_hue_saturation");
             rendered = renderer.apply_hue_saturation(rendered, render_plan.film_response);
         }
+        if (options.dump_stages) dump_stage(rendered, "32_hue_saturation");
         if (render_plan.stock_type != "monochrome" && is_subtractive_effect_pipeline_impl(request.effect_pipeline_version)) {
             ScopedStageTimer substage(engine, p + "_film_stage_compression");
             rendered = renderer.apply_color_compression(rendered, render_plan.film_response);
         }
+        if (options.dump_stages) dump_stage(rendered, "33_compression");
         {
             ScopedStageTimer substage(engine, p + "_film_stage_acutance");
             rendered = renderer.apply_acutance_shaping(rendered, render_plan.material_effects, options.pixel_scale);

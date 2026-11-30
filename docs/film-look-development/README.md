@@ -67,6 +67,25 @@ versions (`test-outputs/contract-negative-20261130` and
 regressions. Analysis, native core and session tests passed; the native core RAW
 fixture test was skipped because `DFEE_TEST_RAW` was not set.
 
+**Astia stage follow-up:** additional diagnostic checkpoints separate density,
+hue/saturation and compression. At v2 defaults, mean absolute JPEG code-value
+changes from color to density were 14.718/255 for the portrait and 8.477/255
+for the flower. These are not perceptual scores or proof of a defect. A 50%
+Color Density control probe made the images lighter; the flower still appears
+restrained. This control changes both density and compression, so the probe does
+not isolate density and is not an accepted stock correction. Compare:
+
+- Portrait: `test-outputs/astia-isolate-portrait-20261130/v2/40_final.jpg`
+  and `test-outputs/astia-density50-portrait-20261130/v2/40_final.jpg`.
+- Flower: `test-outputs/astia-isolate-flower-20261130/v2/40_final.jpg`
+  and `test-outputs/astia-density50-flower-20261130/v2/40_final.jpg`.
+
+All use the same active build and defaults except the named density control;
+grain and halation were requested off. Next isolate density and compression
+independently, and separate the operations inside the color-response stage.
+Then assess portrait, foliage/sky and difficult shadows against real film before
+changing the stock profile. No defaults or stock parameters changed in this pass.
+
 **Next gate:** review this contract, then implement its first Astia consumer and
 produce a small set of controlled comparisons. No stock/default changes are
 authorized by these documents alone. Two unsuccessful focused attempts to solve
