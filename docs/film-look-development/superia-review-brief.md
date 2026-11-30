@@ -136,3 +136,22 @@ JPEGs, so this does **not** establish whether underlying linear data is clipped,
 nor distinguish source clipping from placement or display encoding. A float-stage
 trace is needed before changing highlight handling. The half-strength trial has
 not yet been checked on exposure brackets, additional skin tones or exports.
+
+### Half-Strength: Garden And Beach
+
+The same scratch-profile half-strength candidate was subsequently rendered for
+`P1011077.RW2` and `9503186366.rw2`, at the same settings as the retained
+control and full candidate. The garden keeps separate peach and pink flowers,
+yellow-green foliage and darker greens; the small face is insufficient for a
+confident skin assessment. The beach retains red-orange flower tips, pale yellow
+petals, green foliage and blue water. The adjustment is visually subtle in both
+scenes, so these comparisons do not establish a stock-fidelity improvement.
+
+Mean absolute encoded JPEG channel differences against the control were 0.130
+levels out of 255 for the half-strength garden versus 0.188 for full strength;
+for the beach they were 0.046 and 0.067 respectively. These are image-wide
+differences, not measures of individual color fidelity or compression. The
+experiment targets a red/orange response and does not establish that Superia's
+greens, blues, exposure behavior or full tone curve are correct. The two retained
+renders are `test-outputs/superia-half-garden-1201/stages/v2/40_final.jpg` and
+`test-outputs/superia-half-flower-1201/stages/v2/40_final.jpg`.
