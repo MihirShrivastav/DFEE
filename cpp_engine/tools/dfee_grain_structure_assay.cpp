@@ -199,6 +199,42 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 
 struct Probe { const char* name; float strength, size, roughness; };
 
+void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
+                   const std::string& stock) {
+    require(fs::is_regular_file(raw), "RAW source must exist");
+    require(fs::create_directory(output), "stage comparison output must be new");
+    dfee::EngineSession session(root);
+    dfee::NativePreviewRenderRequest request;
+    request.filename = raw.string();
+    request.stock = stock;
+    request.effect_pipeline_version = "filmic_v4";
+    request.grain_strength = 0;
+    request.halation_strength = 0;
+    request.bloom = 0;
+    for (int version : {1, 2}) {
+        const auto directory = output / ("v" + std::to_string(version));
+        require(fs::create_directory(directory), "cannot create stage directory");
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_STAGE_DUMP", directory.string().c_str()) == 0, "cannot configure stage dump");
+#else
+        require(setenv("DFEE_STAGE_DUMP", directory.string().c_str(), 1) == 0, "cannot configure stage dump");
+#endif
+        request.scene_analysis_version = version;
+        const auto response = session.render_preview(request);
+        require(response.ok, ("stage comparison: " + response.error.detail).c_str());
+        require(fs::is_regular_file(directory / "10_baseline.jpg") &&
+                fs::is_regular_file(directory / "20_tone.jpg") &&
+                fs::is_regular_file(directory / "30_color.jpg") &&
+                fs::is_regular_file(directory / "40_final.jpg"), "missing stage output");
+        std::cout << "stage comparison v" << version << std::endl;
+    }
+#if defined(_WIN32)
+    _putenv_s("DFEE_STAGE_DUMP", "");
+#else
+    unsetenv("DFEE_STAGE_DUMP");
+#endif
+}
+
 void analysis_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
                       const std::string& stock) {
     require(fs::is_regular_file(raw), "RAW source must exist");
@@ -614,6 +650,8 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 6 && std::string(argv[1]) == "--stage-compare")
+            stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 6 && std::string(argv[1]) == "--analysis-compare")
             analysis_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 5 && std::string(argv[1]) == "--control-sweep")
