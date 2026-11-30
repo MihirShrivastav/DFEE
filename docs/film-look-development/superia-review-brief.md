@@ -210,3 +210,35 @@ structure cannot be judged from a reduced preview. The grain-off color changes
 looked subtle across all three scenes, so the intended compression improvement
 is not demonstrated. The reviewer could not visually inspect actual film scans
 in that session. Do not promote on the basis of these previews.
+
+## Red Balance Trial
+
+For the beach baseline, a fixed set of red pixels was selected from the first
+stage preview. Median OpenCV HSV values at baseline were H=4, S=195, V=218;
+after the color stage they were 6, 169, 209; after density 6, 192, 181; and
+the previous final output was 8, 199, 179. JPEG encoding, quantization and HSV
+make these diagnostic observations, not film measurements; `30_color` also
+includes dye contamination. The observed sequence supports investigating
+desaturation/orange movement followed by darkening rather than simply boosting
+all reds.
+
+Scratch profile `superia_red_balance_v1` changes early red/orange compression
+0.30 to 0.15, enables 0.375 source-chroma protection, density 0.56 to 0.42,
+later compression 0.52 to 0.65 and its hue crosstalk 0.28 to 0.12; grain is
+the stronger experimental 0.50/0.65 setting. The grain variant is named
+`superia_red_balance_grain_v1`. These are authored test parameters, not measured
+film values. The same pixels in the grain-on candidate have median HSV
+7, 232, 195: brighter and more saturated, but potentially oversaturated. Density
+is global, so effects on other colors and skin must be assessed, not assumed safe.
+
+Candidate previews are `test-outputs/superia-red-balance-<scene>-1201/stages/v2/40_final.jpg`
+for beach, garden, night and portrait. The grain-off beach is in
+`test-outputs/superia-red-balance-off-beach-1201/stages/v2/40_final.jpg`.
+No shipping stock was changed. Matched-exposure brackets, other complexions,
+native export grain and calibration to film remain open.
+An independent reviewer found the beach red more vivid and better separated from
+yellow than the previous print trial, but still orange-red; warm garden colors
+and portrait skin remained plausible with some added warmth. Night red trails
+approached an electric appearance. This review used JPEGs, not actual film
+scans or matched exposures. Decision: retain as a scratch candidate, and test
+exposure-dependent restraint and skin before promotion.
