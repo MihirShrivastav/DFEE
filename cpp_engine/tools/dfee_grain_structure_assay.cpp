@@ -252,9 +252,9 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "color_compression_off" || variant == "color_compression_half" ||
             variant == "coupling_off" || variant == "superia_red_test" ||
             variant == "superia_chroma_test" || variant == "superia_source_v2" ||
-            variant == "superia_source_v2_half", "unknown isolation variant");
+            variant == "superia_source_v2_half" || variant == "superia_palette_v1", "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
-             variant != "superia_source_v2_half") || stock == "superia_400",
+             variant != "superia_source_v2_half" && variant != "superia_palette_v1") || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
@@ -285,6 +285,17 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.75F;
     if (variant == "superia_source_v2_half")
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.375F;
+    if (variant == "superia_palette_v1") {
+        auto color = profile["hue_saturation_response"];
+        color["red_source_chroma_protection"] = 0.375F;
+        color["yellow_green_muting"] = 0.12F;
+        color["cyan_blue_highlight_compression"] = 0.24F;
+        color["neon_compression"] = 0.62F;
+        auto gains = profile["hue_chroma_gain"];
+        gains["green"] = 0.11F;
+        gains["cyan"] = 0.08F;
+        gains["blue"] = 0.08F;
+    }
     std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;

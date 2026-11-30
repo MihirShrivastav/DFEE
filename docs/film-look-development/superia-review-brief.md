@@ -155,3 +155,32 @@ experiment targets a red/orange response and does not establish that Superia's
 greens, blues, exposure behavior or full tone curve are correct. The two retained
 renders are `test-outputs/superia-half-garden-1201/stages/v2/40_final.jpg` and
 `test-outputs/superia-half-flower-1201/stages/v2/40_final.jpg`.
+
+## Whole-Palette Trial
+
+`superia_palette_v1` is an authored scratch-profile experiment, not a shipping
+profile or measured film response. It combines the half-strength source-aware
+red option with less yellow-green, blue-highlight and neon compression and
+slightly stronger green, cyan and blue gains. Tone curves, density and cast are
+unchanged; this is a color-palette pass, not a complete Superia redesign.
+
+The same settings were rendered on the garden, beach, studio portrait, red car
+and night fairground under `test-outputs/superia-palette-<scene>-1201/stages/v2/`.
+An independent reviewer examined the garden and beach against film scans from
+Garcia: colors remain distinct, but the garden reads more yellow-green and the
+candidate does not convincingly improve stock fidelity. The beach gains some
+warm flower and foreground presence while its water remains blue. Neither image
+establishes a compression curve, a neutral cast, or exposure-dependent behavior.
+These are different scenes and scans, not calibrated comparisons.
+
+A second reviewer found the studio portrait's skin plausible but the stronger
+backdrop more competitive with magenta fabric; on the car, the sunlit red
+appeared more uniform. Night highlights were already near-white in both renders,
+preventing a reliable shoulder assessment. This reviewer could read reference
+descriptions but could not visually load real-film examples in this session.
+
+Decision: keep this candidate experimental. Evaluate the interaction of
+yellow-green response and hue-family gains across exposure without collapsing
+foliage into one yellow-green; separately assess the existing tone curve, cast
+and highlight loss. Do not interpret this palette-only trial as a completed V2
+stock or change existing edits based on it.
