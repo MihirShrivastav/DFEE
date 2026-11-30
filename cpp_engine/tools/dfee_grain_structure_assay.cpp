@@ -289,18 +289,20 @@ void control_sweep(const fs::path& root, const fs::path& input, const fs::path& 
 void control_renders(const fs::path& root, const fs::path& raw, const fs::path& output,
                      const std::string& only = "all") {
     require(fs::is_regular_file(raw), "RAW source must exist");
-    require(only == "all" || only == "default" || only == "middle" || only == "maximum",
-        "control render setting must be all/default/middle/maximum");
+    require(only == "all" || only == "off" || only == "default" || only == "middle" || only == "maximum",
+        "control render setting must be all/off/default/middle/maximum");
     require(fs::create_directory(output), "control renders output must be new");
     Json report{{"schema", "dfee.grain-control-renders.v1"}, {"status", "running"},
         {"control_response", DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT ? "tex01f_anchored_v1" : "legacy"},
         {"input", fs::absolute(raw).string()}, {"renders", Json::array()}};
     try {
-        const std::array<Probe, 3> settings{{
-            {"default", -1, -1, -1}, {"middle", 1, 1, .5F}, {"maximum", 2, 2, 1},
+        const std::array<Probe, 4> settings{{
+            {"off", 0, -1, -1}, {"default", -1, -1, -1},
+            {"middle", 1, 1, .5F}, {"maximum", 2, 2, 1},
         }};
         for (const auto& setting : settings) {
             if (only != "all" && only != setting.name) continue;
+            if (only == "all" && std::string(setting.name) == "off") continue;
             // Isolate offline cases: don't let retained full-decode/session
             // caches consume the next case's export memory headroom.
             dfee::EngineSession session(root);

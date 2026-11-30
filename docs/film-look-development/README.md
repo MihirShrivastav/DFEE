@@ -41,6 +41,9 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 ## Current Work
 
+[Grain visibility](grain-visibility-01.md) records the current FilmLab comparison,
+the retained-scale adjustment, review crops and the remaining preview limitation.
+
 Start with [Gold 200](gold200-plan.md). The source audit and external references
 are in [the technical review](../scene-to-film/gold200-look-ownership-review-01.md).
 The current Gold candidate is a comparison point, not the target appearance.

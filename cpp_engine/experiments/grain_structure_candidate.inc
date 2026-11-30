@@ -7,8 +7,11 @@
     // Preserve authored stock sizes; reserve the upper slider for clearly
     // coarser structure without introducing a separate low-frequency noise layer.
     const float upper_size = std::max(0.0F, bounded_size - 0.65F);
+    // Retain more stock-sized structure after area reduction, without reversing
+    // the size slider's monotonic scale response.
+    constexpr float default_scale = 0.14F;
     const float fine_sigma = std::clamp(
-        (0.24F + 0.16F * root_size + 0.35F * upper_size * upper_size) *
+        (0.24F + default_scale + 0.16F * root_size + 0.35F * upper_size * upper_size) *
             std::max(scale, 0.35F), 0.30F, 1.80F + 2.0F * upper_size);
     const float coarse_sigma = std::min(fine_sigma * (1.60F + 0.35F * root_size),
         3.20F + 3.5F * upper_size);

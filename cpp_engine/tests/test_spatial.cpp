@@ -348,7 +348,11 @@ void test_grain_control_response() {
             return std::array<double, 3>{square / count, fourth * count / (square * square), lag / square};
         };
         const auto fine = measure(.65F, .5F);
+        const auto stock = measure(.48F, .5F);
+        const auto medium = measure(1.0F, .5F);
         const auto large = measure(2, .5F);
+        require(stock[2] < fine[2] && fine[2] < medium[2],
+            "grain scale must increase across stock and manual size settings");
         require(large[2] > fine[2] + .25, "size must visibly broaden grain correlation");
         const auto smooth = measure(1, 0);
         const auto rough = measure(1, 1);
