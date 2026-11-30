@@ -45,6 +45,9 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 criteria and evidence limits for photographic feedback; comparisons alone are
 not a stock-character verdict.
 
+[Correlated grain prototype](correlated-grain-prototype.md) explains the
+research-only grain structure, reproduction commands and remaining checks.
+
 [Astia and Superia independent checks](astia-superia-isolation-01.md) record
 the latest stage isolation, Astia research candidate and Superia v2-mode baseline.
 The stocks share the analysis contract but never inherit one another's look.

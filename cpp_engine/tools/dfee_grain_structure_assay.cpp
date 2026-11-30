@@ -247,6 +247,8 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
 
 void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& output,
                      const std::string& stock, const std::string& variant, float film_ev) {
+    const bool correlated = variant == "superia_grain_correlated_v1" ||
+                            variant == "superia_grain_correlated_soft_v1";
     require(stock.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos,
             "stock must be a profile identifier");
     require(variant == "control" || variant == "density_off" || variant == "compression_off" ||
@@ -257,13 +259,13 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "superia_palette_grain" || variant == "superia_print_v1" ||
             variant == "superia_print_grain_v1" || variant == "superia_red_balance_v1" ||
             variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" ||
-            variant == "superia_grain_correlated_v1", "unknown isolation variant");
+            correlated, "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
              variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
              variant != "superia_palette_grain" && variant != "superia_print_v1" &&
              variant != "superia_print_grain_v1" && variant != "superia_red_balance_v1" &&
              variant != "superia_red_balance_grain_v1" && variant != "superia_grain_rich_v1" &&
-             variant != "superia_grain_correlated_v1") || stock == "superia_400",
+             !correlated) || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
     const auto scratch = output / "profile-root";
@@ -312,7 +314,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["size"] = 0.65F;
     }
     if (variant == "superia_red_balance_v1" || variant == "superia_red_balance_grain_v1" ||
-        variant == "superia_grain_rich_v1" || variant == "superia_grain_correlated_v1") {
+        variant == "superia_grain_rich_v1" || correlated) {
         profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.15F;
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.375F;
         profile["density"]["strength"] = 0.42F;
@@ -321,11 +323,11 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["strength"] = 0.50F;
         profile["grain"]["size"] = 0.65F;
     }
-    if (variant == "superia_grain_rich_v1" || variant == "superia_grain_correlated_v1") {
-        profile["grain"]["strength"] = 0.75F;
+    if (variant == "superia_grain_rich_v1" || correlated) {
+        profile["grain"]["strength"] = variant == "superia_grain_correlated_soft_v1" ? 0.50F : 0.75F;
         profile["grain"]["size"] = 0.85F;
     }
-    if (variant == "superia_grain_correlated_v1") {
+    if (correlated) {
 #if defined(_WIN32)
         require(_putenv_s("DFEE_RESEARCH_CORRELATED_GRAIN", "1") == 0, "cannot select research grain");
 #else
@@ -339,7 +341,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
     stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev,
                   variant == "superia_palette_grain" || variant == "superia_print_grain_v1" ||
                   variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" ||
-                  variant == "superia_grain_correlated_v1");
+                  correlated);
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
