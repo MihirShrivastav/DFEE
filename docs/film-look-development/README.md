@@ -25,8 +25,8 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 - Keep one current, complete definition of each candidate look. Do not construct
   the next look by piling patches onto ten earlier experiments.
-- Keep past accepted outputs available for comparison; do not silently rewrite
-  their definitions or change saved edits.
+- Keep past accepted outputs available for comparison. Document appearance
+  changes before release: existing saved edits will adopt approved upgrades.
 - Name the visible problem, the suspected cause and the expected improvement
   before changing anything. Check the stage responsible, not random sliders.
 - Each round answers one question. Review photographs before running broad tests.
@@ -41,11 +41,30 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 ## Current Work
 
+[Analysis-to-emulation contract](analysis-emulation-contract-v1.md) defines the
+proposed handoff to the existing FilmLab renderer, its current limitations and
+the migration tests. [Astia 100F](astia-100f-behavior.md) records manufacturer
+evidence, look targets, current-profile risks and the first stock review plan.
+These are review documents, not a released rendering change.
+
+**Done:** traced the current v2 consumers; compared Astia stages on a portrait
+and daylight flower; documented the contract and Astia research.
+
+**Open:** verify exact desktop input color/exposure domains and adapter behavior;
+isolate Astia tone and color operators; validate controls, different inputs and
+preview/export; then visually review the upgraded stock. Grain remains under
+review and halation and other slide/monochrome stocks remain separate work.
+
+**Next gate:** review this contract, then implement its first Astia consumer and
+produce a small set of controlled comparisons. No stock/default changes are
+authorized by these documents alone. Two unsuccessful focused attempts to solve
+the same stated issue trigger a stop and root-cause reassessment.
+
 [Grain visibility](grain-visibility-01.md) records the current FilmLab comparison,
 the retained-scale adjustment, review crops and the remaining preview limitation.
 [Cast and grain investigation](cast-grain-investigation-01.md) records why that
 adjustment did not satisfy the user, the v1/v2 color comparison and next gates.
 
-Start with [Gold 200](gold200-plan.md). The source audit and external references
+Prior work on [Gold 200](gold200-plan.md) remains available. Its source audit and external references
 are in [the technical review](../scene-to-film/gold200-look-ownership-review-01.md).
 The current Gold candidate is a comparison point, not the target appearance.

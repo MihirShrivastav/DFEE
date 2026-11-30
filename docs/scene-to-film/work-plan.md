@@ -12,6 +12,16 @@ calibrated exposure placement, material response and spectral provenance remain 
 
 ## Current Direction: Practical Film Character
 
+2026-11-30 **Direction updated: improve existing FilmLab stocks.** The proposed
+[analysis contract](../film-look-development/analysis-emulation-contract-v1.md)
+and [Astia research](../film-look-development/astia-100f-behavior.md) replace
+the earlier Gold-first next step. The existing renderer remains the foundation;
+the separate scene-to-film pipeline supplies research, not an automatic app
+migration. Astia is the first planned stock after contract review. No shipping
+look changes in this phase. Existing edits will adopt future approved behavior,
+with release compatibility documented. Grain and halation remain separate open
+work. Earlier entries below are historical, not the current priority.
+
 2026-11-30 **Plain-English plan and current Gold cleanup**:
 The new [film look development folder](../film-look-development/README.md) owns
 the user-facing plan and stop rules; the [Gold sequence](../film-look-development/gold200-plan.md)
