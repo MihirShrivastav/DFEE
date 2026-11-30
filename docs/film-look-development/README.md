@@ -41,6 +41,10 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 ## Current Work
 
+[Astia and Superia independent checks](astia-superia-isolation-01.md) record
+the latest stage isolation, Astia research candidate and Superia v2-mode baseline.
+The stocks share the analysis contract but never inherit one another's look.
+
 [Analysis-to-emulation contract](analysis-emulation-contract-v1.md) defines the
 proposed handoff to the existing FilmLab renderer, its current limitations and
 the migration tests. [Astia 100F](astia-100f-behavior.md) records manufacturer

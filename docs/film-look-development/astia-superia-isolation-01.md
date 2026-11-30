@@ -1,0 +1,80 @@
+# Astia and Superia: independent stock checks
+
+## Purpose
+
+Evaluate the existing Astia 100F reversal profile and Superia X-TRA 400
+color-negative profile independently, using the same renderer and analysis
+handoff. **Do not transfer a look, settings, or visual target between stocks.**
+The shared contract describes image information consistently; each profile owns
+its own response. Existing desktop v2 analysis is only partially connected to the
+richer research feature set. These renders are not a completed v2 migration.
+
+## Astia findings
+
+The research runner made temporary copies of the Astia profile and disabled
+different groups without editing the shipping profile. A copied-profile control
+reproduced the existing flower render byte for byte. Tests use the existing v2
+analysis mode, the same RAW and defaults, with grain and halation requested off.
+
+On the portrait and flower, disabling the early color-compression group had a
+large visible effect on pink/red colors. This group changes multiple controls
+at once, including setting saturation boost to neutral, and therefore does not
+identify a single responsible coefficient. Disabling the later density stage
+also noticeably lightened the images. Disabling both the shoulder and hue
+crosstalk of the later compression stage had a smaller effect. Suppressing
+highlight/shadow coupling had a small effect in these two images. The operations
+interact, so these are not additive measurements or evidence for a fixed look.
+
+As a first candidate, five early compression coefficients were halved while the
+existing saturation boost, density, coupling and other values were retained.
+The portrait and flower retain more color than the current profile but less than
+the fully disabled group. This is a subjective observation, not a validated
+Astia reproduction. Skin, white balance, difficult shadows and additional scenes
+still need review; no shipping profile was changed.
+
+- Current portrait: `test-outputs/astia-isolate-portrait-20261130/v2/40_final.jpg`
+- Half-strength portrait: `test-outputs/astia-half-portrait-1130/stages/v2/40_final.jpg`
+- Current flower: `test-outputs/astia-isolate-flower-20261130/v2/40_final.jpg`
+- Half-strength flower: `test-outputs/astia-half-flower-1130/stages/v2/40_final.jpg`
+
+## Superia X-TRA 400 baseline
+
+The existing `superia_400` profile names Superia 400 and its comments specify
+X-TRA 400; this is the working interpretation, not a claim of a particular
+emulsion generation. [Fujifilm's X-TRA 400 bulletin](https://asset.fujifilm.com/www/us/files/2025-06/8abba3dd9d004f44d1e9c7fdbdf5c520/films_superia-xtra400_datasheet_01.pdf)
+describes a daylight ISO 400 color-negative film intended for print; an
+[earlier bulletin](https://filmcolors.org/wp-content/uploads/2025/11/Fujicolor_Superia_X-tra400_AF3-144E_1.pdf)
+describes a different construction. Do not assume generations have identical
+responses. [Photographer sample images](https://carlosgrphoto.com/2018/07/07/fujifilm-fujicolor-superia-x-tra-400-review/)
+are qualitative examples, influenced by light, exposure, processing and scans.
+
+The existing v2-mode flower render has clear blues and warm petals; the portrait
+has warm skin and deep clothing shadows. These are observations, not proof of
+stock fidelity. The current profile has authored saturation boost 1.20, density
+0.56, compression 0.52 and several color-dependent controls; none are measured
+film data. Its characteristic curve and color behavior should be assessed on
+their own merits, including skin, foliage, saturated colors, daylight and
+difficult shadows. Grain and halation remain outside this analysis.
+
+- Superia flower: `test-outputs/superia-baseline-flower-1130/v2/40_final.jpg`
+- Superia portrait: `test-outputs/superia-baseline-portrait-1130/v2/40_final.jpg`
+
+The temporary-profile control matched the flower baseline byte for byte. Turning
+off density or the early color group independently changes its image, but the
+tests do not justify copying any Astia value or making a Superia correction.
+The next Superia gate is an independent photographic evaluation and a concrete
+observed shortcoming, followed by a narrowly targeted candidate if needed.
+
+## Reproduction
+
+Use the active build and guarded storage runner; `<output>` must be a new child
+of `test-outputs`:
+
+```powershell
+& cpp_engine/out/build/windows-msvc-vcpkg/research-python/film-reference-venv/Scripts/python.exe tools/research_storage.py run --output <output> --limit-mib 20 -- cpp_engine/out/build/windows-msvc-vcpkg/Release/dfee_grain_structure_assay.exe --profile-isolate . <RAW> <output> <stock-id> <variant>
+```
+
+Variants: `control`, `density_off`, `compression_off` (shoulder and crosstalk),
+`color_compression_off`, `color_compression_half`, and `coupling_off`. The
+temporary YAML and stage JPEGs are research artifacts, not app profiles. The
+half variant requires the five corresponding existing profile parameters.

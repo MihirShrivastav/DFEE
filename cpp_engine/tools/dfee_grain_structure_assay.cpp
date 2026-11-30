@@ -5,6 +5,7 @@
 #include "dfee/raw_decode.hpp"
 
 #include <nlohmann/json.hpp>
+#include <yaml-cpp/yaml.h>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -200,7 +201,7 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 struct Probe { const char* name; float strength, size, roughness; };
 
 void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
-                   const std::string& stock, float density) {
+                   const std::string& stock, float density, bool v2_only = false) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(std::isfinite(density) && density >= 0.0F && density <= 200.0F, "density must be between 0 and 200");
     require(fs::create_directory(output), "stage comparison output must be new");
@@ -214,6 +215,7 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
     request.bloom = 0;
     request.film_color_density = density;
     for (int version : {1, 2}) {
+        if (v2_only && version == 1) continue;
         const auto directory = output / ("v" + std::to_string(version));
         require(fs::create_directory(directory), "cannot create stage directory");
 #if defined(_WIN32)
@@ -238,6 +240,41 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
 #else
     unsetenv("DFEE_STAGE_DUMP");
 #endif
+}
+
+void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& output,
+                     const std::string& stock, const std::string& variant) {
+    require(stock.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos,
+            "stock must be a profile identifier");
+    require(variant == "control" || variant == "density_off" || variant == "compression_off" ||
+            variant == "color_compression_off" || variant == "color_compression_half" ||
+            variant == "coupling_off", "unknown isolation variant");
+    require(fs::create_directory(output), "isolation output must be new");
+    const auto scratch = output / "profile-root";
+    fs::create_directories(scratch / "profiles" / "stocks");
+    fs::copy(root / "profiles" / "raw", scratch / "profiles" / "raw", fs::copy_options::recursive);
+    auto profile = YAML::LoadFile((root / "profiles" / "stocks" / (stock + ".yaml")).string());
+    if (variant == "density_off") profile["density"]["strength"] = 0.0F;
+    if (variant == "compression_off") {
+        profile["compression"]["strength"] = 0.0F;
+        profile["compression"]["crosstalk"] = 0.0F;
+    }
+    if (variant == "color_compression_off" || variant == "color_compression_half") {
+        auto color = profile["hue_saturation_response"];
+        if (variant == "color_compression_off") color["saturation_boost"] = 1.0F;
+        for (const char* key : {"red_orange_midtone_compression", "yellow_green_muting",
+                                "cyan_blue_highlight_compression", "neon_compression", "highlight_desaturation"})
+            color[key] = variant == "color_compression_off" ? 0.0F : color[key].as<float>() * 0.5F;
+    }
+    if (variant == "coupling_off") {
+        auto coupling = profile["chroma_coupling"];
+        for (const char* key : {"hi_compression", "sh_compression", "hi_hue_conv_str"}) coupling[key] = 0.0F;
+    }
+    std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
+    stream.exceptions(std::ios::failbit | std::ios::badbit);
+    stream << profile;
+    stream.close();
+    stage_compare(scratch, raw, output / "stages", stock, 100.0F, true);
 }
 
 void analysis_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
@@ -655,6 +692,8 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 7 && std::string(argv[1]) == "--profile-isolate")
+            profile_isolate(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], argv[6]);
         else if ((argc == 6 || argc == 7) && std::string(argv[1]) == "--stage-compare")
             stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
                           argc == 7 ? std::stof(argv[6]) : 100.0F);
