@@ -20,6 +20,8 @@ qt_add_executable(DFEE
     src/DesktopDiagnostics.h
     src/EngineController.cpp
     src/EngineController.h
+    src/FilmCharacterEdit.cpp
+    src/FilmCharacterEdit.h
     src/RenderWorker.cpp
     src/RenderWorker.h
     src/PreviewImageProvider.h
@@ -141,6 +143,8 @@ add_custom_command(TARGET DFEE POST_BUILD
 enable_testing()
 qt_add_executable(desktop_tests
     tests/edit_store_test.cpp
+    src/FilmCharacterEdit.cpp
+    src/FilmCharacterEdit.h
     src/EditStore.cpp
     src/EditStore.h
 )

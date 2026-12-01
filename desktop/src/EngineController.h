@@ -139,6 +139,7 @@ public:
     Q_INVOKABLE void resetEditsOf(const QString& photoPath);
     Q_INVOKABLE void showInExplorer(const QString& photoPath) const;
     Q_INVOKABLE void setFilmControl(const QString& key, const QVariant& value);
+    Q_INVOKABLE bool setFilmCharacterEdit(const QVariantMap& edit);
     Q_INVOKABLE void setAutoGrain(bool enabled);
     // Reset every edit — film stock, exposure placement and all develop
     // controls — back to the just-opened baseline for the current image.

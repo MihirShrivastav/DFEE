@@ -16,6 +16,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QDebug>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <memory>
 
@@ -219,6 +221,13 @@ void runNext(std::shared_ptr<ScriptState> s)
         QMetaObject::invokeMethod(engine, "setFilmControl",
             Q_ARG(QString, arg.section('=', 0, 0)),
             Q_ARG(QVariant, parseValue(arg.section('=', 1))));
+    } else if (verb == QLatin1String("character") || verb == QLatin1String("character-reject")) {
+        const QJsonDocument json = QJsonDocument::fromJson(arg.toUtf8());
+        bool accepted = false;
+        if (!json.isObject() || !QMetaObject::invokeMethod(engine, "setFilmCharacterEdit",
+                Q_RETURN_ARG(bool, accepted), Q_ARG(QVariantMap, json.object().toVariantMap())) ||
+            accepted != (verb == QLatin1String("character")))
+            fail(*s, step, QStringLiteral("invalid character edit"));
     } else if (verb == QLatin1String("crop")) {  // crop:x,y,w,h (normalised)
         const QStringList v = arg.split(',');
         QMetaObject::invokeMethod(engine, "setCrop",

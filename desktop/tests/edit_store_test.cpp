@@ -1,4 +1,5 @@
 #include "EditStore.h"
+#include "FilmCharacterEdit.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -7,6 +8,45 @@
 class EditStoreTest : public QObject {
     Q_OBJECT
 private slots:
+    void filmCharacterContract()
+    {
+        const QJsonObject edit = {
+            {"version", 1},
+            {"palette", QJsonObject{{"red", QJsonObject{{"hue", 0.1}, {"chroma", 0.2}}}}},
+            {"crossover", QJsonObject{{"neutral", QJsonObject{{"shadow", QJsonObject{{"a", -0.01}}}}}}},
+            {"futureField", QJsonObject{{"untouched", 42}}}
+        };
+        QString error;
+        QVERIFY2(FilmCharacterEdit::validate(edit, &error), qPrintable(error));
+        QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 2}}, &error));
+        QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 1}, {"palette", "invalid"}}, &error));
+        QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 1}, {"palette", QJsonObject{{"red", QJsonObject{{"hue", "invalid"}}}}}}, &error));
+    }
+
+    void nestedFilmCharacterSurvivesStoreAndHistory()
+    {
+        QTemporaryDir dir;
+        EditStore store(dir.filePath("catalog.sqlite"));
+        QVERIFY(store.isOpen());
+        const QVariantMap character = {
+            {"version", 1},
+            {"palette", QVariantMap{{"red", QVariantMap{{"hue", 0.1}, {"chroma", 0.2}}}}},
+            {"future", QVariantMap{{"value", 7}}}
+        };
+        EditRecord record;
+        record.stock = "superia_400";
+        record.controls = {{"film_character", character}, {"film_contrast", 115.0}};
+        record.history = {{"Change", "", record.stock, record.controls}};
+        record.historyIndex = 0;
+        QVERIFY(store.save("E:/shoot/character.raw", record, true));
+        const auto loaded = store.load("E:/shoot/character.raw");
+        QVERIFY(loaded.has_value());
+        const auto saved = loaded->controls.value("film_character").toMap();
+        QCOMPARE(saved.value("palette").toMap().value("red").toMap().value("hue").toDouble(), 0.1);
+        QCOMPARE(saved.value("future").toMap().value("value").toInt(), 7);
+        QCOMPARE(loaded->history.first().controls.value("film_character").toMap(), saved);
+    }
+
     void roundTripsRecordAndHistory()
     {
         QTemporaryDir dir;

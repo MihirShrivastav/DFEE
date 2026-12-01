@@ -4,6 +4,7 @@
 #include "LookPreviewProvider.h"
 #include "StockCatalog.h"
 #include "ExportPrefs.h"
+#include "FilmCharacterEdit.h"
 
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
@@ -70,6 +71,13 @@ std::unique_ptr<QSettings> uiSettings()
                          : std::make_unique<QSettings>(ini, QSettings::IniFormat);
 }
 const QString kCopiedLookKey = QStringLiteral("clipboard/look");
+
+bool unsupportedCharacter(const QVariant& value)
+{
+    if (value.metaType().id() != QMetaType::QVariantMap) return true;
+    const QVariantMap data = value.toMap();
+    return !data.isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(data));
+}
 }  // namespace
 
 EngineController::EngineController(PreviewImageProvider* provider,
@@ -129,6 +137,7 @@ QVariantMap EngineController::defaultFilmControls()
         {"film_contrast", 100.0},
         {"crossover", 100.0},
         {"profile_strength", 100.0},
+        {"film_character", QVariantMap{}},
         {"shadow_lift", 0.0},
         {"film_color_density", 100.0},
         {"emulsion_color_density", 0.0},
@@ -493,6 +502,33 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
     updateNumericFilmControl(key, value.toDouble());
 }
 
+bool EngineController::setFilmCharacterEdit(const QVariantMap& edit)
+{
+    QString error;
+    if (!edit.isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(edit), &error)) {
+        status_ = QStringLiteral("Film character edit not applied: ") + error;
+        emit statusChanged();
+        return false;
+    }
+    const QVariant currentValue = filmControls_.value(QStringLiteral("film_character"));
+    if (currentValue.metaType().id() != QMetaType::QVariantMap) {
+        status_ = QStringLiteral("Unsupported film character edit preserved; it cannot be modified here.");
+        emit statusChanged();
+        return false;
+    }
+    const QVariantMap current = currentValue.toMap();
+    if (!current.isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(current), &error)) {
+        status_ = QStringLiteral("Unsupported film character edit preserved; it cannot be modified here.");
+        emit statusChanged();
+        return false;
+    }
+    if (current == edit) return true;
+    filmControls_.insert(QStringLiteral("film_character"), edit);
+    emit filmControlsChanged();
+    recordHistory(QStringLiteral("Film character"), QStringLiteral("film_character"));
+    return true;
+}
+
 void EngineController::resetAllEdits()
 {
     // A no-op guard so a stray click before any image is loaded does nothing
@@ -542,7 +578,7 @@ const QHash<QString, QStringList>& controlGroups()
         {"tone", {"rendered_input", "adaptive", "highlight_rolloff", "film_contrast", "shadow_lift"}},
         {"color", {"film_color_density", "emulsion_color_density", "highlight_color_hold",
                    "shadow_color_retention", "crossover", "cg_crossbalance", "temp", "tint",
-                   "vibrance", "saturation"}},
+                   "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
         {"print", print},
         {"fine_tune", light + grade + hsl},
@@ -1347,7 +1383,7 @@ QVariantMap EngineController::sparseControls(const QVariantMap& controls)
     const QVariantMap defaults = defaultFilmControls();
     QVariantMap sparse;
     for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
-        if (!defaults.contains(it.key())) continue;
+        if (!defaults.contains(it.key())) { sparse.insert(it.key(), it.value()); continue; }
         if (!sameControls({{it.key(), it.value()}}, {{it.key(), defaults.value(it.key())}})) {
             sparse.insert(it.key(), it.value());
         }
@@ -1359,7 +1395,7 @@ QVariantMap EngineController::mergeOnDefaults(const QVariantMap& sparse)
 {
     QVariantMap controls = defaultFilmControls();
     for (auto it = sparse.cbegin(); it != sparse.cend(); ++it) {
-        if (controls.contains(it.key())) controls.insert(it.key(), it.value());  // drop unknown keys
+        controls.insert(it.key(), it.value());
     }
     return controls;
 }
@@ -1373,6 +1409,15 @@ bool EngineController::sameControls(const QVariantMap& a, const QVariantMap& b)
         if (other == b.cend()) return false;
         const QVariant& x = it.value();
         const QVariant& y = other.value();
+        if (x.metaType().id() == QMetaType::QVariantMap || y.metaType().id() == QMetaType::QVariantMap) {
+            if (x.metaType().id() != QMetaType::QVariantMap || y.metaType().id() != QMetaType::QVariantMap ||
+                !sameControls(x.toMap(), y.toMap())) return false;
+            continue;
+        }
+        if (x.metaType().id() == QMetaType::QVariantList || y.metaType().id() == QMetaType::QVariantList) {
+            if (x != y) return false;
+            continue;
+        }
         bool okX = false, okY = false;
         const double dx = x.toDouble(&okX);
         const double dy = y.toDouble(&okY);
@@ -1409,6 +1454,13 @@ void EngineController::loadEditsFor(const QString& file)
                 pendingSeed_ = false;
             }
         }
+    }
+    const QVariant character = filmControls_.value(QStringLiteral("film_character"));
+    QString characterError;
+    if (character.metaType().id() != QMetaType::QVariantMap ||
+        (!character.toMap().isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(character.toMap()), &characterError))) {
+        status_ = QStringLiteral("Unsupported film character data preserved; its appearance is not applied.");
+        emit statusChanged();
     }
     filmExposure_ = filmControls_.value("film_exposure_ev").toDouble();
     shadowLift_ = filmControls_.value("shadow_lift").toDouble();
@@ -1503,10 +1555,23 @@ void EngineController::applyRecipe(const QVariantMap& recipe, const QString& lab
 {
     const QString newStock = recipe.value("stock").toString();
     const QVariantMap controls = recipe.value("controls").toMap();
+    const QString characterKey = QStringLiteral("film_character");
+    if (unsupportedCharacter(filmControls_.value(characterKey)) && controls.contains(characterKey) &&
+        controls.value(characterKey) != filmControls_.value(characterKey)) {
+        status_ = QStringLiteral("Look not applied: unsupported film character data would be replaced.");
+        emit statusChanged();
+        return;
+    }
     for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
         if (isGeometryKey(it.key())) continue;
-        if (!filmControls_.contains(it.key())) continue;  // ignore unknown keys
         filmControls_.insert(it.key(), it.value());
+    }
+    const QVariant character = filmControls_.value(QStringLiteral("film_character"));
+    QString characterError;
+    if (character.metaType().id() != QMetaType::QVariantMap ||
+        (!character.toMap().isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(character.toMap()), &characterError))) {
+        status_ = QStringLiteral("Unsupported film character data preserved; its appearance is not applied.");
+        emit statusChanged();
     }
     filmExposure_ = filmControls_.value("film_exposure_ev").toDouble();
     shadowLift_ = filmControls_.value("shadow_lift").toDouble();
@@ -1579,8 +1644,15 @@ void EngineController::pasteLookTo(const QString& photoPath)
     const auto rec = store_->load(photoPath);
     QVariantMap controls = mergeOnDefaults(rec ? rec->controls : QVariantMap{});  // keeps its geometry
     const QVariantMap look = copiedLook_.value(QStringLiteral("controls")).toMap();
+    const QString characterKey = QStringLiteral("film_character");
+    if (unsupportedCharacter(controls.value(characterKey)) && look.contains(characterKey) &&
+        look.value(characterKey) != controls.value(characterKey)) {
+        status_ = QStringLiteral("Look not applied: unsupported film character data would be replaced.");
+        emit statusChanged();
+        return;
+    }
     for (auto it = look.cbegin(); it != look.cend(); ++it) {
-        if (!isGeometryKey(it.key()) && controls.contains(it.key())) controls.insert(it.key(), it.value());
+        if (!isGeometryKey(it.key())) controls.insert(it.key(), it.value());
     }
     QString stock = copiedLook_.value(QStringLiteral("stock")).toString();
     if (!stockIds_.contains(stock)) stock = QStringLiteral("none");

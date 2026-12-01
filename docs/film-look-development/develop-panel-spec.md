@@ -141,6 +141,30 @@ the same offsets to the new stock and preserves other photo adjustments. Switchi
 to monochrome retains dormant color edits without applying them; switching back
 restores them. No-film mode likewise keeps film-specific edits dormant.
 
+**Contract scaffold:** `desktop/src/FilmCharacterEdit.h` and `.cpp` define a
+research-stage version 1 payload: `palette` holds named family offsets and
+`crossover` holds neutral and per-family exposure-anchor offsets. Missing
+fields are neutral, recognized offsets must be finite numbers, and unknown
+fields are retained by the payload. The validator rejects unsupported versions
+and malformed known fields. Units, valid ranges and renderer interpretation are
+not yet established, so this is not a finished interchange format. Qt's existing
+[QJsonObject](https://doc.qt.io/qt-6/qjsonobject.html) is reused rather than a
+custom serialization library; Qt notes that QVariant conversion is not always
+lossless, so use JSON-compatible values and test actual round trips.
+
+The desktop controller now carries this payload as inert `film_character` data,
+preserves unknown control keys, validates explicit character edits, and reports
+unsupported versions through its status. The renderer does not consume it.
+Catalog tests cover a nested store/history round trip; an offscreen UI test covers
+stock switching, undo, saved-look application, copy/paste and photo reopening.
+This does not establish rendering or export support. The existing copy/paste UI
+regression test reported inconsistent destination crop coordinates in two runs;
+the destination catalog retained the crop, and a separate test with a settled
+image passed, but the original race remains unresolved and blocks a release
+claim. Unsupported version loading and status visibility also need a
+seeded-catalog end-to-end test. A look or preset cannot replace an unsupported
+character payload without an explicit reset.
+
 Persist the complete versioned edit through catalog records, history, presets,
 copy/paste and export; group and per-control reset must agree with that model.
 The current desktop stores sparse controls merged with defaults, and preset import
