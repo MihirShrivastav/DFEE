@@ -361,3 +361,27 @@ preview has mean absolute encoded-channel difference 4.316/255 and p95 15;
 these nontrivial differences remain an open preview/export issue, not a parity
 pass. Core and session tests passed. Values clipped in the source cannot be
 recovered, and unrelated stock/input/exposure cases require broader review.
+
+### Exposure Crossover Candidate
+
+The research-only `superia_crossover_candidate` keeps the `superia_red_balance_v1`
+color base and changes only the authored crossover parameters: shadow OKLab a/b
+from -0.04/-0.09 to -0.12/-0.08, highlights from 0.06/0.10 to 0.04/0.07,
+and exposure sensitivity from 0.42 to 0.65. These are exploratory values, not
+measurements. `superia_crossover_off` supplies a separate cast-disabled control;
+the stock curve's channel crossover is not disabled by that profile variant.
+No shipping profile or grain settings changed.
+
+Using the Adobe-developed input path, portrait, beach flower and garden were
+rendered at -1, 0 and +1 film EV, with grain and spatial effects off. Each
+candidate has a corresponding `superia_red_balance_v1` control under
+`test-outputs/crosscheck-<scene>-<minus|zero|plus>-<variant>-1202/stages/v2/`.
+At -1 the portrait's shadowed skin is slightly cooler and less warm; on the
+garden the cooler green shadow shift is visible but also affects skin. The +1
+portrait remains bright, with modeling retained, while the flower remains vivid.
+This is a local tonal cast, not a complete exposure-dependent red/green palette
+response, and these images are not matched film exposures. There is no evidence
+yet that the candidate is a better overall Superia match. Keep it experimental;
+review neutral ramps, more skin tones and night scenes before deciding on stock
+defaults, and evaluate hue-family response separately rather than increasing a
+global green cast. Preview/export parity remains unresolved.
