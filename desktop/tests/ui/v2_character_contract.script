@@ -28,7 +28,6 @@ key:67+ctrl+shift
 open:${SAMPLE_B}
 waitfor:engine.currentFile=${SAMPLE_B},30000
 waitfor:engine.hasImage=true,30000
-wait:5000
 crop:0.1,0.1,0.8,0.8
 wait:500
 key:86+ctrl+shift
@@ -39,6 +38,5 @@ expect:engine.filmControls.crop_w=0.8
 open:${SAMPLE_A}
 waitfor:engine.currentFile=${SAMPLE_A},30000
 waitfor:engine.hasImage=true,30000
-wait:5000
 expect:engine.filmControls.film_character.future.value=7
 quit

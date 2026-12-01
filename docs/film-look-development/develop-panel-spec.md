@@ -163,7 +163,25 @@ the destination catalog retained the crop, and a separate test with a settled
 image passed, but the original race remains unresolved and blocks a release
 claim. Unsupported version loading and status visibility also need a
 seeded-catalog end-to-end test. A look or preset cannot replace an unsupported
-character payload without an explicit reset.
+character payload without an explicit reset. A readiness fix now clears the
+previous image's ready flag when a new photo is requested and suppresses a stale
+preview-ready signal while a newer open is queued. The previously failing
+copy/paste crop test passed after this change; additional queued-open and
+unsupported-version checks are still required.
+
+**Color backend research:** The current renderer already provides V2 local
+exposure zones, hue-family compression and a stock crossover stage, but the
+version-1 character payload has no finalized units, ranges or rendering order.
+OpenColorIO's [grading hue curves](https://opencolorio.readthedocs.io/en/v2.6.0/guides/authoring/transforms.html)
+provide established one-dimensional hue and luminance curves; Blackmagic's
+[color warper](https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-20-Colorist-Guide.pdf?_v=1757574010000#page=139)
+illustrates a two-dimensional color mesh and warns about extreme warps. Neither
+has been shown to be a drop-in hue-by-exposure implementation for FilmLab's
+existing native rendering path. The native application does not currently link
+OpenColorIO. Do not silently reinterpret stored payload fields as existing
+HSL or grading controls. Evaluate integration, performance, licensing and
+preview/export behavior before choosing a backend; a novel solver requires
+explicit review. No film-character offsets affect rendered pixels yet.
 
 Persist the complete versioned edit through catalog records, history, presets,
 copy/paste and export; group and per-control reset must agree with that model.

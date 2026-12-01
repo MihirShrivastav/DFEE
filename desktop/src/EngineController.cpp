@@ -771,6 +771,10 @@ void EngineController::openFile(const QUrl& url)
 
     const QString file = url.toLocalFile();
     previewDebounceTimer_.stop();
+    if (hasImage_) {
+        hasImage_ = false;
+        emit hasImageChanged();
+    }
     status_ = "Loading " + QFileInfo(file).fileName();
     emit statusChanged();
     // The new image's history is set up by loadEditsFor when the open actually
@@ -988,11 +992,15 @@ void EngineController::onPreviewReady()
         pendingSeed_ = false;
         seedHistory(QStringLiteral("Import"));
     }
+    if (dirtyIsOpen_) return;
     hasImage_ = true;
     emit hasImageChanged();
     previewRevision_++;
     emit previewChanged();
-    status_.clear();
+    if (unsupportedCharacter(filmControls_.value(QStringLiteral("film_character"))))
+        status_ = QStringLiteral("Unsupported film character data preserved; its appearance is not applied.");
+    else
+        status_.clear();
     emit statusChanged();
 }
 
