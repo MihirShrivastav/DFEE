@@ -260,6 +260,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "superia_print_grain_v1" || variant == "superia_red_balance_v1" ||
             variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" ||
             variant == "superia_crossover_off" || variant == "superia_crossover_candidate" ||
+            variant == "superia_crossover_color_test" ||
             correlated, "unknown isolation variant");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
              variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
@@ -267,6 +268,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
              variant != "superia_print_grain_v1" && variant != "superia_red_balance_v1" &&
              variant != "superia_red_balance_grain_v1" && variant != "superia_grain_rich_v1" &&
              variant != "superia_crossover_off" && variant != "superia_crossover_candidate" &&
+             variant != "superia_crossover_color_test" &&
              !correlated) || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
@@ -317,7 +319,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
     }
     if (variant == "superia_red_balance_v1" || variant == "superia_red_balance_grain_v1" ||
         variant == "superia_grain_rich_v1" || variant == "superia_crossover_off" ||
-        variant == "superia_crossover_candidate" || correlated) {
+        variant == "superia_crossover_candidate" || variant == "superia_crossover_color_test" || correlated) {
         profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.15F;
         profile["hue_saturation_response"]["red_source_chroma_protection"] = 0.375F;
         profile["density"]["strength"] = 0.42F;
@@ -326,14 +328,19 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["strength"] = 0.50F;
         profile["grain"]["size"] = 0.65F;
     }
-    if (variant == "superia_crossover_off" || variant == "superia_crossover_candidate") {
+    if (variant == "superia_crossover_off" || variant == "superia_crossover_candidate" ||
+        variant == "superia_crossover_color_test") {
         auto crossover = profile["crossover"];
-        const bool candidate = variant == "superia_crossover_candidate";
+        const bool candidate = variant != "superia_crossover_off";
         crossover["shadow_cast_a"] = candidate ? -0.12F : 0.0F;
         crossover["shadow_cast_b"] = candidate ? -0.08F : 0.0F;
         crossover["highlight_cast_a"] = candidate ? 0.04F : 0.0F;
         crossover["highlight_cast_b"] = candidate ? 0.07F : 0.0F;
         crossover["exposure_sensitivity"] = candidate ? 0.65F : 0.0F;
+    }
+    if (variant == "superia_crossover_color_test") {
+        profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.05F;
+        profile["hue_saturation_response"]["yellow_green_muting"] = 0.05F;
     }
     if (variant == "superia_grain_rich_v1" || correlated) {
         profile["grain"]["strength"] = variant == "superia_grain_correlated_soft_v1" ? 0.50F : 0.75F;

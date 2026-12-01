@@ -385,3 +385,21 @@ yet that the candidate is a better overall Superia match. Keep it experimental;
 review neutral ramps, more skin tones and night scenes before deciding on stock
 defaults, and evaluate hue-family response separately rather than increasing a
 global green cast. Preview/export parity remains unresolved.
+
+### Existing Color-Control Trial
+
+The research-only `superia_crossover_color_test` keeps the crossover candidate
+and changes red/orange midtone compression from 0.15 to 0.05 and yellow/green
+muting from 0.20 to 0.05. Portrait, beach and garden comparisons at -1, 0 and
++1 EV are retained under `test-outputs/crosscolor-<scene>-<minus|zero|plus>-1202/`;
+the matching prior candidate is under `crosscheck-<scene>-<exposure>-superia_crossover_candidate-1202/`.
+These controls already use local V2 exposure zones, but their profile strengths
+cannot be independently authored for shadows, midtones and highlights. The
+trial makes flower reds and garden greens somewhat stronger, while also warming
+the portrait's skin. It does not establish the desired independent response at
+different exposures. The two coefficients were changed together, so attribution
+to either coefficient alone is not established. The trial is not a film match or
+an approved stock default. A future shared backend should be evaluated for
+independent, smoothly varying hue-family and neutral-axis response across
+exposure, with stock-specific values, neutral and skin controls, and no automatic
+scene-wide palette fitting. Design and review it separately before implementation.
