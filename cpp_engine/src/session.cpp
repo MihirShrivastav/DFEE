@@ -1278,11 +1278,14 @@ constexpr float kMaxToneAttenMono = 0.45F;
 //  2) apply the stock's own tone response subtly (control-scaled) so it isn't double-
 //     mapped on top of the baked-in curve. The stock's tonal character still shows.
 // Manual user exposure/tone sliders still apply on top (added after this).
-void apply_rendered_input_adjustments(RenderPlan& plan, const float rendered_input_control) {
+void apply_rendered_input_adjustments(RenderPlan& plan, const float rendered_input_control, const float film_exposure_ev) {
     const float c = std::clamp(rendered_input_control / 100.0F, 0.0F, 1.0F);
     const float atten = (plan.film_response.stock_type == "monochrome")
         ? kMaxToneAttenMono : kMaxToneAtten;
     plan.film_response.tone_response_strength = std::clamp(1.0F - c * atten, 0.0F, 1.0F);
+    const bool preserve_headroom = plan.film_response.exposure_referenced_zones && film_exposure_ev > 0.0F;
+    plan.pre_film_normalization.preserve_film_exposure_headroom = preserve_headroom;
+    plan.film_response.preserve_film_exposure_headroom = preserve_headroom;
 
     auto& norm = plan.pre_film_normalization;
     // Scale the auto adjustments down with the control (0 = keep RAW-style auto,
@@ -2864,7 +2867,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
     {
         ScopedStageTimer stage(engine, p + "_apply_pre_film_sliders");
         if (source.rendered_input) {
-            apply_rendered_input_adjustments(render_plan, request.rendered_input);
+            apply_rendered_input_adjustments(render_plan, request.rendered_input, request.film_exposure_ev);
         }
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
     }
@@ -3611,7 +3614,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 {
                     ScopedStageTimer substage(response.engine, "export_image_render_prefilm_fullres");
                     if (rendered_input) {
-                        apply_rendered_input_adjustments(*render_plan, request.rendered_input);
+                        apply_rendered_input_adjustments(*render_plan, request.rendered_input, request.film_exposure_ev);
                     }
                     fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
                 }

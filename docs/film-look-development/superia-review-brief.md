@@ -332,3 +332,32 @@ daylight samples and a separate clipped control. Only then test a restrained
 exposure-dependent red/green response and crossover against -1/0/+1 renders,
 keeping neutrals and multiple skin tones credible. Do not use a global green
 overlay, automatic exposure matching, or claimed recovered highlight detail.
+
+### Positive Exposure Highlight Fix
+
+The FilmLab comparison uses the Adobe-developed RAW path, not the separate
+ACES research baseline. A guarded float trace on the pink portrait found that
+at +1 EV a sample entered pre-film normalization as linear RGB approximately
+`[0.928, 0.634, 0.480]` but left it as `[1, 1, 1]`. The OKLab-to-RGB helper
+clamped positive-exposure values before the film curve, and the highlight
+neutralizer also treated exposure-boosted skin as a white highlight. The stock
+curve's rendered-input blend could then let remaining values above display white
+reach later color stages. This is a processing issue, not evidence of recovered
+sensor highlight data.
+
+For developed/rendered input, V2 analysis and positive film exposure, the
+renderer now preserves pre-film headroom, evaluates the neutralization trigger
+against the unboosted brightness, and progressively favors the stock shoulder
+in bright regions. Zero and negative exposure and the V1 path retain existing
+behavior. The corrected +1 sample after normalization was approximately
+`[1.856, 1.269, 0.960]`; the rendered portrait retains more facial and hand
+modeling. The zero-EV portrait matched its previous JPEG byte-for-byte.
+
+The +1 portrait preview is `test-outputs/exposure-fix-plus1-1201/stages/v2/40_final.jpg`;
+the beach preview is `test-outputs/exposure-fix-beach-plus1-1201/stages/v2/40_final.jpg`.
+The full portrait export and preview are in
+`test-outputs/exposure-fix-export-plus1-1201/`. Area-reduced JPEG export versus
+preview has mean absolute encoded-channel difference 4.316/255 and p95 15;
+these nontrivial differences remain an open preview/export issue, not a parity
+pass. Core and session tests passed. Values clipped in the source cannot be
+recovered, and unrelated stock/input/exposure cases require broader review.

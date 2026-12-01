@@ -345,7 +345,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
-                          const std::string& stock, bool auto_grain = false) {
+                          const std::string& stock, bool auto_grain = false, float film_ev = 0.0F) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(fs::create_directory(output), "export output must be new");
     dfee::EngineSession session(root);
@@ -356,6 +356,8 @@ void profile_export_check(const fs::path& root, const fs::path& raw, const fs::p
     request.stock = stock;
     request.effect_pipeline_version = "filmic_v4";
     request.scene_analysis_version = 2;
+    require(std::isfinite(film_ev) && film_ev >= -4.0F && film_ev <= 4.0F, "film exposure must be between -4 and 4 EV");
+    request.film_exposure_ev = film_ev;
     if (!auto_grain) request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
@@ -799,6 +801,8 @@ int main(int argc, char** argv) {
             profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 6 && std::string(argv[1]) == "--profile-export-check-grain")
             profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], true);
+        else if (argc == 7 && std::string(argv[1]) == "--profile-export-check-exposure")
+            profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], false, std::stof(argv[6]));
         else if (argc == 6 && std::string(argv[1]) == "--profile-export-check-correlated") {
 #if defined(_WIN32)
             require(_putenv_s("DFEE_RESEARCH_CORRELATED_GRAIN", "1") == 0, "cannot select research grain");

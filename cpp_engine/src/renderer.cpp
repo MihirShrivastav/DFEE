@@ -1323,8 +1323,9 @@ Image FilmRenderer::apply_pre_film_normalization(
         float b = rgb_linear.pixels[i * 3 + 2] * exp_factor;
 
         const float y = 0.2126F * r + 0.7152F * g + 0.0722F * b;
-        if (y > 0.85F) {
-            const float blend = clamp01((y - 0.85F) / 0.15F);
+        const float highlight_y = pre_film.preserve_film_exposure_headroom ? y / exp_factor : y;
+        if (highlight_y > 0.85F) {
+            const float blend = clamp01((highlight_y - 0.85F) / 0.15F);
             r = (1.0F - blend) * r + blend * y;
             g = (1.0F - blend) * g + blend * y;
             b = (1.0F - blend) * b + blend * y;
@@ -1335,7 +1336,11 @@ Image FilmRenderer::apply_pre_film_normalization(
         oklab.a -= sample_mask_scaled(zone_masks.zones[3], x, y_px, w, h) * pre_film.green_magenta_stabilization *
             (oklab.a < 0.0F ? -1.0F : (oklab.a > 0.0F ? 1.0F : 0.0F));
 
-        const auto rgb = oklab_to_rgb_pixel(oklab);
+        // Positive exposure can put valid highlight values above display white.
+        // Keep that headroom until the film tone response instead of clipping it
+        // during the pre-film color round trip.
+        const auto rgb = pre_film.preserve_film_exposure_headroom
+            ? oklab_to_rgb_pixel_unclamped(oklab) : oklab_to_rgb_pixel(oklab);
         normalized.pixels[i * 3 + 0] = rgb[0];
         normalized.pixels[i * 3 + 1] = rgb[1];
         normalized.pixels[i * 3 + 2] = rgb[2];
@@ -1461,8 +1466,12 @@ Image FilmRenderer::apply_film_tone_response(
             // be blended as a tone delta here, not as a linear-light image mix. At
             // zero strength this is exactly identity; at one it is the full stock
             // curve used for RAW. The same scale preserves RGB chroma.
+            const float highlight_weight = response.preserve_film_exposure_headroom
+                ? smoothstep01(0.5F, 1.0F, luma) * smoothstep01(0.0F, 1.0F, response.material_exposure_ev)
+                : 0.0F;
+            const float effective_tone_k = tone_k + (1.0F - tone_k) * highlight_weight;
             float output_tone = std::max(
-                0.0F, input_tone + tone_k * (stock_tone - input_tone));
+                0.0F, input_tone + effective_tone_k * (stock_tone - input_tone));
             output_tone = shadow_apply(output_tone);
             const float out_lin = std::pow(output_tone, 2.2F);
             if (luma > 1.0e-4F) {

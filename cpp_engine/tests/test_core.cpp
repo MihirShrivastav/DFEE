@@ -438,6 +438,19 @@ void test_pre_film_normalization() {
     const auto src_oklab = dfee::rgb_to_oklab(rgb);
     const auto dst_oklab = dfee::rgb_to_oklab(normalized);
     assert(dst_oklab.at(0, 0, 2) > src_oklab.at(0, 0, 2));
+
+    dfee::Image highlights(2, 1, 3);
+    highlights.pixels = {0.60F, 0.60F, 0.60F, 0.80F, 0.80F, 0.80F};
+    const auto highlight_zones = analyzer.generate_zone_masks(dfee::compute_luminance(highlights), 0.18F);
+    dfee::PreFilmNormalization plus_one;
+    plus_one.exposure_compensation_stops = 1.0F;
+    plus_one.preserve_film_exposure_headroom = true;
+    const auto headroom = renderer.apply_pre_film_normalization(highlights, highlight_zones, plus_one);
+    assert(headroom.at(0, 0, 0) > 1.0F);
+    assert(headroom.at(1, 0, 0) > headroom.at(0, 0, 0) + 0.3F);
+    plus_one.preserve_film_exposure_headroom = false;
+    const auto legacy = renderer.apply_pre_film_normalization(highlights, highlight_zones, plus_one);
+    assert(legacy.at(0, 0, 0) <= 1.0F && legacy.at(1, 0, 0) <= 1.0F);
 }
 
 void test_panchromatic_conversion() {

@@ -86,6 +86,7 @@ struct PreFilmNormalization {
     float blacks_compensation = 0.0F;
     float whites_compensation = 0.0F;
     float midtones_compensation = 0.0F;
+    bool preserve_film_exposure_headroom = false;
 };
 
 struct FilmResponsePlan {
@@ -168,6 +169,7 @@ struct FilmResponsePlan {
     // [-1, 1]. Applied as a black-preserving toe on the final tone (see renderer)
     // rather than as a d_min floor lift, which reads as milky fog.
     float shadow_lift_norm = 0.0F;
+    bool preserve_film_exposure_headroom = false;
 };
 
 struct MaterialEffectsPlan {
