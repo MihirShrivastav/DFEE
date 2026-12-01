@@ -183,6 +183,21 @@ HSL or grading controls. Evaluate integration, performance, licensing and
 preview/export behavior before choosing a backend; a novel solver requires
 explicit review. No film-character offsets affect rendered pixels yet.
 
+**Reuse candidate:** `cpp_engine/src/film_character.cpp` already implements a
+research-only `CharacterProfile` with three exposure zones and twelve periodic
+hue nodes, hue shifts in degrees, chroma gains, lightness offsets in EV, and
+neutral casts. Its authored evaluator and scene tests are a stronger reuse
+candidate than a new solver. It expects scene-linear ProPhoto/D50 and derives
+features from its own input; desktop rendering uses developed linear-sRGB and
+an exposure proxy from the earlier input. A safe integration needs explicit color
+conversion, an API separating the transformed pixel from the exposure-analysis
+sample, a reviewed mapping of the seven UI families to twelve nodes, and a
+versioned interpretation of the previously unbounded stored payload. Reusing
+the evaluator must not silently reinterpret existing edits or apply exposure
+twice. The native scene tests now check equivalent perceptual coordinates across
+working spaces and demonstrate that passing sRGB as ProPhoto changes hue. This
+is a prerequisite check, not desktop integration or photographic validation.
+
 Persist the complete versioned edit through catalog records, history, presets,
 copy/paste and export; group and per-control reset must agree with that model.
 The current desktop stores sparse controls merged with defaults, and preset import

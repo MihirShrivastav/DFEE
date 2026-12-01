@@ -900,6 +900,19 @@ int main() {
         test_finished_tone_candidate();
         test_kodachrome_color_locality();
         {
+            const std::array<float, 3> prophoto{.24F, .17F, .11F};
+            const auto srgb = dfee::working_rgb_to_linear_srgb(prophoto, dfee::WorkingRgbSpace::LinearProphotoD50);
+            const auto a = dfee::analyze_scene_color_sample(prophoto);
+            const auto b = dfee::analyze_working_color_sample(srgb, dfee::WorkingRgbSpace::LinearSrgb);
+            require(std::abs(a.oklch[0] - b.oklch[0]) < 1e-6F &&
+                    std::abs(a.oklch[1] - b.oklch[1]) < 1e-6F &&
+                    std::abs(a.oklch[2] - b.oklch[2]) < 1e-6F,
+                "Equivalent working colors must share perceptual coordinates");
+            const auto wrong = dfee::analyze_scene_color_sample(srgb);
+            require(std::abs(a.oklch[2] - wrong.oklch[2]) > .01F,
+                "sRGB cannot be interpreted as ProPhoto without changing hue");
+        }
+        {
             const auto original = dfee::make_scene_input(scene(), descriptor());
             const auto old = dfee::analyze_scene(original);
             dfee::SceneSpatialControls controls;
