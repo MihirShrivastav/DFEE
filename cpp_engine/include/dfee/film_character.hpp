@@ -49,6 +49,15 @@ struct CharacterSampleTrace {
 [[nodiscard]] CharacterSampleTrace trace_character_sample(const std::array<float, 3>& rgb,
     const CharacterProfile& profile, double film_ev = 0);
 
+// The pixel is already exposed. exposure_ev selects zones only and is never
+// applied to the pixel a second time. Both RGB and output are ProPhoto/D50.
+[[nodiscard]] CharacterSampleTrace trace_character_sample_with_exposure(
+    const std::array<float, 3>& rgb, const CharacterProfile& profile, double exposure_ev);
+
+// Reference adapter for developed linear-sRGB. No display encoding or clipping.
+[[nodiscard]] std::array<float, 3> character_developed_sample(
+    const std::array<float, 3>& linear_srgb, const CharacterProfile& profile, double exposure_ev);
+
 // Matched double-precision transforms, without gamut clipping or RGB floors.
 [[nodiscard]] std::array<double, 3> character_scene_to_oklab(const std::array<double, 3>& rgb);
 [[nodiscard]] std::array<double, 3> character_oklab_to_scene(const std::array<double, 3>& lab);

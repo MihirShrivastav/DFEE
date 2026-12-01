@@ -198,6 +198,18 @@ twice. The native scene tests now check equivalent perceptual coordinates across
 working spaces and demonstrate that passing sRGB as ProPhoto changes hue. This
 is a prerequisite check, not desktop integration or photographic validation.
 
+**Adapter implementation started:** the research evaluator now accepts an
+explicit local exposure coordinate for zone selection without re-exposing the
+pixel. A reference single-sample adapter converts developed linear-sRGB through
+the existing ProPhoto/D50 transform, runs the authored evaluator, and converts
+back without display clipping. Identity is an exact bypass, including signed and
+above-one values. Native tests check explicit versus derived exposure, distinct
+zone responses, no double exposure, invalid coordinates and color conversion.
+This sample API compiles a profile per call and is not suitable as a production
+per-pixel loop. The desktop, payload interpretation, seven-to-twelve hue-node
+mapping, efficient whole-image processing, preview/export integration and
+photographic review remain unimplemented; no current film look changes.
+
 Persist the complete versioned edit through catalog records, history, presets,
 copy/paste and export; group and per-control reset must agree with that model.
 The current desktop stores sparse controls merged with defaults, and preset import

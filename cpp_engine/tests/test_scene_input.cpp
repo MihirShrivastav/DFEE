@@ -900,6 +900,24 @@ int main() {
         test_finished_tone_candidate();
         test_kodachrome_color_locality();
         {
+            const std::array<float, 3> pixel{.2F, .15F, .1F};
+            const auto feature = dfee::analyze_scene_color_sample(pixel);
+            dfee::CharacterProfile profile;
+            profile.zones[0].chroma_gain = .6;
+            profile.zones[2].chroma_gain = 1.4;
+            const auto normal = dfee::trace_character_sample(pixel, profile);
+            const auto explicit_ev = dfee::trace_character_sample_with_exposure(pixel, profile, *feature.exposure_ev);
+            require(normal.output == explicit_ev.output, "Explicit source EV must match derived EV");
+            const auto shadows = dfee::trace_character_sample_with_exposure(pixel, profile, -4);
+            const auto highlights = dfee::trace_character_sample_with_exposure(pixel, profile, 4);
+            require(shadows.output != highlights.output, "Exposure proxy must select a different response");
+            require(shadows.exposed == highlights.exposed && shadows.exposed == shadows.input,
+                "Exposure proxy must not re-expose the pixel");
+            const auto identity = dfee::trace_character_sample_with_exposure(pixel, {}, 4);
+            require(identity.output == identity.input, "Identity must bypass exactly at any proxy EV");
+            rejected([&] { (void)dfee::trace_character_sample_with_exposure(pixel, profile, NAN); });
+        }
+        {
             const std::array<float, 3> prophoto{.24F, .17F, .11F};
             const auto srgb = dfee::working_rgb_to_linear_srgb(prophoto, dfee::WorkingRgbSpace::LinearProphotoD50);
             const auto a = dfee::analyze_scene_color_sample(prophoto);
@@ -911,6 +929,20 @@ int main() {
             const auto wrong = dfee::analyze_scene_color_sample(srgb);
             require(std::abs(a.oklch[2] - wrong.oklch[2]) > .01F,
                 "sRGB cannot be interpreted as ProPhoto without changing hue");
+            require(dfee::character_developed_sample(srgb, {}, 2) == srgb,
+                "Developed identity must bypass conversion exactly");
+            const std::array<float, 3> hdr{-0.1F, .4F, 2.F};
+            require(dfee::character_developed_sample(hdr, {}, 0) == hdr,
+                "Developed identity must preserve signed HDR input");
+            dfee::CharacterProfile p;
+            for (auto& z : p.zones) z.chroma_gain = 1.2;
+            const auto direct = dfee::trace_character_sample_with_exposure(prophoto, p, 0);
+            const auto expected = dfee::working_rgb_to_linear_srgb(
+                {float(direct.output[0]), float(direct.output[1]), float(direct.output[2])},
+                dfee::WorkingRgbSpace::LinearProphotoD50);
+            const auto adapted = dfee::character_developed_sample(srgb, p, 0);
+            for (int c = 0; c < 3; ++c)
+                require(std::abs(expected[c] - adapted[c]) < 1e-5F, "Developed adapter color conversion");
         }
         {
             const auto original = dfee::make_scene_input(scene(), descriptor());

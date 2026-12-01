@@ -1,5 +1,6 @@
 #include "dfee/film_character.hpp"
 #include "dfee/monotone_response.hpp"
+#include "dfee/color_spaces.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -85,12 +86,16 @@ struct CompiledCharacter {
 };
 
 std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, const CompiledCharacter& c,
-    bool& bypass, CharacterSampleTrace* trace = nullptr) {
+    bool& bypass, CharacterSampleTrace* trace = nullptr, const double* exposure_ev = nullptr) {
     std::array<double, 3> output{pixel[0], pixel[1], pixel[2]};
     finite_color(output);
     if (trace) trace->exposed = trace->toned = trace->chroma_mapped = trace->density_mapped = output;
     if (c.identity) return output;
-    const auto features = analyze_scene_color_sample(pixel);
+    auto features = analyze_scene_color_sample(pixel);
+    if (exposure_ev && features.exposure_ev) {
+        features.exposure_ev = *exposure_ev;
+        features.exposure_weights = exposure_zone_weights(static_cast<float>(*exposure_ev));
+    }
     auto lab = character_scene_to_oklab(output);
     if (!features.exposure_ev || lab[0] <= 0) {
         bypass = true;
@@ -249,6 +254,36 @@ CharacterSampleTrace trace_character_sample(const std::array<float, 3>& rgb, con
     trace.output = evaluate_character(exposed, compiled, trace.unsupported_color_bypass, &trace);
     for (auto& v : trace.output) v = static_cast<float>(v);
     return trace;
+}
+
+CharacterSampleTrace trace_character_sample_with_exposure(const std::array<float, 3>& rgb,
+    const CharacterProfile& profile, double exposure_ev) {
+    bounded(exposure_ev, -20, 20);
+    const CompiledCharacter compiled(profile);
+    CharacterSampleTrace trace;
+    for (int c = 0; c < 3; ++c) trace.input[c] = rgb[c];
+    trace.output = evaluate_character(rgb, compiled, trace.unsupported_color_bypass, &trace, &exposure_ev);
+    for (auto& v : trace.output) v = static_cast<float>(v);
+    return trace;
+}
+
+std::array<float, 3> character_developed_sample(const std::array<float, 3>& linear_srgb,
+    const CharacterProfile& profile, double exposure_ev) {
+    bounded(exposure_ev, -20, 20);
+    finite_color({linear_srgb[0], linear_srgb[1], linear_srgb[2]});
+    profile.validate();
+    if (profile.identity()) return linear_srgb;
+    static const Matrix inverse = [] {
+        const auto r = working_rgb_to_linear_srgb({1, 0, 0}, WorkingRgbSpace::LinearProphotoD50);
+        const auto g = working_rgb_to_linear_srgb({0, 1, 0}, WorkingRgbSpace::LinearProphotoD50);
+        const auto b = working_rgb_to_linear_srgb({0, 0, 1}, WorkingRgbSpace::LinearProphotoD50);
+        return Matrix(r[0], g[0], b[0], r[1], g[1], b[1], r[2], g[2], b[2]).inv();
+    }();
+    const cv::Vec3d p = inverse * cv::Vec3d(linear_srgb[0], linear_srgb[1], linear_srgb[2]);
+    const auto result = trace_character_sample_with_exposure(
+        {static_cast<float>(p[0]), static_cast<float>(p[1]), static_cast<float>(p[2])}, profile, exposure_ev);
+    return working_rgb_to_linear_srgb({static_cast<float>(result.output[0]), static_cast<float>(result.output[1]),
+        static_cast<float>(result.output[2])}, WorkingRgbSpace::LinearProphotoD50);
 }
 
 CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& analysis,
