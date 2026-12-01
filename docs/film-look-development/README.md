@@ -41,6 +41,11 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 ## Current Work
 
+[Develop panel specification](develop-panel-spec.md) defines the proposed
+film-first controls, visual palette and crossover interactions, compatibility
+rules, current capability gaps and staged delivery gates. It is documentation
+only; it does not authorize a renderer or desktop behavior change by itself.
+
 [Superia review brief](superia-review-brief.md) defines the stock-specific
 criteria and evidence limits for photographic feedback; comparisons alone are
 not a stock-character verdict.
