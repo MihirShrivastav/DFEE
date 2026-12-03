@@ -40,6 +40,11 @@ void require_close(const float actual, const float expected, const float toleran
     assert(std::fabs(actual - expected) <= tolerance);
 }
 
+// Throwing check: unlike assert/require_close it is active in Release builds.
+void check(const bool condition, const std::string& what) {
+    if (!condition) throw std::runtime_error("check failed: " + what);
+}
+
 float channel_stddev_gamma(const dfee::Image& rgb, const int channel) {
     double sum = 0.0;
     double sum_sq = 0.0;
@@ -4124,6 +4129,64 @@ static void test_characteristic_curve() {
     std::printf("test_characteristic_curve passed\n");
 }
 
+static dfee::CharacteristicCurve portra_like_curve() {
+    dfee::CharacteristicCurve c;
+    c.gamma = 1.13f; c.latitude_stops = 10.0f; c.toe_onset = 3.8f; c.toe_hardness = 0.6f;
+    c.shoulder_onset = 4.6f; c.shoulder_hardness = 0.55f; c.d_min = 0.05f; c.d_max = 0.98f;
+    return c;
+}
+
+static void test_crossover_ratio_identity() {
+    const auto c = portra_like_curve();
+    for (const float logE : {-10.0f, -3.0f, 0.0f, 3.0f, 10.0f}) {
+        const auto r = dfee::crossover_channel_ratio(c, {1.0f, 1.0f, 1.0f}, logE);
+        check(r[0] == 1.0f && r[1] == 1.0f && r[2] == 1.0f, "identity gamma_mult gives exact {1,1,1}");
+    }
+    const auto mid = dfee::crossover_channel_ratio(c, {1.05f, 1.0f, 0.95f}, 0.0f);
+    for (const float v : mid) check(std::fabs(v - 1.0f) < 1e-3f, "mid-grey pivot gives ratio ~1");
+    std::printf("test_crossover_ratio_identity passed\n");
+}
+
+static void test_crossover_ratio_luminance_preserving() {
+    const auto c = portra_like_curve();
+    for (float logE = -12.0f; logE <= 12.0f; logE += 0.5f) {
+        const auto r = dfee::crossover_channel_ratio(c, {1.05f, 1.0f, 0.95f}, logE);
+        const float y = 0.2126f * r[0] + 0.7152f * r[1] + 0.0722f * r[2];
+        check(std::fabs(y - 1.0f) < 1e-5f, "ratio luminance stays 1 at logE " + std::to_string(logE));
+    }
+    std::printf("test_crossover_ratio_luminance_preserving passed\n");
+}
+
+static void test_crossover_ratio_direction_and_bounds() {
+    const auto c = portra_like_curve();
+    const auto hi = dfee::crossover_channel_ratio(c, {1.05f, 1.0f, 0.95f}, 3.0f);
+    check(hi[0] > 1.0f && hi[2] < 1.0f, "red gamma > 1 warms highlights");
+    const auto lo = dfee::crossover_channel_ratio(c, {1.05f, 1.0f, 0.95f}, -3.0f);
+    check(lo[0] < 1.0f && lo[2] > 1.0f, "red gamma > 1 cools shadows");
+    for (const float logE : {-16.0f, -12.0f, 12.0f}) {
+        const auto r = dfee::crossover_channel_ratio(c, {1.3f, 1.0f, 0.7f}, logE);
+        for (const float v : r) check(std::isfinite(v) && v >= 0.5f && v <= 2.0f, "ratio finite and within [0.5,2]");
+    }
+    std::printf("test_crossover_ratio_direction_and_bounds passed\n");
+}
+
+static void test_curve_render_applies_crossover_ratio() {
+    // A neutral pixel above mid grey must pick up the authored divergence (warm), and
+    // keep identical channels when gamma_mult is {1,1,1}.
+    dfee::Image px(1, 1, 3);
+    px.pixels[0] = px.pixels[1] = px.pixels[2] = 0.18f * 8.0f;   // +3 stops
+    dfee::FilmRenderer renderer;
+    dfee::FilmResponsePlan plan;
+    plan.use_characteristic_curve = true;
+    plan.characteristic_curve = portra_like_curve();
+    const dfee::Image neutral = renderer.apply_film_tone_response(px, plan);
+    check(neutral.pixels[0] == neutral.pixels[1] && neutral.pixels[1] == neutral.pixels[2], "identity keeps neutral");
+    plan.curve_gamma_mult = {1.05f, 1.0f, 0.95f};
+    const dfee::Image warm = renderer.apply_film_tone_response(px, plan);
+    check(warm.pixels[0] > warm.pixels[1] && warm.pixels[2] < warm.pixels[1], "divergence warms a bright neutral");
+    std::printf("test_curve_render_applies_crossover_ratio passed\n");
+}
+
 static void test_pipeline_gate() {
     assert(dfee::is_characteristic_curve_pipeline("filmic_v4"));
     assert(!dfee::is_characteristic_curve_pipeline("filmic_v3"));
@@ -4379,6 +4442,10 @@ int main() {
         test_pipeline_gate();
         test_curve_render();
         test_curve_mapping();
+        test_crossover_ratio_identity();
+        test_crossover_ratio_luminance_preserving();
+        test_crossover_ratio_direction_and_bounds();
+        test_curve_render_applies_crossover_ratio();
         std::cout << "dfee_tests passed\n";
         return 0;
     } catch (const std::exception& ex) {

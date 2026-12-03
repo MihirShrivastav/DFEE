@@ -53,6 +53,25 @@ float curve_eval(const CharacteristicCurve& c, float logE) {
     return std::clamp(y, 0.0f, 1.0f);
 }
 
+std::array<float, 3> crossover_channel_ratio(const CharacteristicCurve& c,
+                                             const std::array<float, 3>& gamma_mult, float logE) {
+    if (gamma_mult[0] == 1.0f && gamma_mult[1] == 1.0f && gamma_mult[2] == 1.0f) {
+        return {1.0f, 1.0f, 1.0f};
+    }
+    constexpr float kFloor = 1.0e-4f;
+    const float base = std::pow(std::max(curve_eval(c, logE), kFloor), 2.2f);
+    std::array<float, 3> raw{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        CharacteristicCurve ci = c;
+        ci.gamma = c.gamma * gamma_mult[i];
+        const float channel = std::pow(std::max(curve_eval(ci, logE), kFloor), 2.2f);
+        raw[i] = std::clamp(channel / base, 0.5f, 2.0f);
+    }
+    const float y = 0.2126f * raw[0] + 0.7152f * raw[1] + 0.0722f * raw[2];
+    for (float& v : raw) v = std::clamp(v / y, 0.5f, 2.0f);
+    return raw;
+}
+
 float scene_logE(float linear_value, float midtone_anchor, float exposure_shift_stops) {
     const float v = std::max(linear_value, 1e-6f);
     const float a = std::max(midtone_anchor, 1e-6f);

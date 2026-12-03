@@ -1510,6 +1510,30 @@ Image FilmRenderer::apply_film_tone_response(
             const float f = fx - static_cast<float>(i0);
             return luma_lut[static_cast<std::size_t>(i0)] * (1.0F - f) + luma_lut[static_cast<std::size_t>(i1)] * f;
         };
+        // Per-channel curve crossover (colour only; luminance-normalised). Skipped entirely
+        // when no divergence is authored so identity stays byte-exact.
+        const bool do_crossover = response.curve_gamma_mult[0] != 1.0F
+            || response.curve_gamma_mult[1] != 1.0F || response.curve_gamma_mult[2] != 1.0F;
+        std::vector<std::array<float, 3>> ratio_lut;
+        if (do_crossover) {
+            ratio_lut.resize(kL);
+            for (int i = 0; i < kL; ++i) {
+                const float t = static_cast<float>(i) / static_cast<float>(kL - 1);
+                ratio_lut[static_cast<std::size_t>(i)] = crossover_channel_ratio(
+                    cc, response.curve_gamma_mult, kLogELow + (kLogEHigh - kLogELow) * t);
+            }
+        }
+        const auto ratio_at = [&](float log_e) {
+            const float t = std::clamp((log_e - kLogELow) / (kLogEHigh - kLogELow), 0.0F, 1.0F);
+            const float fx = t * static_cast<float>(kL - 1);
+            const int i0 = static_cast<int>(fx);
+            const int i1 = std::min(i0 + 1, kL - 1);
+            const float f = fx - static_cast<float>(i0);
+            const auto& a = ratio_lut[static_cast<std::size_t>(i0)];
+            const auto& b = ratio_lut[static_cast<std::size_t>(i1)];
+            return std::array<float, 3>{a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
+        };
+
         const float tone_k = clampf(response.tone_response_strength, 0.0F, 1.0F);
         if (tone_k <= 0.0F) {
             return rgb_linear;
@@ -1572,9 +1596,14 @@ Image FilmRenderer::apply_film_tone_response(
             const float out_lin = std::pow(output_tone, 2.2F);
             if (luma > 1.0e-4F) {
                 const float sgain = std::min(out_lin / luma, 16.0F);   // chroma-preserving luminance scale
-                toned.pixels[b + 0] = std::max(0.0F, r * sgain);
-                toned.pixels[b + 1] = std::max(0.0F, gc * sgain);
-                toned.pixels[b + 2] = std::max(0.0F, bc * sgain);
+                std::array<float, 3> xo{1.0F, 1.0F, 1.0F};
+                if (do_crossover) {
+                    const auto ratio = ratio_at(log_e);
+                    for (std::size_t c = 0; c < 3; ++c) xo[c] = 1.0F + (ratio[c] - 1.0F) * effective_tone_k;
+                }
+                toned.pixels[b + 0] = std::max(0.0F, r * sgain * xo[0]);
+                toned.pixels[b + 1] = std::max(0.0F, gc * sgain * xo[1]);
+                toned.pixels[b + 2] = std::max(0.0F, bc * sgain * xo[2]);
             } else {
                 toned.pixels[b + 0] = out_lin;
                 toned.pixels[b + 1] = out_lin;
