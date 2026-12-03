@@ -1,5 +1,6 @@
 #include "dfee/solver.hpp"
 #include "dfee/curve_mapping.hpp"
+#include "dfee/light_character.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -728,6 +729,14 @@ RenderPlan RenderPlanSolver::solve(
         // Crossover scales the curve divergence together with the Lab casts above.
         plan.film_response.curve_gamma_mult = scale_mult(get_array3(
             stock_profile.numeric_arrays, "characteristic_curve.channel_gamma_mult", {1.0F, 1.0F, 1.0F}));
+    }
+
+    // Light character: only a developed RAW carries a recorded shooting light.
+    if (input.provenance.input_kind == "developed_raw" && input.provenance.scene_cct_k > 0.0F) {
+        plan.film_response.light_cast_ab = light_character_cast(
+            input.provenance.scene_cct_k, input.provenance.scene_tint,
+            get_numeric(stock_profile.numeric_values, "adaptation.design_illuminant_k", 5500.0F),
+            controls.light_character);
     }
 
     const ColorCharacterDefaults cc_defaults = color_character_defaults(stock_profile.stock_type);

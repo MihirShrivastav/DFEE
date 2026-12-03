@@ -48,6 +48,7 @@ struct SolverControls {
     float highlight_rolloff = 100.0F;
     float film_contrast = 100.0F;
     float crossover = 100.0F;           // 0..200, 100 = stock's authored dye-layer crossover
+    float light_character = 0.0F;       // 0..100, share of the shooting light's colour the film keeps
     float profile_strength = 100.0F;
     bool adaptive = true;              // scene-referred steering on/off
     float film_exposure_ev = 0.0F;        // Film Exposure slider value (stops); used for curve placement
@@ -167,6 +168,8 @@ struct FilmResponsePlan {
     float scene_midtone_anchor = 0.18F;
     float scene_exposure_shift = 0.0F;
     std::array<float, 3> curve_gamma_mult{1.0F, 1.0F, 1.0F}; // per-dye-layer gamma; absorbs crossover
+    // Light character: OKLab {a, b} cast applied before the film (developed RAW only).
+    std::array<float, 2> light_cast_ab{0.0F, 0.0F};
     // Shadow Lift for the characteristic-curve (filmic_v4) path, normalized to
     // [-1, 1]. Applied as a black-preserving toe on the final tone (see renderer)
     // rather than as a d_min floor lift, which reads as milky fog.

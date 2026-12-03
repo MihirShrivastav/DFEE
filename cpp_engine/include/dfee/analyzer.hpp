@@ -22,6 +22,9 @@ struct AnalysisProvenance {
     bool sensor_headroom_known = false;
     int proxy_width = 0;
     int proxy_height = 0;
+    // developed_raw only: shooting light from the recorded white balance; 0 when unknown.
+    float scene_cct_k = 0.0F;
+    float scene_tint = 0.0F;
 };
 
 struct TonalDistribution {

@@ -5,6 +5,7 @@
 #include "dfee/color_spaces.hpp"
 #include "dfee/curve_mapping.hpp"
 #include "dfee/image.hpp"
+#include "dfee/light_character.hpp"
 #include "dfee/profile.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
@@ -26,6 +27,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -4215,6 +4218,81 @@ static void test_crossover_scales_curve_gamma_mult() {
     std::printf("test_crossover_scales_curve_gamma_mult passed\n");
 }
 
+static void test_light_character_cast_identity() {
+    const auto same = dfee::light_character_cast(5500.0F, 0.0F, 5500.0F, 100.0F);
+    check(same[0] == 0.0F && same[1] == 0.0F, "matching light gives no cast");
+    const auto off = dfee::light_character_cast(2900.0F, 0.0F, 5500.0F, 0.0F);
+    check(off[0] == 0.0F && off[1] == 0.0F, "strength 0 gives no cast");
+    std::printf("test_light_character_cast_identity passed\n");
+}
+
+static void test_light_character_cast_tungsten_on_daylight() {
+    const float expected_b = 0.0003F * (1.0e6F / 2900.0F - 1.0e6F / 5500.0F);
+    const auto full = dfee::light_character_cast(2900.0F, 0.0F, 5500.0F, 100.0F);
+    check(full[1] > 0.0F && std::fabs(full[1] - expected_b) < 1e-5F, "tungsten on daylight film warms by kLightB*dmired");
+    const auto half = dfee::light_character_cast(2900.0F, 0.0F, 5500.0F, 50.0F);
+    check(std::fabs(half[1] - expected_b * 0.5F) < 1e-5F, "strength scales the cast linearly");
+    std::printf("test_light_character_cast_tungsten_on_daylight passed\n");
+}
+
+static void test_light_character_cast_daylight_on_tungsten_stock() {
+    const auto cast = dfee::light_character_cast(5500.0F, 0.0F, 3200.0F, 100.0F);
+    check(cast[1] < 0.0F, "daylight on a tungsten-balanced stock goes cool");
+    std::printf("test_light_character_cast_daylight_on_tungsten_stock passed\n");
+}
+
+static void test_light_character_cast_rejects_garbage() {
+    for (const float cct : {0.0F, 50000.0F, std::numeric_limits<float>::quiet_NaN()}) {
+        const auto cast = dfee::light_character_cast(cct, 0.0F, 5500.0F, 100.0F);
+        check(cast[0] == 0.0F && cast[1] == 0.0F, "unknown or implausible light gives no cast");
+    }
+    std::printf("test_light_character_cast_rejects_garbage passed\n");
+}
+
+static void test_profile_design_illuminant_range() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const auto write_with = [&](const std::string& value) {
+        std::string yaml = text;
+        const std::string anchor = "  base_iso: 160";
+        yaml.replace(yaml.find(anchor), anchor.size(), anchor + "\n  design_illuminant_k: " + value);
+        const auto path = std::filesystem::temp_directory_path() / ("dfee_design_illuminant_" + value + ".yaml");
+        std::ofstream(path) << yaml;
+        return path;
+    };
+    bool rejected = false;
+    try { (void)dfee::load_film_stock_profile(write_with("1500")); } catch (const std::exception&) { rejected = true; }
+    check(rejected, "design_illuminant_k 1500 is rejected");
+    const auto ok = dfee::load_film_stock_profile(write_with("5500"));
+    check(ok.numeric_values.at("adaptation.design_illuminant_k") == 5500.0, "design_illuminant_k 5500 loads");
+    std::printf("test_profile_design_illuminant_range passed\n");
+}
+
+static void test_solver_light_cast_requires_developed_raw() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    input.provenance.input_kind = "developed_raw";
+    input.provenance.scene_cct_k = 2900.0F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    const dfee::RenderPlanSolver solver;
+    controls.light_character = 100.0F;
+    check(solver.solve(input, stock, controls).film_response.light_cast_ab[1] > 0.0F, "developed RAW under tungsten warms");
+    controls.light_character = 0.0F;
+    const auto zero = solver.solve(input, stock, controls).film_response.light_cast_ab;
+    check(zero[0] == 0.0F && zero[1] == 0.0F, "light character 0 is identity");
+    controls.light_character = 100.0F;
+    input.provenance.input_kind = "rendered";
+    const auto tiff = solver.solve(input, stock, controls).film_response.light_cast_ab;
+    check(tiff[0] == 0.0F && tiff[1] == 0.0F, "rendered (TIFF) input gets no light cast");
+    std::printf("test_solver_light_cast_requires_developed_raw passed\n");
+}
+
 static void test_pipeline_gate() {
     assert(dfee::is_characteristic_curve_pipeline("filmic_v4"));
     assert(!dfee::is_characteristic_curve_pipeline("filmic_v3"));
@@ -4475,6 +4553,12 @@ int main() {
         test_crossover_ratio_direction_and_bounds();
         test_curve_render_applies_crossover_ratio();
         test_crossover_scales_curve_gamma_mult();
+        test_light_character_cast_identity();
+        test_light_character_cast_tungsten_on_daylight();
+        test_light_character_cast_daylight_on_tungsten_stock();
+        test_light_character_cast_rejects_garbage();
+        test_profile_design_illuminant_range();
+        test_solver_light_cast_requires_developed_raw();
         std::cout << "dfee_tests passed\n";
         return 0;
     } catch (const std::exception& ex) {

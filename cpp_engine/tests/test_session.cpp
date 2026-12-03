@@ -280,6 +280,22 @@ std::filesystem::path make_profile_root() {
     return root;
 }
 
+void test_light_character_tiff_is_noop() {
+    // A TIFF carries no shooting-light data: Light character must not change it.
+    const auto root = make_profile_root();
+    const auto file = write_scene("light_character_tiff", 0, 240, 160);
+    dfee::EngineSession session(root);
+    auto request = base_request(file, "portra_400");
+    request.effect_pipeline_version = "filmic_v4";
+    request.scene_analysis_version = 2;
+    const auto plain = session.render_preview(request);
+    request.light_character = 100.0F;
+    const auto lit = session.render_preview(request);
+    expect(plain.ok && lit.ok, "light character TIFF renders");
+    expect(plain.jpeg_bytes == lit.jpeg_bytes, "light character leaves a TIFF unchanged");
+    std::cout << "test_light_character_tiff_is_noop passed\n";
+}
+
 void test_profile_cache() {
     const auto root = make_profile_root();
     const auto file = write_scene("profile_cache", 0, 240, 160);
@@ -1078,6 +1094,7 @@ int main(int argc, char** argv) {
             std::cout << "Analysis v2 session tests passed\n";
             return 0;
         }
+        test_light_character_tiff_is_noop();
         test_analysis_v2_exposure_and_export();
         test_halation_desktop_control_path();
         test_preview_golden();

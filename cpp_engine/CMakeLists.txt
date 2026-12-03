@@ -28,6 +28,7 @@ add_library(dfee_core STATIC
     src/bias.cpp
     src/bridge_utils.cpp
     src/characteristic_curve.cpp
+    src/light_character.cpp
     src/color_spaces.cpp
     src/curve_mapping.cpp
     src/cuda_runtime.cpp

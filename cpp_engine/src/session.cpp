@@ -155,6 +155,8 @@ AnalysisProvenance analysis_provenance(const NativeRawMetadata& metadata, int wi
     result.light_domain = is_rendered_input(metadata) ? "rendered_linear" : "scene_linear_relative";
     result.proxy_width = width;
     result.proxy_height = height;
+    result.scene_cct_k = metadata.scene_cct_k;
+    result.scene_tint = metadata.scene_tint;
     return result;
 }
 
@@ -1073,6 +1075,7 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.highlight_rolloff = request.highlight_rolloff;
     controls.film_contrast = request.film_contrast;
     controls.crossover = request.crossover;
+    controls.light_character = request.light_character;
     controls.profile_strength = request.profile_strength;
     controls.adaptive = request.adaptive;
     controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
@@ -1392,11 +1395,14 @@ Image apply_pre_film_preview_sliders(
                                   shadows_value, whites_value, blacks_value, midtones_value);
     }
 
-    if (request.temp != 0.0F || request.tint != 0.0F) {
+    // Light character joins the white balance here, before the film response, so the stock
+    // reacts to the shooting light. It is {0,0} unless the input is a developed RAW.
+    const auto& light = plan.film_response.light_cast_ab;
+    if (request.temp != 0.0F || request.tint != 0.0F || light[0] != 0.0F || light[1] != 0.0F) {
         Image oklab = rgb_to_oklab(adjusted);
         for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
-            oklab.pixels[i * 3 + 2] += request.temp * 0.0008F;
-            oklab.pixels[i * 3 + 1] += request.tint * 0.0008F;
+            oklab.pixels[i * 3 + 2] += request.temp * 0.0008F + light[1];
+            oklab.pixels[i * 3 + 1] += request.tint * 0.0008F + light[0];
         }
         adjusted = oklab_to_rgb(oklab);
     }
@@ -2881,6 +2887,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.highlight_rolloff = request.highlight_rolloff;
         controls.film_contrast = request.film_contrast;
         controls.crossover = request.crossover;
+        controls.light_character = request.light_character;
         controls.profile_strength = request.profile_strength;
         controls.adaptive = request.adaptive;
         controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
