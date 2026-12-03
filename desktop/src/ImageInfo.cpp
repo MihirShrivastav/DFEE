@@ -13,6 +13,9 @@ QVariantMap imageInfoFromMetadata(const dfee::NativeRawMetadata& md)
     if (md.image_width > 0) m["width"] = md.image_width;
     if (md.image_height > 0) m["height"] = md.image_height;
     if (!md.developer_profile.empty()) m["developerProfile"] = QString::fromStdString(md.developer_profile);
+    // Shooting light from the RAW's recorded white balance (drives Light character).
+    if (kind == QLatin1String("developed_raw") && md.scene_cct_k > 0.0F)
+        m["sceneLightKelvin"] = static_cast<int>(std::lround(md.scene_cct_k));
     if (kind == QLatin1String("rendered")) return m;
 
     const QString make = QString::fromStdString(md.camera_make).trimmed();

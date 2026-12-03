@@ -5,6 +5,20 @@
 class ImageInfoTest : public QObject {
     Q_OBJECT
 private slots:
+    void sceneLightOnlyForDevelopedRaw()
+    {
+        dfee::NativeRawMetadata md;
+        md.input_kind = "developed_raw";
+        md.scene_cct_k = 2903.6F;
+        QCOMPARE(imageInfoFromMetadata(md).value("sceneLightKelvin").toInt(), 2904);
+        md.scene_cct_k = 0.0F;   // unknown light
+        QVERIFY(!imageInfoFromMetadata(md).contains("sceneLightKelvin"));
+        dfee::NativeRawMetadata tiff;
+        tiff.input_kind = "rendered";
+        tiff.scene_cct_k = 5000.0F;   // never trusted for rendered input
+        QVERIFY(!imageInfoFromMetadata(tiff).contains("sceneLightKelvin"));
+    }
+
     void rawCaptureDetails()
     {
         dfee::NativeRawMetadata md;

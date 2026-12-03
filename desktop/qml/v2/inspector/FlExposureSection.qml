@@ -43,6 +43,17 @@ FlInspectorSection {
         tip: "Virtual exposure (in stops) reaching the film before its tone and color response — like rating the stock faster or slower."
     }
     FlFilmSlider {
+        readonly property bool lightKnown: engine.imageInfo.sceneLightKelvin !== undefined
+        controlKey: "light_character"
+        label: "Light character"
+        from: 0; to: 100; stepSize: 1; decimals: 0
+        available: lightKnown
+        tip: lightKnown
+            ? "How much of the shooting light's color the film keeps (shot under about "
+              + engine.imageInfo.sceneLightKelvin + " K), from the RAW's recorded white balance. 0 matches a lab-neutral scan."
+            : "Needs the RAW's recorded white balance."
+    }
+    FlFilmSlider {
         controlKey: "exposure"; label: "Brightness"
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
         tip: "Adjusts the finished image brightness without changing film exposure."
