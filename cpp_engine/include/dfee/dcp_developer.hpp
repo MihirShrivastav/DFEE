@@ -207,7 +207,20 @@ struct DevelopedRaw {
     cv::Mat srgb;                // CV_32FC3 BGR, sRGB-encoded, [0,1] -- like a Lightroom sRGB export
     std::string profile_source;  // e.g. "Nikon Z 7 Adobe Standard v2 + Adobe Color", "libraw-matrix"
     float exposure_ev = 0.0F;    // total baseline exposure applied
+    // Shooting light from the as-shot camera neutral (DNG neutral-to-xy, then Robertson's
+    // method). 0 / 0 when unknown or outside 2000-12000 K. Not an illuminant spectrum.
+    float scene_cct_k = 0.0F;
+    float scene_tint = 0.0F;
 };
+
+// Correlated colour temperature and tint of a chromaticity, as Adobe's dng_temperature
+// (Robertson's method; tint = perpendicular uv offset x -3000, positive = magenta).
+// Non-finite input returns {0, 0}.
+struct TemperatureTint {
+    double temperature_k = 0.0;
+    double tint = 0.0;
+};
+[[nodiscard]] TemperatureTint xy_to_temperature_tint(double x, double y);
 
 // Develops a RAW file to Lightroom's default Adobe Color render: the installed Adobe
 // Standard DCP (revision v2 when present) when available, else the file's own matrices.

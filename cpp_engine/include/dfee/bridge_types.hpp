@@ -74,6 +74,9 @@ struct NativeRawMetadata {
     // takes exactly the rendered-image (Lightroom TIFF) film path.
     std::string input_kind = "raw";
     std::string developer_profile;  // developed_raw only: camera profile (+ look) used
+    // developed_raw only: shooting light from the recorded white balance; 0 when unknown.
+    float scene_cct_k = 0.0F;
+    float scene_tint = 0.0F;
     std::string metadata_json;
 };
 

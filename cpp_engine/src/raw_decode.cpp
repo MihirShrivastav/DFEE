@@ -463,6 +463,8 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
     }
     md.input_kind = "developed_raw";
     md.developer_profile = developed->profile_source;
+    md.scene_cct_k = developed->scene_cct_k;
+    md.scene_tint = developed->scene_tint;
     md.metadata_json = serialize_native_raw_metadata_json(md);
     response.decoded.metadata = std::move(md);
     return response;

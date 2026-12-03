@@ -216,9 +216,31 @@ void test_offline_highlight_decode_isolation() {
 }
 }
 
+void test_xy_to_temperature_tint_reference_points() {
+    const auto d65 = dfee::dcp::xy_to_temperature_tint(0.3127, 0.3290);
+    require(std::fabs(d65.temperature_k - 6504.0) < 50.0, "D65 temperature ~6504 K");
+    // The daylight locus lies above the Planckian locus: DNG/Lightroom report daylight
+    // at about tint +10 (Lightroom's Daylight preset is 5500 K / +10).
+    require(std::fabs(d65.tint - 10.0) < 2.0, "D65 tint ~+10 (daylight locus, DNG convention)");
+    const auto a = dfee::dcp::xy_to_temperature_tint(0.4476, 0.4074);
+    require(std::fabs(a.temperature_k - 2856.0) < 40.0, "Illuminant A temperature ~2856 K");
+    require(std::fabs(a.tint) < 3.0, "Illuminant A tint ~0");
+    const auto d50 = dfee::dcp::xy_to_temperature_tint(0.3457, 0.3585);
+    require(std::fabs(d50.temperature_k - 5003.0) < 50.0, "D50 temperature ~5003 K");
+    std::cout << "test_xy_to_temperature_tint_reference_points passed\n";
+}
+
+void test_xy_to_temperature_tint_rejects_garbage() {
+    const auto bad = dfee::dcp::xy_to_temperature_tint(std::numeric_limits<double>::quiet_NaN(), 0.33);
+    require(bad.temperature_k == 0.0 && bad.tint == 0.0, "non-finite xy gives {0,0}");
+    std::cout << "test_xy_to_temperature_tint_rejects_garbage passed\n";
+}
+
 int main(int argc, char** argv) {
     try {
         if (argc != 1 && argc != 3) throw std::invalid_argument("Usage: dfee_scene_linear_tests [--raw input.raw]");
+        test_xy_to_temperature_tint_reference_points();
+        test_xy_to_temperature_tint_rejects_garbage();
         test_linearity_headroom_and_look_independence();
         test_signed_gamut_and_validation();
         test_explicit_inverse_camera_route();

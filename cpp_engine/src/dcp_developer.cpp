@@ -104,27 +104,42 @@ const Ruvt kTempTable[] = {
 #include "dcp/temp_table.inc"
 };
 
-double xy_to_temperature(const XY& xy) {  // Robertson's method, as dng_temperature
+// Robertson's method with tint, as dng_temperature::Set_xy_coord.
+TemperatureTint robertson_temperature_tint(const XY& xy) {
     const double u = 2.0 * xy.x / (1.5 - xy.x + 6.0 * xy.y);
     const double v = 3.0 * xy.y / (1.5 - xy.x + 6.0 * xy.y);
-    double last_dt = 0.0;
+    double last_dt = 0.0, last_du = 0.0, last_dv = 0.0;
     for (int index = 1; index <= 30; ++index) {
         double du = 1.0, dv = kTempTable[index].t;
         const double len = std::sqrt(1.0 + dv * dv);
         du /= len;
         dv /= len;
-        const double uu = u - kTempTable[index].u, vv = v - kTempTable[index].v;
+        double uu = u - kTempTable[index].u, vv = v - kTempTable[index].v;
         double dt = -uu * dv + vv * du;
         if (dt <= 0.0 || index == 30) {
             if (dt > 0.0) dt = 0.0;
             dt = -dt;
             const double f = index == 1 ? 0.0 : dt / (last_dt + dt);
-            return 1.0e6 / (kTempTable[index - 1].r * f + kTempTable[index].r * (1.0 - f));
+            TemperatureTint out;
+            out.temperature_k = 1.0e6 / (kTempTable[index - 1].r * f + kTempTable[index].r * (1.0 - f));
+            uu = u - (kTempTable[index - 1].u * f + kTempTable[index].u * (1.0 - f));
+            vv = v - (kTempTable[index - 1].v * f + kTempTable[index].v * (1.0 - f));
+            du = du * (1.0 - f) + last_du * f;
+            dv = dv * (1.0 - f) + last_dv * f;
+            const double dlen = std::sqrt(du * du + dv * dv);
+            du /= dlen;
+            dv /= dlen;
+            out.tint = (uu * du + vv * dv) * -3000.0;
+            return out;
         }
         last_dt = dt;
+        last_du = du;
+        last_dv = dv;
     }
-    return 5000.0;
+    return {5000.0, 0.0};
 }
+
+double xy_to_temperature(const XY& xy) { return robertson_temperature_tint(xy).temperature_k; }
 
 double illuminant_to_temperature(int light) {  // dng_camera_profile::IlluminantToTemperature
     switch (light) {
@@ -1766,7 +1781,18 @@ std::optional<DevelopedRaw> develop_raw_file(const fs::path& path, const Develop
     }
     out.exposure_ev = options.exposure_bias + raw->baseline_exposure + profile->baseline_exposure_offset;
     out.srgb = develop(*raw, *profile, options);
+    const XY white = neutral_to_xy(make_spec(*profile), raw->neutral);
+    const TemperatureTint light = xy_to_temperature_tint(white.x, white.y);
+    if (light.temperature_k >= 2000.0 && light.temperature_k <= 12000.0) {
+        out.scene_cct_k = static_cast<float>(light.temperature_k);
+        out.scene_tint = static_cast<float>(light.tint);
+    }
     return out;
+}
+
+TemperatureTint xy_to_temperature_tint(double x, double y) {
+    if (!std::isfinite(x) || !std::isfinite(y) || (1.5 - x + 6.0 * y) == 0.0) return {};
+    return robertson_temperature_tint(XY{x, y});
 }
 
 }  // namespace dfee::dcp
