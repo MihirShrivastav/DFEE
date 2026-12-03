@@ -131,4 +131,5 @@ characteristic_curve:
   shoulder_hardness: 0.60
   d_min: 0.040
   d_max: 0.985
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Per-channel curve crossover: warm, golden highlights (starting point, review).
+  channel_gamma_mult: [1.04, 1.0, 0.95]

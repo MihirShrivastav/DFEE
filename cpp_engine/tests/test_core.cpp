@@ -4293,6 +4293,48 @@ static void test_solver_light_cast_requires_developed_raw() {
     std::printf("test_solver_light_cast_requires_developed_raw passed\n");
 }
 
+static void test_v2_stock_crossover_direction() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto curve_of = [](const dfee::FilmStockProfile& p) {
+        dfee::CharacteristicCurve c;
+        const auto v = [&](const char* k, float d) {
+            const auto it = p.numeric_values.find(k);
+            return it == p.numeric_values.end() ? d : static_cast<float>(it->second);
+        };
+        c.gamma = v("characteristic_curve.gamma", 1.0f);
+        c.latitude_stops = v("characteristic_curve.latitude_stops", 8.0f);
+        c.toe_onset = v("characteristic_curve.toe_onset", 2.0f);
+        c.toe_hardness = v("characteristic_curve.toe_hardness", 1.0f);
+        c.shoulder_onset = v("characteristic_curve.shoulder_onset", 2.0f);
+        c.shoulder_hardness = v("characteristic_curve.shoulder_hardness", 1.0f);
+        c.d_min = v("characteristic_curve.d_min", 0.0f);
+        c.d_max = v("characteristic_curve.d_max", 1.0f);
+        return c;
+    };
+    for (const char* id : {"portra_160", "portra_800", "gold_200", "superia_400", "cinestill_800t", "kodachrome_64"}) {
+        const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
+        const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
+        const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
+        const auto hi = dfee::crossover_channel_ratio(curve_of(p), mult, 3.0f);
+        const auto lo = dfee::crossover_channel_ratio(curve_of(p), mult, -3.0f);
+        if (std::string(id) == "superia_400") {
+            check(lo[1] > 1.0f, std::string(id) + ": green-leaning shadows");
+        } else {
+            check(hi[0] > 1.0f, std::string(id) + ": warm highlights");
+            check(lo[2] > 1.0f, std::string(id) + ": cool shadows");
+        }
+    }
+    const auto illuminant = [&](const char* id) {
+        const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
+        const auto it = p.numeric_values.find("adaptation.design_illuminant_k");
+        return it == p.numeric_values.end() ? 5500.0 : it->second;
+    };
+    check(illuminant("cinestill_800t") == 3200.0, "CineStill 800T is tungsten-balanced");
+    check(illuminant("vision3_500t") == 3200.0, "Vision3 500T is tungsten-balanced");
+    check(illuminant("portra_160") == 5500.0, "Portra 160 is daylight-balanced");
+    std::printf("test_v2_stock_crossover_direction passed\n");
+}
+
 static void test_pipeline_gate() {
     assert(dfee::is_characteristic_curve_pipeline("filmic_v4"));
     assert(!dfee::is_characteristic_curve_pipeline("filmic_v3"));
@@ -4559,6 +4601,7 @@ int main() {
         test_light_character_cast_rejects_garbage();
         test_profile_design_illuminant_range();
         test_solver_light_cast_requires_developed_raw();
+        test_v2_stock_crossover_direction();
         std::cout << "dfee_tests passed\n";
         return 0;
     } catch (const std::exception& ex) {

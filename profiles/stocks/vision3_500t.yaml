@@ -17,6 +17,7 @@ characteristic_curve:
   channel_gamma_mult: [1.0, 1.0, 1.0]
 adaptation:
   base_iso: 500
+  design_illuminant_k: 3200   # tungsten-balanced
   default_strength: 1.0
   camera_cast_compensation_sensitivity: 0.8
   highlight_stress_sensitivity: 0.98

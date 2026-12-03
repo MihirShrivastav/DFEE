@@ -135,4 +135,5 @@ characteristic_curve:
   shoulder_hardness: 0.6
   d_min: 0.045
   d_max: 0.98
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Per-channel curve crossover: a touch more split than 160 (starting point, review).
+  channel_gamma_mult: [1.03, 1.0, 0.96]

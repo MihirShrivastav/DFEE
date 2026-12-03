@@ -135,4 +135,5 @@ characteristic_curve:
   shoulder_hardness: 0.60
   d_min: 0.034
   d_max: 0.985
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Per-channel curve crossover: Fuji: green-leaning shadows, cooler highlights (starting point, review).
+  channel_gamma_mult: [1.0, 0.97, 1.02]
