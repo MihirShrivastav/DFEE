@@ -4187,6 +4187,34 @@ static void test_curve_render_applies_crossover_ratio() {
     std::printf("test_curve_render_applies_crossover_ratio passed\n");
 }
 
+static void test_crossover_scales_curve_gamma_mult() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    stock.numeric_values["characteristic_curve.gamma"] = 1.1;
+    stock.numeric_arrays["characteristic_curve.channel_gamma_mult"] = {1.04, 1.0, 0.96};
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    const dfee::RenderPlanSolver solver;
+    const auto at = [&](float crossover) {
+        auto c = controls;
+        c.crossover = crossover;
+        return solver.solve(input, stock, c).film_response.curve_gamma_mult;
+    };
+    const auto x100 = at(100.0F);
+    check(std::fabs(x100[0] - 1.04F) < 1e-6F && x100[1] == 1.0F && std::fabs(x100[2] - 0.96F) < 1e-6F,
+          "crossover 100 keeps authored divergence");
+    const auto x0 = at(0.0F);
+    check(x0[0] == 1.0F && x0[1] == 1.0F && x0[2] == 1.0F, "crossover 0 unifies channels exactly");
+    const auto x200 = at(200.0F);
+    check(std::fabs(x200[0] - 1.08F) < 1e-6F && std::fabs(x200[2] - 0.92F) < 1e-6F,
+          "crossover 200 doubles divergence");
+    std::printf("test_crossover_scales_curve_gamma_mult passed\n");
+}
+
 static void test_pipeline_gate() {
     assert(dfee::is_characteristic_curve_pipeline("filmic_v4"));
     assert(!dfee::is_characteristic_curve_pipeline("filmic_v3"));
@@ -4446,6 +4474,7 @@ int main() {
         test_crossover_ratio_luminance_preserving();
         test_crossover_ratio_direction_and_bounds();
         test_curve_render_applies_crossover_ratio();
+        test_crossover_scales_curve_gamma_mult();
         std::cout << "dfee_tests passed\n";
         return 0;
     } catch (const std::exception& ex) {

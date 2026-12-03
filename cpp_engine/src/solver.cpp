@@ -725,8 +725,9 @@ RenderPlan RenderPlanSolver::solve(
         plan.film_response.scene_exposure_shift = map_exposure_shift(
             controls.scene_analysis_v2 ? 0.0F : controls.film_exposure_ev,
             stock_profile.stock_type == StockType::ColorReversal);
-        plan.film_response.curve_gamma_mult = get_array3(
-            stock_profile.numeric_arrays, "characteristic_curve.channel_gamma_mult", {1.0F, 1.0F, 1.0F});
+        // Crossover scales the curve divergence together with the Lab casts above.
+        plan.film_response.curve_gamma_mult = scale_mult(get_array3(
+            stock_profile.numeric_arrays, "characteristic_curve.channel_gamma_mult", {1.0F, 1.0F, 1.0F}));
     }
 
     const ColorCharacterDefaults cc_defaults = color_character_defaults(stock_profile.stock_type);
