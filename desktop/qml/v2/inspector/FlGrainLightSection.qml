@@ -9,7 +9,73 @@ FlInspectorSection {
     readonly property bool autoGrain: engine.filmControls.grain_auto === true
     summary: autoGrain ? "Auto grain" : ""
 
+    FlButton {
+        objectName: "grainDetailButton"
+        text: detail.visible ? "Hide detail" : "Show detail"
+        focusPolicy: Qt.StrongFocus
+        enabled: engine.hasImage
+        onClicked: detail.visible = !detail.visible
+    }
+    Flickable {
+        id: detail
+        objectName: "grainDetailView"
+        width: parent.width
+        height: visible ? 160 : 0
+        visible: false
+        clip: true
+        interactive: visible
+        contentWidth: detailImage.width
+        contentHeight: detailImage.height
+        boundsBehavior: Flickable.StopAtBounds
+        focus: visible
+        activeFocusOnTab: visible
+        Accessible.name: "Grain and light detail; use arrow keys to move"
+        Keys.onPressed: (event) => {
+            const amount = event.modifiers & Qt.ShiftModifier ? 40 : 10
+            if (event.key === Qt.Key_Left) contentX = Math.max(0, contentX - amount)
+            else if (event.key === Qt.Key_Right) contentX = Math.min(contentWidth - width, contentX + amount)
+            else if (event.key === Qt.Key_Up) contentY = Math.max(0, contentY - amount)
+            else if (event.key === Qt.Key_Down) contentY = Math.min(contentHeight - height, contentY + amount)
+            else return
+            event.accepted = true
+        }
+        Image {
+            id: detailImage
+            readonly property real imageAspect: sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 1
+            width: Math.max(detail.width * 3, detail.height * 3 * imageAspect)
+            height: width / imageAspect
+            source: engine.hasImage && detail.visible ? "image://preview/frame?rev=" + engine.previewRevision : ""
+            cache: false
+            onStatusChanged: {
+                if (status === Image.Ready && detail.contentX === 0 && detail.contentY === 0) {
+                    detail.contentX = (detail.contentWidth - detail.width) / 2
+                    detail.contentY = (detail.contentHeight - detail.height) / 2
+                }
+            }
+        }
+    }
+
     FlGroupLabel { text: "Grain" }
+    Item {
+        width: parent.width
+        height: Theme.segmentHeight + 4
+        Text {
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Model"
+            color: Theme.textSecondary
+            font.pixelSize: Theme.fontLabel
+        }
+        FlSegmented {
+            objectName: "grainModelSegmented"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            model: ["Stock", "Classic", "Correlated"]
+            currentIndex: engine.filmControls.grain_model === "classic" ? 1 :
+                engine.filmControls.grain_model === "correlated" ? 2 : 0
+            onActivated: (i) => engine.setFilmControl("grain_model", ["stock", "classic", "correlated"][i])
+        }
+    }
     FlSwitch {
         objectName: "grainAutoSwitch"
         label: engine.grainResolving ? "Resolving stock grain…" : "Match grain to film speed"

@@ -2,6 +2,8 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
+#include <QVariantList>
 
 #include "dfee/bridge_types.hpp"
 
@@ -25,6 +27,9 @@ public slots:
 
     // Re-render only (file already decoded in session cache).
     void render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
+    void renderExposureComparison(const dfee::NativePreviewRenderRequest& request,
+                                  const QVariantList& values, const QString& file,
+                                  const QString& stock, const QVariantMap& controls, quint64 epoch);
 
     // Export full-resolution image. Lightroom mode supplies the exact working TIFF path.
     void exportImage(const dfee::NativeExportRequest& request);

@@ -131,7 +131,7 @@ ListView {
             }
             Text {
                 visible: modelData.iso > 0
-                text: "ISO " + modelData.iso
+                text: "ISO " + modelData.iso + (modelData.upgraded ? "  V2" : "")
                 color: Theme.textTertiary
                 font.pixelSize: Theme.fontCaption
                 font.features: { "tnum": 1 }

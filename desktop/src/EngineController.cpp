@@ -5,6 +5,7 @@
 #include "StockCatalog.h"
 #include "ExportPrefs.h"
 #include "FilmCharacterEdit.h"
+#include "FilmColorPicker.h"
 
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
@@ -147,6 +148,8 @@ QVariantMap EngineController::defaultFilmControls()
         {"grain_strength", -1.0},
         {"grain_size", -1.0},
         {"grain_roughness", -1.0},
+        {"grain_correlated", false},
+        {"grain_model", "stock"},
         {"halation_strength", 100.0},
         {"halation_threshold", 50.0},
         {"halation_saturation", 100.0},
@@ -269,6 +272,7 @@ void EngineController::loadStocks()
             m["groupLabel"] = stockGroupLabel(group);
             m["iso"] = info.iso;
             m["blurb"] = info.blurb;
+            m["upgraded"] = info.upgraded;
             stockModel_.append(m);
         }
     }
@@ -283,6 +287,7 @@ void EngineController::setStock(const QString& id)
         if (stockId_ == id) { scheduleRender(); return; }
     }
     if (stockId_ == id) return;
+    setColorPickerActive(false);
     stockId_ = id;
     emit stockChanged();
     const int i = stockIds_.indexOf(id);
@@ -471,10 +476,24 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         scheduleRender();
         return;
     }
-    if (key == "adaptive" || key == "grain_auto" || key == "flip_h" || key == "flip_v") {
+    if (key == "grain_model") {
+        const QString model = value.toString();
+        if (model != "stock" && model != "classic" && model != "correlated") return;
+        if (filmControls_.value(key).toString() == model) return;
+        filmControls_.insert(key, model);
+        filmControls_.insert("grain_correlated", model == "correlated");
+        emit filmControlsChanged();
+        recordHistory(QStringLiteral("Grain model"), key);
+        scheduleRender();
+        return;
+    }
+    if (key == "adaptive" || key == "grain_auto" || key == "grain_correlated" || key == "flip_h" || key == "flip_v") {
         const bool enabled = value.toBool();
-        if (filmControls_.value(key).toBool() == enabled) return;
+        if (filmControls_.value(key).toBool() == enabled &&
+            (key != "grain_correlated" || filmControls_.value("grain_model").toString() ==
+                (enabled ? "correlated" : "classic"))) return;
         filmControls_.insert(key, enabled);
+        if (key == "grain_correlated") filmControls_.insert("grain_model", enabled ? "correlated" : "classic");
         emit filmControlsChanged();
         recordHistory(friendlyLabel(key) + (enabled ? QStringLiteral(" on") : QStringLiteral(" off")), key);
         scheduleRender();
@@ -504,6 +523,11 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
 
 bool EngineController::setFilmCharacterEdit(const QVariantMap& edit)
 {
+    return setFilmCharacterEditScoped(edit, QStringLiteral("film_character"));
+}
+
+bool EngineController::setFilmCharacterEditScoped(const QVariantMap& edit, const QString& scope)
+{
     QString error;
     if (!edit.isEmpty() && !FilmCharacterEdit::validate(QJsonObject::fromVariantMap(edit), &error)) {
         status_ = QStringLiteral("Film character edit not applied: ") + error;
@@ -525,8 +549,26 @@ bool EngineController::setFilmCharacterEdit(const QVariantMap& edit)
     if (current == edit) return true;
     filmControls_.insert(QStringLiteral("film_character"), edit);
     emit filmControlsChanged();
-    recordHistory(QStringLiteral("Film character"), QStringLiteral("film_character"));
+    recordHistory(QStringLiteral("Film character"), QStringLiteral("film_character:") + scope);
+    scheduleRender();
     return true;
+}
+
+void EngineController::applyColorStartingPoint(const QString& name)
+{
+    if (!hasImage_ || currentStockMonochrome()) return;
+    double contrast = 0.0;
+    double color = 0.0;
+    if (name == QStringLiteral("rich")) { contrast = 20.0; color = 20.0; }
+    else if (name == QStringLiteral("soft")) { contrast = -20.0; color = -15.0; }
+    else if (name != QStringLiteral("balanced")) return;
+    if (filmControls_.value(QStringLiteral("contrast")).toDouble() == contrast &&
+        filmControls_.value(QStringLiteral("emulsion_color_density")).toDouble() == color) return;
+    filmControls_.insert(QStringLiteral("contrast"), contrast);
+    filmControls_.insert(QStringLiteral("emulsion_color_density"), color);
+    emit filmControlsChanged();
+    recordHistory(QStringLiteral("Starting point: ") + name, QString());
+    scheduleRender();
 }
 
 void EngineController::resetAllEdits()
@@ -567,21 +609,23 @@ const QHash<QString, QStringList>& controlGroups()
                 keys << QStringLiteral("hsl_%1_%2").arg(QLatin1String(band), QLatin1String(part));
         return keys;
     }();
-    static const QStringList grainLight = {"grain_auto", "grain_strength", "grain_size",
+    static const QStringList grainLight = {"grain_auto", "grain_correlated", "grain_model", "grain_strength", "grain_size",
         "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom"};
     static const QStringList print = {"print_stock", "print_strength", "print_c", "print_m",
         "print_y", "print_contrast", "print_black_point"};
     static const QHash<QString, QStringList> groups = {
         // v2 inspector sections
         {"film", {"profile_strength"}},
-        {"exposure", {"exposure_placement", "film_exposure_ev"}},
-        {"tone", {"rendered_input", "adaptive", "highlight_rolloff", "film_contrast", "shadow_lift"}},
+        {"exposure", {"exposure_placement", "film_exposure_ev", "exposure"}},
+        {"tone", {"rendered_input", "adaptive", "highlight_rolloff", "film_contrast", "shadow_lift",
+                  "contrast", "shadows", "blacks", "whites"}},
         {"color", {"film_color_density", "emulsion_color_density", "highlight_color_hold",
                    "shadow_color_retention", "crossover", "cg_crossbalance", "temp", "tint",
                    "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
         {"print", print},
-        {"fine_tune", light + grade + hsl},
+        {"finish", print + QStringList({"exposure", "contrast", "saturation", "cg_global_hue", "cg_global_sat", "cg_global_lum"})},
+        {"fine_tune", QStringList({"highlights", "midtones", "texture", "clarity", "dehaze", "sharpness", "sharpness_mask"}) + grade + hsl},
         // v1 groups
         {"film_tone", {"rendered_input", "adaptive", "profile_strength", "highlight_rolloff",
                        "film_contrast", "shadow_lift"}},
@@ -600,7 +644,7 @@ QString groupLabel(const QString& group)
 {
     static const QHash<QString, QString> labels = {
         {"film", "Film"}, {"exposure", "Exposure"}, {"tone", "Tone"}, {"color", "Color"},
-        {"grain_light", "Grain & light"}, {"print", "Print"}, {"fine_tune", "Fine-tune"},
+        {"grain_light", "Grain & light"}, {"print", "Print"}, {"finish", "Finish"}, {"fine_tune", "Fine-tune"},
         {"film_tone", "Film tone"}, {"color_character", "Color character"},
         {"material", "Material finish"}, {"light", "Light"}, {"color_balance", "Color balance"},
         {"grade", "Color grading"},
@@ -657,7 +701,8 @@ QVariantMap EngineController::editedGroups() const
     for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
         bool edited = false;
         for (const QString& key : it.value()) {
-            if (autoGrain && key.startsWith(QLatin1String("grain_")) && key != QLatin1String("grain_auto"))
+            if (autoGrain && (key == QLatin1String("grain_strength") || key == QLatin1String("grain_size") ||
+                              key == QLatin1String("grain_roughness")))
                 continue;
             if (!sameControlValue(filmControls_.value(key), defaults.value(key))) {
                 edited = true;
@@ -770,6 +815,12 @@ void EngineController::openFile(const QUrl& url)
     }
 
     const QString file = url.toLocalFile();
+    setColorPickerActive(false);
+    ++exposureComparisonEpoch_;
+    if (exposureComparisonReady_) {
+        exposureComparisonReady_ = false;
+        emit exposureComparisonChanged();
+    }
     previewDebounceTimer_.stop();
     if (hasImage_) {
         hasImage_ = false;
@@ -814,6 +865,11 @@ void EngineController::openFile(const QUrl& url)
 
 void EngineController::scheduleRender()
 {
+    ++exposureComparisonEpoch_;
+    if (exposureComparisonReady_) {
+        exposureComparisonReady_ = false;
+        emit exposureComparisonChanged();
+    }
     if (currentFile_.isEmpty() || exporting_) return;
 
     if (workerBusy_) {
@@ -825,6 +881,75 @@ void EngineController::scheduleRender()
     // keeps the GUI responsive and prevents an early drag value from starting
     // an expensive render that will immediately be superseded.
     previewDebounceTimer_.start();
+}
+
+void EngineController::requestExposureComparison()
+{
+    if (!hasImage_ || currentFile_.isEmpty() || exporting_ || exposureComparisonPending_ || !peekStock_.isEmpty()) return;
+    if (workerBusy_ || previewDebounceTimer_.isActive()) {
+        status_ = QStringLiteral("Wait for the current preview before comparing exposure.");
+        emit statusChanged();
+        return;
+    }
+    const auto request = buildPreviewRequest();
+    const double ev = filmControls_.value(QStringLiteral("film_exposure_ev")).toDouble();
+    const QVariantList values{std::clamp(ev - 1.0, -3.0, 3.0), ev, std::clamp(ev + 1.0, -3.0, 3.0)};
+    const QString file = currentFile_;
+    const QString stock = stockId_;
+    const QVariantMap controls = filmControls_;
+    const quint64 epoch = exposureComparisonEpoch_;
+    exposureComparisonReady_ = false;
+    exposureComparisonPending_ = true;
+    workerBusy_ = true;
+    emit exposureComparisonChanged();
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, values, file, stock, controls, epoch]() {
+        worker->renderExposureComparison(request, values, file, stock, controls, epoch);
+    }, Qt::QueuedConnection);
+}
+
+void EngineController::onExposureComparisonReady(const std::array<QImage, 3>& images, const QVariantList& values,
+                                                 const QString& file, const QString& stock, const QVariantMap& controls,
+                                                 quint64 epoch)
+{
+    exposureComparisonPending_ = false;
+    exposureComparisonReady_ = epoch == exposureComparisonEpoch_ && file == currentFile() && stock == stockId_ && peekStock_.isEmpty() && controls == filmControls_
+        && !images[0].isNull() && !images[1].isNull() && !images[2].isNull();
+    if (exposureComparisonReady_) {
+        provider_->setExposureImages(images);
+        exposureComparisonValues_ = values;
+        ++exposureComparisonRevision_;
+    } else if (epoch == exposureComparisonEpoch_ && file == currentFile() && stock == stockId_ && controls == filmControls_) {
+        status_ = QStringLiteral("Exposure comparison could not be rendered.");
+        emit statusChanged();
+    }
+    emit exposureComparisonChanged();
+}
+
+void EngineController::selectExposureComparison(int index)
+{
+    if (!exposureComparisonReady_ || index < 0 || index >= exposureComparisonValues_.size()) return;
+    setFilmControl(QStringLiteral("film_exposure_ev"), exposureComparisonValues_.at(index));
+}
+
+void EngineController::setColorPickerActive(bool active)
+{
+    active = active && hasImage_ && !currentStockMonochrome();
+    if (colorPickerActive_ == active) return;
+    colorPickerActive_ = active;
+    emit colorPickerChanged();
+}
+
+void EngineController::pickColorFamily(double x, double y)
+{
+    if (!colorPickerActive_) return;
+    setColorPickerActive(false);
+    const int family = filmColorFamilyAt(provider_->imageForSampling(), x, y);
+    if (family < 0) {
+        status_ = QStringLiteral("No reliable color family in the selected area.");
+        emit statusChanged();
+        return;
+    }
+    emit colorFamilyPicked(family);
 }
 
 void EngineController::dispatchScheduledRender()
@@ -860,6 +985,9 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.stock = (peekStock_.isEmpty() ? stockId_ : peekStock_).toStdString();
     request.effect_pipeline_version = "filmic_v4"; // A/B eval: display-referred film tone (Portra 400 / Tri-X 400 / Kodachrome 64 have curve blocks)
     request.scene_analysis_version = 2;
+    const QVariantMap character = filmControls_.value(QStringLiteral("film_character")).toMap();
+    if (character.value(QStringLiteral("version")).toInt() == 2)
+        request.film_character_edit = QJsonDocument(QJsonObject::fromVariantMap(character)).toJson(QJsonDocument::Compact).toStdString();
     request.exposure_placement = filmControls_.value("exposure_placement").toString().toStdString();
     request.film_exposure_ev = static_cast<float>(filmControls_.value("film_exposure_ev").toDouble());
     request.adaptive = filmControls_.value("adaptive").toBool();
@@ -877,6 +1005,8 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.grain_strength = static_cast<float>(filmControls_.value("grain_strength").toDouble());
     request.grain_size = static_cast<float>(filmControls_.value("grain_size").toDouble());
     request.grain_roughness = static_cast<float>(filmControls_.value("grain_roughness").toDouble());
+    request.grain_correlated = filmControls_.value("grain_correlated").toBool();
+    request.grain_model = filmControls_.value("grain_model").toString().toStdString();
     request.halation = "Auto";
     request.halation_strength = static_cast<float>(filmControls_.value("halation_strength").toDouble());
     request.halation_threshold = static_cast<float>(filmControls_.value("halation_threshold").toDouble());
@@ -1318,9 +1448,9 @@ QString EngineController::friendlyLabel(const QString& key)
         {"grain_size", "Grain size"}, {"grain_roughness", "Grain roughness"},
         {"halation_strength", "Halation strength"}, {"halation_threshold", "Halation threshold"},
         {"halation_saturation", "Halation saturation"}, {"halation_color", "Halation color"},
-        {"bloom", "Bloom"}, {"exposure", "Exposure"}, {"contrast", "Contrast"},
-        {"highlights", "Highlights"}, {"shadows", "Shadows"}, {"whites", "Whites"},
-        {"blacks", "Blacks"}, {"midtones", "Midtones"}, {"temp", "Temperature"},
+        {"bloom", "Bloom"}, {"exposure", "Brightness"}, {"contrast", "Contrast"},
+        {"highlights", "Highlights"}, {"shadows", "Shadow detail"}, {"whites", "Whites"},
+        {"blacks", "Shadow depth"}, {"midtones", "Midtones"}, {"temp", "Temperature"},
         {"tint", "Tint"}, {"saturation", "Saturation"}, {"vibrance", "Vibrance"},
         {"texture", "Texture"}, {"clarity", "Clarity"}, {"dehaze", "Dehaze"},
         {"sharpness", "Sharpening"}, {"sharpness_mask", "Sharpening mask"},
@@ -1329,6 +1459,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"print_contrast", "Print contrast"}, {"print_black_point", "Paper black"},
         {"straighten_deg", "Straighten"}, {"cg_crossbalance", "Split toning"},
         {"flip_h", "Flip horizontal"}, {"flip_v", "Flip vertical"}, {"grain_auto", "Auto grain"},
+        {"grain_correlated", "Correlated grain"},
     };
     const auto it = names.constFind(key);
     if (it != names.cend()) return it.value();
@@ -1405,6 +1536,8 @@ QVariantMap EngineController::mergeOnDefaults(const QVariantMap& sparse)
     for (auto it = sparse.cbegin(); it != sparse.cend(); ++it) {
         controls.insert(it.key(), it.value());
     }
+    if (!sparse.contains("grain_model") && sparse.contains("grain_correlated"))
+        controls.insert("grain_model", sparse.value("grain_correlated").toBool() ? "correlated" : "classic");
     return controls;
 }
 
@@ -1574,6 +1707,8 @@ void EngineController::applyRecipe(const QVariantMap& recipe, const QString& lab
         if (isGeometryKey(it.key())) continue;
         filmControls_.insert(it.key(), it.value());
     }
+    if (!controls.contains("grain_model") && controls.contains("grain_correlated"))
+        filmControls_.insert("grain_model", controls.value("grain_correlated").toBool() ? "correlated" : "classic");
     const QVariant character = filmControls_.value(QStringLiteral("film_character"));
     QString characterError;
     if (character.metaType().id() != QMetaType::QVariantMap ||

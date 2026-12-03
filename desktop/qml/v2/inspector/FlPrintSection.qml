@@ -5,8 +5,8 @@ import DFEE
 // strength, color head and contrast. Controls dim until a print stock is chosen.
 FlInspectorSection {
     id: sec
-    title: "Print"
-    group: "print"
+    title: "Finish"
+    group: "finish"
     readonly property string printId: engine.filmControls.print_stock || "none"
     readonly property bool active: printId !== "none"
     readonly property string printName: {
@@ -14,7 +14,33 @@ FlInspectorSection {
         for (let i = 0; i < names.length; ++i) if (engine.printStockIdAt(i) === sec.printId) return names[i];
         return "None";
     }
-    summary: active ? printName : "Off"
+    summary: active ? printName : "Direct"
+
+    FlGroupLabel { text: "Output" }
+    FlFilmSlider {
+        objectName: "finish_brightness"; slider.objectName: "finish_slider_brightness"
+        controlKey: "exposure"; label: "Brightness"
+        from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
+        tip: "Adjusts finished-image brightness without changing film exposure."
+    }
+    FlFilmSlider {
+        objectName: "finish_contrast"; slider.objectName: "finish_slider_contrast"
+        controlKey: "contrast"; label: "Contrast"
+        from: -100; to: 100; bipolar: true
+        tip: "Adjusts finished-image contrast."
+    }
+    FlFilmSlider {
+        objectName: "finish_intensity"; slider.objectName: "finish_slider_intensity"
+        controlKey: "saturation"; label: "Color intensity"
+        from: -100; to: 100; bipolar: true; available: !engine.currentStockMonochrome
+        tip: "Adjusts color intensity after the film response."
+    }
+    FlColorWheel {
+        objectName: "finishColorWheel"
+        anchors.horizontalCenter: parent.horizontalCenter
+        zone: "global"; label: "Color balance"; diameter: 104
+    }
+    FlGroupLabel { text: "Print" }
 
     Item {
         width: parent.width

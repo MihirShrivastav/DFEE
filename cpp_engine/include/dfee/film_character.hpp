@@ -29,6 +29,10 @@ struct CharacterProfile {
     [[nodiscard]] bool identity() const;
 };
 
+// Version 2 uses degrees, relative chroma gain offsets, lightness EV and
+// dimensionless neutral-cast-per-lightness offsets. Version 1 remains inert.
+[[nodiscard]] CharacterProfile character_profile_from_edit_json(const std::string& json);
+
 struct CharacterGrid {
     // All-zero extent selects the complete oriented frame. No implicit crop.
     int left = 0, top = 0, width = 0, height = 0;
@@ -57,6 +61,10 @@ struct CharacterSampleTrace {
 // Reference adapter for developed linear-sRGB. No display encoding or clipping.
 [[nodiscard]] std::array<float, 3> character_developed_sample(
     const std::array<float, 3>& linear_srgb, const CharacterProfile& profile, double exposure_ev);
+
+// V2 developed-input adapter; exposure proxy is pre-film log2(Y / 0.18).
+[[nodiscard]] Image apply_developed_character(const Image& linear_srgb,
+    const LuminanceImage& exposure_proxy, const CharacterProfile& profile, float material_exposure_ev);
 
 // Matched double-precision transforms, without gamut clipping or RGB floors.
 [[nodiscard]] std::array<double, 3> character_scene_to_oklab(const std::array<double, 3>& rgb);

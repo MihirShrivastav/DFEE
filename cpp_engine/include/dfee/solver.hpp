@@ -32,6 +32,8 @@ struct SolverControls {
     float grain_strength = -1.0F;
     float grain_size = -1.0F;
     float grain_roughness = -1.0F;
+    bool grain_correlated = false;
+    std::string grain_model; // Empty retains the legacy boolean contract.
     std::string halation_amount = "Auto";
     std::string output_finish = "Natural";
     float sharpness = 0.0F;
@@ -176,6 +178,7 @@ struct MaterialEffectsPlan {
     float grain_strength = 0.0F;
     float grain_size = 0.0F;
     float grain_roughness = 0.0F;
+    bool grain_correlated = false;
     // Inputs which reproduce this plan's Auto result when passed back through
     // the Custom grain controls. These differ from the final strength when a
     // scene-wide noise-suppression factor is applied after user controls.
@@ -209,6 +212,7 @@ struct MaterialEffectsPlan {
     float halation_saturation = 100.0F;
     float halation_color = 0.0F;
     bool halation_scene_response = false;
+    bool halation_reference_v2 = false;
     float halation_exposure_gain = 1.0F;
     float bloom_strength = 0.0F;
     float edge_softening = 0.0F;

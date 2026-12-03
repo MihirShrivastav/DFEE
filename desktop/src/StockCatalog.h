@@ -9,6 +9,7 @@ struct StockInfo {
     QString group;   // negative | slide | bw
     int iso = 0;
     QString blurb;   // one line describing the look
+    bool upgraded = false;
 };
 
 // Missing or invalid file -> empty catalog (the UI falls back to the engine type).

@@ -3,7 +3,7 @@ waitfor:engine.hasImage=true,30000
 stock:superia_400
 character:{"version":1,"palette":{"red":{"hue":0.1,"chroma":0.2}},"future":{"value":7}}
 expect:engine.filmControls.film_character.palette.red.hue=0.1
-character-reject:{"version":2,"palette":{}}
+character-reject:{"version":3,"palette":{}}
 expect:engine.filmControls.film_character.palette.red.hue=0.1
 stock:astia_100
 expect:engine.filmControls.film_character.palette.red.hue=0.1
@@ -39,4 +39,8 @@ open:${SAMPLE_A}
 waitfor:engine.currentFile=${SAMPLE_A},30000
 waitfor:engine.hasImage=true,30000
 expect:engine.filmControls.film_character.future.value=7
+character:{"version":2,"palette":{"red":{"hue":8,"chroma":0.3}}}
+wait:2000
+expect:engine.filmControls.film_character.version=2
+expect:engine.filmControls.film_character.palette.red.hue=8
 quit

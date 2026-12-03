@@ -1,5 +1,6 @@
 #include "EditStore.h"
 #include "FilmCharacterEdit.h"
+#include "FilmColorPicker.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -8,6 +9,18 @@
 class EditStoreTest : public QObject {
     Q_OBJECT
 private slots:
+    void filmColorPickerRejectsNeutrals()
+    {
+        QImage sample(5, 5, QImage::Format_RGB888);
+        sample.fill(QColor(128, 128, 128));
+        QCOMPARE(filmColorFamilyAt(sample, 0.5, 0.5), -1);
+        sample.fill(QColor(220, 30, 30));
+        QCOMPARE(filmColorFamilyAt(sample, 0.5, 0.5), 0);
+        sample.fill(QColor(25, 100, 220));
+        QCOMPARE(filmColorFamilyAt(sample, 0.5, 0.5), 5);
+        QCOMPARE(filmColorFamilyAt(sample, -0.1, 0.5), -1);
+    }
+
     void filmCharacterContract()
     {
         const QJsonObject edit = {
@@ -18,7 +31,10 @@ private slots:
         };
         QString error;
         QVERIFY2(FilmCharacterEdit::validate(edit, &error), qPrintable(error));
-        QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 2}}, &error));
+#if DFEE_HAS_OPENCV
+        QVERIFY(FilmCharacterEdit::validate(QJsonObject{{"version", 2}}, &error));
+#endif
+        QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 3}}, &error));
         QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 1}, {"palette", "invalid"}}, &error));
         QVERIFY(!FilmCharacterEdit::validate(QJsonObject{{"version", 1}, {"palette", QJsonObject{{"red", QJsonObject{{"hue", "invalid"}}}}}}, &error));
     }

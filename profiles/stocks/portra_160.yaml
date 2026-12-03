@@ -43,14 +43,15 @@ color_response:
   green_magenta_stabilization: 0.36
 hue_saturation_response:
   saturation_boost: 1.07
-  red_orange_midtone_compression: 0.34
-  yellow_green_muting: 0.32
+  red_orange_midtone_compression: 0.22
+  yellow_green_muting: 0.18
   cyan_blue_highlight_compression: 0.42
   neon_compression: 0.76
-  highlight_desaturation: 0.65
+  highlight_desaturation: 0.48
 grain:
-  size: 0.24
-  strength: 0.17
+  default_model: correlated
+  size: 0.35
+  strength: 0.14
   chroma_strength: 0.03
   peak_zone: lower_mid_to_mid
   texture_masking: 0.78
@@ -104,7 +105,7 @@ density:
 compression:
   strength: 0.46
   threshold: 0.47
-  crosstalk: 0.24
+  crosstalk: 0.18
 hue_chroma_gain:
   green: 0.02
   blue: 0.01
@@ -113,8 +114,8 @@ crossover:
   # gentle warm highlights, warm-magenta skin.
   shadow_cast_a: -0.02
   shadow_cast_b: -0.07
-  highlight_cast_a: 0.09
-  highlight_cast_b: 0.14
+  highlight_cast_a: 0.04
+  highlight_cast_b: 0.06
   exposure_sensitivity: 0.30
 characteristic_curve:
   # Portra 160: the cleanest, smoothest Portra — soft, very wide latitude, airy lifted

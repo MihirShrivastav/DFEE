@@ -11,16 +11,7 @@ FlInspectorSection {
     readonly property string hslSuffix: ["h", "s", "l"][hslIndex]
 
     FlGroupLabel { text: "Basic tone" }
-    FlFilmSlider {
-        controlKey: "exposure"; label: "Exposure"
-        from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
-        tip: "Overall brightness of the finished image, in stops — a grade applied after the film response. For the film's own exposure (which drives its tone and rolloff), use Film exposure in the Exposure section."
-    }
-    FlFilmSlider { controlKey: "contrast"; label: "Contrast"; from: -100; to: 100; bipolar: true; tip: "Global contrast — spreads or compresses the tonal range around the midtones." }
     FlFilmSlider { controlKey: "highlights"; label: "Highlights"; from: -100; to: 100; bipolar: true; tip: "Recovers or brightens the brighter tones without moving whites." }
-    FlFilmSlider { controlKey: "shadows"; label: "Shadows"; from: -100; to: 100; bipolar: true; tip: "Opens or deepens the darker tones without moving blacks." }
-    FlFilmSlider { controlKey: "whites"; label: "Whites"; from: -100; to: 100; bipolar: true; tip: "Sets the white clipping point — how bright the brightest tones become." }
-    FlFilmSlider { controlKey: "blacks"; label: "Blacks"; from: -100; to: 100; bipolar: true; tip: "Sets the black clipping point — how deep the darkest tones become." }
     FlFilmSlider { controlKey: "midtones"; label: "Midtones"; from: -100; to: 100; bipolar: true; tip: "Brightness of the mid-tones, leaving the extremes anchored." }
 
     FlGroupLabel { text: "Detail" }

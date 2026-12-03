@@ -41,6 +41,32 @@ film chemistry. We are not adding arbitrary lens blur or defects to imply an SLR
 
 ## Current Work
 
+[Controls guide](controls-guide.md) explains the current desktop inspector and
+practical editing workflows.
+[Stock character map](stock-character-map.md) organizes all 33 stocks by
+observable tone, color, exposure, texture and light behavior. Its initial
+positions are provisional research prompts, not manufacturer measurements or
+automatic profile inheritance.
+[Technical character axes](stock-character-axes-v1.md) define the probe
+coordinates, units, comparison conditions and evidence needed to populate it.
+[Character measurements 01](stock-character-measurements-01.md) records the
+first measured Superia and K64 neutral and color response samples.
+[CineStill 800T character guide](cinestill-800t-character-guide.md) documents
+the stock's lighting, color, tone, grain and halation targets and the initial
+measurements of FilmLab's existing profile.
+[800T halation research](halation-research-800t.md) compares established
+approaches, traces the current renderer and defines the candidate review gates.
+[Kodak Gold 200 character guide](kodak-gold-200-character-guide.md) describes
+its tone, color families, exposure-dependent cast, grain and reference photos.
+[Gold 200 feature axes](gold-200-feature-axes.md) defines the corresponding
+measurements, uncertainties and review sequence for the existing renderer.
+[Gold 200 first V2 review](gold-200-v2-review-01.md) records the isolated
+candidate, photo findings, and the remaining exposure and grain gates.
+[Portra 800 character guide](portra-800-character-guide.md) documents its
+tonal, color-family, exposure, grain and light targets with reference sources.
+[Portra 800 feature axes](portra-800-feature-axes.md) specifies how those
+behaviors will be measured and reviewed before profile changes.
+
 [Develop panel specification](develop-panel-spec.md) defines the proposed
 film-first controls, visual palette and crossover interactions, compatibility
 rules, current capability gaps and staged delivery gates. It is documentation

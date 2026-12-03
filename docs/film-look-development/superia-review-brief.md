@@ -403,3 +403,86 @@ an approved stock default. A future shared backend should be evaluated for
 independent, smoothly varying hue-family and neutral-axis response across
 exposure, with stock-specific values, neutral and skin controls, and no automatic
 scene-wide palette fitting. Design and review it separately before implementation.
+
+## Finalization Candidate: Initial Cross-Scene Review
+
+The combined starting candidate is `superia_crossover_candidate`: it combines
+the earlier red-balance palette and density/compression settings with the
+exposure-dependent neutral crossover above. It is an authored hypothesis, not
+a measured Superia profile. Grain, halation and bloom are off for this review;
+the existing stock and its shipping defaults remain unchanged.
+
+- Beach flower: reds are vivid orange-red and remain separate from yellow;
+  the water is deep blue and the sky lighter. This does not by itself establish
+  the correct red hue or prove a Superia match.
+- Garden portrait (`P1011077.RW2`): hair and skin are warm, foliage stays green
+  and pink/white flowers remain distinguishable. Warm skin is a possible stock
+  characteristic, not a defect to be neutralized or a separate semantic class.
+- Night fair (`P1031566.RW2`): reds and magentas are strong, but bright lights
+  approach white and the +1 EV view loses some highlight separation. Source
+  clipping, baseline placement and stock response have not been separated, so
+  do not claim recovered highlights or compensate by globally reducing color.
+- Daylight building (`1959333264.arw`): blue paint and warm brick remain
+  distinct; shaded areas are dense while cloud detail remains visible. This is
+  an additional general-scene check, not a neutral calibration target.
+
+Night results at -1, 0 and +1 are in
+`test-outputs/superia-combined-night-minus-1201/`,
+`test-outputs/superia-combined-night-1201/` and
+`test-outputs/superia-combined-night-plus-1201/`; the building result is in
+`test-outputs/superia-combined-neutral-1201/`. Earlier matching flower, garden
+and portrait brackets are under `test-outputs/crosscheck-*-superia_crossover_candidate-1202/`.
+These are FilmLab exposure adjustments, not matched film-camera brackets.
+
+The research runner also has `superia_combined_grain_soft`, which applies the
+same red-balance and crossover candidate with correlated grain strength 0.50
+and size 0.85. Grain-on results are `test-outputs/superia-combined-soft-beach-1201/`
+and `test-outputs/superia-combined-soft-garden-1201/`; compare their final images
+with the grain-off combined candidate at the same exposure. At Fit, the beach
+sky is visibly textured and the garden has texture across foliage and hair. The
+sky may be too uniformly prominent; fit previews alone cannot establish natural
+grain or export consistency. The beach full JPEG and its fit proxy are in
+`test-outputs/superia-combined-soft-export-1201/`; resizing the JPEG to preview
+size gives a mean absolute encoded-channel difference of 1.23/255, p95 4/255.
+This includes JPEG and sampling differences and is not a native-scale grain
+equivalence test. At reduced display size the grain is prominent over the sky
+and water while flower details remain visible; judge its strength and texture
+against reference film and full-resolution crops before choosing a default.
+The development build now also provides this model through the per-photo
+`Correlated grain` switch, defaulting off for compatibility. The research
+render above used the earlier environment flag; the app switch carries the
+choice through preview and export without requiring that flag. Native cache,
+determinism and same-size preview/export tests and desktop photo-change/reset
+tests pass. This does not yet choose a Superia default.
+
+## Development-Build Integration
+
+The combined candidate's red-balance, density/compression and crossover values
+are now the development build's `superia_400` profile values. The original
+tone curve and grain defaults are unchanged. The promoted garden and beach
+grain-off renders are byte-identical to the corresponding reviewed candidate
+renders. Existing saved edits keep their controls but will render with the
+updated profile; earlier exported files are not changed.
+
+The night file's full developed input contains 738,392 of 44,173,056 pixels
+with all three RGB channels at or above 0.99. This is a ceiling in FilmLab's
+developed RGB input, not a measurement of sensor saturation and not a local
+trace proving the state of every light. Further highlight behavior is limited
+by this input and remains a RAW-rendering issue to investigate separately;
+the profile cannot recreate missing channel values. See
+`test-outputs/superia-night-decode-1201/report.json`.
+
+The profile is an authored approximation informed by Fujifilm's bulletin and
+the cited photographer's examples, not a measured Superia calibration. The
+correlated grain model is optional; its Superia default has not been selected.
+The promoted profile rendered with its existing stock grain settings and the
+correlated research kernel is in `test-outputs/superia-shipping-grain-1201/`.
+At Fit it is less prominent than the earlier 0.50 / 0.85 experiment. The app
+switch defaults off and the existing grain defaults have not been raised.
+The stronger experimental 0.50 / 0.85 model was also inspected at Fit in
+`test-outputs/superia-combined-soft-portrait-1201/` and
+`test-outputs/superia-combined-soft-night-1201/`: it is visibly present over
+smooth skin and blurred bright light trails. These previews do not substitute
+for full-size portrait and night export or a controlled grain reference.
+Broader photographs, controlled grain performance, and deeper native-scale
+preview/export review remain useful follow-up qualification.

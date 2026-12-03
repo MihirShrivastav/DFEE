@@ -16,6 +16,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
@@ -27,7 +28,7 @@ namespace {
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
-void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export, bool maps = false) {
+void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path& output, bool full_export, bool maps = false, bool focused = false, bool tone_bracket = false) {
     dfee::research::check_storage(output);
     if (!fs::create_directory(output)) throw std::runtime_error("stock audit output must be new");
     Json report{{"schema", "dfee.stock-halation.v1"}, {"status", "running"},
@@ -52,13 +53,21 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
         request.look.effect_pipeline_version = "filmic_v4";
         request.look.scene_analysis_version = 2;
         request.look.grain_strength = 0;
-        request.max_edge = 2048;
+        request.max_edge = focused ? 1024 : 2048;
         request.use_draft_source = true;
-        for (const std::string name : {"halation_zero", "stock_default", "strong_halation", "extra_bloom",
-                                      "desaturated", "saturated", "red", "amber", "red_extreme"}) {
-            dfee::research::check_storage(output, 32ULL * 1024 * 1024);
+        const std::vector<std::string> names = tone_bracket
+            ? std::vector<std::string>{"no_stock", "ev_minus1", "ev_zero", "ev_plus1"}
+            : focused
+            ? std::vector<std::string>{"halation_zero", "stock_default"}
+            : std::vector<std::string>{"halation_zero", "stock_default", "strong_halation", "extra_bloom",
+                                       "desaturated", "saturated", "red", "amber", "red_extreme"};
+        for (const std::string& name : names) {
+            dfee::research::check_storage(output, (focused ? 4ULL : 32ULL) * 1024 * 1024);
+            request.look.stock = name == "no_stock" ? "none" : "cinestill_800t";
             request.look.halation_strength = name == "halation_zero" || name == "extra_bloom" ? 0 :
                 name == "strong_halation" || name == "red_extreme" ? 200 : 100;
+            if (tone_bracket) request.look.halation_strength = 0;
+            request.look.film_exposure_ev = name == "ev_minus1" ? -1.0F : name == "ev_plus1" ? 1.0F : 0.0F;
             request.look.halation_threshold = name == "strong_halation" || name == "red_extreme" ? 0 : 50;
             request.look.bloom = name == "extra_bloom" ? 100 : 0;
             request.look.halation_saturation = name == "desaturated" ? 0 : name == "saturated" || name == "red_extreme" ? 200 : 100;
@@ -98,7 +107,7 @@ void stock_look_audit(const fs::path& root, const fs::path& raw, const fs::path&
                 report["exports"].push_back(export_request.output_path.string());
                 report["export_dimensions"] = {encoded.cols, encoded.rows};
             }
-            report["renders"].push_back({{"name", name}, {"width", rendered.width}, {"height", rendered.height}});
+            report["renders"].push_back({{"name", name}, {"width", rendered.width}, {"height", rendered.height}, {"film_exposure_ev", request.look.film_exposure_ev}});
             save();
             std::cout << "stock look complete " << name << std::endl;
         }
@@ -233,6 +242,89 @@ Json observe(const fs::path& output, const std::string& name, const dfee::Image&
         {"red_delta_sum", red}, {"blue_delta_sum", blue}};
 }
 
+void source_resolution_audit(const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::runtime_error("audit output must be a new directory");
+    dfee::FilmRenderer renderer;
+    dfee::MaterialEffectsPlan effects;
+    effects.halation_strength = 0.4F;
+    effects.halation_scene_response = true;
+    effects.halation_threshold = 0.75F;
+    effects.halation_exposure_gain = 1.5F;
+    Json measurements = Json::array();
+    for (const float level : {1.0F, 4.0F}) {
+        for (const int radius : {1, 2, 4, 8, 16, 64}) {
+            dfee::Image full(2048, 2048, 3);
+            std::fill(full.pixels.begin(), full.pixels.end(), 0.02F);
+            for (int y = 1024 - radius; y <= 1024 + radius; ++y)
+                for (int x = 1024 - radius; x <= 1024 + radius; ++x)
+                    if ((x - 1024) * (x - 1024) + (y - 1024) * (y - 1024) <= radius * radius)
+                        for (int c = 0; c < 3; ++c) full.at(x, y, c) = level;
+            cv::Mat src(2048, 2048, CV_32FC3, full.pixels.data());
+            const auto full_source = renderer.build_filmic_halation_source(full, 0.0F, effects);
+            const auto stats = [](const dfee::FilmicHalationSource& source) {
+                double sum = 0.0;
+                float peak = 0.0F;
+                for (const float v : source.glow) { sum += v; peak = std::max(peak, v); }
+                return Json{{"sum", sum}, {"peak", peak}, {"width", source.width}, {"height", source.height}};
+            };
+            for (const int reduced_width : {1024, 256}) {
+                cv::Mat reduced;
+                cv::resize(src, reduced, cv::Size(reduced_width, reduced_width), 0, 0, cv::INTER_AREA);
+                dfee::Image preview(reduced_width, reduced_width, 3);
+                std::copy(reduced.ptr<float>(), reduced.ptr<float>() + preview.pixels.size(), preview.pixels.begin());
+                const auto preview_source = renderer.build_filmic_halation_source(preview, 0.0F, effects);
+                measurements.push_back({{"radius_full_pixels", radius}, {"source_level", level},
+                    {"reduced_width", reduced_width}, {"full_resolution_emitter", stats(full_source)},
+                    {"reduced_input_emitter", stats(preview_source)}});
+            }
+        }
+    }
+    std::ofstream stream(output / "report.json");
+    stream.exceptions(std::ios::failbit | std::ios::badbit);
+    stream << Json({{"schema", "dfee.halation-source-resolution.v1"},
+        {"scope", "synthetic linear float source; no raw, tone, bloom, grain or encoding"},
+        {"background", 0.02}, {"full_width", 2048},
+        {"measurements", measurements}}).dump(2) << '\n';
+}
+
+void size_audit(const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::runtime_error("audit output must be a new directory");
+    dfee::MaterialEffectsPlan effects;
+    effects.halation_strength = 0.6F;
+    effects.halation_scene_response = true;
+    effects.halation_threshold = 0.58F;
+    effects.halation_radius_inner = 8.0F;
+    effects.halation_radius_outer = 48.0F;
+    dfee::FilmRenderer renderer;
+    Json observations = Json::array();
+    for (const float background : {0.02F, 0.20F, 0.45F}) {
+    for (const float brightness : {1.0F, 4.0F}) {
+        for (const int radius : {4, 12, 32, 64}) {
+            dfee::Image image(512, 512, 3);
+            std::fill(image.pixels.begin(), image.pixels.end(), background);
+            for (int y = 0; y < 512; ++y)
+                for (int x = 0; x < 512; ++x)
+                    if ((x - 256) * (x - 256) + (y - 256) * (y - 256) <= radius * radius)
+                        for (int c = 0; c < 3; ++c) image.at(x, y, c) = brightness;
+            const auto source = renderer.build_filmic_halation_source(image, 0, effects);
+            const auto result = renderer.apply_filmic_halation_bloom(image, source, {}, {}, effects);
+            const int x = 256 + radius + 3;
+            const std::string name = "background_" + std::to_string(static_cast<int>(background * 100)) + "_radius_" + std::to_string(radius) + "_level_" + std::to_string(static_cast<int>(brightness));
+            save_image(output / (name + ".png"), result);
+            double source_sum = 0;
+            for (float value : source.glow) source_sum += value;
+            observations.push_back({{"radius_px", radius}, {"source_level", brightness}, {"background_level", background},
+                {"source_sum", source_sum}, {"sample_offset_from_edge_px", 3},
+                {"edge_rgb_linear", {result.at(x, 256, 0), result.at(x, 256, 1), result.at(x, 256, 2)}}});
+        }
+    }
+    }
+    std::ofstream stream(output / "report.json");
+    stream << Json({{"schema", "dfee.halation-size-audit.v1"},
+        {"scope", "synthetic direct early material stage; no film tone, color or bloom; illustrative parameters"},
+        {"observations", observations}}).dump(2) << '\n';
+}
+
 void run(const fs::path& output) {
     if (!fs::create_directory(output)) throw std::runtime_error("audit output must be a new directory");
     Json report{{"schema", "dfee.halation-audit.v1"}, {"status", "running"},
@@ -301,11 +393,13 @@ void run(const fs::path& output) {
 int main(int argc, char** argv) {
     cv::setNumThreads(1);
     try {
-        if (argc == 5 && (std::string(argv[1]) == "--stock-look" || std::string(argv[1]) == "--stock-export" || std::string(argv[1]) == "--stock-maps"))
+        if (argc == 5 && (std::string(argv[1]) == "--stock-look" || std::string(argv[1]) == "--stock-export" || std::string(argv[1]) == "--stock-maps" || std::string(argv[1]) == "--stock-focused" || std::string(argv[1]) == "--tone-bracket"))
             stock_look_audit(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]),
-                std::string(argv[1]) == "--stock-export", std::string(argv[1]) == "--stock-maps");
+                std::string(argv[1]) == "--stock-export", std::string(argv[1]) == "--stock-maps", std::string(argv[1]) == "--stock-focused" || std::string(argv[1]) == "--tone-bracket", std::string(argv[1]) == "--tone-bracket");
         else if (argc == 4 && std::string(argv[1]) == "--post-bloom")
             post_bloom_audit(fs::absolute(argv[2]), fs::absolute(argv[3]));
+        else if (argc == 3 && std::string(argv[1]) == "--size-audit") size_audit(fs::absolute(argv[2]));
+        else if (argc == 3 && std::string(argv[1]) == "--source-resolution-audit") source_resolution_audit(fs::absolute(argv[2]));
         else if (argc == 2) run(fs::absolute(argv[1]));
         else throw std::runtime_error("usage: dfee_halation_audit NEW_OUTPUT_DIRECTORY | --post-bloom ROOT NEW_OUTPUT | --stock-look ROOT RAW NEW_OUTPUT | --stock-export ROOT RAW NEW_OUTPUT | --stock-maps ROOT RAW NEW_OUTPUT");
         return 0;

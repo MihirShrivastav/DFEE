@@ -1,0 +1,3 @@
+{
+  "overlay-ports": ["../cpp_engine/vcpkg-overlays"]
+}

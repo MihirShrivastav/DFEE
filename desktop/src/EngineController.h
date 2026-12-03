@@ -13,6 +13,7 @@
 #include <QVariantList>
 #include <QVector>
 #include <memory>
+#include <array>
 
 #include "dfee/bridge_types.hpp"
 #include "EditStore.h"
@@ -51,6 +52,11 @@ class EngineController : public QObject {
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)
     Q_PROPERTY(int previewRevision READ previewRevision NOTIFY previewChanged)
+    Q_PROPERTY(bool exposureComparisonReady READ exposureComparisonReady NOTIFY exposureComparisonChanged)
+    Q_PROPERTY(bool exposureComparisonPending READ exposureComparisonPending NOTIFY exposureComparisonChanged)
+    Q_PROPERTY(int exposureComparisonRevision READ exposureComparisonRevision NOTIFY exposureComparisonChanged)
+    Q_PROPERTY(QVariantList exposureComparisonValues READ exposureComparisonValues NOTIFY exposureComparisonChanged)
+    Q_PROPERTY(bool colorPickerActive READ colorPickerActive NOTIFY colorPickerChanged)
     Q_PROPERTY(int previewDetailMaxEdge READ previewDetailMaxEdge NOTIFY previewDetailChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     // 256-bin per-channel histogram of the current preview (raw counts).
@@ -118,6 +124,10 @@ public:
 
     Q_INVOKABLE void openFile(const QUrl& url);
     Q_INVOKABLE void setPreviewDetail(int maxEdge);
+    Q_INVOKABLE void requestExposureComparison();
+    Q_INVOKABLE void selectExposureComparison(int index);
+    Q_INVOKABLE void setColorPickerActive(bool active);
+    Q_INVOKABLE void pickColorFamily(double x, double y);
     Q_INVOKABLE void exportImage();
     // Where the next export of the open photo goes:
     // {path, fileName, folder, exists, skip, replaces}. Empty map without a photo.
@@ -140,6 +150,8 @@ public:
     Q_INVOKABLE void showInExplorer(const QString& photoPath) const;
     Q_INVOKABLE void setFilmControl(const QString& key, const QVariant& value);
     Q_INVOKABLE bool setFilmCharacterEdit(const QVariantMap& edit);
+    Q_INVOKABLE bool setFilmCharacterEditScoped(const QVariantMap& edit, const QString& scope);
+    Q_INVOKABLE void applyColorStartingPoint(const QString& name);
     Q_INVOKABLE void setAutoGrain(bool enabled);
     // Reset every edit — film stock, exposure placement and all develop
     // controls — back to the just-opened baseline for the current image.
@@ -167,6 +179,14 @@ public:
     bool hasBefore() const { return hasBefore_; }
     int beforeRevision() const { return beforeRevision_; }
     int previewRevision() const { return previewRevision_; }
+    bool exposureComparisonReady() const { return exposureComparisonReady_; }
+    bool exposureComparisonPending() const { return exposureComparisonPending_; }
+    int exposureComparisonRevision() const { return exposureComparisonRevision_; }
+    QVariantList exposureComparisonValues() const { return exposureComparisonValues_; }
+    bool colorPickerActive() const { return colorPickerActive_; }
+    void onExposureComparisonReady(const std::array<QImage, 3>& images, const QVariantList& values,
+                                   const QString& file, const QString& stock, const QVariantMap& controls,
+                                   quint64 epoch);
     int previewDetailMaxEdge() const { return previewDetailMaxEdge_; }
     QString status() const { return status_; }
     QVariantList histogramR() const { return histogramR_; }
@@ -242,6 +262,9 @@ signals:
     void currentFileChanged();
     void imageInfoChanged();
     void previewChanged();
+    void exposureComparisonChanged();
+    void colorPickerChanged();
+    void colorFamilyPicked(int index);
     void previewDetailChanged();
     void beforeChanged();
     void statusChanged();
@@ -319,6 +342,12 @@ private:
     bool hasBefore_ = false;
     int beforeRevision_ = 0;
     int previewRevision_ = 0;
+    bool exposureComparisonReady_ = false;
+    bool exposureComparisonPending_ = false;
+    int exposureComparisonRevision_ = 0;
+    QVariantList exposureComparisonValues_;
+    quint64 exposureComparisonEpoch_ = 0;
+    bool colorPickerActive_ = false;
     int previewDetailMaxEdge_ = 1024;
     QString status_;
     QVariantList histogramR_;

@@ -43,14 +43,15 @@ color_response:
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.15
-  red_orange_midtone_compression: 0.28
-  yellow_green_muting: 0.28
+  red_orange_midtone_compression: 0.20
+  yellow_green_muting: 0.14
   cyan_blue_highlight_compression: 0.42
   neon_compression: 0.72
-  highlight_desaturation: 0.64
+  highlight_desaturation: 0.46
 grain:
+  default_model: correlated
   size: 0.48
-  strength: 0.34
+  strength: 0.20
   chroma_strength: 0.15
   peak_zone: lower_mid_to_mid
   texture_masking: 0.75
@@ -66,17 +67,23 @@ grain:
   overexposure_smoothing: 0.24
 halation:
   trigger: specular_only
-  strength: 0.14
+  strength: 0.55
+  threshold: 0.75
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.5
+  core_weight: 0.70
+  fringe_weight: 1.40
   radius_inner: 8
   radius_outer: 28
   warm_core:
   - 1.0
-  - 0.55
-  - 0.25
+  - 0.18
+  - 0.03
   red_fringe:
   - 1.0
-  - 0.15
-  - 0.05
+  - 0.03
+  - 0.0
 chroma_coupling:
   hi_rolloff_start: 0.70
   hi_rolloff_rate: 1.40
@@ -104,19 +111,18 @@ density:
 compression:
   strength: 0.52
   threshold: 0.45
-  crosstalk: 0.28
+  crosstalk: 0.18
 hue_chroma_gain:
   green: 0.03
   blue: 0.02
   red: 0.04
   magenta: 0.01
 crossover:
-  # Portra 800: the strongest Portra crossover — warm highlights, and its signature
-  # murky COOL-MAGENTA shadows (a toward magenta, b toward blue), skin leaning magenta.
+  # Restrained authored highlight bias; shadow crossover remains provisional.
   shadow_cast_a: 0.015
   shadow_cast_b: -0.12
-  highlight_cast_a: 0.17
-  highlight_cast_b: 0.26
+  highlight_cast_a: 0.04
+  highlight_cast_b: 0.06
   exposure_sensitivity: 0.45
 characteristic_curve:
   # Portra 800: the punchiest, densest Portra — a bit more contrast than 400/160, still soft

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import DFEE
 
 // Exposure: where the scene sits before the film (As shot / Auto balanced) and the
@@ -40,5 +41,52 @@ FlInspectorSection {
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true
         suffix: " EV"
         tip: "Virtual exposure (in stops) reaching the film before its tone and color response — like rating the stock faster or slower."
+    }
+    FlFilmSlider {
+        controlKey: "exposure"; label: "Brightness"
+        from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
+        tip: "Adjusts the finished image brightness without changing film exposure."
+    }
+    FlButton {
+        objectName: "exposureCompareButton"
+        focusPolicy: Qt.StrongFocus
+        text: engine.exposureComparisonPending ? "Rendering..." : "Compare exposures"
+        enabled: engine.hasImage && !engine.exposureComparisonPending
+        onClicked: engine.requestExposureComparison()
+    }
+    Row {
+        objectName: "exposureComparison"
+        width: parent.width
+        spacing: 4
+        visible: engine.exposureComparisonReady
+        Repeater {
+            model: 3
+            delegate: Button {
+                required property int index
+                objectName: "exposureComparison" + index
+                width: (parent.width - 8) / 3
+                height: width * 0.78 + 24
+                Accessible.name: "Film exposure " + Number(engine.exposureComparisonValues[index]).toFixed(2) + " EV"
+                onClicked: engine.selectExposureComparison(index)
+                background: Rectangle { color: Theme.control; radius: 4 }
+                contentItem: Column {
+                    spacing: 2
+                    Image {
+                        width: parent.width
+                        height: width * 0.78
+                        fillMode: Image.PreserveAspectFit
+                        source: engine.exposureComparisonReady ? "image://preview/exposure" + index + "?rev=" + engine.exposureComparisonRevision : ""
+                        cache: false
+                    }
+                    Text {
+                        width: parent.width
+                        text: engine.exposureComparisonReady ? Number(engine.exposureComparisonValues[index]).toFixed(2) + " EV" : ""
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontCaption
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+                }
+            }
+        }
     }
 }

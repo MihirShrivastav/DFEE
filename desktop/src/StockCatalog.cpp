@@ -13,7 +13,7 @@ QHash<QString, StockInfo> loadStockCatalog(const QString& path)
     for (auto it = stocks.constBegin(); it != stocks.constEnd(); ++it) {
         const QJsonObject o = it.value().toObject();
         catalog.insert(it.key(), StockInfo{o.value("group").toString(), o.value("iso").toInt(),
-                                           o.value("blurb").toString()});
+                                           o.value("blurb").toString(), o.value("upgraded").toBool()});
     }
     return catalog;
 }

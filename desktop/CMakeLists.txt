@@ -149,7 +149,7 @@ qt_add_executable(desktop_tests
     src/EditStore.h
 )
 target_include_directories(desktop_tests PRIVATE src)
-target_link_libraries(desktop_tests PRIVATE Qt6::Core Qt6::Sql Qt6::Test)
+target_link_libraries(desktop_tests PRIVATE Qt6::Core Qt6::Gui Qt6::Sql Qt6::Test dfee_core)
 target_compile_definitions(desktop_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME desktop_tests COMMAND desktop_tests)
 add_custom_command(TARGET desktop_tests POST_BUILD

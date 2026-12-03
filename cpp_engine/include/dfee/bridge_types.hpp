@@ -202,6 +202,7 @@ struct NativePreviewRenderRequest {
     std::string stock;
     std::string effect_pipeline_version = "parity_v1";
     int scene_analysis_version = 1; // 2 enables exposure-referenced material behavior on filmic_v4
+    std::string film_character_edit; // Optional version-2 JSON; empty preserves existing rendering.
     float exposure = 0.0F;
     std::string exposure_placement = "as_shot";
     float film_exposure_ev = 0.0F;
@@ -267,6 +268,8 @@ struct NativePreviewRenderRequest {
     float grain_strength = -1.0F;
     float grain_size = -1.0F;
     float grain_roughness = -1.0F;
+    bool grain_correlated = false;
+    std::string grain_model; // Empty retains the legacy boolean contract.
     std::string halation = "Auto";
     float film_color = 100.0F;
     float highlight_color_hold = 0.0F;

@@ -1,0 +1,16 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+set:colorSection.open=true
+set:inspectorFlick.contentY=800
+wait:300
+click:pickFilmColor@0.5,0.5
+expect:engine.colorPickerActive=true
+click:filmColorPickerArea@0.5,0.5
+expect:engine.colorPickerActive=false
+click:pickFilmColor@0.5,0.5
+expect:engine.colorPickerActive=true
+set:filmColorPickerArea.focus=true
+key:16777236
+key:16777220
+expect:engine.colorPickerActive=false
+quit

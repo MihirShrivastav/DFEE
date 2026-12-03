@@ -1,0 +1,15 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+set:grainSection.open=true
+set:filmSection.open=false
+set:exposureSection.open=false
+set:toneSection.open=false
+set:inspectorFlick.contentY=0
+wait:300
+expect:grainDetailView.visible=false
+click:grainDetailButton
+expect:grainDetailView.visible=true
+wait:1000
+click:grainDetailButton
+expect:grainDetailView.visible=false
+quit

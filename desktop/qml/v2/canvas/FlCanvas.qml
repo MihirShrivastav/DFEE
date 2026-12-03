@@ -383,6 +383,44 @@ Rectangle {
                 else imageArea.setZoom(2.0, mouse.x, mouse.y);
             }
         }
+        MouseArea {
+            objectName: "filmColorPickerArea"
+            anchors.fill: parent
+            visible: engine.colorPickerActive && !canvas.cropMode && !imageArea.split && !imageArea.sideBySide && !imageArea.peeking
+            focus: visible
+            readonly property bool keepsArrowKeys: true
+            property real targetX: width / 2
+            property real targetY: height / 2
+            cursorShape: Qt.CrossCursor
+            function sampleAt(x, y) {
+                const p = mapToItem(afterImg, x, y)
+                const ox = (afterImg.width - afterImg.paintedWidth) / 2
+                const oy = (afterImg.height - afterImg.paintedHeight) / 2
+                if (afterImg.paintedWidth <= 0 || afterImg.paintedHeight <= 0) {
+                    engine.setColorPickerActive(false)
+                    return
+                }
+                engine.pickColorFamily((p.x - ox) / afterImg.paintedWidth,
+                                       (p.y - oy) / afterImg.paintedHeight)
+            }
+            onClicked: (mouse) => sampleAt(mouse.x, mouse.y)
+            Keys.onPressed: (event) => {
+                const step = event.modifiers & Qt.ShiftModifier ? 1 : 10
+                if (event.key === Qt.Key_Escape) engine.setColorPickerActive(false)
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) sampleAt(targetX, targetY)
+                else if (event.key === Qt.Key_Left) targetX = Math.max(0, targetX - step)
+                else if (event.key === Qt.Key_Right) targetX = Math.min(width, targetX + step)
+                else if (event.key === Qt.Key_Up) targetY = Math.max(0, targetY - step)
+                else if (event.key === Qt.Key_Down) targetY = Math.min(height, targetY + step)
+                else return
+                event.accepted = true
+            }
+            Rectangle {
+                x: parent.targetX - width / 2; y: parent.targetY - height / 2
+                width: 14; height: 14; radius: 7
+                color: "transparent"; border.width: 2; border.color: "white"
+            }
+        }
     }
 
     // While a film tile is hovered: say what the canvas shows and how to keep it.

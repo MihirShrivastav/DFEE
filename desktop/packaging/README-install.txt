@@ -27,8 +27,9 @@ Film Lab works two ways:
      the camera colour profiles those apps install. Without them it falls back
      to generic camera colour.
    - Export saves next to the original file.
-   - Not yet supported: Nikon "High Efficiency" RAW (HE / HE*). Send those
-     photos from Lightroom instead (below), or shoot Lossless compressed RAW.
+   - Nikon High Efficiency RAW (HE / HE*) is supported for cameras handled by
+     the bundled LibRaw snapshot. Large RAW files can require substantial memory;
+     close other applications if a full-resolution export exceeds the safe budget.
 
 3. HOOK IT INTO LIGHTROOM CLASSIC (one time)
    Edit > Preferences > External Editing.

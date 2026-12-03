@@ -1,9 +1,14 @@
 #include "FilmCharacterEdit.h"
 
 #include <QJsonValue>
+#include <QJsonDocument>
 #include <QStringList>
 
 #include <cmath>
+
+#if DFEE_HAS_OPENCV
+#include "dfee/film_character.hpp"
+#endif
 
 namespace FilmCharacterEdit {
 namespace {
@@ -37,6 +42,18 @@ bool validate(const QJsonObject& edit, QString* error)
 {
     if (error) error->clear();
     const QJsonValue version = edit.value(QStringLiteral("version"));
+    if (version.isDouble() && version.toDouble() == 2.0) {
+#if DFEE_HAS_OPENCV
+        try {
+            (void)dfee::character_profile_from_edit_json(QJsonDocument(edit).toJson(QJsonDocument::Compact).toStdString());
+            return true;
+        } catch (const std::exception& e) {
+            return fail(error, QString::fromUtf8(e.what()));
+        }
+#else
+        return fail(error, QStringLiteral("Film character version 2 is not supported in this build"));
+#endif
+    }
     if (!version.isDouble() || version.toDouble() != kVersion)
         return fail(error, QStringLiteral("Unsupported film character edit version"));
     QJsonObject palette, crossover, neutral, families;

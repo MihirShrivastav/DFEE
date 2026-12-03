@@ -45,6 +45,7 @@
 #endif
 
 #if DFEE_HAS_OPENCV
+#include "dfee/film_character.hpp"
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #endif
@@ -56,6 +57,24 @@ constexpr const char* kDefaultEffectPipelineVersion = "parity_v1";
 constexpr const char* kFilmicEffectPipelineVersion = "filmic_v2";
 constexpr const char* kSubtractiveEffectPipelineVersion = "filmic_v3";
 constexpr const char* kCharacteristicEffectPipelineVersion = "filmic_v4";
+
+#if DFEE_HAS_OPENCV
+Image apply_authored_stock_character(const Image& input, const LuminanceImage& exposure,
+    const FilmStockProfile& stock, float material_ev, float strength) {
+    const auto it = stock.string_values.find("authored_character.default_edit_json");
+    if (it == stock.string_values.end() || it->second.empty() || strength <= 0.0F) return input;
+    auto profile = character_profile_from_edit_json(it->second);
+    const double scale = std::clamp(static_cast<double>(strength) / 100.0, 0.0, 2.0);
+    for (auto& zone : profile.zones) {
+        zone.chroma_gain = 1.0 + (zone.chroma_gain - 1.0) * scale;
+        for (auto& gain : zone.hue_chroma_gain) gain = 1.0 + (gain - 1.0) * scale;
+        for (auto& hue : zone.hue_shift_degrees) hue *= scale;
+        for (auto& value : zone.hue_lightness_ev) value *= scale;
+        for (auto& value : zone.cast_per_lightness) value *= scale;
+    }
+    return apply_developed_character(input, exposure, profile, material_ev);
+}
+#endif
 
 NativeEngineMetadata build_engine_metadata() {
     NativeEngineMetadata metadata;
@@ -974,6 +993,37 @@ void dump_stage(const Image& img, const std::string& name) {
     if (dir == nullptr || img.channels != 3 || img.width <= 0 || img.height <= 0) {
         return;
     }
+    if (std::getenv("DFEE_STAGE_FLOAT_TRACE")) {
+        std::array<float, 3> maximum{-1.0e30F, -1.0e30F, -1.0e30F};
+        std::array<std::size_t, 3> above{};
+        for (std::size_t i = 0; i < img.pixel_count(); ++i) {
+            for (int c = 0; c < 3; ++c) {
+                maximum[c] = std::max(maximum[c], img.pixels[i * 3 + c]);
+                above[c] += img.pixels[i * 3 + c] >= 1.0F;
+            }
+        }
+        std::ofstream trace(std::string(dir) + "/" + name + "_float.json");
+        trace << std::setprecision(9) << "{\"width\":" << img.width << ",\"height\":" << img.height
+              << ",\"maximum_rgb\":[" << maximum[0] << "," << maximum[1] << "," << maximum[2]
+              << "],\"at_or_above_one_rgb\":[" << above[0] << "," << above[1] << "," << above[2]
+              << "],\"sample_rgb\":[";
+        for (int c = 0; c < 3; ++c) {
+            if (c) trace << ',';
+            trace << img.at(static_cast<int>(0.55 * (img.width - 1)), static_cast<int>(0.36 * (img.height - 1)), c);
+        }
+        trace << "],\"samples\":[";
+        const std::array<std::array<float, 2>, 4> positions{{
+            {{0.87F, 0.29F}}, {{0.46F, 0.61F}}, {{0.56F, 0.30F}}, {{0.75F, 0.47F}}
+        }};
+        for (std::size_t i = 0; i < positions.size(); ++i) {
+            const int x = static_cast<int>(positions[i][0] * (img.width - 1));
+            const int y = static_cast<int>(positions[i][1] * (img.height - 1));
+            if (i) trace << ',';
+            trace << "{\"x\":" << x << ",\"y\":" << y << ",\"rgb\":["
+                  << img.at(x, y, 0) << ',' << img.at(x, y, 1) << ',' << img.at(x, y, 2) << "]}";
+        }
+        trace << "]}";
+    }
     const auto enc = encode_preview_jpeg_bytes(img, name);
     if (!enc.ok) {
         return;
@@ -1008,6 +1058,8 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.grain_strength = request.grain_strength;
     controls.grain_size = request.grain_size;
     controls.grain_roughness = request.grain_roughness;
+    controls.grain_correlated = request.grain_correlated;
+    controls.grain_model = request.grain_model;
     controls.halation_amount = request.halation;
     controls.sharpness = request.sharpness;
     controls.sharpness_mask = request.sharpness_mask;
@@ -1957,6 +2009,7 @@ std::string serialize_feature_report_json(
         << "\"grain_strength\": " << json_number(render_plan.material_effects.grain_strength) << ","
         << "\"grain_size\": " << json_number(render_plan.material_effects.grain_size) << ","
         << "\"grain_roughness\": " << json_number(render_plan.material_effects.grain_roughness) << ","
+        << "\"grain_correlated\": " << (render_plan.material_effects.grain_correlated ? "true" : "false") << ","
         << "\"grain_chroma_strength\": " << json_number(render_plan.material_effects.grain_chroma_strength) << ","
         << "\"grain_family\": \"" << escape_json_string(render_plan.material_effects.grain_family) << "\","
         << "\"grain_target_pgi\": " << json_number(render_plan.material_effects.grain_target_pgi) << ","
@@ -2813,6 +2866,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.grain_strength = request.grain_strength;
         controls.grain_size = request.grain_size;
         controls.grain_roughness = request.grain_roughness;
+        controls.grain_correlated = request.grain_correlated;
+        controls.grain_model = request.grain_model;
         controls.halation_amount = request.halation;
         controls.sharpness = request.sharpness;
         controls.sharpness_mask = request.sharpness_mask;
@@ -2864,12 +2919,15 @@ std::optional<Image> EngineSession::run_film_pipeline(
     Image rendered;
     FilmRenderer renderer;
     FilmicHalationSource halation_source;
+    bool research_early_halation = false;
     {
         ScopedStageTimer stage(engine, p + "_apply_pre_film_sliders");
+        if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(*source.rgb_linear, "00_source");
         if (source.rendered_input) {
             apply_rendered_input_adjustments(render_plan, request.rendered_input, request.film_exposure_ev);
         }
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
+        if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(rendered, "00_prefilm");
     }
     {
         ScopedStageTimer stage(engine, p + "_film_pipeline");
@@ -2902,6 +2960,14 @@ std::optional<Image> EngineSession::run_film_pipeline(
                     rendered, render_plan.film_response.scene_exposure_shift, bloom_effects);
                 if (scene_emitter) halation_source.bloom_rgb = std::move(developed_source.bloom_rgb);
                 else halation_source = std::move(developed_source);
+            }
+            const char* early_env = std::getenv("DFEE_RESEARCH_HALATION_EARLY");
+            research_early_halation = scene_emitter && (render_plan.material_effects.halation_reference_v2 ||
+                (early_env && std::string(early_env) == "1"));
+            if (research_early_halation) {
+                auto effects = render_plan.material_effects;
+                effects.bloom_strength = 0;
+                rendered = renderer.apply_filmic_halation_bloom(rendered, halation_source, zone_masks, spatial_masks, effects);
             }
             if (options.dump_stages) dump_stage(rendered, "10_baseline");
         }
@@ -2945,14 +3011,31 @@ std::optional<Image> EngineSession::run_film_pipeline(
             rendered = renderer.apply_color_compression(rendered, render_plan.film_response);
         }
         if (options.dump_stages) dump_stage(rendered, "33_compression");
+#if DFEE_HAS_OPENCV
+        if (render_plan.stock_type != "monochrome" && render_plan.film_response.exposure_referenced_zones) {
+            rendered = apply_authored_stock_character(rendered, zone_masks.exposure_ev, stock_profile,
+                render_plan.film_response.material_exposure_ev, render_plan.film_response.profile_strength);
+        }
+        if (!request.film_character_edit.empty() && render_plan.stock_type != "monochrome" &&
+            render_plan.film_response.exposure_referenced_zones) {
+            ScopedStageTimer substage(engine, p + "_film_stage_character_edit");
+            rendered = apply_developed_character(rendered, zone_masks.exposure_ev,
+                character_profile_from_edit_json(request.film_character_edit), render_plan.film_response.material_exposure_ev);
+        }
+#else
+        if (!request.film_character_edit.empty())
+            throw std::invalid_argument("Film character edits require OpenCV support");
+#endif
         {
             ScopedStageTimer substage(engine, p + "_film_stage_acutance");
             rendered = renderer.apply_acutance_shaping(rendered, render_plan.material_effects, options.pixel_scale);
         }
         {
             ScopedStageTimer substage(engine, p + "_film_stage_halation_bloom");
+            auto effects = render_plan.material_effects;
+            if (research_early_halation) effects.halation_strength = 0;
             rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
-                ? renderer.apply_filmic_halation_bloom(rendered, halation_source, zone_masks, spatial_masks, render_plan.material_effects)
+                ? renderer.apply_filmic_halation_bloom(rendered, halation_source, zone_masks, spatial_masks, effects)
                 : renderer.apply_halation_bloom(rendered, zone_masks, spatial_masks, render_plan.material_effects);
         }
         if (options.include_grain) {
@@ -2988,16 +3071,20 @@ std::optional<Image> EngineSession::run_film_pipeline(
             rendered = renderer.apply_print_finish(rendered, *render_plan.print_finish);
         }
     }
+    if (options.dump_stages) dump_stage(rendered, "34_material_end");
     {
         ScopedStageTimer stage(engine, p + "_post_color");
         rendered = apply_post_film_light_panel(rendered, request);
         rendered = apply_post_film_color(rendered, request);
     }
+    if (options.dump_stages) dump_stage(rendered, "35_post_color");
     {
         ScopedStageTimer stage(engine, p + "_post_effects");
         rendered = apply_curves(rendered, request.curves);
         rendered = apply_hsl(rendered, request);
+        if (options.dump_stages) dump_stage(rendered, "35b_curves_hsl");
         apply_color_grading(rendered, make_color_grade_params(request, render_plan.film_response), &zone_masks.exposure_ev);
+        if (options.dump_stages) dump_stage(rendered, "36_color_grading");
         {
             ScopedStageTimer substage(engine, p + "_post_stage_clarity");
             rendered = renderer.apply_clarity(rendered, request.clarity);
@@ -3631,6 +3718,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 append_export_trace(project_root_, "export_image:fullres_renderer:start");
                 FilmRenderer renderer;
                 FilmicHalationSource halation_source;
+                bool research_early_halation = false;
                 LuminanceImage grading_exposure;
                 {
                     ScopedStageTimer substage(response.engine, "export_image_render_film_fullres");
@@ -3669,6 +3757,15 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         if (scene_emitter) halation_source.bloom_rgb = std::move(developed_source.bloom_rgb);
                         else halation_source = std::move(developed_source);
                     }
+                    const char* early_env = std::getenv("DFEE_RESEARCH_HALATION_EARLY");
+                    research_early_halation = scene_emitter && (render_plan->material_effects.halation_reference_v2 ||
+                        (early_env && std::string(early_env) == "1"));
+                    if (research_early_halation) {
+                        auto effects = render_plan->material_effects;
+                        effects.bloom_strength = 0;
+                        rendered = renderer.apply_filmic_halation_bloom(
+                            rendered, halation_source, working_zone_masks, working_spatial_masks, effects);
+                    }
                     if (request.stock != "none" && render_plan->stock_type == "monochrome") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_panchromatic");
                         rendered = renderer.apply_panchromatic_conversion(rendered, render_plan->film_response);
@@ -3676,6 +3773,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_tone_response");
                         rendered = renderer.apply_film_tone_response(rendered, render_plan->film_response);
+                    }
+                    if (request.stock != "none") {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_dye_contamination");
+                        rendered = renderer.apply_dye_contamination(rendered, render_plan->film_response);
                     }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_color_response");
@@ -3706,19 +3807,37 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_compression");
                         rendered = renderer.apply_color_compression(rendered, render_plan->film_response);
                     }
+#if DFEE_HAS_OPENCV
+                    if (stock_profile.has_value() && render_plan->stock_type != "monochrome" &&
+                        render_plan->film_response.exposure_referenced_zones) {
+                        rendered = apply_authored_stock_character(rendered, working_zone_masks.exposure_ev, *stock_profile,
+                            render_plan->film_response.material_exposure_ev, render_plan->film_response.profile_strength);
+                    }
+                    if (request.stock != "none" && !request.film_character_edit.empty() &&
+                        render_plan->stock_type != "monochrome" && render_plan->film_response.exposure_referenced_zones) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_character_edit");
+                        rendered = apply_developed_character(rendered, working_zone_masks.exposure_ev,
+                            character_profile_from_edit_json(request.film_character_edit), render_plan->film_response.material_exposure_ev);
+                    }
+#else
+                    if (request.stock != "none" && !request.film_character_edit.empty())
+                        throw std::invalid_argument("Film character edits require OpenCV support");
+#endif
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_acutance");
                         rendered = renderer.apply_acutance_shaping(rendered, render_plan->material_effects);
                     }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_halation_bloom");
+                        auto effects = render_plan->material_effects;
+                        if (research_early_halation) effects.halation_strength = 0;
                         rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
                             ? renderer.apply_filmic_halation_bloom(
                                 rendered,
                                 halation_source,
                                 working_zone_masks,
                                 working_spatial_masks,
-                                render_plan->material_effects)
+                                effects)
                             : renderer.apply_halation_bloom(
                                 rendered,
                                 working_zone_masks,

@@ -252,6 +252,30 @@ void test_scene_halation_response() {
     point.at(1000, 500, 0) = point.at(1000, 500, 1) = point.at(1000, 500, 2) = 4;
     require(peak(renderer.build_filmic_halation_source(point, 0, effects)) > 0,
         "emitter proxy pooling must retain an isolated over-white light");
+    auto reference = effects;
+    reference.halation_reference_v2 = true;
+    reference.bloom_strength = 0;
+    dfee::Image reference_scene(64, 64, 3);
+    const auto reference_peak = [&](const float value) {
+        std::fill(reference_scene.pixels.begin(), reference_scene.pixels.end(), 0.0F);
+        for (int y = 24; y < 40; ++y)
+            for (int x = 24; x < 40; ++x)
+                for (int c = 0; c < 3; ++c) reference_scene.at(x, y, c) = value;
+        return peak(renderer.build_filmic_halation_source(reference_scene, 0, reference));
+    };
+    const float reference_one = reference_peak(1);
+    const float reference_two = reference_peak(2);
+    const float reference_four = reference_peak(4);
+    require(reference_four > reference_two && reference_two > reference_one,
+        "reference emitter must increase with source exposure before development");
+    const auto reference_source = renderer.build_filmic_halation_source(baseline, 0, reference, &alternative);
+    const auto reference_render = renderer.apply_filmic_halation_bloom(baseline, reference_source, {}, {}, reference);
+    require(reference_render.pixels != baseline.pixels, "opt-in reference halation must contribute");
+    for (float value : reference_render.pixels)
+        require(std::isfinite(value), "reference halation must remain finite");
+    reference.halation_strength = 0;
+    require(renderer.apply_filmic_halation_bloom(baseline, reference_source, {}, {}, reference).pixels == baseline.pixels,
+        "reference halation at zero strength must bypass exactly");
 }
 
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
@@ -445,6 +469,17 @@ void test_grain_field() {
     output_changes.halation_strength = 0;
     const auto unchanged = renderer.prepare_filmic_grain_field(80, 64, material, output_changes);
     require(field.shares_storage_with(unchanged), "material identity must ignore legacy output-derived seed/amplitude");
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+    auto correlated = effects;
+    correlated.grain_correlated = true;
+    const auto correlated_field = renderer.prepare_filmic_grain_field(80, 64, material, correlated);
+    require(!field.shares_storage_with(correlated_field), "grain models must not share cached fields");
+    require(correlated_field.shares_storage_with(renderer.prepare_filmic_grain_field(80, 64, material, correlated)),
+        "correlated grain should reuse its own cached field");
+    require(field.sample(20, 30) != correlated_field.sample(20, 30), "grain models must produce different texture");
+    dfee::Image sample(80, 64, 3);
+    rejects([&] { (void)renderer.apply_filmic_grain_region(sample, field, 0, 0, correlated); });
+#endif
     require(field.info().resolved_seed != 0 && field.info().identity.source_id == 67890, "material identity must be explicit");
     const auto another = renderer.prepare_filmic_grain_field(80, 64,
         {dfee::GrainIdentityPolicy::Material, 12345, 67891}, effects);

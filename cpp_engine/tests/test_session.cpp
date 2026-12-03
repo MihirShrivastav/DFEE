@@ -299,6 +299,44 @@ void test_profile_cache() {
         expect(session.render_preview(request).ok, "render after edit");
         expect(session.cache_state().cache.profile_loads == 3, "an edited profile is re-read");
     }
+    {
+        auto request = base_request(file, "portra_400");
+        request.scene_analysis_version = 2;
+        request.grain_strength = 0;
+        dfee::EngineSession before(root);
+        const auto plain = before.render_preview(request);
+        expect(plain.ok, "stock character baseline");
+        request.profile_strength = 0;
+        const auto zero_before = before.render_preview(request);
+        expect(zero_before.ok, "zero-strength stock character baseline");
+        const auto yaml = root / "profiles" / "stocks" / "portra_400.yaml";
+        std::ofstream stream(yaml, std::ios::app);
+        stream << "\nauthored_character:\n  default_edit_json: '{\"version\":2,\"palette\":{\"red\":{\"chroma\":0.35}}}'\n";
+        stream.close();
+        dfee::EngineSession after(root);
+        const auto zero_after = after.render_preview(request);
+        expect(zero_after.ok, "stock character zero render: " + zero_after.error.detail);
+        expect(zero_before.jpeg_bytes == zero_after.jpeg_bytes,
+            "zero profile strength bypasses authored stock character");
+        request.profile_strength = 100;
+        const auto authored = after.render_preview(request);
+        expect(authored.ok && authored.jpeg_bytes != plain.jpeg_bytes,
+            "authored stock character affects v2 rendering");
+        request.film_character_edit = R"({"version":2,"palette":{"blue":{"chroma":0.2}}})";
+        const auto edited = after.render_preview(request);
+        expect(edited.ok && edited.jpeg_bytes != authored.jpeg_bytes,
+            "user character edit remains active after the authored stock character");
+        dfee::NativeExportRequest export_request;
+        static_cast<dfee::NativePreviewRenderRequest&>(export_request) = request;
+        export_request.export_format = "png16";
+        export_request.output_path = root / "authored_character.png";
+        const auto exported = after.export_image(export_request);
+        expect(exported.ok, "authored stock character export: " + exported.error.detail);
+        cv::Mat export8;
+        cv::imread(export_request.output_path.string(), cv::IMREAD_UNCHANGED).convertTo(export8, CV_8UC3, 1.0 / 257.0);
+        expect(compare_images(decode_jpeg(edited.jpeg_bytes), export8).mean_abs < 3.0,
+            "stock and user character stages agree between preview and export");
+    }
     std::filesystem::remove(file);
     std::filesystem::remove_all(root);
 }
@@ -782,6 +820,109 @@ void test_analysis_v2_exposure_and_export() {
     const auto export_diff = compare_images(proxy_to_bgr(proxy), exported8);
     std::cout << "  analysis v2 preview/export: mean " << export_diff.mean_abs << ", max " << export_diff.max_abs << '\n';
     expect(export_diff.mean_abs < 1.0 && export_diff.max_abs <= 8, "analysis v2 preview/export agreement");
+    auto superia = grain_free(base_request(original, "superia_400"));
+    superia.scene_analysis_version = 2;
+    superia.halation = "Off";
+    superia.film_exposure_ev = 1.0F;
+    superia.film_color = 200.0F;
+    auto superia_proxy_request = proxy_request(superia);
+    superia_proxy_request.max_edge = 128;
+    const auto superia_proxy = session.render_look_proxy(superia_proxy_request);
+    expect(superia_proxy.ok, "Superia dye-stage preview: " + superia_proxy.error.detail);
+    dfee::NativeExportRequest superia_export;
+    static_cast<dfee::NativePreviewRenderRequest&>(superia_export) = superia;
+    superia_export.export_format = "png16";
+    superia_export.output_path = output;
+    const auto superia_result = session.export_image(superia_export);
+    expect(superia_result.ok, "Superia dye-stage export: " + superia_result.error.detail);
+    cv::Mat superia8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(superia8, CV_8UC3, 1.0 / 257.0);
+    const auto superia_diff = compare_images(proxy_to_bgr(superia_proxy), superia8);
+    std::cout << "  Superia preview/export: mean " << superia_diff.mean_abs << ", max " << superia_diff.max_abs << '\n';
+    expect(superia_diff.mean_abs < 1.0 && superia_diff.max_abs <= 8,
+        "Superia preview and export must both apply stock dye interaction");
+    auto grain_look = superia;
+    grain_look.grain_strength = 0.7F;
+    grain_look.grain_size = 0.8F;
+    auto grain_request = proxy_request(grain_look);
+    grain_request.max_edge = 128;
+    grain_request.include_grain = true;
+    const auto ordinary_grain = session.render_look_proxy(grain_request);
+    grain_request.look.grain_correlated = true;
+    const auto correlated_grain = session.render_look_proxy(grain_request);
+    expect(ordinary_grain.ok && correlated_grain.ok && ordinary_grain.rgb8 != correlated_grain.rgb8,
+        "grain model selection changes the rendered texture");
+    const auto correlated_repeat = session.render_look_proxy(grain_request);
+    expect(correlated_repeat.ok && correlated_repeat.rgb8 == correlated_grain.rgb8,
+        "correlated grain selection remains deterministic");
+    dfee::NativeExportRequest grain_export;
+    static_cast<dfee::NativePreviewRenderRequest&>(grain_export) = grain_request.look;
+    grain_export.export_format = "png16";
+    grain_export.output_path = output;
+    grain_export.write_report = true;
+    const auto grain_result = session.export_image(grain_export);
+    expect(grain_result.ok, "correlated grain export: " + grain_result.error.detail);
+    cv::Mat grain8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(grain8, CV_8UC3, 1.0 / 257.0);
+    expect(compare_images(proxy_to_bgr(correlated_grain), grain8).mean_abs < 1.0,
+        "correlated grain preview and export use the same model");
+    std::ifstream grain_report(grain_result.report_path);
+    expect(nlohmann::json::parse(grain_report).at("render_plan").at("material_effects").at("grain_correlated") == true,
+        "export report records selected grain model");
+    for (const auto* stock : {"velvia_50", "tri_x_400"}) {
+        auto control = superia;
+        control.stock = stock;
+        auto control_proxy_request = proxy_request(control);
+        control_proxy_request.max_edge = 128;
+        const auto control_proxy = session.render_look_proxy(control_proxy_request);
+        expect(control_proxy.ok, std::string(stock) + " control preview");
+        dfee::NativeExportRequest control_export;
+        static_cast<dfee::NativePreviewRenderRequest&>(control_export) = control;
+        control_export.export_format = "png16";
+        control_export.output_path = output;
+        const auto control_result = session.export_image(control_export);
+        expect(control_result.ok, std::string(stock) + " control export: " + control_result.error.detail);
+        cv::Mat control8;
+        cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(control8, CV_8UC3, 1.0 / 257.0);
+        const auto difference = compare_images(proxy_to_bgr(control_proxy), control8);
+        expect(difference.mean_abs < 1.0 && difference.max_abs <= 8,
+            std::string(stock) + " preview/export agreement");
+    }
+#if DFEE_HAS_OPENCV
+    auto character = exposure;
+    character.film_character_edit = R"({"version":2,"crossover":{"neutral":{"midtone":{"a":-0.03}}}})";
+    auto character_proxy_request = proxy_request(character);
+    character_proxy_request.max_edge = 128;
+    const auto character_proxy = session.render_look_proxy(character_proxy_request);
+    expect(character_proxy.ok, "character proxy: " + character_proxy.error.detail);
+    expect(compare_images(proxy_to_bgr(proxy), proxy_to_bgr(character_proxy)).mean_abs > 0.5,
+        "character edit changes preview");
+    dfee::NativeExportRequest character_export;
+    static_cast<dfee::NativePreviewRenderRequest&>(character_export) = character;
+    character_export.export_format = "png16";
+    character_export.output_path = output;
+    const auto rendered_character = session.export_image(character_export);
+    expect(rendered_character.ok, "character export: " + rendered_character.error.detail);
+    cv::Mat character8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(character8, CV_8UC3, 1.0 / 257.0);
+    expect(compare_images(proxy_to_bgr(character_proxy), character8).mean_abs < 1.0,
+        "character preview/export agreement");
+    auto identity = exposure;
+    identity.film_character_edit = R"({"version":2})";
+    auto identity_request = proxy_request(identity);
+    identity_request.max_edge = 128;
+    const auto identity_proxy = session.render_look_proxy(identity_request);
+    expect(identity_proxy.ok && proxy.rgb8 == identity_proxy.rgb8, "neutral character exact proxy bypass");
+    auto mono = grain_free(base_request(original, "tri_x_400"));
+    mono.scene_analysis_version = 2;
+    auto mono_request = proxy_request(mono);
+    mono_request.max_edge = 128;
+    const auto mono_original = session.render_look_proxy(mono_request);
+    mono_request.look.film_character_edit = character.film_character_edit;
+    const auto mono_dormant = session.render_look_proxy(mono_request);
+    expect(mono_original.ok && mono_dormant.ok && mono_original.rgb8 == mono_dormant.rgb8,
+        "color character edit must be dormant for monochrome stocks");
+#endif
     std::ifstream input(exported.report_path);
     const auto json = nlohmann::json::parse(input);
     expect(json.at("render_plan").at("film_response").at("scene_analysis_version") == 2, "export uses analysis v2");

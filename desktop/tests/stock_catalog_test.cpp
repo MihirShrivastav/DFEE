@@ -29,6 +29,18 @@ private slots:
         QVERIFY(loadStockCatalog("Z:/no/such/catalog.json").isEmpty());
     }
 
+    void upgradedStockLabels()
+    {
+        const auto catalog = loadStockCatalog(QStringLiteral(DFEE_REPO_ROOT) + "/desktop/resources/stocks/catalog.json");
+        QVERIFY(catalog.value("kodachrome_64").upgraded);
+        QVERIFY(catalog.value("superia_400").upgraded);
+        QVERIFY(catalog.value("cinestill_800t").upgraded);
+        QVERIFY(catalog.value("gold_200").upgraded);
+        QVERIFY(catalog.value("portra_800").upgraded);
+        QVERIFY(catalog.value("portra_160").upgraded);
+        QVERIFY(!catalog.value("velvia_50").upgraded);
+    }
+
     void groupLabels()
     {
         QCOMPARE(stockGroupLabel("negative"), QString("Color negative"));

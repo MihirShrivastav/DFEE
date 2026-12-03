@@ -29,6 +29,7 @@ namespace dfee {
 struct GrainFieldData {
     GrainFieldInfo info;
     std::array<std::int32_t, 6> shape;
+    bool correlated = false;
     cv::Mat noise_r, noise_g, noise_b;
     cv::Mat noise_r2, noise_g2, noise_b2;
     std::array<float, 3> noise_variance{1.0F, 1.0F, 1.0F};
@@ -1060,7 +1061,26 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
 
     Image out(rgb_linear.width, rgb_linear.height, 3);
     const bool trace_gamut_reentry = should_trace_gamut_reentry(metadata, timing_prefix);
+    const char* gamut_trace_dir = std::getenv("DFEE_RESEARCH_GAMUT_TRACE") ? std::getenv("DFEE_STAGE_DUMP") : nullptr;
+    struct GamutSample {
+        int x = 0, y = 0;
+        std::array<float, 3> adjusted{}, clipped{}, output{};
+    };
+    std::array<GamutSample, 4> gamut_samples{};
+    std::vector<std::array<float, 3>> gamut_values;
+    if (gamut_trace_dir) {
+        gamut_values.resize(rgb_linear.pixel_count());
+        const std::array<std::array<float, 2>, 4> positions{{
+            {{0.87F, 0.29F}}, {{0.46F, 0.61F}}, {{0.56F, 0.30F}}, {{0.75F, 0.47F}}
+        }};
+        for (std::size_t j = 0; j < positions.size(); ++j) {
+            gamut_samples[j].x = static_cast<int>(positions[j][0] * (rgb_linear.width - 1));
+            gamut_samples[j].y = static_cast<int>(positions[j][1] * (rgb_linear.height - 1));
+        }
+    }
     std::size_t gamut_reentry_count = 0U;
+    std::size_t gamut_high_count = 0U;
+    std::size_t gamut_low_count = 0U;
     parallel_for_index(static_cast<std::ptrdiff_t>(rgb_linear.pixel_count()), [&](std::ptrdiff_t i) {
         const OklabPixel base_oklab = rgb_to_oklab_pixel(
             rgb_linear.pixels[i * 3 + 0],
@@ -1144,11 +1164,23 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         const bool needs_gamut_clamp = any_low || any_high;
 
         if (needs_gamut_clamp) {
-            if (trace_gamut_reentry) {
+            if (trace_gamut_reentry || gamut_trace_dir) {
 #if DFEE_HAS_OPENMP
 #pragma omp atomic
 #endif
                 ++gamut_reentry_count;
+                if (gamut_trace_dir && any_high) {
+#if DFEE_HAS_OPENMP
+#pragma omp atomic
+#endif
+                    ++gamut_high_count;
+                }
+                if (gamut_trace_dir && any_low) {
+#if DFEE_HAS_OPENMP
+#pragma omp atomic
+#endif
+                    ++gamut_low_count;
+                }
             }
             const OklabPixel coupled_oklab = rgb_to_oklab_pixel(
                 clamp01(adjusted_rgb[0]),
@@ -1180,7 +1212,71 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
         out.pixels[i * 3 + 0] = rgb[0];
         out.pixels[i * 3 + 1] = rgb[1];
         out.pixels[i * 3 + 2] = rgb[2];
+        if (gamut_trace_dir) {
+            gamut_values[static_cast<std::size_t>(i)] = adjusted_rgb;
+            for (auto& sample : gamut_samples) {
+                if (sample.x != mx || sample.y != my) continue;
+                sample.adjusted = adjusted_rgb;
+                for (int c = 0; c < 3; ++c) sample.clipped[c] = clamp01(adjusted_rgb[c]);
+                sample.output = rgb;
+            }
+        }
     });
+
+    if (gamut_trace_dir) {
+        std::ofstream trace(std::filesystem::path(gamut_trace_dir) / "gamut_samples.json");
+        trace << "{\"schema\":\"dfee.gamut-samples.v1\",\"pixel_count\":" << rgb_linear.pixel_count()
+              << ",\"clamp_count\":" << gamut_reentry_count << ",\"high_count\":" << gamut_high_count
+              << ",\"low_count\":" << gamut_low_count << ",\"samples\":[";
+        for (std::size_t j = 0; j < gamut_samples.size(); ++j) {
+            const auto& sample = gamut_samples[j];
+            if (j) trace << ',';
+            trace << "{\"x\":" << sample.x << ",\"y\":" << sample.y;
+            const auto write_rgb = [&](const char* name, const std::array<float, 3>& values) {
+                trace << ",\"" << name << "\":[" << values[0] << ',' << values[1] << ',' << values[2] << ']';
+            };
+            write_rgb("before_clamp", sample.adjusted);
+            write_rgb("after_clamp", sample.clipped);
+            write_rgb("after_color_stage", sample.output);
+            trace << '}';
+        }
+        trace << "],\"above_thresholds\":{";
+        const std::array<float, 6> thresholds{1.0001F, 1.001F, 1.01F, 1.05F, 1.1F, 1.25F};
+        for (std::size_t j = 0; j < thresholds.size(); ++j) {
+            std::size_t count = 0;
+            for (const auto& value : gamut_values)
+                count += std::max({value[0], value[1], value[2]}) > thresholds[j];
+            if (j) trace << ',';
+            trace << '"' << thresholds[j] << "\":" << count;
+        }
+        trace << "},\"tiles\":[";
+        for (int ty = 0; ty < 4; ++ty) {
+            for (int tx = 0; tx < 4; ++tx) {
+                std::size_t count = 0, max_i = 0;
+                float max_value = 1.0F;
+                for (int y = ty * rgb_linear.height / 4; y < (ty + 1) * rgb_linear.height / 4; ++y) {
+                    for (int x = tx * rgb_linear.width / 4; x < (tx + 1) * rgb_linear.width / 4; ++x) {
+                        const std::size_t idx = static_cast<std::size_t>(y) * rgb_linear.width + x;
+                        const auto& value = gamut_values[idx];
+                        const float peak = std::max({value[0], value[1], value[2]});
+                        count += peak > 1.01F;
+                        if (peak > max_value) { max_value = peak; max_i = idx; }
+                    }
+                }
+                if (tx || ty) trace << ',';
+                trace << "{\"tile_x\":" << tx << ",\"tile_y\":" << ty << ",\"above_1_01\":" << count;
+                if (max_value > 1.0F) {
+                    const auto& value = gamut_values[max_i];
+                    trace << ",\"x\":" << max_i % rgb_linear.width << ",\"y\":" << max_i / rgb_linear.width
+                          << ",\"before_clamp\":[" << value[0] << ',' << value[1] << ',' << value[2]
+                          << "],\"after_color_stage\":[" << out.pixels[3 * max_i] << ','
+                          << out.pixels[3 * max_i + 1] << ',' << out.pixels[3 * max_i + 2] << ']';
+                }
+                trace << '}';
+            }
+        }
+        trace << "]}";
+    }
 
     if (trace_gamut_reentry) {
         append_timing_metric(metadata, timing_prefix, "__gamut_reentry_count", static_cast<double>(gamut_reentry_count));
@@ -2052,6 +2148,15 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     result.height = ph;
     result.glow.assign(static_cast<std::size_t>(pw) * static_cast<std::size_t>(ph), 0.0F);
     result.bloom_rgb.assign(result.glow.size() * 3U, 0.0F);
+    const char* research_luminance = std::getenv("DFEE_RESEARCH_HALATION_LUMINANCE");
+    const bool luminance_candidate = effects.halation_scene_response && (effects.halation_reference_v2 ||
+        (research_luminance && std::string(research_luminance) == "1"));
+    const char* research_gain = std::getenv("DFEE_RESEARCH_HALATION_SOURCE_GAIN");
+    const float source_gain = luminance_candidate && (effects.halation_reference_v2 ||
+        (research_gain && std::string(research_gain) == "4"))
+        ? 4.0F : 1.0F;
+    std::vector<unsigned int> proxy_counts;
+    if (luminance_candidate) proxy_counts.assign(result.glow.size(), 0U);
     // Follow production peak pooling; diagnostic planes stay at proxy resolution.
     const char* audit_dir = std::getenv("DFEE_HALATION_AUDIT_DIR");
     const bool audit = audit_dir && *audit_dir && effects.halation_scene_response && effects.halation_strength > 0;
@@ -2081,6 +2186,7 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                 (static_cast<float>(x) + 0.5F) * static_cast<float>(pw) / static_cast<float>(full_w)));
             const std::size_t pixel = static_cast<std::size_t>(proxy_y) * static_cast<std::size_t>(pw) +
                 static_cast<std::size_t>(proxy_x);
+            if (luminance_candidate) ++proxy_counts[pixel];
             if (!effects.halation_scene_response && source > result.glow[pixel]) {
                 result.glow[pixel] = source;
                 const float bloom_weight = source * (0.55F + 0.45F * highlight);
@@ -2098,11 +2204,11 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                     // Red-rich practicals can expose the halo without a high photopic
                     // luminance. Do not treat a saturated blue sky as a white emitter.
                     // This red-sensitive blend is authored, not a measured spectrum.
-                    const float energy = std::max(luminance, .85F * er + .15F * eg);
+                    const float energy = luminance_candidate ? luminance : std::max(luminance, .85F * er + .15F * eg);
                     const float onset = smoothstep01((energy - hal_thresh) / .20F);
                     const float excess_energy = onset * (.35F + std::max(0.0F, energy - (hal_thresh - .08F)));
                     // Retain over-white exposure response with a smooth finite ceiling.
-                    const float irradiance = excess_energy * effects.halation_exposure_gain;
+                    const float irradiance = excess_energy * effects.halation_exposure_gain * source_gain;
                     const float deposit = irradiance / (1.0F + irradiance / 6.0F);
                     if (audit && deposit > result.glow[pixel]) {
                         audit_energy.at<float>(proxy_y, proxy_x) = energy;
@@ -2110,7 +2216,8 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
                         audit_balance.at<float>(proxy_y, proxy_x) = std::min({er, eg, eb}) /
                             std::max(1e-8F, std::max({er, eg, eb}));
                     }
-                    result.glow[pixel] = std::max(result.glow[pixel], deposit);
+                    if (luminance_candidate) result.glow[pixel] += deposit;
+                    else result.glow[pixel] = std::max(result.glow[pixel], deposit);
                 }
 
                 // Bloom still measures the developed source independently. Peak-pool
@@ -2129,6 +2236,10 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     }
 
     if (effects.halation_scene_response && effects.halation_strength > 0) {
+        if (luminance_candidate) {
+            for (std::size_t i = 0; i < result.glow.size(); ++i)
+                if (proxy_counts[i] > 0) result.glow[i] /= static_cast<float>(proxy_counts[i]);
+        }
         cv::Mat emission(ph, pw, CV_32F, result.glow.data());
         const auto background = gaussian_blur_downsampled_gray(emission,
             std::max(4, std::min(pw, ph) / 8), 256);
@@ -2137,12 +2248,17 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
             audit_before = emission.clone();
             audit_gate = cv::Mat::zeros(ph, pw, CV_32F);
         }
+        const char* soft_contrast_env = std::getenv("DFEE_RESEARCH_HALATION_SOFT_CONTRAST");
+        const bool soft_contrast = luminance_candidate && soft_contrast_env &&
+            std::string(soft_contrast_env) == "1";
         for (int y = 0; y < ph; ++y) {
             float* row = emission.ptr<float>(y);
             const float* local = background.ptr<float>(y);
             for (int x = 0; x < pw; ++x) {
                 const float contrast = row[x] / (local[x] + .01F);
-                const float gate = smoothstep01((contrast - 2.0F) / 1.0F);
+                const float gate = soft_contrast
+                    ? 0.25F + 0.75F * smoothstep01((contrast - 1.25F) / 2.75F)
+                    : luminance_candidate ? 1.0F : smoothstep01((contrast - 2.0F) / 1.0F);
                 if (audit) audit_gate.at<float>(y, x) = gate;
                 row[x] *= gate;
             }
@@ -2199,6 +2315,11 @@ Image FilmRenderer::apply_filmic_halation_bloom(
 
     const bool halation_active = effects.halation_strength > 0.0F;
     const bool bloom_active = effects.bloom_strength > 0.0F;
+    const char* early_experiment = std::getenv("DFEE_RESEARCH_HALATION_EARLY");
+    const bool early_additive = effects.halation_scene_response && halation_active && !bloom_active &&
+        (effects.halation_reference_v2 || (early_experiment && std::string(early_experiment) == "1"));
+    const char* response_experiment = std::getenv("DFEE_RESEARCH_HALATION_BRIGHT_RESPONSE");
+    const bool bright_response = early_additive && response_experiment && std::string(response_experiment) == "1";
     cv::Mat rgb = rgb_image_to_mat(rgb_linear, false);   // full-res working buffer, composited in place
     const int full_w = rgb.cols;
     const int full_h = rgb.rows;
@@ -2225,21 +2346,31 @@ Image FilmRenderer::apply_filmic_halation_bloom(
     const auto proxy_radius = [&](const float radius_2048, const float floor_px) {
         return std::max(floor_px, radius_2048 * static_cast<float>(pshort) / 2048.0F);
     };
-    const float hal_tight_sigma = proxy_radius(std::max(1.0F, effects.halation_radius_inner), 1.0F);
+    const char* research_spread = std::getenv("DFEE_RESEARCH_HALATION_TIGHT");
+    const float spread_scale = early_additive && (effects.halation_reference_v2 ||
+        (research_spread && std::string(research_spread) == "1"))
+        ? 0.35F : 1.0F;
+    const float hal_tight_sigma = proxy_radius(std::max(1.0F, effects.halation_radius_inner * spread_scale), 1.0F);
     const float hal_wide_sigma =
-        std::max(hal_tight_sigma + 1.0F, proxy_radius(std::max(effects.halation_radius_inner + 1.0F, effects.halation_radius_outer), 2.0F));
+        std::max(hal_tight_sigma + 1.0F, proxy_radius(std::max(effects.halation_radius_inner + 1.0F, effects.halation_radius_outer) * spread_scale, 2.0F));
     const float bloom_tight_sigma = std::max(2.0F, static_cast<float>(pshort) / 95.0F);
     const float bloom_mid_sigma = std::max(4.0F, static_cast<float>(pshort) / 42.0F);
     const float bloom_wide_sigma = std::max(8.0F, static_cast<float>(pshort) / 18.0F);
 
     cv::Mat hal_tight;
     cv::Mat hal_wide;
+    cv::Mat hal_multiscale;
     cv::Mat bloom_tight;
     cv::Mat bloom_mid;
     cv::Mat bloom_wide;
     if (halation_active) {
         cv::GaussianBlur(glow_src, hal_tight, cv::Size(0, 0), hal_tight_sigma);
         cv::GaussianBlur(glow_src, hal_wide, cv::Size(0, 0), hal_wide_sigma);
+        const char* multiscale = std::getenv("DFEE_RESEARCH_HALATION_MULTISCALE");
+        if (early_additive && multiscale && std::string(multiscale) == "1") {
+            cv::GaussianBlur(glow_src, hal_multiscale, cv::Size(0, 0), 2.0F * hal_wide_sigma);
+            cv::addWeighted(hal_wide, 0.65, hal_multiscale, 0.35, 0.0, hal_wide);
+        }
     }
     if (bloom_active) {
         cv::GaussianBlur(bloom_src, bloom_tight, cv::Size(0, 0), bloom_tight_sigma);
@@ -2305,6 +2436,14 @@ Image FilmRenderer::apply_filmic_halation_bloom(
                 float add = (core * warm_core[static_cast<std::size_t>(channel)] +
                                    fringe * red_fringe[static_cast<std::size_t>(channel)]) *
                                   receiver;
+                if (early_additive) {
+                    const float returned = core * warm_core[static_cast<std::size_t>(channel)] +
+                        fringe * red_fringe[static_cast<std::size_t>(channel)];
+                    const float response = bright_response && channel == 0
+                        ? 1.0F + smoothstep01((lum - 0.12F) / 0.48F) : 1.0F;
+                    pixel[channel] += returned * response;
+                    continue;
+                }
                 if (effects.halation_scene_response) add = std::max(0.0F, add) / (1.0F + std::max(0.0F, add));
                 // Screen blend: keeps bright cores from hard-clipping while still adding light.
                 pixel[channel] = pixel[channel] + add - pixel[channel] * add;
@@ -2319,6 +2458,7 @@ Image FilmRenderer::apply_filmic_halation_bloom(
             pixel[2] += (0.52F * bt[2] + 0.31F * bm[2] + 0.17F * bw[2]) * bloom_gain * 0.88F;
 
             for (int channel = 0; channel < 3; ++channel) {
+                if (early_additive) continue;
                 // Limit the effect's highlight change, not the incoming color.
                 // Anchoring to the original keeps zero/tiny spill continuous.
                 float baseline_loss = 0.0F;

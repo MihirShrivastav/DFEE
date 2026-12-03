@@ -43,14 +43,15 @@ color_response:
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.16
-  red_orange_midtone_compression: 0.32
-  yellow_green_muting: 0.22
-  cyan_blue_highlight_compression: 0.40
-  neon_compression: 0.72
-  highlight_desaturation: 0.56
+  red_orange_midtone_compression: 0.20
+  yellow_green_muting: 0.12
+  cyan_blue_highlight_compression: 0.0
+  neon_compression: 0.55
+  highlight_desaturation: 0.38
 grain:
-  size: 0.38
-  strength: 0.25
+  default_model: correlated
+  size: 0.42
+  strength: 0.22
   chroma_strength: 0.12
   peak_zone: lower_mid_to_mid
   texture_masking: 0.62
@@ -66,7 +67,7 @@ grain:
   overexposure_smoothing: 0.32
 halation:
   trigger: specular_only
-  strength: 0.10
+  strength: 0.06
   radius_inner: 6
   radius_outer: 22
   warm_core:
@@ -104,17 +105,18 @@ density:
 compression:
   strength: 0.50
   threshold: 0.46
-  crosstalk: 0.24
+  crosstalk: 0.16
 hue_chroma_gain:
   yellow: 0.08
   orange: 0.06
   red: 0.03
-  blue: -0.02
+  cyan: 0.06
+  blue: 0.04
 crossover:
   shadow_cast_a: -0.04
   shadow_cast_b: -0.18
-  highlight_cast_a: 0.22
-  highlight_cast_b: 0.30
+  highlight_cast_a: 0.08
+  highlight_cast_b: 0.12
   exposure_sensitivity: 0.38
 characteristic_curve:
   # Kodak Gold 200 is a daylight consumer negative with published tolerance of

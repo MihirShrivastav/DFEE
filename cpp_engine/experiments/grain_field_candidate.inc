@@ -107,7 +107,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         bool correlated_research;
     };
     const char* research_env = std::getenv("DFEE_RESEARCH_CORRELATED_GRAIN");
-    const bool correlated_research = research_env && std::string(research_env) == "1";
+    const bool correlated_research = effects.grain_correlated || (research_env && std::string(research_env) == "1");
     static thread_local std::optional<CacheEntry> filmic_grain_noise_cache;
 
     cv::Mat noise_r;
@@ -252,6 +252,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
 
         auto data = std::make_shared<GrainFieldData>();
         data->info = {w, h, identity, grain_seed, 0, grain_tiled, false};
+        data->correlated = correlated_research;
         data->shape = {cache_key.grain_size_q, cache_key.grain_roughness_q,
             cache_key.grain_chroma_q, cache_key.grain_clumpiness_q,
             cache_key.grain_micro_grit_q, cache_key.grain_layer_correlation_q};
@@ -303,6 +304,7 @@ GrainField FilmRenderer::project_filmic_grain_field(
     data->info.tiled = false;
     data->info.unique_storage_bytes = 0;
     data->shape = input.shape;
+    data->correlated = input.correlated;
     const double sx = double(input.info.full_width) / view_width;
     const double sy = double(input.info.full_height) / view_height;
     const auto project_plane = [&](const cv::Mat& plane, cv::Mat& output, const bool add) {
@@ -366,6 +368,9 @@ Image FilmRenderer::apply_filmic_grain_region(
     if (!field.data_ || rgb_linear.channels != 3 || rgb_linear.width <= 0 || rgb_linear.height <= 0)
         throw std::invalid_argument("grain region requires a valid field and nonempty RGB image");
     const auto& data = *field.data_;
+    const char* research_env = std::getenv("DFEE_RESEARCH_CORRELATED_GRAIN");
+    if (data.correlated != (effects.grain_correlated || (research_env && std::string(research_env) == "1")))
+        throw std::invalid_argument("grain model does not match its prepared field");
     if (origin_x < 0 || origin_y < 0 || rgb_linear.width > data.info.full_width ||
         rgb_linear.height > data.info.full_height || origin_x > data.info.full_width - rgb_linear.width ||
         origin_y > data.info.full_height - rgb_linear.height)

@@ -900,6 +900,19 @@ int main() {
         test_finished_tone_candidate();
         test_kodachrome_color_locality();
         {
+            const auto neutral = dfee::character_profile_from_edit_json(R"({"version":2})");
+            require(neutral.identity(), "Empty version-2 edit is identity");
+            const auto edited = dfee::character_profile_from_edit_json(
+                R"({"version":2,"palette":{"red":{"hue":10,"chroma":0.2}},"crossover":{"neutral":{"shadow":{"a":-0.01}}}})");
+            require(!edited.identity() && edited.zones[0].cast_per_lightness[0] == -.01,
+                "Version-2 palette and neutral offsets are applied");
+            require(edited.zones[1].hue_shift_degrees[1] > edited.zones[1].hue_shift_degrees[7],
+                "Red family has stronger influence near red than cyan");
+            rejected([] { (void)dfee::character_profile_from_edit_json(R"({"version":1})"); });
+            rejected([] { (void)dfee::character_profile_from_edit_json(R"({"version":2,"palette":{"red":{"hue":31}}})"); });
+            rejected([] { (void)dfee::character_profile_from_edit_json(R"({"version":2,"crossover":{"neutral":{"shadow":{"a":0.05,"b":0.05}}}})"); });
+        }
+        {
             const std::array<float, 3> pixel{.2F, .15F, .1F};
             const auto feature = dfee::analyze_scene_color_sample(pixel);
             dfee::CharacterProfile profile;
@@ -943,6 +956,31 @@ int main() {
             const auto adapted = dfee::character_developed_sample(srgb, p, 0);
             for (int c = 0; c < 3; ++c)
                 require(std::abs(expected[c] - adapted[c]) < 1e-5F, "Developed adapter color conversion");
+            dfee::Image image(2, 1, 3);
+            image.pixels = {srgb[0], srgb[1], srgb[2], srgb[0], srgb[1], srgb[2]};
+            dfee::LuminanceImage proxy(2, 1);
+            proxy.values = {-4, 4};
+            require(dfee::apply_developed_character(image, proxy, {}, 1).pixels == image.pixels,
+                "Image adapter identity bypass must be exact");
+            p = {};
+            p.zones[0].chroma_gain = .6;
+            p.zones[2].chroma_gain = 1.4;
+            const auto mapped = dfee::apply_developed_character(image, proxy, p, 0);
+            const auto ref0 = dfee::character_developed_sample(srgb, p, -4);
+            const auto ref1 = dfee::character_developed_sample(srgb, p, 4);
+            for (int c = 0; c < 3; ++c) {
+                require(std::abs(mapped.pixels[c] - ref0[c]) < 1e-6F, "Image adapter shadow reference");
+                require(std::abs(mapped.pixels[c + 3] - ref1[c]) < 1e-6F, "Image adapter highlight reference");
+            }
+            require(ref0 != ref1, "Image adapter uses local exposure proxy");
+            dfee::Image alternate = image;
+            alternate.pixels[3] = .01F;
+            alternate.pixels[4] = .8F;
+            alternate.pixels[5] = .2F;
+            const auto alternate_result = dfee::apply_developed_character(alternate, proxy, p, 0);
+            for (int c = 0; c < 3; ++c)
+                require(mapped.pixels[c] == alternate_result.pixels[c],
+                    "Equal color and exposure must not depend on surrounding content");
         }
         {
             const auto original = dfee::make_scene_input(scene(), descriptor());

@@ -6,6 +6,7 @@
 
 #include <nlohmann/json.hpp>
 #include <yaml-cpp/yaml.h>
+#include <libraw/libraw.h>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -108,6 +109,100 @@ void save_report(const fs::path& output, const Json& report) {
     stream << report.dump(2) << '\n';
 }
 
+void color_boundary_audit(const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::invalid_argument("audit output must be new");
+    const std::array<std::pair<const char*, std::array<float, 3>>, 5> colors{{
+        {"neutral", {1.0F, 1.0F, 1.0F}},
+        {"warm", {1.0F, 0.42F, 0.24F}},
+        {"red", {1.0F, 0.10F, 0.04F}},
+        {"blue", {0.10F, 0.30F, 1.0F}},
+        {"yellow", {1.0F, 0.80F, 0.08F}}
+    }};
+    const std::array<float, 7> scales{0.25F, 0.5F, 0.8F, 0.99F, 1.0F, 1.1F, 1.5F};
+    dfee::Image source(static_cast<int>(scales.size()), static_cast<int>(colors.size()), 3);
+    dfee::ZoneMasks masks;
+    for (auto& zone : masks.zones) zone = dfee::LuminanceImage(source.width, source.height);
+    dfee::FilmResponsePlan response;
+    response.chroma_coupling = {{"hi_compression", 0.0F}, {"sh_compression", 0.0F},
+        {"hi_hue_conv_str", 0.0F}};
+    Json report{{"schema", "dfee.color-boundary-audit.v1"},
+        {"description", "Synthetic linear RGB, creative color adjustments disabled; stage includes RGB clipping and Oklab round trips"},
+        {"samples", Json::array()}};
+    for (int y = 0; y < source.height; ++y) {
+        for (int x = 0; x < source.width; ++x) {
+            for (int c = 0; c < 3; ++c) source.at(x, y, c) = colors[y].second[c] * scales[x];
+        }
+    }
+    const auto result = dfee::FilmRenderer{}.apply_color_response_and_coupling(source, masks, response);
+    for (int c = 0; c < 3; ++c) {
+        require(std::abs(result.at(2, 0, c) - 0.8F) < 1.0e-4F,
+            "in-gamut neutral changed unexpectedly");
+        require(std::abs(result.at(5, 0, c) - 1.0F) < 1.0e-4F,
+            "above-white neutral no longer reaches white");
+    }
+    require(std::abs(result.at(5, 1, 0) - 1.0F) < 1.0e-4F &&
+            std::abs(result.at(5, 1, 1) - 0.462F) < 1.0e-4F,
+        "warm out-of-range sample no longer follows the documented channel clamp");
+    for (int y = 0; y < source.height; ++y) {
+        for (int x = 0; x < source.width; ++x) {
+            report["samples"].push_back({{"color", colors[y].first}, {"scale", scales[x]},
+                {"input", {source.at(x,y,0), source.at(x,y,1), source.at(x,y,2)}},
+                {"output", {result.at(x,y,0), result.at(x,y,1), result.at(x,y,2)}}});
+        }
+    }
+    save_report(output, report);
+}
+
+void exposure_path_audit(const fs::path& output) {
+    if (!fs::create_directory(output)) throw std::invalid_argument("audit output must be new");
+    const std::array<std::pair<const char*, std::array<float, 3>>, 3> samples{{
+        {"bright_flower_proxy", {0.992552698F, 0.958985448F, 0.853579760F}},
+        {"warm_face_proxy", {0.487480521F, 0.204201192F, 0.118455410F}},
+        {"neutral", {0.6F, 0.6F, 0.6F}}
+    }};
+    const std::array<float, 7> evs{0.0F, 0.01F, 0.10F, 0.25F, 0.5F, 0.75F, 1.0F};
+    dfee::Image input(1, static_cast<int>(samples.size()), 3);
+    dfee::ZoneMasks masks;
+    for (auto& zone : masks.zones) zone = dfee::LuminanceImage(input.width, input.height);
+    for (int y = 0; y < input.height; ++y)
+        for (int c = 0; c < 3; ++c) input.at(0, y, c) = samples[y].second[c];
+    dfee::FilmResponsePlan response;
+    response.use_characteristic_curve = true;
+    response.tone_response_strength = 0.44F;
+    response.characteristic_curve = {1.38F, 5.8F, 2.15F, 1.05F, 2.85F, 0.92F, 0.036F, 0.985F};
+    const dfee::FilmRenderer renderer;
+    Json report{{"schema", "dfee.exposure-path-audit.v1"},
+        {"description", "Synthetic controlled stage ablation; authored K64 curve and assumed 0.44 blend, not the resolved full-app plan"},
+        {"samples", Json::array()}};
+    for (float ev : evs) {
+        for (bool pre_headroom : {false, true}) {
+            dfee::PreFilmNormalization pre;
+            pre.exposure_compensation_stops = ev;
+            pre.preserve_film_exposure_headroom = pre_headroom;
+            const auto normalized = renderer.apply_pre_film_normalization(input, masks, pre);
+            for (float shoulder_onset : {2.85F, 2.0F}) {
+              response.characteristic_curve.shoulder_onset = shoulder_onset;
+              for (float strength : {0.44F, 1.0F}) {
+                response.tone_response_strength = strength;
+                for (bool tone_weight : {false, true}) {
+                    response.preserve_film_exposure_headroom = tone_weight;
+                    response.material_exposure_ev = ev;
+                    const auto toned = renderer.apply_film_tone_response(normalized, response);
+                    for (int y = 0; y < input.height; ++y) {
+                        report["samples"].push_back({{"sample", samples[y].first}, {"ev", ev},
+                            {"pre_headroom", pre_headroom}, {"tone_weight", tone_weight}, {"tone_strength", strength},
+                            {"shoulder_onset", shoulder_onset},
+                            {"normalized", {normalized.at(0,y,0), normalized.at(0,y,1), normalized.at(0,y,2)}},
+                            {"tone", {toned.at(0,y,0), toned.at(0,y,1), toned.at(0,y,2)}}});
+                    }
+                }
+              }
+            }
+        }
+    }
+    save_report(output, report);
+}
+
 double variance(const cv::Mat& image) {
     cv::Scalar mean, deviation;
     cv::meanStdDev(image, mean, deviation);
@@ -200,9 +295,32 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 
 struct Probe { const char* name; float strength, size, roughness; };
 
+void character_probe_preview(const fs::path& root, const fs::path& input,
+                             const fs::path& output, const std::string& stock) {
+    require(fs::is_regular_file(input), "probe input must exist");
+    require(!fs::exists(output), "probe output must be new");
+    dfee::EngineSession session(root);
+    dfee::NativePreviewRenderRequest request;
+    request.filename = input.string();
+    request.stock = stock;
+    request.effect_pipeline_version = "filmic_v4";
+    request.scene_analysis_version = 2;
+    request.adaptive = false;
+    request.grain_strength = 0;
+    request.halation_strength = 0;
+    request.bloom = 0;
+    const auto response = session.render_preview(request);
+    require(response.ok, ("character probe preview: " + response.error.detail).c_str());
+    std::ofstream stream(output, std::ios::binary);
+    stream.exceptions(std::ios::failbit | std::ios::badbit);
+    stream.write(reinterpret_cast<const char*>(response.jpeg_bytes.data()),
+                 static_cast<std::streamsize>(response.jpeg_bytes.size()));
+}
+
 void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& output,
                    const std::string& stock, float density, bool v2_only = false, float film_ev = 0.0F,
-                   bool auto_grain = false) {
+                   bool auto_grain = false, bool research_lights = false, bool cinestill_character = false, float cinestill_cool = 0.0F,
+                   bool cinestill_reference = false) {
     require(fs::is_regular_file(raw), "RAW source must exist");
     require(std::isfinite(density) && density >= 0.0F && density <= 200.0F, "density must be between 0 and 200");
     require(std::isfinite(film_ev) && film_ev >= -4.0F && film_ev <= 4.0F, "film exposure must be between -4 and 4 EV");
@@ -212,11 +330,63 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
     request.filename = raw.string();
     request.stock = stock;
     request.effect_pipeline_version = "filmic_v4";
+    if (std::getenv("DFEE_RESEARCH_APP_GRAIN_MODEL")) request.grain_model = "stock";
+    if (const char* rendered_input = std::getenv("DFEE_RESEARCH_RENDERED_INPUT")) {
+        request.rendered_input = std::stof(rendered_input);
+        require(std::isfinite(request.rendered_input) && request.rendered_input >= 0.0F && request.rendered_input <= 100.0F,
+            "research rendered-input value must be between 0 and 100");
+    }
+    if (const char* character = std::getenv("DFEE_RESEARCH_CHARACTER_EDIT"))
+        request.film_character_edit = character;
+    if (cinestill_character) {
+        request.film_character_edit = R"({"version":2,"palette":{"red":{"chroma":0.06,"depth":-0.06},"orange":{"chroma":0.02},"cyan":{"hue":-2,"depth":-0.06},"blue":{"hue":-4,"depth":-0.12}},"crossover":{"families":{"blue":{"shadow":{"chroma":-0.03},"highlight":{"chroma":-0.08}},"red":{"highlight":{"chroma":-0.06}}}}})";
+        if (cinestill_cool != 0.0F) {
+            auto edit = Json::parse(request.film_character_edit);
+            for (const char* zone : {"shadow", "midtone", "highlight"})
+                edit["crossover"]["neutral"][zone] = {{"a", -0.25F * cinestill_cool}, {"b", -cinestill_cool}};
+            request.film_character_edit = edit.dump();
+        }
+    }
+    if (cinestill_reference) {
+        request.film_character_edit = R"({"version":2,"palette":{"red":{"chroma":0.1,"depth":-0.08},"orange":{"chroma":0.04,"depth":-0.02},"yellow":{"chroma":-0.03},"green":{"chroma":-0.04},"cyan":{"hue":-3,"depth":-0.08},"blue":{"hue":-6,"chroma":0.05,"depth":-0.12}},"crossover":{"neutral":{"shadow":{"a":-0.004,"b":-0.016},"midtone":{"a":-0.003,"b":-0.01},"highlight":{"a":-0.001,"b":-0.003}},"families":{"blue":{"shadow":{"chroma":-0.03},"highlight":{"chroma":-0.08}},"red":{"highlight":{"chroma":-0.06}},"orange":{"highlight":{"chroma":-0.04}}}}})";
+    }
     if (!auto_grain) request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
+    if (research_lights) {
+        request.halation_strength = 100;
+        request.bloom = 15;
+        if (std::getenv("DFEE_RESEARCH_APP_BLOOM_DEFAULT")) request.bloom = 0;
+        if (const char* mode = std::getenv("DFEE_RESEARCH_LIGHT_MODE")) {
+            const std::string value(mode);
+            require(value == "none" || value == "halation" || value == "bloom", "invalid research light mode");
+            if (value == "none" || value == "bloom") request.halation_strength = 0;
+            if (value == "none" || value == "halation") request.bloom = 0;
+            if (value == "bloom") request.bloom = 15;
+        }
+    }
     request.film_color_density = density;
     request.film_exposure_ev = film_ev;
+    if (const char* crossover = std::getenv("DFEE_RESEARCH_CROSSOVER")) {
+        request.crossover = std::stof(crossover);
+        require(std::isfinite(request.crossover) && request.crossover >= 0.0F && request.crossover <= 200.0F,
+            "research crossover must be between 0 and 200");
+    }
+    if (const char* output_ev = std::getenv("DFEE_RESEARCH_OUTPUT_EV")) {
+        request.exposure = std::stof(output_ev);
+        require(std::isfinite(request.exposure) && request.exposure >= -3.0F && request.exposure <= 3.0F,
+            "research output exposure must be between -3 and 3 EV");
+    }
+    if (const char* contrast = std::getenv("DFEE_RESEARCH_CONTRAST")) {
+        request.contrast = std::stof(contrast);
+        require(std::isfinite(request.contrast) && request.contrast >= -100.0F && request.contrast <= 100.0F,
+            "research contrast must be between -100 and 100");
+    }
+    if (const char* color_boost = std::getenv("DFEE_RESEARCH_COLOR_BOOST")) {
+        request.emulsion_color_density = std::stof(color_boost);
+        require(std::isfinite(request.emulsion_color_density) && request.emulsion_color_density >= -100.0F && request.emulsion_color_density <= 100.0F,
+            "research color boost must be between -100 and 100");
+    }
     for (int version : {1, 2}) {
         if (v2_only && version == 1) continue;
         const auto directory = output / ("v" + std::to_string(version));
@@ -247,8 +417,31 @@ void stage_compare(const fs::path& root, const fs::path& raw, const fs::path& ou
 
 void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& output,
                      const std::string& stock, const std::string& variant, float film_ev) {
+    const bool portra160_clean = variant == "portra160_clean";
+    const bool portra160_grain = variant == "portra160_grain";
+    const bool portra160_bloom = variant == "portra160_bloom";
+    const bool portra160_trial = variant == "portra160_reference_trial_v1" ||
+        portra160_clean || portra160_grain || portra160_bloom;
+    const bool portra160_control = variant == "portra160_reference_control";
+    const bool cinestill_tone = variant == "800t_tone_trial";
+    const bool cinestill_hue = variant == "800t_hue_trial";
+    const bool cinestill_final = variant == "800t_reference_v3_final";
+    const bool cinestill_reference = variant == "800t_reference_v3" || cinestill_final;
+    const bool cinestill_cool = variant == "800t_cool_mild" || variant == "800t_cool_strong";
+    const bool cinestill_curve = variant == "800t_toe_trial" || variant == "800t_shoulder_trial" ||
+        variant == "800t_toe_strong" || variant == "800t_shoulder_early";
+    const bool combined_grain = variant == "superia_combined_grain_soft";
+    const bool portra_halo_early = variant == "portra800_halo_gated_early";
+    const bool portra_halo_audit = variant == "portra800_halo_gated_audit";
+    const bool portra_halo_red = variant == "portra800_halo_red_trial" || variant == "portra800_halo_red_off";
+    const bool portra_halo_gated = variant == "portra800_halo_gated_trial" || variant == "portra800_halo_gated_off" || portra_halo_early || portra_halo_audit || portra_halo_red;
+    const bool portra_halo_trial = variant == "portra800_halo_scene_trial" || variant == "portra800_halo_scene_off" || portra_halo_gated;
+    const bool portra_halo_legacy = variant == "portra800_halo_legacy_trial";
+    const bool portra_finish = variant == "portra800_finish_trial_v1" || variant == "portra800_finish_trial_v2" || portra_halo_trial || portra_halo_legacy ||
+        variant == "portra800_grain_trial_v1" || variant == "portra800_halation_trial_v1" ||
+        variant == "portra800_bloom_trial_v1";
     const bool correlated = variant == "superia_grain_correlated_v1" ||
-                            variant == "superia_grain_correlated_soft_v1";
+                            variant == "superia_grain_correlated_soft_v1" || combined_grain;
     require(stock.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos,
             "stock must be a profile identifier");
     require(variant == "control" || variant == "density_off" || variant == "compression_off" ||
@@ -260,8 +453,29 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
             variant == "superia_print_grain_v1" || variant == "superia_red_balance_v1" ||
             variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" ||
             variant == "superia_crossover_off" || variant == "superia_crossover_candidate" ||
-            variant == "superia_crossover_color_test" ||
-            correlated, "unknown isolation variant");
+            variant == "superia_crossover_color_test" || variant == "k64_body_palette_v1" ||
+            variant == "k64_body_palette_v2" || variant == "k64_body_palette_v3" ||
+            variant == "k64_highlight_balance_v1" || variant == "k64_palette_separation_v1" ||
+            variant == "k64_palette_depth_v2" || variant == "800t_crossover_restrained" || variant == "800t_look_v1" || variant == "800t_look_v2" || cinestill_tone || cinestill_hue || cinestill_cool || cinestill_curve || cinestill_reference || variant == "800t_look_texture_v1" || variant == "800t_look_grain_v1" ||
+            variant == "gold_character_v1" || variant == "gold_character_v2" ||
+            variant == "gold_v2_no_highlight_desaturation" || variant == "gold_v2_no_crossover" ||
+            variant == "gold_v2_blue_highlight_hold" || variant == "gold_v2_complete_trial" ||
+            variant == "portra800_color_trial_v1" || variant == "portra800_crossover_trial_v1" ||
+            portra_finish || portra160_trial || portra160_control || correlated, "unknown isolation variant");
+    require(!(portra160_trial || portra160_control) || stock == "portra_160", "Portra 160 test requires portra_160");
+    require((variant != "portra800_color_trial_v1" && variant != "portra800_crossover_trial_v1" &&
+             !portra_finish) || stock == "portra_800",
+            "Portra 800 test requires portra_800");
+    const bool gold_v2 = variant == "gold_character_v2" || variant == "gold_v2_no_highlight_desaturation" ||
+        variant == "gold_v2_no_crossover" || variant == "gold_v2_blue_highlight_hold" || variant == "gold_v2_complete_trial";
+    require((variant != "gold_character_v1" && !gold_v2) || stock == "gold_200",
+            "Gold character test requires gold_200");
+    require((variant != "800t_crossover_restrained" && variant != "800t_look_v1" && variant != "800t_look_v2" && !cinestill_tone && !cinestill_hue && !cinestill_cool && !cinestill_curve && !cinestill_reference && variant != "800t_look_texture_v1" && variant != "800t_look_grain_v1") || stock == "cinestill_800t",
+            "800T crossover test requires cinestill_800t");
+    require((variant != "k64_body_palette_v1" && variant != "k64_body_palette_v2" &&
+             variant != "k64_body_palette_v3" && variant != "k64_highlight_balance_v1" &&
+             variant != "k64_palette_separation_v1" && variant != "k64_palette_depth_v2") ||
+            stock == "kodachrome_64", "K64 test requires kodachrome_64");
     require((variant != "superia_red_test" && variant != "superia_chroma_test" && variant != "superia_source_v2" &&
              variant != "superia_source_v2_half" && variant != "superia_palette_v1" &&
              variant != "superia_palette_grain" && variant != "superia_print_v1" &&
@@ -272,10 +486,108 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
              !correlated) || stock == "superia_400",
             "Superia test requires superia_400");
     require(fs::create_directory(output), "isolation output must be new");
+    if (portra_halo_audit) {
+        const auto audit_path = output / "emitter-audit";
+        require(fs::create_directory(audit_path), "cannot create emitter audit directory");
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_HALATION_AUDIT_DIR", fs::absolute(audit_path).string().c_str()) == 0, "cannot configure emitter audit");
+#else
+        require(setenv("DFEE_HALATION_AUDIT_DIR", fs::absolute(audit_path).string().c_str(), 1) == 0, "cannot configure emitter audit");
+#endif
+    }
     const auto scratch = output / "profile-root";
     fs::create_directories(scratch / "profiles" / "stocks");
     fs::copy(root / "profiles" / "raw", scratch / "profiles" / "raw", fs::copy_options::recursive);
     auto profile = YAML::LoadFile((root / "profiles" / "stocks" / (stock + ".yaml")).string());
+    if (variant == "800t_crossover_restrained" || variant == "800t_look_v1" || variant == "800t_look_v2" || cinestill_tone || cinestill_hue || cinestill_cool || cinestill_curve || cinestill_reference || variant == "800t_look_texture_v1" || variant == "800t_look_grain_v1") {
+        auto crossover = profile["crossover"];
+        crossover["shadow_cast_a"] = -0.04F;
+        crossover["shadow_cast_b"] = -0.12F;
+        crossover["highlight_cast_a"] = 0.02F;
+        crossover["highlight_cast_b"] = 0.03F;
+    }
+    if (variant == "800t_look_v1" || variant == "800t_look_v2" || cinestill_tone || cinestill_hue || cinestill_cool || cinestill_curve || cinestill_reference || variant == "800t_look_texture_v1" || variant == "800t_look_grain_v1") {
+        profile["hue_saturation_response"]["saturation_boost"] = 1.16F;
+        profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.22F;
+        profile["hue_saturation_response"]["neon_compression"] = 0.50F;
+        profile["hue_saturation_response"]["highlight_desaturation"] = 0.38F;
+        profile["hue_chroma_gain"]["red"] = 0.08F;
+        profile["hue_chroma_gain"]["cyan"] = 0.07F;
+        profile["hue_chroma_gain"]["blue"] = 0.06F;
+        profile["compression"]["crosstalk"] = 0.24F;
+    }
+    if (variant == "800t_look_v2" || cinestill_tone) {
+        profile["characteristic_curve"]["gamma"] = 1.16F;
+        profile["characteristic_curve"]["shoulder_onset"] = 4.8F;
+        profile["characteristic_curve"]["shoulder_hardness"] = 0.50F;
+    }
+    if (variant == "800t_toe_trial") {
+        profile["characteristic_curve"]["toe_onset"] = 3.2F;
+        profile["characteristic_curve"]["toe_hardness"] = 0.8F;
+    }
+    if (variant == "800t_shoulder_trial") {
+        profile["characteristic_curve"]["shoulder_onset"] = 3.0F;
+        profile["characteristic_curve"]["shoulder_hardness"] = 0.7F;
+    }
+    if (variant == "800t_toe_strong") {
+        profile["characteristic_curve"]["toe_onset"] = 2.0F;
+        profile["characteristic_curve"]["toe_hardness"] = 1.3F;
+    }
+    if (variant == "800t_shoulder_early") {
+        profile["characteristic_curve"]["shoulder_onset"] = 1.5F;
+        profile["characteristic_curve"]["shoulder_hardness"] = 0.9F;
+    }
+    if (variant == "800t_look_texture_v1" || variant == "800t_look_grain_v1" || cinestill_final) {
+        profile["grain"]["strength"] = 0.55F;
+        profile["grain"]["size"] = 0.68F;
+        if (const char* grain_profile = std::getenv("DFEE_RESEARCH_GRAIN_PROFILE")) {
+            require(std::string(grain_profile) == "800t_fine_shadow_v1", "invalid research grain profile");
+            profile["grain"]["strength"] = 0.38F;
+            profile["grain"]["size"] = 0.48F;
+            profile["grain"]["shadow_response"] = 1.30F;
+            profile["grain"]["midtone_response"] = 0.72F;
+            profile["grain"]["highlight_response"] = 0.28F;
+        }
+        if (const char* strength = std::getenv("DFEE_RESEARCH_GRAIN_STRENGTH")) {
+            const float value = std::stof(strength);
+            require(std::isfinite(value) && value >= 0.0F && value <= 1.0F, "invalid research grain strength");
+            profile["grain"]["strength"] = value;
+        }
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_RESEARCH_CORRELATED_GRAIN", "1") == 0, "cannot select research grain");
+#else
+        require(setenv("DFEE_RESEARCH_CORRELATED_GRAIN", "1", 1) == 0, "cannot select research grain");
+#endif
+    }
+    if (variant == "k64_body_palette_v1" || variant == "k64_body_palette_v2" || variant == "k64_body_palette_v3") {
+        profile["characteristic_curve"]["gamma"] = 1.52F;
+        profile["characteristic_curve"]["toe_hardness"] = 0.82F;
+        profile["characteristic_curve"]["shoulder_hardness"] = 0.85F;
+        profile["hue_saturation_response"]["saturation_boost"] = 1.28F;
+        profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.15F;
+        profile["hue_chroma_gain"]["red"] = 0.14F;
+        profile["hue_chroma_gain"]["green"] = -0.02F;
+        profile["hue_chroma_gain"]["blue"] = 0.12F;
+        profile["compression"]["crosstalk"] = 0.30F;
+    }
+    if (variant == "k64_body_palette_v2" || variant == "k64_body_palette_v3") {
+        profile["characteristic_curve"]["gamma"] = 1.42F;
+        profile["characteristic_curve"]["toe_hardness"] = 0.65F;
+        profile["characteristic_curve"]["shoulder_hardness"] = 0.72F;
+        profile["hue_saturation_response"]["highlight_desaturation"] = 0.24F;
+        profile["density"]["strength"] = 0.78F;
+    }
+    if (variant == "k64_body_palette_v3") profile["characteristic_curve"]["shoulder_onset"] = 2.0F;
+    if (variant == "k64_highlight_balance_v1") {
+        profile["characteristic_curve"]["latitude_stops"] = 7.4F;
+        profile["characteristic_curve"]["shoulder_onset"] = 1.8F;
+    }
+    if (variant == "k64_palette_separation_v1") profile["compression"]["crosstalk"] = 0.18F;
+    if (variant == "k64_palette_depth_v2") {
+        profile["compression"]["crosstalk"] = 0.18F;
+        profile["density"]["strength"] = 0.70F;
+        profile["hue_chroma_gain"]["red"] = 0.14F;
+    }
     if (variant == "density_off") profile["density"]["strength"] = 0.0F;
     if (variant == "compression_off") {
         profile["compression"]["strength"] = 0.0F;
@@ -329,7 +641,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["grain"]["size"] = 0.65F;
     }
     if (variant == "superia_crossover_off" || variant == "superia_crossover_candidate" ||
-        variant == "superia_crossover_color_test") {
+        variant == "superia_crossover_color_test" || combined_grain) {
         auto crossover = profile["crossover"];
         const bool candidate = variant != "superia_crossover_off";
         crossover["shadow_cast_a"] = candidate ? -0.12F : 0.0F;
@@ -343,7 +655,7 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         profile["hue_saturation_response"]["yellow_green_muting"] = 0.05F;
     }
     if (variant == "superia_grain_rich_v1" || correlated) {
-        profile["grain"]["strength"] = variant == "superia_grain_correlated_soft_v1" ? 0.50F : 0.75F;
+        profile["grain"]["strength"] = (variant == "superia_grain_correlated_soft_v1" || combined_grain) ? 0.50F : 0.75F;
         profile["grain"]["size"] = 0.85F;
     }
     if (correlated) {
@@ -353,14 +665,206 @@ void profile_isolate(const fs::path& root, const fs::path& raw, const fs::path& 
         require(setenv("DFEE_RESEARCH_CORRELATED_GRAIN", "1", 1) == 0, "cannot select research grain");
 #endif
     }
+    if (variant == "gold_character_v1" || gold_v2) {
+        auto color = profile["hue_saturation_response"];
+        color["red_orange_midtone_compression"] = 0.20F;
+        color["yellow_green_muting"] = 0.12F;
+        color["cyan_blue_highlight_compression"] = 0.26F;
+        color["neon_compression"] = 0.55F;
+        color["highlight_desaturation"] = 0.38F;
+        profile["hue_chroma_gain"]["cyan"] = 0.06F;
+        profile["hue_chroma_gain"]["blue"] = 0.04F;
+        profile["compression"]["crosstalk"] = 0.16F;
+    }
+    if (gold_v2) {
+        profile["crossover"]["highlight_cast_a"] = 0.08F;
+        profile["crossover"]["highlight_cast_b"] = 0.12F;
+    }
+    if (variant == "gold_v2_no_highlight_desaturation")
+        profile["hue_saturation_response"]["highlight_desaturation"] = 0.0F;
+    if (variant == "gold_v2_blue_highlight_hold" || variant == "gold_v2_complete_trial")
+        profile["hue_saturation_response"]["cyan_blue_highlight_compression"] = 0.0F;
+    if (variant == "gold_v2_complete_trial") {
+    }
+    if (portra160_trial || portra160_control) {
+        profile["grain"]["default_model"] = "correlated";
+        profile["grain"]["strength"] = 0.22F;
+        profile["grain"]["size"] = 0.42F;
+        profile["halation"]["strength"] = 0.06F;
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_RESEARCH_APP_GRAIN_MODEL", "1") == 0, "cannot select stock grain");
+        require(_putenv_s("DFEE_RESEARCH_APP_BLOOM_DEFAULT", "1") == 0, "cannot select stock bloom");
+#else
+        require(setenv("DFEE_RESEARCH_APP_GRAIN_MODEL", "1", 1) == 0, "cannot select stock grain");
+        require(setenv("DFEE_RESEARCH_APP_BLOOM_DEFAULT", "1", 1) == 0, "cannot select stock bloom");
+#endif
+    }
+    if (variant == "gold_v2_no_crossover") {
+        for (const char* key : {"shadow_cast_a", "shadow_cast_b", "highlight_cast_a", "highlight_cast_b"})
+            profile["crossover"][key] = 0.0F;
+    }
+    if (variant == "portra800_color_trial_v1" || variant == "portra800_crossover_trial_v1" ||
+        portra_finish) {
+        auto color = profile["hue_saturation_response"];
+        color["red_orange_midtone_compression"] = 0.20F;
+        color["yellow_green_muting"] = 0.14F;
+        color["highlight_desaturation"] = 0.46F;
+        profile["compression"]["crosstalk"] = 0.18F;
+    }
+    if (variant == "portra800_crossover_trial_v1" || portra_finish) {
+        profile["crossover"]["highlight_cast_a"] = 0.04F;
+        profile["crossover"]["highlight_cast_b"] = 0.06F;
+    }
+    if (portra160_trial) {
+        profile["hue_saturation_response"]["red_orange_midtone_compression"] = 0.22F;
+        profile["hue_saturation_response"]["yellow_green_muting"] = 0.18F;
+        profile["hue_saturation_response"]["highlight_desaturation"] = 0.48F;
+        profile["compression"]["crosstalk"] = 0.18F;
+        profile["crossover"]["highlight_cast_a"] = 0.04F;
+        profile["crossover"]["highlight_cast_b"] = 0.06F;
+        profile["grain"]["default_model"] = "correlated";
+        profile["grain"]["strength"] = 0.14F;
+        profile["grain"]["size"] = 0.35F;
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_RESEARCH_APP_GRAIN_MODEL", "1") == 0, "cannot select stock grain");
+        if (portra160_bloom) require(_putenv_s("DFEE_RESEARCH_LIGHT_MODE", "bloom") == 0, "cannot select bloom");
+#else
+        require(setenv("DFEE_RESEARCH_APP_GRAIN_MODEL", "1", 1) == 0, "cannot select stock grain");
+        if (portra160_bloom) require(setenv("DFEE_RESEARCH_LIGHT_MODE", "bloom", 1) == 0, "cannot select bloom");
+#endif
+    }
+    if (portra_finish) {
+        profile["grain"]["default_model"] = "correlated";
+        profile["grain"]["strength"] = variant == "portra800_finish_trial_v2" || portra_halo_trial || portra_halo_legacy ? 0.20F : 0.30F;
+        profile["grain"]["size"] = 0.48F;
+        profile["halation"]["strength"] = 0.10F;
+        if (portra_halo_legacy) profile["halation"]["strength"] = 0.50F;
+        if (portra_halo_trial) {
+            profile["halation"]["strength"] = portra_halo_gated ? 0.40F : 0.22F;
+            profile["halation"]["threshold"] = portra_halo_gated ? 0.75F : 0.68F;
+            profile["halation"]["scene_response"] = 1;
+            profile["halation"]["reference_v2"] = portra_halo_gated ? 0 : 1;
+            profile["halation"]["exposure_gain"] = 1.5F;
+        }
+        if (portra_halo_red) {
+            profile["halation"]["strength"] = 0.55F;
+            profile["halation"]["core_weight"] = 0.70F;
+            profile["halation"]["fringe_weight"] = 1.40F;
+            profile["halation"]["warm_core"] = std::vector<float>{1.0F, 0.18F, 0.03F};
+            profile["halation"]["red_fringe"] = std::vector<float>{1.0F, 0.03F, 0.0F};
+        }
+#if defined(_WIN32)
+        require(_putenv_s("DFEE_RESEARCH_APP_GRAIN_MODEL", "1") == 0, "cannot select stock grain");
+        if (portra_halo_early) require(_putenv_s("DFEE_RESEARCH_HALATION_EARLY", "1") == 0, "cannot select early halation");
+        if (variant != "portra800_finish_trial_v1" && variant != "portra800_finish_trial_v2")
+            require(_putenv_s("DFEE_RESEARCH_LIGHT_MODE", variant == "portra800_grain_trial_v1" || variant == "portra800_halo_scene_off" || variant == "portra800_halo_gated_off" || variant == "portra800_halo_red_off" ? "none" :
+                variant == "portra800_halo_scene_trial" || variant == "portra800_halo_gated_trial" || variant == "portra800_halo_red_trial" || portra_halo_early || portra_halo_audit || portra_halo_legacy ? "halation" :
+                variant == "portra800_halation_trial_v1" ? "halation" : "bloom") == 0, "cannot select light mode");
+#else
+        require(setenv("DFEE_RESEARCH_APP_GRAIN_MODEL", "1", 1) == 0, "cannot select stock grain");
+        if (portra_halo_early) require(setenv("DFEE_RESEARCH_HALATION_EARLY", "1", 1) == 0, "cannot select early halation");
+        if (variant != "portra800_finish_trial_v1" && variant != "portra800_finish_trial_v2")
+            require(setenv("DFEE_RESEARCH_LIGHT_MODE", variant == "portra800_grain_trial_v1" || variant == "portra800_halo_scene_off" || variant == "portra800_halo_gated_off" || variant == "portra800_halo_red_off" ? "none" :
+                variant == "portra800_halo_scene_trial" || variant == "portra800_halo_gated_trial" || variant == "portra800_halo_red_trial" || portra_halo_early || portra_halo_audit || portra_halo_legacy ? "halation" :
+                variant == "portra800_halation_trial_v1" ? "halation" : "bloom", 1) == 0, "cannot select light mode");
+#endif
+    }
     std::ofstream stream(scratch / "profiles" / "stocks" / (stock + ".yaml"));
     stream.exceptions(std::ios::failbit | std::ios::badbit);
     stream << profile;
     stream.close();
     stage_compare(scratch, raw, output / "stages", stock, 100.0F, true, film_ev,
                   variant == "superia_palette_grain" || variant == "superia_print_grain_v1" ||
-                  variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" ||
-                  correlated);
+                  variant == "superia_red_balance_grain_v1" || variant == "superia_grain_rich_v1" || variant == "800t_look_texture_v1" || variant == "800t_look_grain_v1" || cinestill_final ||
+                  correlated || variant == "gold_v2_complete_trial" || portra_finish || (portra160_trial && !portra160_clean && !portra160_bloom) || portra160_control, variant == "800t_look_texture_v1" || cinestill_final || variant == "gold_v2_complete_trial" || portra_finish || (portra160_trial && !portra160_clean && !portra160_grain) || portra160_control, variant == "800t_look_v2" || cinestill_hue || cinestill_cool,
+                  variant == "800t_cool_mild" ? 0.012F : variant == "800t_cool_strong" ? 0.03F : 0.0F,
+                  cinestill_reference);
+}
+
+void decode_comparison(const fs::path& raw, const fs::path& output) {
+    require(fs::create_directory(output), "decode comparison output must be new");
+    dfee::NativeRawDecodeRequest request;
+    request.filename = raw.string();
+    request.draft_mode = true;
+    auto draft = dfee::decode_raw_image_from_file(request);
+    require(draft.ok, "draft decode failed: " + draft.error.detail);
+    request.draft_mode = false;
+    auto full = dfee::decode_raw_image_from_file(request);
+    require(full.ok, "full decode failed: " + full.error.detail);
+    auto& a = draft.decoded.rgb_linear;
+    auto& b = full.decoded.rgb_linear;
+    const double scale = std::min(1.0, 1024.0 / std::max(a.width, a.height));
+    const cv::Size size(std::max(1, static_cast<int>(std::lround(a.width * scale))),
+                        std::max(1, static_cast<int>(std::lround(a.height * scale))));
+    cv::Mat am(a.height, a.width, CV_32FC3, a.pixels.data());
+    cv::Mat bm(b.height, b.width, CV_32FC3, b.pixels.data());
+    cv::Mat ap, bp, diff;
+    cv::resize(am, ap, size, 0, 0, cv::INTER_AREA);
+    cv::resize(bm, bp, size, 0, 0, cv::INTER_AREA);
+    cv::absdiff(ap, bp, diff);
+    const auto signed_mean = cv::mean(ap - bp);
+    const auto absolute_mean = cv::mean(diff);
+    std::array<double, 3> channel_max{};
+    std::array<std::size_t, 3> near_ceiling{};
+    std::size_t all_near_ceiling = 0;
+    for (std::size_t i = 0; i < b.pixel_count(); ++i) {
+        bool all = true;
+        for (int c = 0; c < 3; ++c) {
+            const float value = b.pixels[i * 3 + c];
+            channel_max[c] = std::max(channel_max[c], static_cast<double>(value));
+            near_ceiling[c] += value >= 0.99F;
+            all = all && value >= 0.99F;
+        }
+        all_near_ceiling += all;
+    }
+    Json report{{"schema", "dfee.draft-full-decode-comparison.v1"},
+        {"input_kind", draft.decoded.metadata.input_kind},
+        {"draft_size", {a.width, a.height}}, {"full_size", {b.width, b.height}},
+        {"comparison_size", {size.width, size.height}},
+        {"linear_rgb_signed_mean", {signed_mean[0], signed_mean[1], signed_mean[2]}},
+        {"linear_rgb_absolute_mean", {absolute_mean[0], absolute_mean[1], absolute_mean[2]}}};
+    report["full_developed_rgb"] = {{"channel_max", channel_max},
+        {"channel_at_least_0_99_count", near_ceiling}, {"all_channels_at_least_0_99_count", all_near_ceiling},
+        {"pixel_count", b.pixel_count()}, {"note", "Developed working RGB ceiling, not a sensor saturation measurement"}};
+    std::ofstream stream(output / "report.json");
+    stream.exceptions(std::ios::failbit | std::ios::badbit);
+    stream << report.dump(2);
+    std::cout << report.dump(2) << std::endl;
+}
+
+void portra_halo_parity(const fs::path& root, const fs::path& raw, const fs::path& output) {
+    require(fs::is_regular_file(raw), "RAW source must exist");
+    require(fs::create_directory(output), "parity output must be new");
+    dfee::EngineSession session(root);
+    for (const auto& [label, strength] : std::array<std::pair<const char*, float>, 2>{{{"off", 0.0F}, {"on", 100.0F}}}) {
+        dfee::NativeExportRequest request;
+        request.filename = raw.string();
+        request.stock = "portra_800";
+        request.effect_pipeline_version = "filmic_v4";
+        request.scene_analysis_version = 2;
+        request.grain_strength = 0;
+        request.halation_strength = strength;
+        request.bloom = 0;
+        request.export_format = "jpeg";
+        request.jpeg_quality = 95;
+        request.embed_metadata = false;
+        request.write_report = false;
+        request.output_path = output / (std::string("export-") + label + ".jpg");
+        const auto exported = session.export_image(request);
+        require(exported.ok, ("export failed: " + exported.error.code + " " + exported.error.detail).c_str());
+        dfee::NativeLookProxyRequest preview;
+        preview.look = request;
+        preview.max_edge = 1024;
+        preview.include_grain = false;
+        preview.use_draft_source = false;
+        const auto rendered = session.render_look_proxy(preview);
+        require(rendered.ok, ("preview failed: " + rendered.error.detail).c_str());
+        cv::Mat rgb(rendered.height, rendered.width, CV_8UC3, const_cast<std::uint8_t*>(rendered.rgb8.data()));
+        cv::Mat bgr;
+        cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+        require(cv::imwrite((output / (std::string("preview-") + label + ".png")).string(), bgr), "cannot save preview");
+        std::cout << "parity " << label << " complete" << std::endl;
+    }
 }
 
 void profile_export_check(const fs::path& root, const fs::path& raw, const fs::path& output,
@@ -375,6 +879,8 @@ void profile_export_check(const fs::path& root, const fs::path& raw, const fs::p
     request.stock = stock;
     request.effect_pipeline_version = "filmic_v4";
     request.scene_analysis_version = 2;
+    if (const char* character = std::getenv("DFEE_RESEARCH_CHARACTER_EDIT"))
+        request.film_character_edit = character;
     require(std::isfinite(film_ev) && film_ev >= -4.0F && film_ev <= 4.0F, "film exposure must be between -4 and 4 EV");
     request.film_exposure_ev = film_ev;
     if (!auto_grain) request.grain_strength = 0;
@@ -816,6 +1322,29 @@ int main(int argc, char** argv) {
     try {
         cv::setNumThreads(1);
         if (argc == 2 && std::string(argv[1]) == "--self-test") self_test();
+        else if (argc == 3 && std::string(argv[1]) == "--dng-profile-audit") {
+            for (bool relaxed : {false, true}) {
+                auto raw = std::make_unique<LibRaw>();
+                if (relaxed) raw->imgdata.rawparams.options |= LIBRAW_RAWOPTIONS_DONT_CHECK_DNG_ILLUMINANT;
+                const int result = raw->open_file(argv[2]);
+                require(result == LIBRAW_SUCCESS, "DNG profile audit open failed");
+                const auto& c = raw->imgdata.color;
+                std::cout << "relaxed=" << relaxed << " libraw=" << LibRaw::version()
+                          << " dng=" << raw->imgdata.idata.dng_version;
+                for (const auto& p : c.dng_color)
+                    std::cout << " parsed=" << p.parsedfields << " illuminant=" << p.illuminant
+                              << " matrix00=" << p.colormatrix[0][0];
+                std::cout << " cam_xyz00=" << c.cam_xyz[0][0] << '\n';
+            }
+        }
+        else if (argc == 6 && std::string(argv[1]) == "--character-probe-preview")
+            character_probe_preview(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
+        else if (argc == 3 && std::string(argv[1]) == "--color-boundary-audit") color_boundary_audit(fs::absolute(argv[2]));
+        else if (argc == 3 && std::string(argv[1]) == "--exposure-path-audit") exposure_path_audit(fs::absolute(argv[2]));
+        else if (argc == 4 && std::string(argv[1]) == "--decode-comparison")
+            decode_comparison(fs::absolute(argv[2]), fs::absolute(argv[3]));
+        else if (argc == 5 && std::string(argv[1]) == "--portra-halo-parity")
+            portra_halo_parity(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]));
         else if (argc == 6 && std::string(argv[1]) == "--profile-export-check")
             profile_export_check(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
         else if (argc == 6 && std::string(argv[1]) == "--profile-export-check-grain")
@@ -833,6 +1362,9 @@ int main(int argc, char** argv) {
         else if ((argc == 7 || argc == 8) && std::string(argv[1]) == "--profile-isolate")
             profile_isolate(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5], argv[6],
                             argc == 8 ? std::stof(argv[7]) : 0.0F);
+        else if (argc == 6 && std::string(argv[1]) == "--app-profile-check")
+            stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
+                100.0F, true, 0.0F, true, true);
         else if ((argc == 6 || argc == 7) && std::string(argv[1]) == "--stage-compare")
             stage_compare(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
                           argc == 7 ? std::stof(argv[6]) : 100.0F);

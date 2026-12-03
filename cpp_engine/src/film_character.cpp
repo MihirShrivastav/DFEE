@@ -1,6 +1,8 @@
 #include "dfee/film_character.hpp"
 #include "dfee/monotone_response.hpp"
 #include "dfee/color_spaces.hpp"
+#include "dfee/emulation_analysis.hpp"
+#include "dfee/parallel.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -32,6 +34,16 @@ const Matrix& lms_to_lab() {
     static const Matrix m(.2104542553, .7936177850, -.0040720468,
         1.9779984951, -2.4285922050, .4505937099, .0259040371, .7827717612, -.8086757983);
     return m;
+}
+
+const Matrix& developed_to_scene() {
+    static const Matrix inverse = [] {
+        const auto r = working_rgb_to_linear_srgb({1, 0, 0}, WorkingRgbSpace::LinearProphotoD50);
+        const auto g = working_rgb_to_linear_srgb({0, 1, 0}, WorkingRgbSpace::LinearProphotoD50);
+        const auto b = working_rgb_to_linear_srgb({0, 0, 1}, WorkingRgbSpace::LinearProphotoD50);
+        return Matrix(r[0], g[0], b[0], r[1], g[1], b[1], r[2], g[2], b[2]).inv();
+    }();
+    return inverse;
 }
 
 void bounded(double value, double low, double high) {
@@ -207,6 +219,55 @@ double character_compress_chroma(double r, double t, double k) {
     return r <= t || k == 0 ? r : t + (r - t) / (1 + k * (r - t));
 }
 
+CharacterProfile character_profile_from_edit_json(const std::string& text) {
+    Json edit;
+    try { edit = Json::parse(text); }
+    catch (const Json::exception&) { throw std::invalid_argument("Invalid film character JSON"); }
+    if (!edit.is_object() || !edit.contains("version") || !edit["version"].is_number_integer() || edit["version"] != 2)
+        throw std::invalid_argument("Unsupported film character edit version");
+    const auto object = [](const Json& parent, const char* key) -> Json {
+        if (!parent.contains(key)) return Json::object();
+        if (!parent[key].is_object()) throw std::invalid_argument("Invalid film character object");
+        return parent[key];
+    };
+    const auto number = [](const Json& obj, const char* key, double limit) {
+        if (!obj.contains(key)) return 0.0;
+        if (!obj[key].is_number()) throw std::invalid_argument("Invalid film character offset");
+        const double value = obj[key].get<double>();
+        bounded(value, -limit, limit);
+        return value;
+    };
+    const Json palette = object(edit, "palette"), crossover = object(edit, "crossover");
+    const Json neutral = object(crossover, "neutral"), families = object(crossover, "families");
+    constexpr std::array<const char*, 7> names{"red", "orange", "yellow", "green", "cyan", "blue", "magenta"};
+    constexpr std::array<double, 7> angles{29, 55, 105, 145, 200, 260, 330};
+    constexpr std::array<const char*, 3> zones{"shadow", "midtone", "highlight"};
+    CharacterProfile profile;
+    profile.id = "authored:developed-character-edit.v2";
+    for (int z = 0; z < 3; ++z) {
+        const Json cast = object(neutral, zones[z]);
+        profile.zones[z].cast_per_lightness = {number(cast, "a", .05), number(cast, "b", .05)};
+        for (int h = 0; h < 12; ++h) {
+            double sum = 0, hue = 0, chroma = 0, depth = 0;
+            for (int f = 0; f < 7; ++f) {
+                const Json base = object(palette, names[f]);
+                const Json family = object(families, names[f]);
+                const Json anchor = object(family, zones[z]);
+                const double weight = std::exp(4 * (std::cos((h * 30.0 - angles[f]) * pi / 180) - 1));
+                sum += weight;
+                hue += weight * (number(base, "hue", 30) + number(anchor, "hue", 30));
+                chroma += weight * (number(base, "chroma", 1) + number(anchor, "chroma", 1));
+                depth += weight * (number(base, "depth", 1) + number(anchor, "depth", 1));
+            }
+            profile.zones[z].hue_shift_degrees[h] = hue / sum;
+            profile.zones[z].hue_chroma_gain[h] = 1 + chroma / sum;
+            profile.zones[z].hue_lightness_ev[h] = depth / sum;
+        }
+    }
+    profile.validate();
+    return profile;
+}
+
 void CharacterProfile::validate() const {
     bounded(cast_protection_relative_chroma, 0, 1);
     if (id.empty() || id.size() > 128 || std::ranges::any_of(id, [](unsigned char c) { return c < 32; }))
@@ -273,17 +334,37 @@ std::array<float, 3> character_developed_sample(const std::array<float, 3>& line
     finite_color({linear_srgb[0], linear_srgb[1], linear_srgb[2]});
     profile.validate();
     if (profile.identity()) return linear_srgb;
-    static const Matrix inverse = [] {
-        const auto r = working_rgb_to_linear_srgb({1, 0, 0}, WorkingRgbSpace::LinearProphotoD50);
-        const auto g = working_rgb_to_linear_srgb({0, 1, 0}, WorkingRgbSpace::LinearProphotoD50);
-        const auto b = working_rgb_to_linear_srgb({0, 0, 1}, WorkingRgbSpace::LinearProphotoD50);
-        return Matrix(r[0], g[0], b[0], r[1], g[1], b[1], r[2], g[2], b[2]).inv();
-    }();
-    const cv::Vec3d p = inverse * cv::Vec3d(linear_srgb[0], linear_srgb[1], linear_srgb[2]);
+    const cv::Vec3d p = developed_to_scene() * cv::Vec3d(linear_srgb[0], linear_srgb[1], linear_srgb[2]);
     const auto result = trace_character_sample_with_exposure(
         {static_cast<float>(p[0]), static_cast<float>(p[1]), static_cast<float>(p[2])}, profile, exposure_ev);
     return working_rgb_to_linear_srgb({static_cast<float>(result.output[0]), static_cast<float>(result.output[1]),
         static_cast<float>(result.output[2])}, WorkingRgbSpace::LinearProphotoD50);
+}
+
+Image apply_developed_character(const Image& input, const LuminanceImage& proxy,
+    const CharacterProfile& profile, float material_exposure_ev) {
+    if (input.channels != 3 || input.empty() || input.pixels.size() != input.pixel_count() * 3 ||
+        !std::all_of(input.pixels.begin(), input.pixels.end(), [](float v) { return std::isfinite(v) && std::abs(v) <= 1e10F; }))
+        throw std::invalid_argument("Invalid developed character input");
+    const EmulationExposureV2 exposure(proxy, input.width, input.height, material_exposure_ev);
+    const CompiledCharacter compiled(profile);
+    if (compiled.identity) return input;
+    Image out(input.width, input.height, 3);
+    const Matrix& matrix = developed_to_scene();
+    parallel_for_index(static_cast<std::ptrdiff_t>(input.pixel_count()), [&](std::ptrdiff_t i) {
+        const cv::Vec3d p = matrix * cv::Vec3d(input.pixels[i * 3], input.pixels[i * 3 + 1], input.pixels[i * 3 + 2]);
+        const std::array<float, 3> pixel{float(p[0]), float(p[1]), float(p[2])};
+        const double ev = std::clamp(double(exposure.at(int(i % input.width), int(i / input.width))), -20.0, 20.0);
+        bool bypass = false;
+        const auto result = evaluate_character(pixel, compiled, bypass, nullptr, &ev);
+        if (bypass) {
+            for (int c = 0; c < 3; ++c) out.pixels[i * 3 + c] = input.pixels[i * 3 + c];
+        } else {
+            const auto rgb = working_rgb_to_linear_srgb({float(result[0]), float(result[1]), float(result[2])}, WorkingRgbSpace::LinearProphotoD50);
+            for (int c = 0; c < 3; ++c) out.pixels[i * 3 + c] = rgb[c];
+        }
+    });
+    return out;
 }
 
 CharacterResult render_character(const SceneInput& scene, const SceneAnalysis& analysis,

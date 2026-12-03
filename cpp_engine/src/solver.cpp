@@ -910,10 +910,20 @@ RenderPlan RenderPlanSolver::solve(
         halation_threshold = std::clamp(stock_halation_threshold + threshold_offset, 0.35F, 0.85F);
     }
 
+    bool correlated_grain = controls.grain_correlated;
+    if (!controls.grain_model.empty()) {
+        const auto model = controls.grain_model == "stock"
+            ? get_string(stock_profile.string_values, "grain.default_model", "classic")
+            : controls.grain_model;
+        if (model != "classic" && model != "correlated")
+            throw std::invalid_argument("Unsupported grain model");
+        correlated_grain = model == "correlated";
+    }
     plan.material_effects = {
         .grain_strength = grain_strength,
         .grain_size = grain_size,
         .grain_roughness = grain_roughness,
+        .grain_correlated = correlated_grain,
         .grain_custom_strength = grain_custom_strength,
         .grain_custom_size = grain_size,
         .grain_custom_roughness = grain_roughness,
@@ -943,6 +953,8 @@ RenderPlan RenderPlanSolver::solve(
         .halation_saturation = std::clamp(controls.halation_saturation, 0.0F, 200.0F),
         .halation_color = std::clamp(controls.halation_color, -100.0F, 100.0F),
         .halation_scene_response = get_numeric(stock_profile.numeric_values, "halation.scene_response", 0.0F) > 0.5F,
+        .halation_reference_v2 = controls.scene_analysis_v2 &&
+            get_numeric(stock_profile.numeric_values, "halation.reference_v2", 0.0F) > 0.5F,
         .halation_exposure_gain = std::clamp(get_numeric(stock_profile.numeric_values, "halation.exposure_gain", 1.0F), 0.0F, 8.0F),
         .bloom_strength = bloom_strength,
         .edge_softening = clampf(0.15F, 0.05F, 0.35F) * 0.5F,

@@ -249,7 +249,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "grain.underexposure_coarsening", "grain.overexposure_smoothing",
         "halation.strength", "halation.threshold", "halation.radius_inner", "halation.radius_outer",
         "halation.core_weight", "halation.fringe_weight", "halation.bloom_strength",
-        "halation.scene_response", "halation.exposure_gain",
+        "halation.scene_response", "halation.exposure_gain", "halation.reference_v2",
         "chroma_coupling.hi_rolloff_start", "chroma_coupling.hi_rolloff_rate", "chroma_coupling.hi_compression",
         "chroma_coupling.sh_rolloff_start", "chroma_coupling.sh_compression", "chroma_coupling.hi_hue_conv_rad",
         "chroma_coupling.hi_hue_conv_str",
@@ -279,7 +279,8 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "characteristic_curve.channel_gamma_mult",
     };
     static const std::unordered_set<std::string> kStringFields{
-        "stock_id", "stock_name", "stock_type", "grain.family", "grain.peak_zone", "halation.trigger",
+        "stock_id", "stock_name", "stock_type", "grain.family", "grain.peak_zone", "grain.default_model", "halation.trigger",
+        "authored_character.default_edit_json",
     };
     static const std::unordered_set<std::string> kVariableArrayFields{
         "color_character.palette.anchors",

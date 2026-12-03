@@ -35,6 +35,10 @@ Copy-Item (Join-Path $build "$Config\*.dll") $dist -Force
 Write-Host "Bundling film stock profiles..."
 Copy-Item (Join-Path $repo "profiles") (Join-Path $dist "profiles") -Recurse -Force
 
+$licenses = Join-Path $dist "licenses"
+New-Item -ItemType Directory -Force $licenses | Out-Null
+Copy-Item (Join-Path $repo "cpp_engine\out\build\windows-msvc-vcpkg\vcpkg_installed\x64-windows\share\libraw\copyright") (Join-Path $licenses "libraw.txt")
+
 $zip = Join-Path $repo "desktop\out\dist\FilmLab-portable.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Write-Host "Zipping portable build: $zip"

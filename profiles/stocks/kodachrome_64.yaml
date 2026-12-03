@@ -109,14 +109,14 @@ color_character:
   palette:
     range_sensitivity: 0.82
 density:
-  strength: 0.88
+  strength: 0.70
   low_luma_limit: 0.12
 compression:
   strength: 0.74
   threshold: 0.42
-  crosstalk: 0.40
+  crosstalk: 0.18
 hue_chroma_gain:
-  red: 0.09
+  red: 0.14
   orange: 0.03
   blue: 0.08
   green: -0.05
@@ -132,13 +132,13 @@ crossover:
 characteristic_curve:
   # Kodak Kodachrome 64 (KR/PKR, K-14): a distinctly dense, contrast-forward
   # transparency with deep but graded blacks. Its published sensitometric
-  # curves have substantial toe and shoulder; keep it firmer/shorter than
-  # Provia without borrowing Velvia's extreme saturation or hard clipping.
+  # curves have substantial toe and shoulder. These parameters are authored
+  # for the developed-input renderer and are not measured film latitude.
   gamma: 1.38
-  latitude_stops: 5.8
+  latitude_stops: 7.4
   toe_onset: 2.15
   toe_hardness: 1.05
-  shoulder_onset: 2.85
+  shoulder_onset: 1.8
   shoulder_hardness: 0.92
   d_min: 0.036
   d_max: 0.985

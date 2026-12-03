@@ -1244,10 +1244,16 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     {
         Profile fb;
         fb.name = "Embedded";
-        auto nonzero = [](const Mat3& m) { return std::any_of(m.begin(), m.end(), [](double v) { return v != 0.0; }); };
+        auto valid_matrix = [](const Mat3& m) {
+            if (!std::all_of(m.begin(), m.end(), [](double v) { return std::isfinite(v); })) return false;
+            const double det = m[0] * (m[4] * m[8] - m[5] * m[7])
+                - m[1] * (m[3] * m[8] - m[5] * m[6])
+                + m[2] * (m[3] * m[7] - m[4] * m[6]);
+            return std::abs(det) > 1.0e-10;
+        };
         const auto& d0 = col.dng_color[0];
         const auto& d1 = col.dng_color[1];
-        if (metadata.idata.dng_version != 0 && (d0.parsedfields & LIBRAW_DNGFM_COLORMATRIX)) {
+        if (metadata.idata.dng_version != 0 && metadata.idata.colors == 3) {
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j) {
                     fb.color1[i * 3 + j] = d0.colormatrix[i][j];   // XYZ -> camera
@@ -1257,15 +1263,21 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
                 }
             fb.illuminant1 = d0.illuminant;
             fb.illuminant2 = d1.illuminant;
-            fb.has_forward1 = (d0.parsedfields & LIBRAW_DNGFM_FORWARDMATRIX) && nonzero(fb.forward1);
-            fb.has_color2 = (d1.parsedfields & LIBRAW_DNGFM_COLORMATRIX) && nonzero(fb.color2);
-            fb.has_forward2 = fb.has_color2 && (d1.parsedfields & LIBRAW_DNGFM_FORWARDMATRIX) && nonzero(fb.forward2);
-            out.fallback_profile = fb;
-            out.fallback_source = "dng-embedded";
-        } else {
+            // Some LibRaw versions populate DNG matrices without setting parsedfields.
+            fb.has_forward1 = valid_matrix(fb.forward1);
+            fb.has_color2 = valid_matrix(fb.color2);
+            fb.has_forward2 = fb.has_color2 && valid_matrix(fb.forward2);
+            if (valid_matrix(fb.color1)) {
+                out.fallback_profile = fb;
+                out.fallback_source = "dng-embedded";
+            }
+        }
+        if (!out.fallback_profile) {
+            fb = Profile{};
+            fb.name = "Embedded";
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j) fb.color1[i * 3 + j] = col.cam_xyz[i][j];
-            if (nonzero(fb.color1)) {
+            if (valid_matrix(fb.color1)) {
                 fb.illuminant1 = 21;  // Adobe's coefficient matrices are D65
                 out.fallback_profile = fb;
                 out.fallback_source = "libraw-matrix";

@@ -60,7 +60,7 @@ FlInspectorSection {
             Text {
                 objectName: "filmCardName"
                 width: parent.width
-                text: sec.hasFilm ? sec.stockInfo.name : "No film"
+                text: sec.hasFilm ? sec.stockInfo.name + (sec.stockInfo.upgraded ? "  V2" : "") : "No film"
                 color: Theme.text
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
@@ -93,7 +93,7 @@ FlInspectorSection {
             currentId: engine.stock
             rows: engine.stockModel.map(s => ({
                 id: s.id,
-                name: s.name,
+                name: s.name + (s.upgraded ? "  V2" : ""),
                 group: s.id === "none" ? "" : (s.groupLabel || ""),
                 detail: "",                     // names only: the card shows type, ISO and look
                 art: s.id === "none" ? "" : "qrc:/boxart/" + s.id + ".svg"

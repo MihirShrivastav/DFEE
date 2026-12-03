@@ -93,6 +93,11 @@ NativeError make_libraw_decode_error(
 // 13 = HE, 14 = HE*. Returns an explanatory error for them, else nullopt.
 [[nodiscard]] std::optional<NativeError> unsupported_compression_error(const LibRaw& raw_processor,
                                                                       const std::string& filename) {
+#if LIBRAW_VERSION >= LIBRAW_MAKE_VERSION(0, 23, 0)
+    (void)raw_processor;
+    (void)filename;
+    return std::nullopt;
+#else
     const unsigned compression = raw_processor.imgdata.makernotes.nikon.NEFCompression;
     if (compression != 13 && compression != 14) {
         return std::nullopt;
@@ -104,6 +109,7 @@ NativeError make_libraw_decode_error(
                         "(Photo > Edit In > Film Lab), or shoot Lossless compressed RAW.",
         .detail = "NEFCompression=" + std::to_string(compression) + " (TicoRAW) is not decodable by LibRaw for " + filename,
     };
+#endif
 }
 
 void fill_metadata_from_raw_processor(NativeRawMetadata& metadata, const LibRaw& raw_processor) {
@@ -442,7 +448,9 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
         response.status = "error";
         response.error = {
             .code = "RAW_DEVELOP_FAILED",
-            .user_message = "The RAW file could not be developed.",
+            .user_message = error.rfind("no colour profile for ", 0) == 0
+                ? "No camera color profile is available for this RAW file."
+                : "The RAW file could not be developed.",
             .detail = error + " (" + request.filename + ")",
         };
         return response;

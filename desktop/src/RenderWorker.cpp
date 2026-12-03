@@ -159,6 +159,34 @@ void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int d
     doRender(request, detailMaxEdge);
 }
 
+void RenderWorker::renderExposureComparison(const dfee::NativePreviewRenderRequest& request,
+                                             const QVariantList& values, const QString& file,
+                                             const QString& stock, const QVariantMap& controls, quint64 epoch)
+{
+    std::array<QImage, 3> images;
+    try {
+        for (int i = 0; i < 3; ++i) {
+            auto variant = request;
+            variant.film_exposure_ev = static_cast<float>(values.at(i).toDouble());
+            const auto response = session_->render_preview(variant);
+            if (!response.ok || response.jpeg_bytes.empty() ||
+                !images[i].loadFromData(response.jpeg_bytes.data(),
+                                        static_cast<int>(response.jpeg_bytes.size()), "JPG")) {
+                images = {};
+                break;
+            }
+            images[i] = images[i].scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "Exposure comparison failed:" << e.what();
+        images = {};
+    }
+    QMetaObject::invokeMethod(controller_, [controller = controller_, images, values, file, stock, controls, epoch]() {
+        controller->onExposureComparisonReady(images, values, file, stock, controls, epoch);
+        controller->onWorkerBusyChanged(false);
+    }, Qt::QueuedConnection);
+}
+
 void RenderWorker::exportImage(const dfee::NativeExportRequest& request)
 {
     QString msg;
