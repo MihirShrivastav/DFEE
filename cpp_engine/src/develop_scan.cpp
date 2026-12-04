@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <vector>
 #include <stdexcept>
 
 namespace dfee {
@@ -91,6 +93,47 @@ std::array<double, 12> palette_hue_shifts(float palette) {
     constexpr std::array<double, 12> kCool{-3, -5, -6, -3, 5, 6, 3, 0, 4, 6, 2, 0};
     std::array<double, 12> out{};
     for (std::size_t i = 0; i < out.size(); ++i) out[i] = kCool[i] * static_cast<double>(palette);
+    return out;
+}
+
+ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p) {
+    ScanBaseline out;
+    const std::size_t n = film_rgb_linear.pixel_count();
+    if (!p.auto_scan || n == 0) return out;
+    constexpr int kBins = 4096;
+    constexpr float kMaxL = 1.5F;
+    constexpr float kStrength = 0.35F;   // designer's call: keep each stock's toe and latitude
+    std::vector<std::uint32_t> histogram(kBins, 0);
+    double sum_a = 0.0, sum_b = 0.0;
+    std::size_t neutrals = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const float* px = &film_rgb_linear.pixels[i * 3U];
+        const auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
+        const float clamped = std::isfinite(L) ? std::clamp(L, 0.0F, kMaxL) : 0.0F;
+        ++histogram[static_cast<std::size_t>(std::min(kBins - 1, static_cast<int>(clamped / kMaxL * kBins)))];
+        if (L >= 0.35F && L <= 0.75F && std::hypot(a, b) < 0.03F) {
+            sum_a += a;
+            sum_b += b;
+            ++neutrals;
+        }
+    }
+    const auto percentile = [&](double q) {
+        const double target = q * static_cast<double>(n);
+        double seen = 0.0;
+        for (int bin = 0; bin < kBins; ++bin) {
+            seen += histogram[static_cast<std::size_t>(bin)];
+            if (seen >= target) return (static_cast<float>(bin) + 0.5F) * kMaxL / kBins;
+        }
+        return kMaxL;
+    };
+    out.black_l = kStrength * std::clamp(percentile(0.001), 0.0F, 0.15F);
+    out.white_l = 1.0F - kStrength * std::clamp(1.0F - percentile(0.999), 0.0F, 0.15F);
+    if (!p.monochrome && neutrals > 0 && static_cast<double>(neutrals) >= 0.005 * static_cast<double>(n)) {
+        const float mean_a = static_cast<float>(sum_a / static_cast<double>(neutrals));
+        const float mean_b = static_cast<float>(sum_b / static_cast<double>(neutrals));
+        out.balance_a = std::clamp(mean_a - p.light_cast_ab[0], -0.02F, 0.02F);
+        out.balance_b = std::clamp(mean_b - p.light_cast_ab[1], -0.02F, 0.02F);
+    }
     return out;
 }
 

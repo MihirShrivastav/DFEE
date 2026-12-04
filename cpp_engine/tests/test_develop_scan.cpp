@@ -3,6 +3,7 @@
 #include "dfee/tone_controls.hpp"
 
 #include <cmath>
+#include <functional>
 #include <numbers>
 #include <optional>
 #include <iostream>
@@ -291,6 +292,103 @@ void test_extreme_inputs_stay_finite() {
     }
     std::cout << "test_extreme_inputs_stay_finite passed\n";
 }
+
+// --- Task 3: Auto scan baseline ------------------------------------------------------
+
+dfee::Image lab_image(int w, int h, const std::function<std::array<float, 3>(int, int)>& lab) {
+    dfee::Image img(w, h, 3);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto v = lab(x, y);
+            const auto rgb = rgb_of_lab(v[0], v[1], v[2]);
+            for (int c = 0; c < 3; ++c) img.pixels[(static_cast<std::size_t>(y) * w + x) * 3 + c] = rgb[c];
+        }
+    return img;
+}
+
+dfee::DevelopScanParams auto_on() { dfee::DevelopScanParams p; p.auto_scan = true; return p; }
+
+void test_baseline_off_is_identity() {
+    const auto img = lab_image(8, 8, [](int x, int) { return std::array<float, 3>{0.1F + 0.05F * x, 0.02F, 0.0F}; });
+    const auto b = dfee::estimate_scan_baseline(img, dfee::DevelopScanParams{});
+    check(b.black_l == 0.0F && b.white_l == 1.0F && b.balance_a == 0.0F && b.balance_b == 0.0F, "off is identity");
+    std::cout << "test_baseline_off_is_identity passed\n";
+}
+
+void test_baseline_levels_partial() {
+    const auto img = lab_image(701, 3, [](int x, int) { return std::array<float, 3>{0.10F + 0.001F * x, 0.0F, 0.0F}; });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(std::abs(b.black_l - 0.035F) < 0.005F, "black point moves 35% toward the darkest tone (" + std::to_string(b.black_l) + ")");
+    check(std::abs(b.white_l - 0.9475F) < 0.005F, "white point moves 35%, capped (" + std::to_string(b.white_l) + ")");
+    std::cout << "test_baseline_levels_partial passed\n";
+}
+
+void test_baseline_balance() {
+    const auto img = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.55F, 0.01F, 0.0F}; });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(std::abs(b.balance_a - 0.01F) < 0.002F && std::abs(b.balance_b) < 0.002F, "grey balance measures the cast");
+    auto p = auto_on(); p.light_cast_ab = {0.01F, 0.0F};
+    const auto kept = dfee::estimate_scan_baseline(img, p);
+    check(std::abs(kept.balance_a) < 0.002F, "the Light character cast survives Auto scan");
+    std::cout << "test_baseline_balance passed\n";
+}
+
+void test_baseline_balance_clamped() {
+    const auto img = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.5F, 0.0F, 0.025F}; });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(std::abs(b.balance_b - 0.02F) < 1e-6F, "grey balance is capped at 0.02");
+    std::cout << "test_baseline_balance_clamped passed\n";
+}
+
+void test_baseline_balance_needs_neutrals() {
+    const auto img = lab_image(32, 32, [](int x, int) {
+        const float t = 0.2F * static_cast<float>(x);
+        return std::array<float, 3>{0.6F, 0.1F * std::cos(t), 0.1F * std::sin(t)};
+    });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(b.balance_a == 0.0F && b.balance_b == 0.0F, "no neutrals, no balance");
+    auto mono = auto_on(); mono.monochrome = true;
+    const auto grey = lab_image(16, 16, [](int, int) { return std::array<float, 3>{0.55F, 0.01F, 0.0F}; });
+    const auto m = dfee::estimate_scan_baseline(grey, mono);
+    check(m.balance_a == 0.0F && m.balance_b == 0.0F, "monochrome has no balance");
+    std::cout << "test_baseline_balance_needs_neutrals passed\n";
+}
+
+void test_baseline_flat_frame_safe() {
+    for (float L : {0.0F, 0.5F, 1.0F}) {
+        const auto img = lab_image(16, 16, [L](int, int) { return std::array<float, 3>{L, 0.0F, 0.0F}; });
+        const auto p = auto_on();
+        const auto b = dfee::estimate_scan_baseline(img, p);
+        check(b.white_l - b.black_l >= 0.5F, "flat frame keeps a usable range");
+        for (float v : dfee::apply_develop_scan(img, p, b, nullptr).pixels) check(std::isfinite(v), "flat frame output is finite");
+    }
+    std::cout << "test_baseline_flat_frame_safe passed\n";
+}
+
+void test_baseline_scale_stable() {
+    const auto big = lab_image(400, 300, [](int x, int y) {
+        float L = 0.08F + 0.8F * static_cast<float>(x) / 399.0F;
+        float a = 0.004F, b = -0.006F;
+        if (y > 200 && x < 150) { a = 0.09F; b = 0.05F; }        // a saturated patch
+        if (y < 60 && x > 300) { L = 0.92F; }
+        return std::array<float, 3>{L, a, b};
+    });
+    dfee::Image small(100, 75, 3);
+    for (int y = 0; y < 75; ++y)
+        for (int x = 0; x < 100; ++x)
+            for (int c = 0; c < 3; ++c) {
+                float sum = 0.0F;
+                for (int dy = 0; dy < 4; ++dy)
+                    for (int dx = 0; dx < 4; ++dx)
+                        sum += big.pixels[((static_cast<std::size_t>(y) * 4 + dy) * 400 + x * 4 + dx) * 3 + c];
+                small.pixels[(static_cast<std::size_t>(y) * 100 + x) * 3 + c] = sum / 16.0F;
+            }
+    const auto a = dfee::estimate_scan_baseline(big, auto_on());
+    const auto b = dfee::estimate_scan_baseline(small, auto_on());
+    check(std::abs(a.black_l - b.black_l) < 0.005F && std::abs(a.white_l - b.white_l) < 0.005F, "levels are scale-stable");
+    check(std::abs(a.balance_a - b.balance_a) < 0.005F && std::abs(a.balance_b - b.balance_b) < 0.005F, "balance is scale-stable");
+    std::cout << "test_baseline_scale_stable passed\n";
+}
 }  // namespace
 
 int main() {
@@ -309,6 +407,13 @@ int main() {
         test_monochrome_ignores_colour();
         test_fade_tint_resolution();
         test_extreme_inputs_stay_finite();
+        test_baseline_off_is_identity();
+        test_baseline_levels_partial();
+        test_baseline_balance();
+        test_baseline_balance_clamped();
+        test_baseline_balance_needs_neutrals();
+        test_baseline_flat_frame_safe();
+        test_baseline_scale_stable();
         std::cout << "dfee_develop_scan_tests passed\n";
         return 0;
     } catch (const std::exception& e) {

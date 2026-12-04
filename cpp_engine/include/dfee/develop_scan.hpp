@@ -48,6 +48,13 @@ struct ScanBaseline {
 // +1 is cool (neutral-pink skin, truer greens, deeper blues), -1 golden.
 [[nodiscard]] std::array<double, 12> palette_hue_shifts(float palette);
 
+// Auto scan: like a lab operator setting each frame. Measured on the film output before
+// grain (grain would make the percentiles depend on resolution). Levels move 35% of the way
+// to the frame's darkest and brightest tones (P0.1/P99.9 of OKLab L, each capped at 0.15);
+// the grey balance is the mean a,b of mid-tone neutrals minus the Light character cast,
+// capped at 0.02, and needs at least 0.5% neutral pixels. Identity when auto_scan is off.
+[[nodiscard]] ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p);
+
 // Applies the stage to linear sRGB. Values above 1 and below 0 pass through unclamped.
 // exposure_proxy is the film's exposure map (needed only for Palette).
 [[nodiscard]] Image apply_develop_scan(const Image& rgb_linear, const DevelopScanParams& p,
