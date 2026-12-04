@@ -8,6 +8,7 @@
 #include "dfee/bridge_utils.hpp"
 #include "dfee/color_spaces.hpp"
 #include "dfee/emulation_analysis.hpp"
+#include "dfee/export_memory_budget.hpp"
 #include "dfee/mask_sample.hpp"
 #include "dfee/native_error.hpp"
 #include "dfee/parallel.hpp"
@@ -207,15 +208,6 @@ std::uint32_t compute_stable_grain_seed(
     return hash == 0U ? 1U : hash;
 }
 
-struct NativeMemorySnapshot {
-    bool available = false;
-    std::uint64_t total_physical = 0;
-    std::uint64_t available_physical = 0;
-    std::uint64_t total_page_file = 0;
-    std::uint64_t available_page_file = 0;
-    bool low_memory_signal = false;
-};
-
 [[nodiscard]] std::optional<std::uint64_t> parse_env_memory_budget_bytes(const char* name) {
     const char* raw = std::getenv(name);
     if (raw == nullptr || *raw == '\0') {
@@ -227,31 +219,6 @@ struct NativeMemorySnapshot {
         return std::nullopt;
     }
     return static_cast<std::uint64_t>(value_mb) * 1024ULL * 1024ULL;
-}
-
-[[nodiscard]] NativeMemorySnapshot query_native_memory_snapshot() {
-    NativeMemorySnapshot snapshot;
-#if defined(_WIN32)
-    MEMORYSTATUSEX memory_status{};
-    memory_status.dwLength = sizeof(memory_status);
-    if (GlobalMemoryStatusEx(&memory_status)) {
-        snapshot.available = true;
-        snapshot.total_physical = static_cast<std::uint64_t>(memory_status.ullTotalPhys);
-        snapshot.available_physical = static_cast<std::uint64_t>(memory_status.ullAvailPhys);
-        snapshot.total_page_file = static_cast<std::uint64_t>(memory_status.ullTotalPageFile);
-        snapshot.available_page_file = static_cast<std::uint64_t>(memory_status.ullAvailPageFile);
-    }
-
-    HANDLE low_memory_handle = CreateMemoryResourceNotification(LowMemoryResourceNotification);
-    if (low_memory_handle != nullptr) {
-        BOOL low_memory = FALSE;
-        if (QueryMemoryResourceNotification(low_memory_handle, &low_memory)) {
-            snapshot.low_memory_signal = low_memory != FALSE;
-        }
-        CloseHandle(low_memory_handle);
-    }
-#endif
-    return snapshot;
 }
 
 // Temporary instrumentation: current + peak process working set, to locate the export
@@ -312,30 +279,6 @@ struct NativeMemorySnapshot {
     }
 
     return static_cast<std::uint64_t>(static_cast<long double>(estimate) * 1.20L);
-}
-
-[[nodiscard]] std::uint64_t compute_safe_export_budget_bytes(const NativeMemorySnapshot& snapshot) {
-    if (!snapshot.available) {
-        return 0ULL;
-    }
-    // Windows allocations succeed against the commit limit (free physical + free page file),
-    // not free physical RAM. Basing the budget on free physical over-refuses whenever the
-    // machine is merely busy (other apps holding RAM) even though the export would commit
-    // fine and the OS would page as needed -- which is how Lightroom/darktable behave. Base
-    // the budget on the commit headroom (ullAvailPageFile) so a busy-but-not-exhausted system
-    // still exports; keep a reserve so we never drive the whole machine to the commit ceiling.
-    // available_page_file already accounts for free physical, so it is >= available_physical.
-    const std::uint64_t commit_headroom = std::max(snapshot.available_page_file, snapshot.available_physical);
-    if (commit_headroom == 0ULL) {
-        return 0ULL;
-    }
-    const std::uint64_t reserve = snapshot.low_memory_signal
-        ? std::max<std::uint64_t>(1536ULL * 1024ULL * 1024ULL, snapshot.total_physical / 8ULL)
-        : 768ULL * 1024ULL * 1024ULL;
-    if (commit_headroom <= reserve) {
-        return 0ULL;
-    }
-    return commit_headroom - reserve;
 }
 
 [[nodiscard]] std::size_t vector_bytes(const std::vector<float>& values) {
@@ -3600,7 +3543,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (memory_snapshot.available) {
                         detail
                             << " (available physical " << format_bytes_human(memory_snapshot.available_physical)
-                            << ", total physical " << format_bytes_human(memory_snapshot.total_physical) << ")";
+                            << ", total physical " << format_bytes_human(memory_snapshot.total_physical)
+                            << ", commit headroom " << format_bytes_human(memory_snapshot.available_page_file)
+                            << ", page file growth " << format_bytes_human(memory_snapshot.page_file_growth) << ")";
                         if (memory_snapshot.low_memory_signal) {
                             detail << "; system low-memory notification is active";
                         }

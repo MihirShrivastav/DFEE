@@ -34,6 +34,7 @@ add_library(dfee_core STATIC
     src/curve_mapping.cpp
     src/cuda_runtime.cpp
     src/dcp_developer.cpp
+    src/export_memory_budget.cpp
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp
@@ -207,6 +208,9 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_tests COMMAND dfee_tests)
+    add_executable(dfee_export_memory_tests tests/test_export_memory.cpp)
+    target_link_libraries(dfee_export_memory_tests PRIVATE dfee_core)
+    add_test(NAME dfee_export_memory_tests COMMAND dfee_export_memory_tests)
     add_executable(dfee_spatial_tests tests/test_spatial.cpp)
     target_link_libraries(dfee_spatial_tests PRIVATE dfee_core)
     add_test(NAME dfee_spatial_tests COMMAND dfee_spatial_tests)
