@@ -1,6 +1,13 @@
 stock_id: vision3_250d
 stock_name: Kodak Vision3 250D
 stock_type: color_negative
+authored_character:
+  # Vision3 250D (scanned ECN-2 negative): gentle, natural cinema colour. Deep
+  # quiet reds, light olive greens, airy cyan-teal skies that keep their colour
+  # into the highlights, muted magentas, neutral blacks and whites.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"depth":-0.052},"yellow":{"depth":0.039},"green":{"chroma":-0.176,"depth":0.039},"cyan":{"chroma":-0.112,"depth":0.039},"blue":{"hue":4.5,"chroma":-0.064},"magenta":{"chroma":-0.128,"depth":-0.039}},"crossover":{"families":{"cyan":{"highlight":{"chroma":0.32}},"blue":{"highlight":{"chroma":0.256}}}}}'
 characteristic_curve:
   # Vision3 250D is a daylight-balanced cinema negative built for a long,
   # printable exposure scale. Its v4 curve keeps the clean, gently firm
@@ -9,11 +16,12 @@ characteristic_curve:
   gamma: 1.08
   latitude_stops: 11.4
   toe_onset: 4.0
-  toe_hardness: 0.50
+  toe_hardness: 0.65
   shoulder_onset: 5.4
   shoulder_hardness: 0.44
   d_min: 0.030
   d_max: 0.985
+  # Parallel R/G/B curves in H-1-5207: no curve crossover.
   channel_gamma_mult: [1.0, 1.0, 1.0]
 adaptation:
   base_iso: 250
@@ -59,17 +67,18 @@ hue_saturation_response:
   saturation_boost: 1.13
   red_orange_midtone_compression: 0.34
   yellow_green_muting: 0.18
-  cyan_blue_highlight_compression: 0.34
+  cyan_blue_highlight_compression: 0.24
   neon_compression: 0.66
   highlight_desaturation: 0.60
 grain:
+  default_model: correlated
   size: 0.30
-  strength: 0.22
+  strength: 0.13
   chroma_strength: 0.04
   peak_zone: lower_mid_to_mid
   texture_masking: 0.82
   family: modern_color_negative_fine
-  target_pgi_35mm_4x6: 31
+  target_pgi_35mm_4x6: 29
   clumpiness: 0.28
   micro_grit: 0.14
   layer_correlation: 0.88
@@ -80,7 +89,8 @@ grain:
   overexposure_smoothing: 0.36
 halation:
   trigger: specular_only
-  strength: 0.06
+  # Rem-jet backing absorbs most halation; CineStill 400D is the rem-jet-free variant.
+  strength: 0.02
   radius_inner: 4
   radius_outer: 14
   warm_core:
@@ -124,10 +134,11 @@ hue_chroma_gain:
   yellow: 0.04
   magenta: 0.03
 crossover:
-  # Vision3 250D (daylight cinema neg): neutral, clean, low-contrast — a subtle crossover
-  # (gentle warm highlights, faintly cool shadows), far more restrained than 500T.
-  shadow_cast_a: -0.03
-  shadow_cast_b: -0.10
-  highlight_cast_a: 0.09
-  highlight_cast_b: 0.13
+  # Vision3 250D (daylight cinema neg): neutral, clean, low-contrast. H-1-5207's three
+  # dye curves run parallel, so the cast stays faint: barely warm highlights and
+  # faintly cool shadows, below Portra 160's (2026-12-04).
+  shadow_cast_a: -0.02
+  shadow_cast_b: -0.06
+  highlight_cast_a: 0.03
+  highlight_cast_b: 0.05
   exposure_sensitivity: 0.30

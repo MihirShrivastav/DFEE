@@ -4451,10 +4451,10 @@ static void test_v2_stock_authored_character() {
         return profile;
     };
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "ektar_100",
-                           "kodachrome_64", "cinestill_800t"})
+                           "kodachrome_64", "cinestill_800t", "ultramax_400", "vision3_250d"})
         (void)character(id);
     // Hue nodes every 30 degrees of OKLab hue: red 1, yellow 3, green 5, cyan 7, blue 9, magenta 11.
-    constexpr int kMid = 1, kHigh = 2, kRed = 1, kYellow = 3, kGreen = 5, kBlue = 9, kMagenta = 11;
+    constexpr int kMid = 1, kHigh = 2, kRed = 1, kYellow = 3, kGreen = 5, kCyan = 7, kBlue = 9, kMagenta = 11;
     const auto ektar = character("ektar_100");
     check(ektar.zones[kMid].hue_chroma_gain[kRed] > 1.0, "Ektar: richer reds");
     check(ektar.zones[kMid].hue_lightness_ev[kBlue] < 0.0, "Ektar: deeper blues");
@@ -4476,6 +4476,37 @@ static void test_v2_stock_authored_character() {
             .numeric_values.at("crossover.highlight_cast_b");
     };
     check(cast_b("portra_400") < cast_b("gold_200"), "Portra 400 highlight cast below Gold's");
+    // UltraMax 400 and Vision3 250D (ultramax-400-character-guide.md, vision3-250d-character-guide.md).
+    const auto ultramax = character("ultramax_400");
+    check(ultramax.zones[kMid].hue_chroma_gain[kRed] > 1.0, "UltraMax: strong reds");
+    check(ultramax.zones[kMid].hue_lightness_ev[kBlue] < 0.0, "UltraMax: deep blue skies");
+    check(ultramax.zones[kHigh].hue_chroma_gain[kBlue] > ultramax.zones[kMid].hue_chroma_gain[kBlue],
+          "UltraMax: blues hold as they brighten");
+    check(cast_b("ultramax_400") <= cast_b("gold_200"), "UltraMax highlight cast not above Gold's");
+    const auto v250d = character("vision3_250d");
+    check(v250d.zones[kMid].hue_chroma_gain[kGreen] < 1.0, "Vision3 250D: quiet greens");
+    check(v250d.zones[kMid].hue_chroma_gain[kMagenta] < 1.0, "Vision3 250D: muted magentas");
+    check(v250d.zones[kHigh].hue_chroma_gain[kCyan] > v250d.zones[kMid].hue_chroma_gain[kCyan],
+          "Vision3 250D: cyan skies keep colour into the highlights");
+    check(cast_b("vision3_250d") < cast_b("portra_160"), "Vision3 250D highlight cast below Portra 160's");
+    const auto number = [&](const char* id, const char* key) {
+        return dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml")).numeric_values.at(key);
+    };
+    const auto grain_model = [&](const char* id) {
+        const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
+        const auto it = p.string_values.find("grain.default_model");
+        return it == p.string_values.end() ? std::string() : it->second;
+    };
+    check(grain_model("ultramax_400") == "correlated" && grain_model("vision3_250d") == "correlated",
+          "UltraMax and 250D use the correlated grain model");
+    check(number("vision3_250d", "grain.strength") < number("portra_160", "grain.strength"),
+          "Vision3 250D grain finer than Portra 160's");
+    for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "ektar_100", "ultramax_400"}) {
+        check(number("vision3_250d", "halation.strength") < number(id, "halation.strength"),
+              std::string("Vision3 250D (rem-jet) halation below ") + id);
+        check(number("vision3_250d", "characteristic_curve.gamma") < number(id, "characteristic_curve.gamma"),
+              std::string("Vision3 250D lower contrast than ") + id);
+    }
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4498,7 +4529,8 @@ static void test_v2_stock_crossover_direction() {
         c.d_max = v("characteristic_curve.d_max", 1.0f);
         return c;
     };
-    for (const char* id : {"portra_160", "portra_800", "gold_200", "superia_400", "cinestill_800t", "kodachrome_64"}) {
+    for (const char* id : {"portra_160", "portra_800", "gold_200", "superia_400", "cinestill_800t", "kodachrome_64",
+                           "ultramax_400"}) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
         const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
@@ -4511,6 +4543,10 @@ static void test_v2_stock_crossover_direction() {
             check(lo[2] > 1.0f, std::string(id) + ": cool shadows");
         }
     }
+    // Vision3 250D's three dye curves run parallel (Kodak H-1-5207): no curve crossover.
+    const auto v250d_profile = dfee::load_film_stock_profile(stocks / "vision3_250d.yaml");
+    const auto& v250d_mult = v250d_profile.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
+    check(v250d_mult[0] == 1.0 && v250d_mult[1] == 1.0 && v250d_mult[2] == 1.0, "Vision3 250D: parallel dye curves");
     const auto illuminant = [&](const char* id) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto it = p.numeric_values.find("adaptation.design_illuminant_k");

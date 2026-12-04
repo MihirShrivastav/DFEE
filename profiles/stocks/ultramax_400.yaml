@@ -43,19 +43,20 @@ color_response:
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.20
-  red_orange_midtone_compression: 0.34
-  yellow_green_muting: 0.24
+  red_orange_midtone_compression: 0.22
+  yellow_green_muting: 0.30
   cyan_blue_highlight_compression: 0.23
   neon_compression: 0.68
   highlight_desaturation: 0.36
 grain:
+  default_model: correlated
   size: 0.46
-  strength: 0.34
+  strength: 0.23
   chroma_strength: 0.12
   peak_zone: lower_mid_to_mid
   texture_masking: 0.7
   family: consumer_color_negative
-  target_pgi_35mm_4x6: 48
+  target_pgi_35mm_4x6: 46
   clumpiness: 0.46
   micro_grit: 0.24
   layer_correlation: 0.72
@@ -66,7 +67,7 @@ grain:
   overexposure_smoothing: 0.26
 halation:
   trigger: specular_only
-  strength: 0.10
+  strength: 0.07
   radius_inner: 5
   radius_outer: 20
   warm_core:
@@ -106,32 +107,40 @@ compression:
   threshold: 0.45
   crosstalk: 0.28
 hue_chroma_gain:
-  red: 0.08
+  red: 0.12
   orange: 0.02
   yellow: 0.08
-  green: 0.04
-  cyan: 0.08
+  green: 0.0
+  cyan: 0.04
   blue: 0.12
   magenta: 0.03
 crossover:
-  # UltraMax 400: vivid consumer stock. Warm saturated highlights + its signature
-  # PRONOUNCED cool-cyan shadow cast (stronger than Gold; the "shadows go off in grey
-  # light" trait). Highlight cast kept warm but not over-yellow so blues/greens stay
-  # natural; skin's red lean comes from the warm midtone + red hue gain + high saturation.
-  shadow_cast_a: -0.04
-  shadow_cast_b: -0.15
-  highlight_cast_a: 0.15
-  highlight_cast_b: 0.22
+  # UltraMax 400: warm highlights at Gold's level and cool-cyan shadows that grow as the
+  # frame is underexposed. The highlight cast was 0.15/0.22 on the pre-V2 scale and
+  # turned bright skies peach; gallery highlights are close to neutral (2026-12-04).
+  shadow_cast_a: -0.06
+  shadow_cast_b: -0.10
+  highlight_cast_a: 0.07
+  highlight_cast_b: 0.12
   exposure_sensitivity: 0.46
+authored_character:
+  # UltraMax 400: Kodak's bright everyday colour. Strong, slightly orange reds,
+  # warm golden yellows, lush natural greens and deep blue skies, with more
+  # contrast than Portra and shadows that turn cyan when underexposed.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-9.0,"chroma":0.048,"depth":-0.026},"orange":{"chroma":0.096},"yellow":{"chroma":0.128},"green":{"depth":-0.026},"cyan":{"chroma":-0.112},"blue":{"depth":-0.065},"magenta":{"chroma":-0.048}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.128}},"cyan":{"highlight":{"chroma":0.08}}}}}'
 characteristic_curve:
   # Kodak UltraMax 400: vivid consumer stock — punchier/more contrast than Portra, saturated,
   # with reasonably deep blacks and held warm highlights.
-  gamma: 1.28
+  gamma: 1.22
   latitude_stops: 8.0
-  toe_onset: 3.2
-  toe_hardness: 0.8
+  toe_onset: 3.6
+  toe_hardness: 0.70
   shoulder_onset: 4.0
   shoulder_hardness: 0.7
   d_min: 0.040
   d_max: 0.98
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Curve crossover: E-7023's blue record is the steepest; cyan-leaning shadows,
+  # warm highlights (starting point, review).
+  channel_gamma_mult: [1.03, 0.99, 0.97]
