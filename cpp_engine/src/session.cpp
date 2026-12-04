@@ -2374,7 +2374,8 @@ EngineSession::EngineSession(std::filesystem::path project_root)
     : project_root_(std::filesystem::absolute(std::move(project_root))),
       raw_dir_(project_root_ / "raw_files"),
       stocks_dir_(project_root_ / "profiles" / "stocks"),
-      print_stocks_dir_(project_root_ / "profiles" / "print_stocks") {
+      print_stocks_dir_(project_root_ / "profiles" / "print_stocks"),
+      paper_finishes_dir_(project_root_ / "profiles" / "paper_finishes") {
     if (!std::filesystem::is_directory(project_root_)) {
         throw make_native_exception(
             "PROJECT_ROOT_NOT_FOUND",
@@ -2853,12 +2854,16 @@ std::optional<Image> EngineSession::run_film_pipeline(
     const std::string& p = options.stage_prefix;
     FilmStockProfile stock_profile;
     std::optional<PrintStockProfile> print_stock_profile;
+    std::optional<PrintStockProfile> paper_stock_profile;
     {
         ScopedStageTimer stage(engine, p + "_load_profiles");
         try {
             stock_profile = film_profile(request.stock);
             if (request.print_stock != "none") {
                 print_stock_profile = print_profile(request.print_stock);
+            }
+            if (request.paper_finish != "none") {
+                paper_stock_profile = paper_profile(request.paper_finish);
             }
         } catch (const std::exception& ex) {
             error = {
@@ -2946,6 +2951,9 @@ std::optional<Image> EngineSession::run_film_pipeline(
             stock_profile,
             controls,
             print_stock_profile.has_value() ? &*print_stock_profile : nullptr);
+        if (paper_stock_profile.has_value()) {
+            render_plan.paper_finish = solver.paper_finish_plan(*paper_stock_profile);
+        }
         render_plan.material_effects.grain_seed = compute_stable_grain_seed(
             filename,
             request.stock,
@@ -3129,6 +3137,10 @@ std::optional<Image> EngineSession::run_film_pipeline(
         if (render_plan.print_finish.has_value()) {
             ScopedStageTimer substage(engine, p + "_film_stage_print_finish");
             rendered = renderer.apply_print_finish(rendered, *render_plan.print_finish);
+        }
+        if (render_plan.paper_finish.has_value()) {
+            ScopedStageTimer substage(engine, p + "_film_stage_paper_finish");
+            rendered = renderer.apply_print_finish(rendered, *render_plan.paper_finish);
         }
     }
     if (options.dump_stages) dump_stage(rendered, "34_material_end");
@@ -3537,6 +3549,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
         std::optional<RenderPlan> render_plan;
         std::optional<FilmStockProfile> stock_profile;
         std::optional<PrintStockProfile> print_stock_profile;
+        std::optional<PrintStockProfile> paper_stock_profile;
 
         {
             {
@@ -3571,6 +3584,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         stock_profile = film_profile(request.stock);
                         if (request.print_stock != "none") {
                             print_stock_profile = print_profile(request.print_stock);
+                        }
+                        if (request.paper_finish != "none") {
+                            paper_stock_profile = paper_profile(request.paper_finish);
                         }
                     }
                 } catch (const std::exception& ex) {
@@ -3741,6 +3757,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                             *stock_profile,
                             controls,
                             print_stock_profile.has_value() ? &*print_stock_profile : nullptr);
+                    if (paper_stock_profile.has_value()) {
+                        render_plan->paper_finish = RenderPlanSolver().paper_finish_plan(*paper_stock_profile);
+                    }
                 }
                 render_plan->material_effects.grain_seed = compute_stable_grain_seed(
                     response.filename,
@@ -3939,6 +3958,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (request.stock != "none" && render_plan->print_finish.has_value()) {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_print_finish");
                         rendered = renderer.apply_print_finish(rendered, *render_plan->print_finish);
+                    }
+                    if (request.stock != "none" && render_plan->paper_finish.has_value()) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_paper_finish");
+                        rendered = renderer.apply_print_finish(rendered, *render_plan->paper_finish);
                     }
                 }
                 append_export_trace(project_root_, "export_image:fullres_renderer:done");
@@ -4188,6 +4211,19 @@ FilmStockProfile EngineSession::film_profile(const std::string& stock_id) {
     return it->second.profile;
 }
 
+PrintStockProfile EngineSession::paper_profile(const std::string& paper_finish_id) {
+    const auto path = paper_finishes_dir_ / (paper_finish_id + ".yaml");
+    const auto mtime = std::filesystem::last_write_time(path);
+    auto it = paper_profile_cache_.find(paper_finish_id);
+    if (it == paper_profile_cache_.end() || it->second.mtime != mtime) {
+        auto profile = load_print_stock_profile(path);
+        ++profile_loads_;
+        it = paper_profile_cache_.insert_or_assign(
+            paper_finish_id, CachedProfile<PrintStockProfile>{mtime, std::move(profile)}).first;
+    }
+    return it->second.profile;
+}
+
 PrintStockProfile EngineSession::print_profile(const std::string& print_stock_id) {
     const auto path = print_stocks_dir_ / (print_stock_id + ".yaml");
     const auto mtime = std::filesystem::last_write_time(path);
@@ -4255,7 +4291,8 @@ NativeSessionCacheStateResponse EngineSession::cache_state() const {
         response.cache.proxy_width = proxy_source_cache_->rgb_linear.width;
         response.cache.proxy_height = proxy_source_cache_->rgb_linear.height;
     }
-    response.cache.profile_cache_entries = film_profile_cache_.size() + print_profile_cache_.size();
+    response.cache.profile_cache_entries =
+        film_profile_cache_.size() + print_profile_cache_.size() + paper_profile_cache_.size();
     response.cache.profile_loads = profile_loads_;
     finalize_engine_metadata(response.engine);
     return response;

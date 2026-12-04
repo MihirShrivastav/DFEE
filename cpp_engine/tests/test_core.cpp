@@ -5077,6 +5077,32 @@ void test_print_summary_pipeline() {
     check(saw_2383 && saw_3510, "print stock summaries list 2383 and 3510");
 }
 
+// Matte paper finish = the former Editorial Matte print stock, unchanged.
+void test_paper_finish_matches_editorial_matte() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto paper = dfee::load_print_stock_profile(repo_root / "profiles" / "paper_finishes" / "matte.yaml");
+    check(paper.print_stock_id == "matte" && paper.print_stock_name == "Matte", "matte paper finish profile");
+    const auto plan = dfee::RenderPlanSolver().paper_finish_plan(paper);
+    const dfee::FilmRenderer renderer;
+    const auto out = renderer.apply_print_finish(print_test::ramp_image(16, 16), plan);
+    // Captured from print_stock = editorial_matte (portra_400, default controls) before the move.
+    check(print_test::image_hash(out) == 14946557644124420478ULL, "Matte renders exactly as Editorial Matte did");
+}
+
+void test_paper_finish_keeps_black() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto plan = dfee::RenderPlanSolver().paper_finish_plan(
+        dfee::load_print_stock_profile(repo_root / "profiles" / "paper_finishes" / "matte.yaml"));
+    const dfee::FilmRenderer renderer;
+    auto img = print_test::ramp_image(16, 1);
+    img.pixels[0] = img.pixels[1] = img.pixels[2] = 0.0F;
+    const auto out = renderer.apply_print_finish(img, plan);
+    const auto lum = [&](std::size_t px) {
+        return 0.2126F * out.pixels[px * 3] + 0.7152F * out.pixels[px * 3 + 1] + 0.0722F * out.pixels[px * 3 + 2];
+    };
+    for (std::size_t px = 1; px < 16; ++px) check(lum(0) <= lum(px), "a black input stays the darkest matte output");
+}
+
 int main() {
 #if defined(_WIN32) && defined(_DEBUG)
     // Route Debug CRT assert/error reporting to stderr instead of a modal dialog so
@@ -5196,6 +5222,8 @@ int main() {
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_summary_pipeline();
+        test_paper_finish_matches_editorial_matte();
+        test_paper_finish_keeps_black();
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif

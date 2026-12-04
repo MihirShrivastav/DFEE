@@ -1,10 +1,11 @@
-print_stock_id: editorial_matte
-print_stock_name: Editorial Matte
+print_stock_id: matte
+print_stock_name: Matte
 print_pipeline: print_v2
 # The classic glossy-magazine "matte colour" finish - matte photographic paper has a low
 # D-max, so blacks sit as deep grey (open, not crushed), contrast is gentle, highlights are
 # creamy, and colour is muted and refined rather than punchy. Not a theatrical print stock;
-# an editorial paper-and-finishing look.
+# an editorial paper-and-finishing look. Applied as the Texture tab's Matte paper finish
+# (formerly the Editorial Matte print stock), after any print and before post-film colour.
 
 tone:
   gamma: 0.93

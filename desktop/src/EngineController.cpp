@@ -163,6 +163,7 @@ QVariantMap EngineController::defaultFilmControls()
         {"halation_saturation", 100.0},
         {"halation_color", 0.0},
         {"bloom", 0.0},
+        {"paper_finish", "none"},
         // Basic tone/colour (generic grade on top of the film response)
         {"exposure", 0.0},
         {"contrast", 0.0},
@@ -563,6 +564,16 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         scheduleRender();
         return;
     }
+    if (key == "paper_finish") {
+        const QString finish = value.toString();
+        if (finish != "none" && finish != "matte") return;
+        if (filmControls_.value(key).toString() == finish) return;
+        filmControls_.insert(key, finish);
+        emit filmControlsChanged();
+        recordHistory(friendlyLabel(key), key);
+        scheduleRender();
+        return;
+    }
     if (key == "grain_model") {
         const QString model = value.toString();
         if (model != "stock" && model != "classic" && model != "correlated") return;
@@ -729,7 +740,7 @@ const QHash<QString, QStringList>& controlGroups()
         return keys;
     }();
     static const QStringList grainLight = {"grain_auto", "grain_correlated", "grain_model", "grain_strength", "grain_size",
-        "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom"};
+        "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom", "paper_finish"};
     static const QStringList print = {"print_stock", "print_strength", "print_c", "print_m",
         "print_y", "print_contrast", "print_black_point", "print_auto_timing", "print_density",
         "print_light_c", "print_light_m", "print_light_y"};
@@ -1196,6 +1207,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
 
     // Print finish
     request.print_stock = controls.value("print_stock").toString().toStdString();
+    request.paper_finish = controls.value("paper_finish").toString().toStdString();
     request.print_strength = f("print_strength");
     request.print_c = f("print_c");
     request.print_m = f("print_m");
@@ -1627,7 +1639,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"tint", "Tint"}, {"saturation", "Saturation"}, {"vibrance", "Vibrance"},
         {"texture", "Texture"}, {"clarity", "Clarity"}, {"dehaze", "Dehaze"},
         {"sharpness", "Sharpening"}, {"sharpness_mask", "Sharpening mask"},
-        {"print_stock", "Print stock"}, {"print_strength", "Print strength"},
+        {"print_stock", "Print stock"}, {"paper_finish", "Paper finish"}, {"print_strength", "Print strength"},
         {"print_c", "Color head: cyan"}, {"print_m", "Color head: magenta"}, {"print_y", "Color head: yellow"},
         {"print_contrast", "Print contrast"}, {"print_black_point", "Paper black"},
         {"print_auto_timing", "Auto timing"}, {"print_density", "Print density"},
@@ -1716,6 +1728,7 @@ QVariantMap EngineController::mergeOnDefaults(const QVariantMap& sparse)
     if (!sparse.contains("grain_model") && sparse.contains("grain_correlated"))
         controls.insert("grain_model", sparse.value("grain_correlated").toBool() ? "correlated" : "classic");
     migrateStoredScan(controls, sparse);   // edits saved before Develop & Scan render as before
+    migrateStoredPrint(controls);          // Editorial Matte is now the Matte paper finish
     return controls;
 }
 

@@ -52,6 +52,19 @@ private slots:
         QVERIFY(!printAllowedFor("none", "negative"));
         QVERIFY(printAllowedFor("vision3_250d", "negative"));
     }
+
+    void migratesEditorialMatte()
+    {
+        QVariantMap merged{{"print_stock", "editorial_matte"}, {"paper_finish", "none"}};
+        migrateStoredPrint(merged);
+        QCOMPARE(merged.value("print_stock").toString(), QString("none"));
+        QCOMPARE(merged.value("paper_finish").toString(), QString("matte"));
+
+        QVariantMap other{{"print_stock", "kodak_2383"}, {"paper_finish", "none"}};
+        migrateStoredPrint(other);
+        QCOMPARE(other.value("print_stock").toString(), QString("kodak_2383"));
+        QCOMPARE(other.value("paper_finish").toString(), QString("none"));
+    }
 };
 
 QTEST_GUILESS_MAIN(PrintControlsTest)

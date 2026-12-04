@@ -116,6 +116,7 @@ private:
     // Parsed profiles, cached by id and re-read when the YAML's mtime changes.
     [[nodiscard]] FilmStockProfile film_profile(const std::string& stock_id);
     [[nodiscard]] PrintStockProfile print_profile(const std::string& print_stock_id);
+    [[nodiscard]] PrintStockProfile paper_profile(const std::string& paper_finish_id);
     // A cached render source: the scene-linear working image plus the analysis that
     // drives the solver and the masks at the same resolution.
     struct PipelineSource {
@@ -154,6 +155,7 @@ private:
     std::filesystem::path raw_dir_;
     std::filesystem::path stocks_dir_;
     std::filesystem::path print_stocks_dir_;
+    std::filesystem::path paper_finishes_dir_;
     std::string selected_filename_;
     std::optional<CachedDecode> draft_decode_cache_;
     std::optional<CachedDecode> full_decode_cache_;
@@ -163,6 +165,7 @@ private:
     std::optional<CachedExportAnalysis> export_analysis_cache_;
     std::unordered_map<std::string, CachedProfile<FilmStockProfile>> film_profile_cache_;
     std::unordered_map<std::string, CachedProfile<PrintStockProfile>> print_profile_cache_;
+    std::unordered_map<std::string, CachedProfile<PrintStockProfile>> paper_profile_cache_;
     std::size_t profile_loads_ = 0;
     std::optional<CachedProxySource> proxy_source_cache_;
 };

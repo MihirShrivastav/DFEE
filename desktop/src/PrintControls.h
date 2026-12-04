@@ -29,3 +29,6 @@ void applyPrintStock(QVariantMap& controls, const QString& id, const QHash<QStri
 QVariantMap printTimingNeutral(const QString& id, const QHash<QString, PrintStockInfo>& stocks);
 // Print films print from colour negatives only. "none" is not a negative.
 bool printAllowedFor(const QString& stockId, const QString& catalogGroup);
+// Editorial Matte moved from the print list to the Texture tab's Paper finish. An edit
+// saved with it reopens as no print stock plus the Matte paper finish.
+void migrateStoredPrint(QVariantMap& merged);

@@ -299,6 +299,7 @@ struct RenderPlan {
     DevelopScanParams develop_scan;   // Develop & Scan stage, after grain and before print
     MaterialEffectsPlan material_effects;
     std::optional<PrintFinishPlan> print_finish;
+    std::optional<PrintFinishPlan> paper_finish;   // Texture tab paper surface, after print
     std::vector<std::string> warnings;
 };
 
@@ -317,6 +318,10 @@ public:
     [[nodiscard]] RenderPlan solve_neutral(
         const SolverInput& input,
         const SolverControls& controls = {}) const;
+
+    // A paper finish (Texture tab) is an authored print_v2 profile applied at full
+    // strength with neutral timing, after any print.
+    [[nodiscard]] PrintFinishPlan paper_finish_plan(const PrintStockProfile& paper) const;
 };
 
 }  // namespace dfee

@@ -182,6 +182,10 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   - **Other print stocks:** Contrast, Paper black, and the ±100 colour head.
   - **Slide, B&W or no film:** the card and controls are disabled, with the caption
     "Print films print from colour negatives."
+- **Texture tab, Paper finish:** a None/Matte segmented control at the end of the tab.
+  Matte softens the blacks and the colour, and works with or without a print stock.
+  Edits saved with the old Editorial Matte print stock reopen as no print stock with
+  the Matte finish.
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live
   preview on the canvas; selected = 2px gap + 2px accent ring. Box-art badge
   18px bottom-left on film tiles; edited badge on roll tiles.

@@ -2,7 +2,8 @@ import QtQuick
 import DFEE
 
 // Texture tab: a live grain loupe at the top, the grain (matched to film speed, or by
-// hand), halation and bloom. Reach is the UI name for halation_threshold, Glow for bloom.
+// hand), halation, bloom and the paper finish. Reach is the UI name for halation_threshold,
+// Glow for bloom.
 Column {
     id: sec
     readonly property bool autoGrain: engine.filmControls.grain_auto === true
@@ -127,5 +128,16 @@ Column {
         controlKey: "bloom"; label: "Glow"
         from: 0; to: 100
         tip: "Adds a soft glow around the highlights."
+    }
+    FlGroupLabel { text: "Paper finish" }
+    FlSegmented {
+        objectName: "paperFinishSegmented"
+        width: parent.width
+        stretch: true
+        model: ["None", "Matte"]
+        currentIndex: engine.filmControls.paper_finish === "matte" ? 1 : 0
+        onActivated: (i) => engine.setFilmControl("paper_finish", ["none", "matte"][i])
+        HoverHandler { id: paperHover }
+        FlTip { visible: paperHover.hovered; text: "Sets the paper surface. Matte gives softer blacks and gentler colour." }
     }
 }

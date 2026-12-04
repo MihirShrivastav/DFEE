@@ -52,3 +52,10 @@ bool printAllowedFor(const QString& stockId, const QString& catalogGroup)
 {
     return stockId != QLatin1String("none") && catalogGroup == QLatin1String("negative");
 }
+
+void migrateStoredPrint(QVariantMap& merged)
+{
+    if (merged.value(QStringLiteral("print_stock")).toString() != QLatin1String("editorial_matte")) return;
+    merged.insert(QStringLiteral("print_stock"), QStringLiteral("none"));
+    merged.insert(QStringLiteral("paper_finish"), QStringLiteral("matte"));
+}

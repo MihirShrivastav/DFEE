@@ -321,6 +321,8 @@ struct NativePreviewRenderRequest {
     float print_light_c = 0.0F;
     float print_light_m = 0.0F;
     float print_light_y = 0.0F;
+    // Paper finish (Texture tab): a profile id in profiles/paper_finishes, or "none".
+    std::string paper_finish = "none";
     // Geometry (Phase 1): a final spatial transform applied after the full render.
     // Composition order: flip -> 90-degree quadrant rotate -> straighten (fine angle,
     // auto-cropped to the largest inscribed rect) -> normalized crop. crop_* are in
