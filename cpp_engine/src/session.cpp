@@ -1,4 +1,5 @@
 #include "dfee/develop_scan.hpp"
+#include "dfee/light_character.hpp"
 #include "dfee/session.hpp"
 #include "dfee/tone_controls.hpp"
 #include "dfee/color_grading.hpp"
@@ -1020,6 +1021,8 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.film_contrast = request.film_contrast;
     controls.crossover = request.crossover;
     controls.light_character = request.light_character;
+    controls.white_balance_temp = request.temp;
+    controls.white_balance_tint = request.tint;
     controls.scan_auto = request.scan_auto;
     controls.scan_punch = request.scan_punch;
     controls.scan_highlights = request.scan_highlights;
@@ -1355,8 +1358,8 @@ Image apply_pre_film_preview_sliders(
     if (request.temp != 0.0F || request.tint != 0.0F || light[0] != 0.0F || light[1] != 0.0F) {
         Image oklab = rgb_to_oklab(adjusted);
         for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
-            oklab.pixels[i * 3 + 2] += request.temp * 0.0008F + light[1];
-            oklab.pixels[i * 3 + 1] += request.tint * 0.0008F + light[0];
+            oklab.pixels[i * 3 + 2] += request.temp * kWhiteBalanceOklabPerUnit + light[1];
+            oklab.pixels[i * 3 + 1] += request.tint * kWhiteBalanceOklabPerUnit + light[0];
         }
         adjusted = oklab_to_rgb(oklab);
     }
@@ -2360,6 +2363,10 @@ NativeProfilesResponse EngineSession::list_profiles() const {
                     .stock_name = stock.stock_name,
                     .stock_type = to_string(stock.stock_type),
                     .path = stock.path,
+                    .design_illuminant_k = [&stock]() {
+                        const auto it = stock.numeric_values.find("adaptation.design_illuminant_k");
+                        return it == stock.numeric_values.end() ? 5500.0F : static_cast<float>(it->second);
+                    }(),
                 });
             }
         }
@@ -2842,6 +2849,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.film_contrast = request.film_contrast;
         controls.crossover = request.crossover;
         controls.light_character = request.light_character;
+        controls.white_balance_temp = request.temp;
+        controls.white_balance_tint = request.tint;
         controls.scan_auto = request.scan_auto;
         controls.scan_punch = request.scan_punch;
         controls.scan_highlights = request.scan_highlights;

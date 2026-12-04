@@ -2197,6 +2197,13 @@ void test_profile_loading() {
     assert(listing.engine.engine_version == dfee::kEngineVersion);
     assert(!listing.engine.timings.empty());
     assert(listing.engine.metadata_json.find("list_profiles_total") != std::string::npos);
+    // The desktop needs each stock's design light for "Film sees: Shooting light".
+    const auto design_light = [&](const std::string& id) {
+        for (const auto& s : listing.stocks) if (s.stock_id == id) return s.design_illuminant_k;
+        return -1.0F;
+    };
+    check(design_light("cinestill_800t") == 3200.0F, "800T lists its tungsten design light");
+    check(design_light("portra_400") == 5500.0F, "a stock without one lists daylight");
 
     const auto invalid_stock_path = repo_root / "profiles" / "stocks" / "native_invalid_stock.yaml";
     const auto invalid_print_path = repo_root / "profiles" / "print_stocks" / "native_invalid_print.yaml";
@@ -4250,6 +4257,23 @@ static void test_light_character_cast_rejects_garbage() {
     std::printf("test_light_character_cast_rejects_garbage passed\n");
 }
 
+// "Film sees: Shooting light" sets Temperature / Tint to the full light cast, in slider units.
+static void test_shooting_light_white_balance() {
+    const auto tungsten = dfee::shooting_light_white_balance(2900.0F, 20.0F, 5500.0F);
+    check(tungsten.has_value(), "a recorded tungsten light is known");
+    const auto cast = dfee::light_character_cast(2900.0F, 20.0F, 5500.0F, 100.0F);
+    check(std::fabs(tungsten->temp - cast[1] / dfee::kWhiteBalanceOklabPerUnit) < 1e-3F &&
+              tungsten->temp > 55.0F && tungsten->temp < 65.0F,
+          "tungsten on daylight film is about Temperature +61");
+    check(std::fabs(tungsten->tint - cast[0] / dfee::kWhiteBalanceOklabPerUnit) < 1e-3F, "tint follows the light");
+    const auto same = dfee::shooting_light_white_balance(5500.0F, 0.0F, 5500.0F);
+    check(same.has_value() && same->temp == 0.0F && same->tint == 0.0F, "matching light keeps white balance at 0");
+    const auto deep = dfee::shooting_light_white_balance(2000.0F, 0.0F, 5500.0F);
+    check(deep.has_value() && deep->temp == 100.0F, "beyond the slider's range clamps to +100");
+    check(!dfee::shooting_light_white_balance(0.0F, 0.0F, 5500.0F).has_value(), "unknown light has no value");
+    std::printf("test_shooting_light_white_balance passed\n");
+}
+
 static void test_profile_design_illuminant_range() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
@@ -4292,6 +4316,26 @@ static void test_solver_light_cast_requires_developed_raw() {
     const auto tiff = solver.solve(input, stock, controls).film_response.light_cast_ab;
     check(tiff[0] == 0.0F && tiff[1] == 0.0F, "rendered (TIFF) input gets no light cast");
     std::printf("test_solver_light_cast_requires_developed_raw passed\n");
+}
+
+// Auto scan neutralizes casts, but not the white balance the user chose: Temperature and
+// Tint reach Develop & Scan as a kept cast, like the shooting light.
+static void test_solver_auto_scan_keeps_white_balance() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    input.provenance.input_kind = "rendered";
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    controls.white_balance_temp = 50.0F;
+    controls.white_balance_tint = -25.0F;
+    const auto kept = dfee::RenderPlanSolver().solve(input, stock, controls).develop_scan.light_cast_ab;
+    check(std::fabs(kept[1] - 50.0F * 0.0008F) < 1e-6F, "Temperature is a kept cast");
+    check(std::fabs(kept[0] + 25.0F * 0.0008F) < 1e-6F, "Tint is a kept cast");
+    std::printf("test_solver_auto_scan_keeps_white_balance passed\n");
 }
 
 static dfee::SolverControls develop_scan_controls() {
@@ -4664,8 +4708,10 @@ int main() {
         test_light_character_cast_tungsten_on_daylight();
         test_light_character_cast_daylight_on_tungsten_stock();
         test_light_character_cast_rejects_garbage();
+        test_shooting_light_white_balance();
         test_profile_design_illuminant_range();
         test_solver_light_cast_requires_developed_raw();
+        test_solver_auto_scan_keeps_white_balance();
         test_v2_stock_crossover_direction();
     test_solver_develop_scan_plan();
     test_profile_fade_base_validation();

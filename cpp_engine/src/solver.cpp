@@ -350,7 +350,9 @@ DevelopScanParams develop_scan_plan(const SolverControls& controls, const FilmSt
     if (const auto it = stock.numeric_arrays.find("scan.fade_base_oklab"); it != stock.numeric_arrays.end())
         base = std::array<float, 2>{static_cast<float>(it->second[0]), static_cast<float>(it->second[1])};
     p.fade_tint_ab = resolve_fade_tint(color, stock.stock_type, base);
-    p.light_cast_ab = light_cast_ab;
+    // Casts Auto scan must keep: the shooting light and the chosen white balance.
+    p.light_cast_ab = {light_cast_ab[0] + controls.white_balance_tint * kWhiteBalanceOklabPerUnit,
+                       light_cast_ab[1] + controls.white_balance_temp * kWhiteBalanceOklabPerUnit};
     p.monochrome = stock.stock_type == StockType::Monochrome;
     return p;
 }

@@ -30,6 +30,7 @@ struct NativeStockSummary {
     std::string stock_name;
     std::string stock_type;
     std::filesystem::path path;
+    float design_illuminant_k = 5500.0F;   // the light the stock is balanced for
 };
 
 struct NativePrintStockSummary {

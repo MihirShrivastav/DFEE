@@ -50,6 +50,9 @@ struct SolverControls {
     float film_contrast = 100.0F;
     float crossover = 100.0F;           // 0..200, 100 = stock's authored dye-layer crossover
     float light_character = 0.0F;       // 0..100, share of the shooting light's colour the film keeps
+    // Temperature / Tint (-100..100). Applied before the film by the session; here only so
+    // Auto scan keeps the chosen white balance instead of neutralizing it.
+    float white_balance_temp = 0.0F, white_balance_tint = 0.0F;
     // Develop & Scan (slider units; all neutral = the stage is skipped).
     bool scan_auto = false;
     float scan_punch = 0.0F, scan_highlights = 0.0F, scan_shadows = 0.0F;   // -100..100

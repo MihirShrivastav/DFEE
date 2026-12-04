@@ -205,8 +205,8 @@ void test_palette_direction_and_bound() {
     dfee::DevelopScanParams cool; cool.palette = 1.0F;
     const float hg = hue_deg(lab_at(dfee::apply_develop_scan(in, golden, {}, &proxy), 0));
     const float hc = hue_deg(lab_at(dfee::apply_develop_scan(in, cool, {}, &proxy), 0));
-    check(hg - h0 >= 2.0F && hg - h0 <= 7.0F, "golden turns orange toward yellow (" + std::to_string(hg - h0) + ")");
-    check(hc < h0 - 1.0F, "cool turns orange toward pink (" + std::to_string(hc - h0) + ")");
+    check(hg - h0 >= 8.0F && hg - h0 <= 18.0F, "golden turns orange toward yellow (" + std::to_string(hg - h0) + ")");
+    check(hc < h0 - 8.0F, "cool turns orange toward pink (" + std::to_string(hc - h0) + ")");
     dfee::Image ring(36, 1, 3);
     for (int i = 0; i < 36; ++i) {
         const float t = static_cast<float>(i) * 10.0F * std::numbers::pi_v<float> / 180.0F;
@@ -221,10 +221,29 @@ void test_palette_direction_and_bound() {
             float dh = hue_deg(lab_at(out, i)) - hue_deg(lab_at(ring, i));
             if (dh > 180.0F) dh -= 360.0F;
             if (dh < -180.0F) dh += 360.0F;
-            check(std::abs(dh) <= 8.0F, "palette shift stays within 8 degrees (" + std::to_string(dh) + ")");
+            check(std::abs(dh) <= 18.0F, "palette shift stays within 18 degrees (" + std::to_string(dh) + ")");
         }
     }
     std::cout << "test_palette_direction_and_bound passed\n";
+}
+
+// Beyond hue: cool deepens and enriches blues, golden makes yellow-greens lusher.
+void test_palette_blue_depth_and_lush_greens() {
+    const auto run = [](const std::array<float, 3>& rgb, float palette) {
+        const auto in = patch(rgb[0], rgb[1], rgb[2]);
+        const auto proxy = proxy_for(in);
+        dfee::DevelopScanParams p; p.palette = palette;
+        return lab_at(dfee::apply_develop_scan(in, p, {}, &proxy), 0);
+    };
+    const auto chroma = [](const std::array<float, 3>& lab) { return std::hypot(lab[1], lab[2]); };
+    const auto blue = rgb_of_lab(0.55F, -0.03F, -0.12F);
+    const auto blue_cool = run(blue, 1.0F), blue_golden = run(blue, -1.0F);
+    check(blue_cool[0] < blue_golden[0] - 0.01F, "cool blues are deeper (" + std::to_string(blue_cool[0]) + " vs " +
+          std::to_string(blue_golden[0]) + ")");
+    check(std::hypot(blue_cool[1], blue_cool[2]) > chroma(blue_golden) * 1.08F, "cool blues are richer");
+    const auto green = rgb_of_lab(0.70F, -0.06F, 0.10F);
+    check(chroma(run(green, -1.0F)) > chroma(run(green, 1.0F)) * 1.08F, "golden yellow-greens are lusher");
+    std::cout << "test_palette_blue_depth_and_lush_greens passed\n";
 }
 
 void test_balance_uniform() {
@@ -403,6 +422,7 @@ int main() {
         test_neutrals_untouched();
         test_color_direction();
         test_palette_direction_and_bound();
+        test_palette_blue_depth_and_lush_greens();
         test_balance_uniform();
         test_monochrome_ignores_colour();
         test_fade_tint_resolution();

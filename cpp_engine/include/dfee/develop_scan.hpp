@@ -47,6 +47,8 @@ struct ScanBaseline {
 // Palette hue shifts (degrees) on the film_character evaluator's 12 nodes (h * 30 deg).
 // +1 is cool (neutral-pink skin, truer greens, deeper blues), -1 golden.
 [[nodiscard]] std::array<double, 12> palette_hue_shifts(float palette);
+[[nodiscard]] std::array<double, 12> palette_chroma_gains(float palette);   // 1 = unchanged
+[[nodiscard]] std::array<double, 12> palette_lightness_ev(float palette);
 
 // Auto scan: like a lab operator setting each frame. Measured on the film output before
 // grain (grain would make the percentiles depend on resolution). Levels move 35% of the way

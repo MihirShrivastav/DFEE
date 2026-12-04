@@ -1,5 +1,6 @@
 #include "dfee/light_character.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace dfee {
@@ -25,6 +26,19 @@ std::array<float, 2> light_character_cast(float scene_cct_k, float scene_tint,
     }
     const float dmired = 1.0e6F / scene_cct_k - 1.0e6F / design_illuminant_k;   // > 0: warmer light
     return {kLightA * (scene_tint / 10.0F) * s, kLightB * dmired * s};
+}
+
+std::optional<WhiteBalanceSetting> shooting_light_white_balance(float scene_cct_k, float scene_tint,
+                                                                float design_illuminant_k) {
+    if (!std::isfinite(scene_cct_k) || !std::isfinite(scene_tint) || !std::isfinite(design_illuminant_k) ||
+        scene_cct_k < kMinCct || scene_cct_k > kMaxCct || design_illuminant_k <= 0.0F) {
+        return std::nullopt;
+    }
+    const auto cast = light_character_cast(scene_cct_k, scene_tint, design_illuminant_k, 100.0F);
+    const auto units = [](float offset) {
+        return std::clamp(offset / kWhiteBalanceOklabPerUnit, -100.0F, 100.0F);
+    };
+    return WhiteBalanceSetting{.temp = units(cast[1]), .tint = units(cast[0])};
 }
 
 }  // namespace dfee

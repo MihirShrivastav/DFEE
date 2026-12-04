@@ -88,13 +88,26 @@ std::array<float, 2> resolve_fade_tint(FadeColor color, StockType type,
     return {0.0F, 0.0F};
 }
 
-std::array<double, 12> palette_hue_shifts(float palette) {
-    // Degrees at palette = +1 (cool), nodes 0, 30, ..., 330 deg of OKLab hue. Golden negates.
-    constexpr std::array<double, 12> kCool{-3, -5, -6, -3, 5, 6, 3, 0, 4, 6, 2, 0};
+// Palette tables at palette = +1 (cool), nodes 0, 30, ..., 330 deg of OKLab hue; golden
+// negates. Cool turns orange skin toward pink, yellow-greens toward green and cyan toward
+// blue, and deepens and enriches blues; golden does the reverse (golden skin, lush
+// yellow-greens, lighter, softer skies). 2026-12-04: raised from at most 6 deg, hue only,
+// which was too subtle to see.
+namespace {
+constexpr std::array<double, 12> kPaletteHue{-7, -12, -15, -7, 12, 15, 7, 0, 10, 15, 5, 0};
+constexpr std::array<double, 12> kPaletteChroma{0, 0, -0.03, -0.06, -0.08, -0.04, 0, 0.04, 0.08, 0.10, 0.04, 0};
+constexpr std::array<double, 12> kPaletteLightnessEv{0, 0, 0, 0, 0, 0, 0, -0.05, -0.15, -0.20, -0.08, 0};
+
+std::array<double, 12> scaled(const std::array<double, 12>& table, float palette, double base) {
     std::array<double, 12> out{};
-    for (std::size_t i = 0; i < out.size(); ++i) out[i] = kCool[i] * static_cast<double>(palette);
+    for (std::size_t i = 0; i < out.size(); ++i) out[i] = base + table[i] * static_cast<double>(palette);
     return out;
 }
+}  // namespace
+
+std::array<double, 12> palette_hue_shifts(float palette) { return scaled(kPaletteHue, palette, 0.0); }
+std::array<double, 12> palette_chroma_gains(float palette) { return scaled(kPaletteChroma, palette, 1.0); }
+std::array<double, 12> palette_lightness_ev(float palette) { return scaled(kPaletteLightnessEv, palette, 0.0); }
 
 ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p) {
     ScanBaseline out;
@@ -199,7 +212,11 @@ Image apply_develop_scan(const Image& rgb_linear, const DevelopScanParams& p, co
         if (exposure_proxy == nullptr) throw std::invalid_argument("Palette needs the exposure proxy");
         CharacterProfile profile;
         profile.id = "develop_scan:palette";
-        for (auto& zone : profile.zones) zone.hue_shift_degrees = palette_hue_shifts(p.palette);
+        for (auto& zone : profile.zones) {
+            zone.hue_shift_degrees = palette_hue_shifts(p.palette);
+            zone.hue_chroma_gain = palette_chroma_gains(p.palette);
+            zone.hue_lightness_ev = palette_lightness_ev(p.palette);
+        }
         out = apply_developed_character(out, *exposure_proxy, profile, 0.0F);
 #else
         (void)exposure_proxy;
