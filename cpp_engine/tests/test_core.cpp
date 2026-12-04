@@ -4470,6 +4470,12 @@ static void test_v2_stock_authored_character() {
     check(p400.zones[kMid].hue_chroma_gain[kGreen] < 1.0, "Portra 400: muted greens");
     check(p400.zones[kHigh].hue_chroma_gain[kBlue] > p400.zones[kMid].hue_chroma_gain[kBlue],
           "Portra 400: blues hold as they brighten");
+    // Portra 400's warm highlight cast stays below Gold's, so bright skies keep their blue.
+    const auto cast_b = [&](const char* id) {
+        return dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"))
+            .numeric_values.at("crossover.highlight_cast_b");
+    };
+    check(cast_b("portra_400") < cast_b("gold_200"), "Portra 400 highlight cast below Gold's");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif

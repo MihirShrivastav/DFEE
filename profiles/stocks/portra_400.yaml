@@ -43,11 +43,11 @@ color_response:
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.14
-  red_orange_midtone_compression: 0.30
+  red_orange_midtone_compression: 0.24
   yellow_green_muting: 0.30
   cyan_blue_highlight_compression: 0.44
   neon_compression: 0.74
-  highlight_desaturation: 0.62
+  highlight_desaturation: 0.52
 grain:
   size: 0.35
   strength: 0.26
@@ -110,11 +110,13 @@ hue_chroma_gain:
   blue: 0.02
 crossover:
   # Portra 400: gentle, natural crossover — warm highlights, faintly cool shadows,
-  # a step up from 160 but still restrained.
+  # a step up from 160 but still restrained. The highlight cast was 0.14/0.21 from the
+  # pre-V2 scale and turned bright skies peach; 0.06/0.09 stays warmer than 160/800
+  # and below Gold, so skies keep their blue (2026-12-04).
   shadow_cast_a: -0.03
   shadow_cast_b: -0.12
-  highlight_cast_a: 0.14
-  highlight_cast_b: 0.21
+  highlight_cast_a: 0.06
+  highlight_cast_b: 0.09
   exposure_sensitivity: 0.38
 authored_character:
   # Portra 400: natural warm skin with creamy highlights, muted sage greens and
