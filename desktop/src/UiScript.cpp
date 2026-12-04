@@ -250,10 +250,13 @@ void runNext(std::shared_ptr<ScriptState> s)
         }
     } else if (verb == QLatin1String("expect")) {
         bool found = false;
-        const QString target = arg.section('=', 0, 0);
+        // expect:<target>=<value>, or expect:<target>!=<value> (present and different).
+        QString target = arg.section('=', 0, 0);
+        const bool negate = target.endsWith('!');
+        if (negate) target.chop(1);
         const QString expected = arg.section('=', 1);
         const QVariant actual = readTarget(*s, target, &found);
-        if (!found || !matches(actual, expected)) {
+        if (!found || matches(actual, expected) == negate) {
             fail(*s, step, found ? actual.toString() : QStringLiteral("<missing>"));
         }
     } else if (verb == QLatin1String("waitfor")) {

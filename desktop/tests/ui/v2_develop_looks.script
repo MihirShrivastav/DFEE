@@ -1,0 +1,30 @@
+# Develop Looks: matching, exposure offset, one-step undo, legacy flag, Look tiles.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+expect:engine.filmControls.scan_auto=true
+expect:engine.developLook=neutral
+control:film_exposure_ev=0.3
+call:applyDevelopLook=airy
+expect:engine.developLook=airy
+expect:engine.filmControls.film_exposure_ev=1.6
+expect:engine.filmControls.scan_highlights=40
+expect:engine.history.0.label=Look: Airy
+key:90+ctrl
+expect:engine.filmControls.film_exposure_ev=0.3
+expect:engine.filmControls.scan_highlights=0
+call:applyDevelopLook=lab_rich
+control:scan_punch=30
+expect:engine.developLook=custom
+call:resetControlGroup=develop
+expect:engine.developLook=neutral
+expect:engine.editedGroups.develop=false
+expect:engine.hasLegacyEdits=false
+control:film_contrast=10
+expect:engine.hasLegacyEdits=true
+expect:engine.editedGroups.legacy=true
+call:resetControlGroup=legacy
+expect:engine.hasLegacyEdits=false
+set:engine.developLookTilesWanted=true
+waitfor:engine.lookTilesPending=0,60000
+expect:engine.lookTiles.look:airy!=0
+quit

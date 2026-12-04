@@ -87,6 +87,14 @@ class EngineController : public QObject {
     // A film shown on the canvas while hovering its tile: changes only the preview
     // request — no history, no catalog write — until it is applied with setStock.
     Q_PROPERTY(QString peekStock READ peekStock NOTIFY peekChanged)
+    // Develop Looks: [{id, name}] in menu order; the current one, or "custom".
+    Q_PROPERTY(QVariantList developLooks READ developLooksModel CONSTANT)
+    Q_PROPERTY(QString developLook READ developLook NOTIFY filmControlsChanged)
+    // True when the photo uses a control retired from the main panel (Earlier adjustments).
+    Q_PROPERTY(bool hasLegacyEdits READ hasLegacyEdits NOTIFY filmControlsChanged)
+    // While true (the Develop tab is showing), Look thumbnails render as tiles
+    // "look:<id>" next to the Films tiles.
+    Q_PROPERTY(bool developLookTilesWanted READ developLookTilesWanted WRITE setDevelopLookTilesWanted NOTIFY lookTilesChanged)
 
 public:
     // provider must be non-null; it must outlive EngineController (the
@@ -152,6 +160,13 @@ public:
     Q_INVOKABLE bool setFilmCharacterEdit(const QVariantMap& edit);
     Q_INVOKABLE bool setFilmCharacterEditScoped(const QVariantMap& edit, const QString& scope);
     Q_INVOKABLE void applyColorStartingPoint(const QString& name);
+    // One history step; keeps the user's own Film exposure trim (see DevelopLooks.h).
+    Q_INVOKABLE void applyDevelopLook(const QString& id);
+    QVariantList developLooksModel() const;
+    QString developLook() const;
+    bool hasLegacyEdits() const;
+    bool developLookTilesWanted() const { return developTilesWanted_; }
+    void setDevelopLookTilesWanted(bool wanted);
     Q_INVOKABLE void setAutoGrain(bool enabled);
     // Reset every edit — film stock, exposure placement and all develop
     // controls — back to the just-opened baseline for the current image.
@@ -283,6 +298,8 @@ private:
     void scheduleRender();
     void dispatchScheduledRender();
     [[nodiscard]] dfee::NativePreviewRenderRequest buildPreviewRequest() const;
+    // The same request for another set of controls (a Look thumbnail).
+    [[nodiscard]] dfee::NativePreviewRenderRequest buildPreviewRequestFrom(const QVariantMap& controls) const;
     [[nodiscard]] dfee::NativeExportRequest buildExportRequest() const;
     bool updateNumericFilmControl(const QString& key, double value);
 
@@ -401,5 +418,6 @@ private:
     QStringList wantedTiles_;
     QStringList tileQueue_;
     QString tileInFlight_;
+    bool developTilesWanted_ = false;
     QString peekStock_;
 };

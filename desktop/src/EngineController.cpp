@@ -1,5 +1,7 @@
 #include "EngineController.h"
 #include "ScanControls.h"
+#include "DevelopLooks.h"
+#include "LegacyControls.h"
 #include "RenderWorker.h"
 #include "PreviewImageProvider.h"
 #include "LookPreviewProvider.h"
@@ -590,6 +592,43 @@ void EngineController::applyColorStartingPoint(const QString& name)
     scheduleRender();
 }
 
+void EngineController::applyDevelopLook(const QString& id)
+{
+    if (!hasImage_) return;
+    QString name;
+    for (const DevelopLook& look : developLooks())
+        if (look.id == id) name = look.name;
+    if (name.isEmpty()) return;
+    const QVariantMap next = ::applyDevelopLook(filmControls_, id);
+    if (next == filmControls_) return;
+    filmControls_ = next;
+    filmExposure_ = filmControls_.value(QStringLiteral("film_exposure_ev")).toDouble();
+    emit filmControlsChanged();
+    emit paramsChanged();
+    recordHistory(QStringLiteral("Look: ") + name);
+    scheduleRender();
+}
+
+QVariantList EngineController::developLooksModel() const
+{
+    QVariantList rows;
+    for (const DevelopLook& look : developLooks())
+        rows.append(QVariantMap{{QStringLiteral("id"), look.id}, {QStringLiteral("name"), look.name}});
+    return rows;
+}
+
+QString EngineController::developLook() const { return matchDevelopLook(filmControls_); }
+
+bool EngineController::hasLegacyEdits() const { return ::hasLegacyEdits(filmControls_, defaultFilmControls()); }
+
+void EngineController::setDevelopLookTilesWanted(bool wanted)
+{
+    if (developTilesWanted_ == wanted) return;
+    developTilesWanted_ = wanted;
+    rebuildTileQueue();
+    pumpLookTiles();
+}
+
 void EngineController::resetAllEdits()
 {
     // A no-op guard so a stray click before any image is loaded does nothing
@@ -643,7 +682,15 @@ const QHash<QString, QStringList>& controlGroups()
                    "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
         {"develop", {"scan_auto", "scan_punch", "scan_highlights", "scan_shadows", "scan_fade", "scan_fade_color",
-                     "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint"}},
+                     "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint", "crossover"}},
+        // v2 tabs (Texture, Tune rows, Earlier adjustments)
+        {"texture", grainLight},
+        {"tune_finish", {"exposure", "contrast", "saturation"}},
+        {"tune_tone", {"highlights", "shadows", "whites", "blacks", "midtones", "rendered_input", "adaptive"}},
+        {"tune_detail", {"texture", "clarity", "dehaze", "sharpness", "sharpness_mask"}},
+        {"tune_mixer", QStringList({"vibrance"}) + hsl},
+        {"film_color", {"film_character", "cg_crossbalance"}},
+        {"legacy", legacyControlKeys()},
         {"print", print},
         {"finish", print + QStringList({"exposure", "contrast", "saturation", "cg_global_hue", "cg_global_sat", "cg_global_lum"})},
         {"fine_tune", QStringList({"highlights", "midtones", "texture", "clarity", "dehaze", "sharpness", "sharpness_mask"}) + grade + hsl},
@@ -665,7 +712,9 @@ QString groupLabel(const QString& group)
 {
     static const QHash<QString, QString> labels = {
         {"film", "Film"}, {"exposure", "Exposure"}, {"tone", "Tone"}, {"color", "Color"},
-        {"grain_light", "Grain & light"}, {"develop", "Develop"}, {"print", "Print"}, {"finish", "Finish"}, {"fine_tune", "Fine-tune"},
+        {"grain_light", "Grain & light"}, {"develop", "Develop"}, {"texture", "Texture"}, {"tune_finish", "Finish"},
+        {"tune_tone", "Tone"}, {"tune_detail", "Detail"}, {"tune_mixer", "Color mixer"},
+        {"film_color", "Film color detail"}, {"legacy", "Earlier adjustments"}, {"print", "Print"}, {"finish", "Finish"}, {"fine_tune", "Fine-tune"},
         {"film_tone", "Film tone"}, {"color_character", "Color character"},
         {"material", "Material finish"}, {"light", "Light"}, {"color_balance", "Color balance"},
         {"grade", "Color grading"},
@@ -1001,54 +1050,59 @@ void EngineController::setPreviewDetail(int maxEdge)
 
 dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
 {
+    return buildPreviewRequestFrom(filmControls_);
+}
+
+dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const QVariantMap& controls) const
+{
     dfee::NativePreviewRenderRequest request;
     request.filename = currentFile_.toStdString();
     request.stock = (peekStock_.isEmpty() ? stockId_ : peekStock_).toStdString();
     request.effect_pipeline_version = "filmic_v4"; // A/B eval: display-referred film tone (Portra 400 / Tri-X 400 / Kodachrome 64 have curve blocks)
     request.scene_analysis_version = 2;
-    const QVariantMap character = filmControls_.value(QStringLiteral("film_character")).toMap();
+    const QVariantMap character = controls.value(QStringLiteral("film_character")).toMap();
     if (character.value(QStringLiteral("version")).toInt() == 2)
         request.film_character_edit = QJsonDocument(QJsonObject::fromVariantMap(character)).toJson(QJsonDocument::Compact).toStdString();
-    request.exposure_placement = filmControls_.value("exposure_placement").toString().toStdString();
-    request.film_exposure_ev = static_cast<float>(filmControls_.value("film_exposure_ev").toDouble());
-    request.adaptive = filmControls_.value("adaptive").toBool();
-    request.highlight_rolloff = static_cast<float>(filmControls_.value("highlight_rolloff").toDouble());
-    request.film_contrast = static_cast<float>(filmControls_.value("film_contrast").toDouble());
-    request.crossover = static_cast<float>(filmControls_.value("crossover").toDouble());
-    request.light_character = static_cast<float>(filmControls_.value("light_character").toDouble());
-    request.scan_auto = filmControls_.value("scan_auto").toBool();
-    request.scan_punch = static_cast<float>(filmControls_.value("scan_punch").toDouble());
-    request.scan_highlights = static_cast<float>(filmControls_.value("scan_highlights").toDouble());
-    request.scan_shadows = static_cast<float>(filmControls_.value("scan_shadows").toDouble());
-    request.scan_fade = static_cast<float>(filmControls_.value("scan_fade").toDouble());
-    request.scan_fade_color = filmControls_.value("scan_fade_color").toString().toStdString();
-    request.scan_color = static_cast<float>(filmControls_.value("scan_color").toDouble());
-    request.scan_palette = static_cast<float>(filmControls_.value("scan_palette").toDouble());
-    request.scan_balance_warmth = static_cast<float>(filmControls_.value("scan_balance_warmth").toDouble());
-    request.scan_balance_tint = static_cast<float>(filmControls_.value("scan_balance_tint").toDouble());
-    request.profile_strength = static_cast<float>(filmControls_.value("profile_strength").toDouble());
-    request.shadow_lift = static_cast<float>(filmControls_.value("shadow_lift").toDouble());
-    request.film_color_density = static_cast<float>(filmControls_.value("film_color_density").toDouble());
-    request.emulsion_color_density = static_cast<float>(filmControls_.value("emulsion_color_density").toDouble());
-    request.highlight_color_hold = static_cast<float>(filmControls_.value("highlight_color_hold").toDouble());
-    request.shadow_color_retention = static_cast<float>(filmControls_.value("shadow_color_retention").toDouble());
-    const bool grainAuto = filmControls_.value("grain_auto").toBool();
+    request.exposure_placement = controls.value("exposure_placement").toString().toStdString();
+    request.film_exposure_ev = static_cast<float>(controls.value("film_exposure_ev").toDouble());
+    request.adaptive = controls.value("adaptive").toBool();
+    request.highlight_rolloff = static_cast<float>(controls.value("highlight_rolloff").toDouble());
+    request.film_contrast = static_cast<float>(controls.value("film_contrast").toDouble());
+    request.crossover = static_cast<float>(controls.value("crossover").toDouble());
+    request.light_character = static_cast<float>(controls.value("light_character").toDouble());
+    request.scan_auto = controls.value("scan_auto").toBool();
+    request.scan_punch = static_cast<float>(controls.value("scan_punch").toDouble());
+    request.scan_highlights = static_cast<float>(controls.value("scan_highlights").toDouble());
+    request.scan_shadows = static_cast<float>(controls.value("scan_shadows").toDouble());
+    request.scan_fade = static_cast<float>(controls.value("scan_fade").toDouble());
+    request.scan_fade_color = controls.value("scan_fade_color").toString().toStdString();
+    request.scan_color = static_cast<float>(controls.value("scan_color").toDouble());
+    request.scan_palette = static_cast<float>(controls.value("scan_palette").toDouble());
+    request.scan_balance_warmth = static_cast<float>(controls.value("scan_balance_warmth").toDouble());
+    request.scan_balance_tint = static_cast<float>(controls.value("scan_balance_tint").toDouble());
+    request.profile_strength = static_cast<float>(controls.value("profile_strength").toDouble());
+    request.shadow_lift = static_cast<float>(controls.value("shadow_lift").toDouble());
+    request.film_color_density = static_cast<float>(controls.value("film_color_density").toDouble());
+    request.emulsion_color_density = static_cast<float>(controls.value("emulsion_color_density").toDouble());
+    request.highlight_color_hold = static_cast<float>(controls.value("highlight_color_hold").toDouble());
+    request.shadow_color_retention = static_cast<float>(controls.value("shadow_color_retention").toDouble());
+    const bool grainAuto = controls.value("grain_auto").toBool();
     request.grain = grainAuto ? "Auto" : "Custom";
-    request.grain_strength = static_cast<float>(filmControls_.value("grain_strength").toDouble());
-    request.grain_size = static_cast<float>(filmControls_.value("grain_size").toDouble());
-    request.grain_roughness = static_cast<float>(filmControls_.value("grain_roughness").toDouble());
-    request.grain_correlated = filmControls_.value("grain_correlated").toBool();
-    request.grain_model = filmControls_.value("grain_model").toString().toStdString();
+    request.grain_strength = static_cast<float>(controls.value("grain_strength").toDouble());
+    request.grain_size = static_cast<float>(controls.value("grain_size").toDouble());
+    request.grain_roughness = static_cast<float>(controls.value("grain_roughness").toDouble());
+    request.grain_correlated = controls.value("grain_correlated").toBool();
+    request.grain_model = controls.value("grain_model").toString().toStdString();
     request.halation = "Auto";
-    request.halation_strength = static_cast<float>(filmControls_.value("halation_strength").toDouble());
-    request.halation_threshold = static_cast<float>(filmControls_.value("halation_threshold").toDouble());
-    request.halation_saturation = static_cast<float>(filmControls_.value("halation_saturation").toDouble());
-    request.halation_color = static_cast<float>(filmControls_.value("halation_color").toDouble());
-    request.bloom = static_cast<float>(filmControls_.value("bloom").toDouble());
+    request.halation_strength = static_cast<float>(controls.value("halation_strength").toDouble());
+    request.halation_threshold = static_cast<float>(controls.value("halation_threshold").toDouble());
+    request.halation_saturation = static_cast<float>(controls.value("halation_saturation").toDouble());
+    request.halation_color = static_cast<float>(controls.value("halation_color").toDouble());
+    request.bloom = static_cast<float>(controls.value("bloom").toDouble());
 
     // Shorthand: pull a numeric film control as float.
-    const auto f = [this](const char* key) {
-        return static_cast<float>(filmControls_.value(key).toDouble());
+    const auto f = [&controls](const char* key) {
+        return static_cast<float>(controls.value(key).toDouble());
     };
 
     // Rendered-input handling (every input: TIFFs and natively developed RAWs). We deliberately
@@ -1079,7 +1133,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.sharpness_mask = f("sharpness_mask");
 
     // Print finish
-    request.print_stock = filmControls_.value("print_stock").toString().toStdString();
+    request.print_stock = controls.value("print_stock").toString().toStdString();
     request.print_strength = f("print_strength");
     request.print_c = f("print_c");
     request.print_m = f("print_m");
@@ -1093,9 +1147,9 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.crop_w = f("crop_w");
     request.crop_h = f("crop_h");
     request.straighten_deg = f("straighten_deg");
-    request.rotate_quadrant = filmControls_.value("rotate_quadrant").toInt();
-    request.flip_h = filmControls_.value("flip_h").toBool();
-    request.flip_v = filmControls_.value("flip_v").toBool();
+    request.rotate_quadrant = controls.value("rotate_quadrant").toInt();
+    request.flip_h = controls.value("flip_h").toBool();
+    request.flip_v = controls.value("flip_v").toBool();
 
     // Colour grading — 3-way + global
     request.cg_shadow_hue = f("cg_shadow_hue");
@@ -1412,6 +1466,13 @@ void EngineController::rebuildTileQueue()
         if (id == tileInFlight_ || failedTiles_.contains(id)) continue;
         if (tileEpochs_.value(id, 0) != lookEpoch_) tileQueue_.append(id);
     }
+    if (developTilesWanted_) {
+        for (const DevelopLook& look : developLooks()) {
+            const QString id = QStringLiteral("look:") + look.id;
+            if (id == tileInFlight_ || failedTiles_.contains(id)) continue;
+            if (tileEpochs_.value(id, 0) != lookEpoch_) tileQueue_.append(id);
+        }
+    }
     emit lookTilesChanged();
 }
 
@@ -1428,8 +1489,13 @@ void EngineController::pumpLookTiles()
     tileInFlight_ = stock;
     workerBusy_ = true;
     dfee::NativeLookProxyRequest request;
-    request.look = buildPreviewRequest();
-    request.look.stock = stock.toStdString();
+    if (stock.startsWith(QStringLiteral("look:"))) {
+        // A Develop Look on the current film: the Look's controls over the current edit.
+        request.look = buildPreviewRequestFrom(::applyDevelopLook(filmControls_, stock.mid(5)));
+    } else {
+        request.look = buildPreviewRequest();
+        request.look.stock = stock.toStdString();
+    }
     request.max_edge = kLookTileEdge;
     const qulonglong epoch = lookEpoch_;
     QMetaObject::invokeMethod(worker_, [worker = worker_, request, stock, epoch]() {

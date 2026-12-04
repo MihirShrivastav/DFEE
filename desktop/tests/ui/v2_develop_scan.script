@@ -2,7 +2,7 @@
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 expect:engine.editedGroups.develop=false
-expect:engine.filmControls.scan_auto=false
+expect:engine.filmControls.scan_auto=true
 control:scan_punch=40
 expect:engine.editedGroups.develop=true
 expect:engine.history.0.label=Punch 40
