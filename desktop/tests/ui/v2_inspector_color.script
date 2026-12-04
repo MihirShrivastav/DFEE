@@ -1,11 +1,12 @@
-# B&W stocks dim Develop color (white balance stays live); Auto grain; print card;
-# the shadow tint swatch opens a wheel that edits in one history step.
+# B&W stocks dim Develop color and the Color mixer (white balance stays live); Auto
+# grain; print card.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 stock:tri_x_400
 wait:200
 expect:engine.currentStockMonochrome=true
 expect:ctl_scan_color.available=false
+expect:mixer_red.available=false
 expect:ctl_temp.available=true
 stock:portra_400
 wait:200
@@ -27,27 +28,6 @@ expect:printPicker.visible=true
 click:printCard@0.5,0.5
 wait:300
 expect:printPicker.visible=false
-click:inspectorTab_tune@0.5,0.5
-wait:200
-click:tuneRow_film_color@0.5,0.05
-wait:300
-click:swatch_shadow@0.2,0.5
-wait:300
-expect:swatchPopup_shadow.visible=true
-# The popover wraps its 120px wheel (review I2).
-expect:swatchPopup_shadow.width=148
-expect:swatchPopup_shadow.height=168
-click:swatchWheel_shadowDisc@0.9,0.5
-wait:200
-expect:engine.filmControls.cg_shadow_hue=0
-expect:engine.filmControls.cg_shadow_sat=80
-expect:engine.history.length=4
-click:swatchWheel_shadowDisc@0.5,0.1
-wait:200
-expect:engine.filmControls.cg_shadow_hue=90
-expect:engine.history.length=4
-key:16777216
-wait:200
-expect:swatchPopup_shadow.visible=false
+expect:mixer_red.available=true
 shot:${TEMP}/v2_inspector_color.png
 quit

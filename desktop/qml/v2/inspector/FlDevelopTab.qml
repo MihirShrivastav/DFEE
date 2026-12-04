@@ -4,8 +4,8 @@ import DFEE
 // Develop tab: how the film was developed and scanned. Looks (thumbnails of this photo)
 // and Auto scan, then Development (Push/Pull, a film-stage control), Tone (Contrast,
 // Highlights, Shadows, Fade; its base colour row only while Fade is above 0) and Color
-// (Color, Color character, Scan color). The stage needs a film; on B&W stocks the colour
-// controls rest.
+// (Color, Scan color), then the Color mixer (Color character and the seven families).
+// The stage needs a film; on B&W stocks the colour controls rest.
 Column {
     id: tab
     readonly property bool hasFilm: engine.stock !== "none"
@@ -88,12 +88,6 @@ Column {
         fromLabel: "Thin"; toLabel: "Dense"
         tip: "Makes colors richer and denser, or thinner and lighter, as more or less dye would."
     }
-    FlFilmSlider {
-        controlKey: "scan_palette"; label: "Color character"
-        from: -100; to: 100; bipolar: true; available: tab.colorOk
-        fromLabel: "Golden"; toLabel: "Cool"
-        tip: "Moves the film's colors toward golden skin and lush greens, or toward neutral skin and deeper blues."
-    }
     FlBalancePad {
         id: pad
         objectName: "balancePad"
@@ -112,5 +106,11 @@ Column {
             engine.setFilmControl("scan_balance_warmth", 0);
             engine.setFilmControl("scan_balance_tint", 0);
         }
+    }
+
+    FlGroupLabel { text: "Color mixer" }
+    FlColorMixer {
+        width: parent.width
+        available: tab.colorOk
     }
 }

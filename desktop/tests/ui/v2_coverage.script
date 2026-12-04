@@ -70,8 +70,12 @@ expect:wheel_shadow.zone=shadow
 expect:wheel_midtone.zone=midtone
 expect:wheel_highlight.zone=highlight
 expect:wheel_global.zone=global
-expect:swatch_shadow.zone=shadow
-expect:swatch_highlight.zone=highlight
+# Develop > Color mixer; the retired HSL mixer lives in Earlier adjustments.
+expect:colorMixer.objectName=colorMixer
+expect:mixerMode.currentIndex=0
+expect:mixerZone.currentIndex=0
+expect:mixer_red.objectName=mixer_red
+expect:mixer_magenta.objectName=mixer_magenta
 expect:ctl_hsl_red_h.controlKey=hsl_red_h
 expect:ctl_hsl_orange_h.controlKey=hsl_orange_h
 expect:ctl_hsl_yellow_h.controlKey=hsl_yellow_h
@@ -80,9 +84,6 @@ expect:ctl_hsl_aqua_h.controlKey=hsl_aqua_h
 expect:ctl_hsl_blue_h.controlKey=hsl_blue_h
 expect:ctl_hsl_purple_h.controlKey=hsl_purple_h
 expect:ctl_hsl_magenta_h.controlKey=hsl_magenta_h
-set:tuneTab.hslIndex=1
-wait:150
-expect:hslSegmented.currentIndex=1
 expect:ctl_hsl_red_s.controlKey=hsl_red_s
 expect:ctl_hsl_orange_s.controlKey=hsl_orange_s
 expect:ctl_hsl_yellow_s.controlKey=hsl_yellow_s
@@ -91,8 +92,6 @@ expect:ctl_hsl_aqua_s.controlKey=hsl_aqua_s
 expect:ctl_hsl_blue_s.controlKey=hsl_blue_s
 expect:ctl_hsl_purple_s.controlKey=hsl_purple_s
 expect:ctl_hsl_magenta_s.controlKey=hsl_magenta_s
-set:tuneTab.hslIndex=2
-wait:150
 expect:ctl_hsl_red_l.controlKey=hsl_red_l
 expect:ctl_hsl_orange_l.controlKey=hsl_orange_l
 expect:ctl_hsl_yellow_l.controlKey=hsl_yellow_l

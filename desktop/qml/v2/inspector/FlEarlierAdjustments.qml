@@ -11,6 +11,8 @@ FlDisclosureRow {
     group: "legacy"
     visible: engine.hasLegacyEdits
     readonly property bool mono: engine.currentStockMonochrome
+    readonly property var characterEdit: engine.filmControls.film_character || ({})
+    readonly property bool neutralCast: !!((characterEdit.crossover || {}).neutral)
 
     Text {
         width: parent.width
@@ -26,6 +28,55 @@ FlDisclosureRow {
     FlFilmSlider { controlKey: "emulsion_color_density"; label: "Color boost"; from: -100; to: 100; bipolar: true; available: !row.mono }
     FlFilmSlider { controlKey: "highlight_color_hold"; label: "Highlight saturation"; from: -100; to: 100; bipolar: true; available: !row.mono }
     FlFilmSlider { controlKey: "shadow_color_retention"; label: "Shadow saturation"; from: -100; to: 100; bipolar: true; available: !row.mono }
+    FlFilmSlider {
+        controlKey: "cg_crossbalance"; label: "Split toning"
+        from: -100; to: 100; bipolar: true; available: !row.mono
+        visible: edited
+    }
+    Repeater {                       // the retired HSL mixer: only the bands this photo uses
+        model: {
+            const out = [];
+            const bands = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"];
+            const parts = [["h", "hue"], ["s", "saturation"], ["l", "luminance"]];
+            for (const b of bands)
+                for (const p of parts)
+                    out.push({ key: "hsl_" + b + "_" + p[0], label: b.charAt(0).toUpperCase() + b.slice(1) + " " + p[1] });
+            return out;
+        }
+        delegate: FlFilmSlider {
+            required property var modelData
+            width: parent.width
+            controlKey: modelData.key; label: modelData.label
+            from: -100; to: 100; bipolar: true
+            visible: edited
+        }
+    }
+    Item {
+        objectName: "legacyNeutralCast"
+        width: parent.width
+        height: Theme.barHeight
+        visible: row.neutralCast
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Earlier film color edits"
+            color: Theme.textBody
+            font.pixelSize: Theme.fontLabel
+        }
+        FlButton {
+            objectName: "legacyNeutralCastReset"
+            kind: "quiet"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Reset"
+            onClicked: {
+                const edit = JSON.parse(JSON.stringify(row.characterEdit));
+                delete edit.crossover.neutral;
+                if (Object.keys(edit.crossover).length === 0) delete edit.crossover;
+                if (Object.keys(edit).length === 1 && edit.version === 2) delete edit.version;
+                engine.setFilmCharacterEditScoped(edit, "neutral:reset");
+            }
+        }
+    }
     FlButton {
         objectName: "legacyReset"
         kind: "quiet"

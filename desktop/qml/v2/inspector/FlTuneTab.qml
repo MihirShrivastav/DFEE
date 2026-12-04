@@ -2,13 +2,12 @@ import QtQuick
 import QtCore
 import DFEE
 
-// Tune tab: the digital layer on top of the film. Brightness, Contrast and Saturation
-// are always visible; the deeper tools open as sections (a dot when edited). Earlier
-// adjustments shows only on photos that still use retired controls.
+// Tune tab: the digital layer on top of the film. Brightness, Contrast, Saturation and
+// Vibrance are always visible; the deeper tools open as sections (a dot when edited).
+// Per-color edits live in Develop's Color mixer. Earlier adjustments shows only on photos
+// that still use retired controls.
 Column {
     id: tune
-    property int hslIndex: 0                 // 0 hue, 1 saturation, 2 luminance
-    readonly property string hslSuffix: ["h", "s", "l"][hslIndex]
     spacing: Theme.barGap
 
     Settings {
@@ -17,9 +16,7 @@ Column {
         location: uiSettingsLocation
         property bool tuneToneOpen: false
         property bool tuneDetailOpen: false
-        property bool tuneMixerOpen: false
         property bool tuneGradeOpen: false
-        property bool tuneFilmColorOpen: false
         property bool tuneLegacyOpen: false
     }
 
@@ -39,6 +36,7 @@ Column {
         from: -100; to: 100; bipolar: true
         tip: "Changes the intensity of all colors equally."
     }
+    FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Boosts muted colors more than strong ones." }
 
     Item { width: 1; height: 7 }
     Column {
@@ -72,39 +70,6 @@ Column {
             FlFilmSlider { controlKey: "sharpness_mask"; label: "Sharpening mask"; from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5; tip: "Limits sharpening to edges, so smooth areas such as skies stay clean." }
         }
         FlDisclosureRow {
-            objectName: "tuneRow_mixer"
-            title: "Color mixer"; group: "tune_mixer"
-            open: prefs.tuneMixerOpen
-            onToggled: prefs.tuneMixerOpen = !prefs.tuneMixerOpen
-            FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Boosts muted colors more than strong ones." }
-        FlSegmented {
-            objectName: "hslSegmented"
-            width: parent.width
-            stretch: true
-            model: ["Hue", "Saturation", "Luminance"]
-            currentIndex: tune.hslIndex
-            onActivated: (i) => tune.hslIndex = i
-        }
-        Repeater {
-            model: [
-                { key: "red", label: "Red" }, { key: "orange", label: "Orange" },
-                { key: "yellow", label: "Yellow" }, { key: "green", label: "Green" },
-                { key: "aqua", label: "Aqua" }, { key: "blue", label: "Blue" },
-                { key: "purple", label: "Purple" }, { key: "magenta", label: "Magenta" }
-            ]
-            delegate: FlFilmSlider {
-                width: parent.width
-                controlKey: "hsl_" + modelData.key + "_" + tune.hslSuffix
-                label: modelData.label
-                from: -100; to: 100; bipolar: true
-                tip: tune.hslIndex === 0 ? "Shifts " + modelData.label.toLowerCase() + " tones toward the neighboring hues."
-                   : tune.hslIndex === 1 ? "Makes " + modelData.label.toLowerCase() + " tones more saturated or more muted."
-                   : "Makes " + modelData.label.toLowerCase() + " tones lighter or darker."
-            }
-        }
-
-        }
-        FlDisclosureRow {
             objectName: "tuneRow_grade"
             title: "Color grading"; group: "grade"
             open: prefs.tuneGradeOpen
@@ -125,13 +90,6 @@ Column {
         FlFilmSlider { controlKey: "cg_global_lum"; label: "Global luminance"; from: -100; to: 100; bipolar: true; tip: "Adjusts the overall brightness of the grade." }
         FlFilmSlider { controlKey: "cg_balance"; label: "Balance"; from: -100; to: 100; bipolar: true; tip: "Moves the point where the grade's shadows end and its highlights begin." }
         FlFilmSlider { controlKey: "cg_blending"; label: "Blending"; from: 0; to: 100; tip: "Sets how smoothly the grade's shadow, midtone and highlight colors blend." }
-        }
-        FlDisclosureRow {
-            objectName: "tuneRow_film_color"
-            title: "Film color detail"; group: "film_color"
-            open: prefs.tuneFilmColorOpen
-            onToggled: prefs.tuneFilmColorOpen = !prefs.tuneFilmColorOpen
-            FlFilmColorDetail { objectName: "filmColorDetail"; width: parent.width }
         }
         FlEarlierAdjustments {
             open: prefs.tuneLegacyOpen

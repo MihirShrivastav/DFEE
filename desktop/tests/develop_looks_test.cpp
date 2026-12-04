@@ -71,8 +71,12 @@ private slots:
     void test_legacy_keys()
     {
         const QStringList keys{"film_contrast", "highlight_rolloff", "shadow_lift", "film_color_density",
-                               "emulsion_color_density", "highlight_color_hold", "shadow_color_retention"};
-        QCOMPARE(legacyControlKeys(), keys);
+                               "emulsion_color_density", "highlight_color_hold", "shadow_color_retention",
+                               "cg_crossbalance"};
+        QCOMPARE(legacyControlKeys().mid(0, keys.size()), keys);
+        QCOMPARE(legacyControlKeys().size(), keys.size() + 24);     // + the retired HSL mixer
+        QVERIFY(legacyControlKeys().contains("hsl_red_h"));
+        QVERIFY(legacyControlKeys().contains("hsl_magenta_l"));
         const QVariantMap d{{"film_contrast", 100.0}, {"highlight_rolloff", 100.0}, {"shadow_lift", 0.0},
                             {"film_color_density", 100.0}, {"emulsion_color_density", 0.0},
                             {"highlight_color_hold", 0.0}, {"shadow_color_retention", 0.0}};
@@ -83,6 +87,18 @@ private slots:
         QVariantMap missing = d;
         missing.remove("shadow_lift");
         QVERIFY(!hasLegacyEdits(missing, d));
+        QVariantMap hsl = d;
+        hsl.insert("hsl_red_s", 20.0);
+        QVERIFY(hasLegacyEdits(hsl, d));
+        // A retired neutral cast inside film_character counts; mixer edits alone do not.
+        QVariantMap mixer = d;
+        mixer.insert("film_character", QVariantMap{{"palette", QVariantMap{{"red", QVariantMap{{"hue", 3.0}}}}}});
+        QVERIFY(!hasLegacyEdits(mixer, d));
+        QVariantMap cast = d;
+        cast.insert("film_character", QVariantMap{{"crossover", QVariantMap{
+            {"neutral", QVariantMap{{"shadow", QVariantMap{{"b", 0.01}}}}}}}});
+        QVERIFY(hasNeutralCastEdit(cast));
+        QVERIFY(hasLegacyEdits(cast, d));
     }
 };
 

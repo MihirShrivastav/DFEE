@@ -8,3 +8,5 @@
 const QStringList& legacyControlKeys();
 // True when any legacy key present in controls differs from its default.
 bool hasLegacyEdits(const QVariantMap& controls, const QVariantMap& defaults);
+// True when film_character carries a per-zone neutral cast (the retired Neutral crossover).
+bool hasNeutralCastEdit(const QVariantMap& controls);

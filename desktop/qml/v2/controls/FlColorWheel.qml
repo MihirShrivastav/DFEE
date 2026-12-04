@@ -9,7 +9,7 @@ Item {
     property string zone: ""
     property string label: ""
     property int diameter: 96
-    // Implicit size too, so a Popup that hosts the wheel (FlToneSwatch) sizes to it.
+    // Implicit size too, so a Popup that hosts the wheel sizes to it.
     implicitWidth: diameter
     implicitHeight: diameter + 20
     width: diameter

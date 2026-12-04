@@ -90,10 +90,9 @@ qt_add_qml_module(DFEE
         qml/v2/inspector/FlTextureTab.qml
         qml/v2/inspector/FlPrintTab.qml
         qml/v2/inspector/FlTuneTab.qml
-        qml/v2/inspector/FlFilmColorDetail.qml
+        qml/v2/inspector/FlColorMixer.qml
         qml/v2/inspector/FlEarlierAdjustments.qml
         qml/v2/controls/FlColorWheel.qml
-        qml/v2/controls/FlToneSwatch.qml
         qml/v2/controls/FlTextField.qml
         qml/v2/tray/FlTray.qml
         qml/v2/tray/FlRollStrip.qml

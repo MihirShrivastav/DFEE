@@ -141,6 +141,27 @@ QtObject {
         return null;
     }
 
+    // Film color mixer (Develop): the film_character families on the hue wheel, in order.
+    readonly property var mixerFamilies: ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"]
+    readonly property var mixerFamilyHue: ({ red: 0, orange: 30, yellow: 58, green: 125,
+                                             cyan: 185, blue: 228, magenta: 305 })
+    // A mixer slider's wash says what each end does: Hue fades toward the neighbouring
+    // families; Saturation runs from graphite to the family's color; Depth runs from a
+    // light tint (thinner dye) to a deep shade (denser dye).
+    function mixerWash(family, mode) {
+        const i = mixerFamilies.indexOf(family);
+        if (i < 0) return null;
+        const hue = mixerFamilyHue[family];
+        const prev = mixerFamilyHue[mixerFamilies[(i + 6) % 7]];
+        const next = mixerFamilyHue[mixerFamilies[(i + 1) % 7]];
+        const c = (h, sat, val) => Qt.hsva((((h % 360) + 360) % 360) / 360, sat, val, 1);
+        const back = ((hue - prev) + 360) % 360 * 0.6;
+        const fwd = ((next - hue) + 360) % 360 * 0.6;
+        if (mode === "hue") return { from: c(hue - back, 0.62, 0.82), to: c(hue + fwd, 0.62, 0.82) };
+        if (mode === "chroma") return { from: null, to: c(hue, 0.85, 0.85) };
+        return { from: c(hue, 0.25, 1.0), to: c(hue, 0.75, 0.42) };
+    }
+
     // Color mixer bands on the ordinary hue wheel, as in Lightroom and Resolve (and the
     // engine: cpp_engine/src/session.cpp apply_hsl). Order matters: neighbours are adjacent.
     readonly property var hslBands: ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"]

@@ -711,7 +711,7 @@ const QHash<QString, QStringList>& controlGroups()
                      "scan_fade_color", "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint"}},
         // v2 tabs (Texture, Tune rows, Earlier adjustments)
         {"texture", grainLight},
-        {"tune_finish", {"exposure", "contrast", "saturation"}},
+        {"tune_finish", {"exposure", "contrast", "saturation", "vibrance"}},
         {"tune_tone", {"highlights", "shadows", "whites", "blacks", "midtones", "rendered_input", "adaptive"}},
         {"tune_detail", {"texture", "clarity", "dehaze", "sharpness", "sharpness_mask"}},
         {"tune_mixer", QStringList({"vibrance"}) + hsl},

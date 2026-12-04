@@ -1,13 +1,18 @@
+# The Color mixer's Pick button arms the canvas picker; a click or Enter picks a family
+# and disarms it, and the picked family is marked in the mixer.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
-click:inspectorTab_tune@0.5,0.5
+stock:portra_400
+wait:300
+click:inspectorTab_develop@0.5,0.5
 wait:200
-click:tuneRow_film_color@0.5,0.05
+set:inspectorFlick.contentY=620
 wait:300
 click:pickFilmColor@0.5,0.5
 expect:engine.colorPickerActive=true
-click:filmColorPickerArea@0.5,0.5
+click:filmColorPickerArea@0.48,0.61
 expect:engine.colorPickerActive=false
+expect:colorMixer.pickedFamily!=-1
 click:pickFilmColor@0.5,0.5
 expect:engine.colorPickerActive=true
 set:filmColorPickerArea.focus=true
