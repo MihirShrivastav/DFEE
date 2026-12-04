@@ -4796,6 +4796,32 @@ static void test_development_push_solver() {
 
 }  // namespace
 
+// Kodak 2383 per-layer density tables, digitised from Kodak H-1-2383t (2022).
+void test_print_2383_density_tables() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto print = dfee::load_print_stock_profile(repo_root / "profiles" / "print_stocks" / "kodak_2383.yaml");
+    const auto& arrays = print.numeric_arrays;
+    for (const char* key : {"density.log_h", "density.red", "density.green", "density.blue", "density.lad", "density.crosstalk"}) {
+        check(arrays.count(key) == 1, std::string("2383 density tables present: ") + key);
+    }
+    const auto& log_h = arrays.at("density.log_h");
+    check(log_h.size() >= 20, "2383 log_h has at least 20 samples");
+    for (std::size_t i = 1; i < log_h.size(); ++i) check(log_h[i] > log_h[i - 1], "2383 log_h strictly increasing");
+    for (const char* key : {"density.red", "density.green", "density.blue"}) {
+        const auto& row = arrays.at(key);
+        check(row.size() == log_h.size(), std::string("2383 row matches log_h length: ") + key);
+        for (std::size_t i = 1; i < row.size(); ++i) check(row[i] >= row[i - 1], std::string("2383 row non-decreasing: ") + key);
+        check(row.back() > 3.0, std::string("2383 row reaches a print D-max above 3: ") + key);
+        check(row.front() < 0.15, std::string("2383 row starts at a clear-base D-min: ") + key);
+    }
+    const auto& lad = arrays.at("density.lad");
+    check(lad.size() == 3 && std::abs(lad[0] - 1.09) < 1e-6 && std::abs(lad[1] - 1.06) < 1e-6 && std::abs(lad[2] - 1.03) < 1e-6,
+          "2383 LAD is Status A 1.09/1.06/1.03");
+    const auto& xt = arrays.at("density.crosstalk");
+    check(xt.size() == 9, "2383 crosstalk is 3x3");
+    for (int i = 0; i < 3; ++i) check(xt[i * 4] >= 0.8 && xt[i * 4] <= 1.2, "2383 crosstalk diagonal near one");
+}
+
 int main() {
 #if defined(_WIN32) && defined(_DEBUG)
     // Route Debug CRT assert/error reporting to stderr instead of a modal dialog so
@@ -4901,6 +4927,7 @@ int main() {
         test_solver_light_cast_requires_developed_raw();
         test_solver_auto_scan_keeps_white_balance();
         test_v2_stock_crossover_direction();
+        test_print_2383_density_tables();
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif

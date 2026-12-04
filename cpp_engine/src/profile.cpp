@@ -310,17 +310,22 @@ void validate_native_print_stock_contract(const PrintStockProfile& profile) {
         "color.chroma_scale", "color.shadow_chroma_scale", "color.highlight_chroma_scale",
         "color.blue_suppression", "color.red_boost", "color.green_shift", "color.saturation_scale",
         "grain.strength", "grain.size",
+        "default_timing.density", "default_timing.c", "default_timing.m", "default_timing.y",
     };
     static const std::unordered_set<std::string> kArrayFields{
         "color.shadow_bias_lab", "color.midtone_bias_lab", "color.highlight_bias_lab",
         "color.neutral_balance_lab", "color.v2_shadow_bias_lab", "color.v2_midtone_bias_lab",
         "color.v2_highlight_bias_lab",
-        "tone.channel_toe_mult", "tone.channel_shoulder_mult",
+        "tone.channel_toe_mult", "tone.channel_shoulder_mult", "density.lad",
     };
     static const std::unordered_set<std::string> kStringFields{
         "print_stock_id", "print_stock_name", "print_pipeline",
     };
-    validate_profile_fields(profile, kNumericFields, kArrayFields, kStringFields, {}, "Print stock");
+    // Density print model tables (print_density_v1): sampled curves and a 3x3 matrix.
+    static const std::unordered_set<std::string> kVariableArrayFields{
+        "density.log_h", "density.red", "density.green", "density.blue", "density.crosstalk",
+    };
+    validate_profile_fields(profile, kNumericFields, kArrayFields, kStringFields, kVariableArrayFields, "Print stock");
 }
 
 template <typename TProfile>
