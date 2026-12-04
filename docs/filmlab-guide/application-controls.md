@@ -11,7 +11,7 @@ is linked rather than duplicated so its details have one maintained source.
 | Section | Main purpose |
 | --- | --- |
 | Film | Select a stock and adjust its authored tone-curve strength. |
-| Exposure | Choose scene placement, virtual film exposure and output brightness; compare three film-exposure previews. |
+| Exposure | Choose scene placement, virtual film exposure, Light character (RAW only: how much of the recorded shooting light's color the film keeps) and output brightness; compare three film-exposure previews. |
 | Tone | Adjust output contrast, shadow detail/depth and whites alongside film contrast, rolloff, shadow lift and rendered-tone preservation. |
 | Color | Edit color density/boost, crossover and tonal saturation; select hue families and exposure zones; adjust neutral crossover, white balance and grading. |
 | Grain & light | Choose grain model and auto/manual grain settings; adjust halation and bloom; inspect a preview-resolution crop. |
@@ -23,6 +23,16 @@ wheel are shared edits when shown in more than one section; they are not
 independent copies. Balanced/Rich/Soft replace specific Contrast and Color boost
 values, not the whole edit. Section reset affects its control group, including
 shared values. See the detailed guide for exceptions, ranges and limitations.
+
+Develop & Scan controls exist in the engine and the controller, but the inspector
+has no sliders for them yet; they arrive with the tabbed inspector. Their edit keys:
+- `scan_auto`
+- `scan_punch`, `scan_highlights`, `scan_shadows` (−100..100)
+- `scan_fade` (0..100) and `scan_fade_color` (stock, neutral, warm or cool)
+- `scan_color`, `scan_palette`, `scan_balance_warmth`, `scan_balance_tint` (−100..100)
+
+Edits saved before these keys existed load with Auto scan off. See the
+[pipeline page](emulation-pipeline.md#develop--scan-stage).
 
 The current implementation is defined by the QML under
 [`desktop/qml/v2/inspector`](../../desktop/qml/v2/inspector) and the

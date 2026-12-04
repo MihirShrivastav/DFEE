@@ -28,7 +28,8 @@ decode/develop -> proxy analysis -> solver + stock + user controls -> render pla
 -> monochrome conversion when selected -> film tone -> dye interaction
 -> color response/coupling -> subtractive density -> hue saturation
 -> color compression -> optional stock/user character edits
--> acutance -> halation/bloom -> grain -> print/output adjustments -> encode
+-> acutance -> halation/bloom -> [Auto scan measurement] -> grain
+-> Develop & Scan -> print/output adjustments -> encode
 ```
 
 Scene-emitter halation may capture a source before normalization; bloom may use
@@ -42,6 +43,35 @@ The stock owns authored tone and color behavior; output grading and optional
 print response shape the final photograph. The desktop's raw input can pass
 through a developed-input path, so a virtual film exposure adjustment is not
 identical to changing the camera exposure of a film negative.
+
+## Develop & Scan stage
+
+Develop & Scan covers what development and scanning do to a finished negative or
+slide. It runs after grain and before print, in both preview and export, and
+only when a stock is selected. Its controls are named for the outcome:
+- Punch: scan contrast about mid-grey.
+- Highlights: held to open.
+- Shadows: deep to open.
+- Fade, with a fade colour.
+- Color: muted to dense.
+- Palette: golden to cool.
+- Balance: warmth and tint.
+
+Only Fade lifts black. Color and Palette leave neutrals alone, and Balance is a
+uniform OKLab a/b offset. Palette reuses the film-character hue evaluator. Code:
+[`develop_scan.cpp`](../../cpp_engine/src/develop_scan.cpp).
+
+Auto scan sets per-photo levels and a grey balance, like a lab operator setting
+each frame. It measures the whole film frame before grain and before any crop, so
+preview and export use the same baseline:
+- Levels move 35% of the way toward the frame's darkest and brightest tones.
+- The grey balance comes from mid-tone neutrals, keeps the Light character cast,
+  and is capped.
+- A frame without neutrals gets no balance.
+
+These are starting values, not measurements of any lab or scanner. With every
+control neutral and Auto scan off, the stage is skipped and renders are
+unchanged. Design: [develop-and-scan spec](../superpowers/specs/2026-12-04-develop-and-scan-design.md).
 
 ## Preview, export and compatibility
 
