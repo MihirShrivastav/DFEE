@@ -78,6 +78,11 @@ qt_add_qml_module(DFEE
         qml/v2/controls/FlGroupLabel.qml
         qml/v2/controls/FlInspectorSection.qml
         qml/v2/controls/FlListPopup.qml
+        qml/v2/controls/FlTabBar.qml
+        qml/v2/controls/FlDevelopLookStrip.qml
+        qml/v2/controls/FlFadeDots.qml
+        qml/v2/controls/FlBalancePad.qml
+        qml/v2/controls/FlDisclosureRow.qml
         qml/v2/inspector/FlInspector.qml
         qml/v2/inspector/FlScope.qml
         qml/v2/inspector/FlFilmSection.qml

@@ -1,7 +1,8 @@
 import QtQuick
 import DFEE
 
-// Label left, value right (bright only when it differs from `neutral`), slider below.
+// Label left, value right (bright only when it differs from `neutral`), slider below,
+// then optional end labels ("Soft", "Punchy") naming what each direction does.
 Column {
     id: row
     property string label: ""
@@ -17,6 +18,8 @@ Column {
     property string autoText: ""             // e.g. "Auto": shown instead of the number
     property var trackPalette: null
     property string tip: ""
+    property string fromLabel: ""
+    property string toLabel: ""
     property alias slider: s
     signal moved(real value)
     width: parent ? parent.width : 240
@@ -60,6 +63,27 @@ Column {
         bipolar: row.bipolar
         trackPalette: row.trackPalette
         onValueMoved: (v) => row.moved(v)
+    }
+    Item {
+        visible: row.fromLabel.length > 0 || row.toLabel.length > 0
+        width: parent.width
+        height: 10
+        Text {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.topMargin: -4
+            text: row.fromLabel
+            color: Theme.textTertiary
+            font.pixelSize: Theme.fontTiny
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: -4
+            text: row.toLabel
+            color: Theme.textTertiary
+            font.pixelSize: Theme.fontTiny
+        }
     }
     // A drag assigns the slider's value directly, which would break a plain
     // `value: row.value` binding; Binding re-applies on every outside change

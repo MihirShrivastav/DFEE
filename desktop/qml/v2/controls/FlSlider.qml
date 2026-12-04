@@ -4,8 +4,8 @@ import DFEE
 
 // v2 slider. Ports v1 InspectorSlider behaviour: click/drag sets, modifier keys give
 // precision drag, double-click resets to `neutral`, Left/Right nudge. Restyled per
-// DESIGN.md v2: 4px track, tempered fill (from a centre tick when bipolar), 11px knob,
-// accent focus ring.
+// DESIGN.md v2: 5px track (a gradient that shows the effect, where one exists),
+// tempered fill otherwise (from a centre tick when bipolar), 14px knob, accent focus ring.
 Slider {
     id: control
     // MainV2.arrowKeysFree: a focused slider keeps Left/Right for nudging.
@@ -50,15 +50,15 @@ Slider {
             id: track
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            height: 4
-            radius: 2
+            height: 5
+            radius: 2.5
             color: Theme.sliderTrack
             Rectangle {                               // informational color track
                 id: infoTrack
                 anchors.fill: parent
-                radius: 2
+                radius: 2.5
                 visible: control.trackPalette !== null
-                opacity: 0.6
+                opacity: 0.85
                 // Quarter stops (q1, q3) are optional: a palette without them blends.
                 readonly property var p: control.trackPalette
                 function at(key, a, b) {
@@ -82,7 +82,7 @@ Slider {
                 x: a * parent.width
                 width: Math.max(0, (b - a) * parent.width)
                 height: parent.height
-                radius: 2
+                radius: 2.5
                 color: Theme.sliderFill
             }
         }
@@ -91,21 +91,21 @@ Slider {
             x: control.neutralPos * parent.width
             anchors.verticalCenter: parent.verticalCenter
             width: 1
-            height: 10
-            color: "#40ffffff"
+            height: 11
+            color: Theme.centreTick
         }
     }
 
     handle: Rectangle {
         x: control.visualPosition * (control.width - width)
         anchors.verticalCenter: parent.verticalCenter
-        width: 11
-        height: 11
-        radius: 5.5
+        width: 14
+        height: 14
+        radius: 7
         color: Theme.sliderKnob
         border.width: control.showsFocusRing ? 3 : 0
         border.color: "#730a84ff"                      // accent focus ring at ~45%
-        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: 5.5; color: "#80000000" }
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: 7; color: "#80000000" }
     }
 
     MouseArea {

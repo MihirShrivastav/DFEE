@@ -87,7 +87,7 @@ class EngineController : public QObject {
     // A film shown on the canvas while hovering its tile: changes only the preview
     // request — no history, no catalog write — until it is applied with setStock.
     Q_PROPERTY(QString peekStock READ peekStock NOTIFY peekChanged)
-    // Develop Looks: [{id, name}] in menu order; the current one, or "custom".
+    // Develop Looks: [{id, name, shortName}] in menu order; the current one, or "custom".
     Q_PROPERTY(QVariantList developLooks READ developLooksModel CONSTANT)
     Q_PROPERTY(QString developLook READ developLook NOTIFY filmControlsChanged)
     // True when the photo uses a control retired from the main panel (Earlier adjustments).

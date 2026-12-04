@@ -31,13 +31,13 @@ const QList<DevelopLook>& developLooks()
     // Starting points for photographic review (spec §3), not claims about any lab.
     // UI units: scan sliders -100..100, Fade 0..100, Crossover 0..200 (neutral 100).
     static const QList<DevelopLook> looks = {
-        {"neutral", "Neutral scan", {}, 0.0},
-        {"lab_rich", "Lab rich", {{"scan_punch", 25.0}, {"scan_color", 20.0}, {"scan_palette", -15.0}}, 0.0},
-        {"airy", "Airy", {{"scan_highlights", 40.0}, {"scan_punch", -20.0}, {"scan_color", -10.0},
+        {"neutral", "Neutral scan", "Neutral", {}, 0.0},
+        {"lab_rich", "Lab rich", "Lab rich", {{"scan_punch", 25.0}, {"scan_color", 20.0}, {"scan_palette", -15.0}}, 0.0},
+        {"airy", "Airy", "Airy", {{"scan_highlights", 40.0}, {"scan_punch", -20.0}, {"scan_color", -10.0},
                           {"scan_palette", -15.0}}, 1.3},
-        {"faded", "Faded print", {{"scan_fade", 45.0}, {"scan_fade_color", QStringLiteral("stock")},
+        {"faded", "Faded print", "Faded", {{"scan_fade", 45.0}, {"scan_fade_color", QStringLiteral("stock")},
                                   {"scan_punch", -15.0}, {"scan_color", -20.0}}, 0.0},
-        {"moody", "Moody", {{"scan_shadows", -40.0}, {"scan_punch", 15.0}, {"scan_color", 30.0},
+        {"moody", "Moody", "Moody", {{"scan_shadows", -40.0}, {"scan_punch", 15.0}, {"scan_color", 30.0},
                             {"scan_palette", 30.0}, {"crossover", 130.0}}, -0.7},
     };
     return looks;

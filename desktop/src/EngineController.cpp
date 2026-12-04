@@ -613,7 +613,8 @@ QVariantList EngineController::developLooksModel() const
 {
     QVariantList rows;
     for (const DevelopLook& look : developLooks())
-        rows.append(QVariantMap{{QStringLiteral("id"), look.id}, {QStringLiteral("name"), look.name}});
+        rows.append(QVariantMap{{QStringLiteral("id"), look.id}, {QStringLiteral("name"), look.name},
+                               {QStringLiteral("shortName"), look.shortName}});
     return rows;
 }
 

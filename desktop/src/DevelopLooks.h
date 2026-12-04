@@ -11,7 +11,8 @@
 
 struct DevelopLook {
     QString id;
-    QString name;
+    QString name;             // menu and history ("Look: Faded print")
+    QString shortName;        // under a 52px thumbnail ("Faded")
     QVariantMap controls;     // owned keys the Look moves from neutral
     double filmExposureEv = 0.0;
 };

@@ -1,0 +1,90 @@
+import QtQuick
+import QtQuick.Effects
+import DFEE
+
+// Develop Looks as thumbnails of the current photo ("look_<id>"); the current Look is
+// ringed in accent. Controlled: a click only emits picked(id). Thumbnails are the
+// engine's "look:<id>" tiles (engine.developLookTilesWanted must be on).
+Item {
+    id: strip
+    property var looks: []                 // [{id, name, shortName}]
+    property string current: ""
+    property bool available: true
+    signal picked(string id)
+    readonly property int gap: 8
+    readonly property real tileWidth: Math.min(52, (width - gap * Math.max(0, looks.length - 1)) / Math.max(1, looks.length))
+    width: parent ? parent.width : 268
+    height: Theme.lookThumbHeight + 18
+    opacity: available ? 1.0 : 0.4
+    Row {
+        spacing: strip.gap
+        Repeater {
+            model: strip.looks
+            delegate: Item {
+                id: tile
+                objectName: "look_" + modelData.id
+                readonly property bool selected: strip.current === modelData.id
+                readonly property int epoch: engine.lookTiles["look:" + modelData.id] || 0
+                width: strip.tileWidth
+                height: strip.height
+                Rectangle {                                   // 2px gap + 2px accent ring
+                    visible: tile.selected
+                    x: -4; y: -4
+                    width: thumb.width + 8
+                    height: thumb.height + 8
+                    radius: Theme.lookTileRadius + 4
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.accent
+                }
+                Rectangle {
+                    id: thumb
+                    width: parent.width
+                    height: Theme.lookThumbHeight
+                    radius: Theme.lookTileRadius
+                    color: Theme.inset
+                    Image {
+                        id: img
+                        anchors.fill: parent
+                        source: tile.epoch > 0 ? "image://look/look:" + modelData.id + "?e=" + tile.epoch : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        visible: false
+                    }
+                    Rectangle {
+                        id: mask
+                        anchors.fill: parent
+                        radius: Theme.lookTileRadius
+                        visible: false
+                        layer.enabled: true
+                    }
+                    MultiEffect {
+                        anchors.fill: img
+                        source: img
+                        visible: img.status === Image.Ready
+                        maskEnabled: true
+                        maskSource: mask
+                    }
+                }
+                Text {
+                    anchors.top: thumb.bottom
+                    anchors.topMargin: 4
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: modelData.shortName || modelData.name
+                    elide: Text.ElideRight
+                    color: tile.selected ? Theme.text : Theme.textCaption
+                    font.pixelSize: Theme.fontTiny
+                }
+                HoverHandler { id: hover; enabled: strip.available }
+                FlTip { visible: hover.hovered; text: modelData.name }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: strip.available
+                    onClicked: strip.picked(modelData.id)
+                }
+            }
+        }
+    }
+}

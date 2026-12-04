@@ -6,8 +6,8 @@ import DFEE
 ApplicationWindow {
     id: root
     objectName: "v2Root"
-    width: 640
-    height: 520
+    width: 760
+    height: 620
     visible: true
     color: Theme.panel
     font.family: Theme.fontFamily
@@ -15,6 +15,60 @@ ApplicationWindow {
     Item { id: keySink }
     property bool galleryHeaderOpen: true
     property bool gallerySwitchOn: false
+    property int galleryTab: 0
+    property string galleryLook: "neutral"
+    property string galleryFadeValue: "stock"
+    property real galleryWarmth: 0
+    property real galleryTint: 0
+    property bool galleryDisclosureOpen: false
+
+    // Phase 3 inspector controls (tab bar, Looks, fade dots, Balance pad, disclosure row).
+    Column {
+        x: 420
+        y: 24
+        width: 300
+        spacing: 16
+        FlTabBar {
+            objectName: "galleryTabs"
+            width: parent.width
+            model: [{ id: "develop", label: "Develop", icon: "aperture" },
+                    { id: "texture", label: "Texture", icon: "dots-nine" },
+                    { id: "print", label: "Print", icon: "printer" },
+                    { id: "tune", label: "Tune", icon: "sliders-horizontal" }]
+            currentIndex: root.galleryTab
+            onActivated: (i) => root.galleryTab = i
+        }
+        FlDevelopLookStrip {
+            objectName: "galleryLooks"
+            width: parent.width
+            looks: [{ id: "neutral", name: "Neutral scan", shortName: "Neutral" }, { id: "lab_rich", name: "Lab rich" },
+                    { id: "airy", name: "Airy" }, { id: "faded", name: "Faded print", shortName: "Faded" }, { id: "moody", name: "Moody" }]
+            current: root.galleryLook
+            onPicked: (id) => root.galleryLook = id
+        }
+        FlFadeDots {
+            objectName: "galleryFade"
+            value: root.galleryFadeValue
+            onPicked: (v) => root.galleryFadeValue = v
+        }
+        FlBalancePad {
+            objectName: "balancePad"
+            width: parent.width
+            warmth: root.galleryWarmth
+            tint: root.galleryTint
+            onMoved: (w, t) => { root.galleryWarmth = w; root.galleryTint = t; }
+            onReset: { root.galleryWarmth = 0; root.galleryTint = 0; }
+        }
+        FlDisclosureRow {
+            objectName: "galleryDisclosure"
+            width: parent.width
+            title: "Tone"
+            subtitle: "Highlights, shadows, whites, blacks"
+            open: root.galleryDisclosureOpen
+            onToggled: root.galleryDisclosureOpen = !root.galleryDisclosureOpen
+            FlSliderRow { width: parent.width; label: "Punch"; from: -100; to: 100; bipolar: true; value: 25; fromLabel: "Soft"; toLabel: "Punchy"; trackPalette: Theme.colorTrackPalette("scan_punch") }
+        }
+    }
 
     Column {
         anchors.fill: parent
@@ -58,7 +112,7 @@ ApplicationWindow {
                 FlSliderRow { width: parent.width; label: "Shadow lift"; from: -100; to: 100; neutral: 0; bipolar: true; value: 24 }
                 FlSliderRow { width: parent.width; label: "Temperature"; from: -100; to: 100; neutral: 0; bipolar: true; value: -10; trackPalette: Theme.colorTrackPalette("temp") }
                 FlSwitch { objectName: "gallerySwitch"; label: "Adaptive scene tone"; checked: root.gallerySwitchOn; onToggled: root.gallerySwitchOn = !root.gallerySwitchOn }
-                FlFilmSlider { controlKey: "film_contrast"; label: "Film contrast (engine)"; from: 0; to: 200; neutral: 100; tip: "Bound to engine.filmControls.film_contrast." }
+                FlFilmSlider { controlKey: "film_contrast"; label: "Film contrast (engine)"; from: 0; to: 200; neutral: 100; fromLabel: "Soft"; toLabel: "Hard"; tip: "Bound to engine.filmControls.film_contrast." }
             }
         }
     }

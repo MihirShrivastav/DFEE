@@ -34,13 +34,33 @@ QtObject {
     readonly property color sliderTrack: "#3a3a3c"
     readonly property color sliderFill: "#636368"
     readonly property color knob: "#cfcfd4"
-    readonly property color sliderKnob: "#a6a6ab"            // quieter than `knob`; the track carries the color
+    readonly property color sliderKnob: "#e6e6ea"            // 14px light knob over a 5px track (2026-12-04 inspector)
+    readonly property color centreTick: "#2effffff"          // rgba(255,255,255,.18): zero on two-way sliders
+    // Inspector tabs (one row of pills in an inset track; DESIGN.md "Tab bar")
+    readonly property color tabSelected: "#48484c"
+    readonly property color tabShadow: "#59000000"           // 0 1px 2px rgba(0,0,0,.35)
+    readonly property int tabTrackRadius: 10
+    readonly property int tabPillRadius: 7
+    readonly property int tabPillHeight: 28
+    // Develop tab: fade base dots and the Balance pad
+    readonly property color fadeStock: "#b7aaa2"
+    readonly property color fadeNeutral: "#9a9a9f"
+    readonly property color fadeWarm: "#d6a35c"
+    readonly property color fadeCool: "#7d9ccc"
+    readonly property color balanceCool: "#5b86d8"
+    readonly property color balanceWarm: "#e3a548"
+    readonly property color balanceGreen: "#8055b071"        // 50% alpha overlays
+    readonly property color balanceMagenta: "#80c766bd"
+    readonly property int radiusPad: 9
+    readonly property int lookThumbHeight: 36
+    readonly property int lookTileRadius: 7
     // Type
     readonly property string fontFamily: "Geist"
     readonly property int fontTitle: 13
     readonly property int fontBody: 13
     readonly property int fontLabel: 12
     readonly property int fontCaption: 11
+    readonly property int fontTiny: 10                       // slider end labels and Look names only
     // Geometry
     readonly property int toolbarHeight: 52
     readonly property int sidebarWidth: 232
@@ -65,8 +85,18 @@ QtObject {
     function colorTrackPalette(key) {
         if (key === "halation_saturation") return { start: "#696969", middle: "#a85144", end: "#f04432" };
         if (key === "halation_color") return { start: "#bd3434", middle: "#c2663b", end: "#cda14f" };
-        if (key === "temp") return { start: "#4d94b2", middle: "#6e6e6e", end: "#bd842f" };
-        if (key === "tint") return { start: "#2e9c68", middle: "#6e6e6e", end: "#ad4b9b" };
+        if (key === "temp") return { start: "#5b86d8", middle: "#8d8d93", end: "#e3a548" };
+        if (key === "tint") return { start: "#55b071", middle: "#8d8d93", end: "#c766bd" };
+        // Develop & Scan and the top block: each track shows what its direction does.
+        if (key === "film_exposure_ev") return { start: "#1a1a1c", middle: "#77777b", end: "#f2f2f4" };
+        if (key === "light_character") return { start: "#6c6c71", middle: "#ae8959", end: "#f0a640" };
+        if (key === "scan_punch") return { start: "#6d6d72", middle: "#8a8a8f", q3: "#2b2b2e", end: "#f4f4f6" };
+        if (key === "scan_highlights") return { start: "#9a9a9f", middle: "#cdcdcf", end: "#ffffff" };
+        if (key === "scan_shadows") return { start: "#060607", middle: "#38383b", end: "#6a6a6f" };
+        if (key === "scan_fade") return { start: "#3a3a3c", middle: "#79726f", end: "#b7aaa2" };
+        if (key === "scan_color") return { start: "#8f8f94", middle: "#b0907a", q3: "#d9452e", end: "#7a1a10" };
+        if (key === "scan_palette") return { start: "#d9a441", middle: "#9a9aa0", end: "#5d8fd0" };
+        if (key === "crossover") return { start: "#8d8d93", middle: "#3a8f97", end: "#e48b3c" };
         if (key === "print_c") return { start: "#b45d4b", middle: "#6e6e6e", end: "#348fa7" };
         if (key === "print_m") return { start: "#459466", middle: "#6e6e6e", end: "#b35295" };
         if (key === "print_y") return { start: "#4b78a9", middle: "#6e6e6e", end: "#c7ad39" };
