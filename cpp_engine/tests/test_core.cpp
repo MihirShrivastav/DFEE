@@ -2091,11 +2091,8 @@ void test_print_v2_profile_roles() {
     const auto plan_2393 = solver.solve(input, camera_stock, {}, &print_2393);
     assert(plan_2383.print_finish.has_value());
     assert(plan_2393.print_finish.has_value());
-    assert(plan_2383.print_finish->use_print_v2);
-    assert(plan_2393.print_finish->use_print_v2);
-    assert(plan_2393.print_finish->characteristic_curve.gamma >
-        plan_2383.print_finish->characteristic_curve.gamma);
-    assert(plan_2393.print_finish->chroma_scale > plan_2383.print_finish->chroma_scale);
+    check(plan_2383.print_finish->use_print_density, "2383 uses the density print model");
+    check(plan_2393.print_finish->use_print_v2, "2393 stays on print_v2");
 }
 
 void test_print_finish() {
@@ -4999,7 +4996,6 @@ void test_print_v2_unchanged() {
     const dfee::FilmRenderer renderer;
     const auto out = renderer.apply_print_finish(print_test::ramp_image(16, 16), print_test::print_v2_plan());
     const auto hash = print_test::image_hash(out);
-    std::cout << "print_v2 ramp hash " << hash << "\n";
     check(hash == PRINT_V2_RAMP_HASH, "print_v2 output is unchanged");
 }
 
@@ -5041,6 +5037,44 @@ void test_print_auto_timing_exposure_invariance() {
     const float off1 = mid(renderer.apply_print_finish(print_test::film_frame(1.0F), print_test::density_plan(false)));
     check(std::abs(auto1 / auto0 - 1.0F) < 0.15F, "auto timing prints two exposures alike");
     check(off1 / off0 > 1.40F, "without auto timing an overexposed negative prints brighter");
+}
+
+void test_print_gate_non_negative() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto print_2383 = dfee::load_print_stock_profile(repo_root / "profiles" / "print_stocks" / "kodak_2383.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    const dfee::RenderPlanSolver solver;
+    for (const char* id : {"velvia_50", "kodachrome_64", "hp5_plus"}) {
+        const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
+        check(!solver.solve(input, stock, {}, &print_2383).print_finish.has_value(),
+              std::string("print films print only from colour negatives: ") + id);
+    }
+    const auto v250d = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "vision3_250d.yaml");
+    const auto plan = solver.solve(input, v250d, {}, &print_2383);
+    check(plan.print_finish.has_value() && plan.print_finish->use_print_density && plan.print_finish->density_tables.has_value(),
+          "Vision3 250D prints through the 2383 density model");
+    check(plan.print_finish->negative.curve.gamma == plan.film_response.characteristic_curve.gamma &&
+              plan.print_finish->negative.tone_strength == plan.film_response.tone_response_strength,
+          "the print inverts the camera stock's own tone curve");
+}
+
+void test_print_summary_pipeline() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    dfee::EngineSession session(repo_root);
+    const auto profiles = session.list_profiles();
+    bool saw_2383 = false, saw_3510 = false;
+    for (const auto& p : profiles.print_stocks) {
+        if (p.print_stock_id == "kodak_2383") {
+            saw_2383 = true;
+            check(p.pipeline == "print_density_v1", "2383 lists the density pipeline");
+        }
+        if (p.print_stock_id == "fuji_3510") {
+            saw_3510 = true;
+            check(p.pipeline == "print_v2", "3510 stays on print_v2");
+        }
+    }
+    check(saw_2383 && saw_3510, "print stock summaries list 2383 and 3510");
 }
 
 int main() {
@@ -5160,6 +5194,8 @@ int main() {
         test_print_density_identity_at_zero_strength();
         test_print_density_dispatch();
         test_print_auto_timing_exposure_invariance();
+        test_print_gate_non_negative();
+        test_print_summary_pipeline();
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif

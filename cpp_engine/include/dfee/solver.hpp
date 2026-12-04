@@ -79,6 +79,12 @@ struct SolverControls {
     float print_y = 0.0F;
     float print_contrast = 0.0F;
     float print_black_point = 0.0F;
+    // Density print model (print_density_v1): printer timing in printer points.
+    bool print_auto_timing = true;
+    float print_density = 0.0F;
+    float print_light_c = 0.0F;
+    float print_light_m = 0.0F;
+    float print_light_y = 0.0F;
 };
 
 struct InputDiagnosis {

@@ -101,7 +101,12 @@ class PrintStockProfile:
         if not isinstance(self.data, dict):
             raise ValueError(f"Print stock profile {self.filepath} must contain a YAML mapping at the top level")
 
-        required = ['print_stock_id', 'print_stock_name', 'tone', 'color', 'grain']
+        # Density-model print stocks (print_density_v1, native engine only) carry measured
+        # tables instead of tone/colour/grain; this legacy path then prints with its defaults.
+        if self.data.get('print_pipeline') == 'print_density_v1':
+            required = ['print_stock_id', 'print_stock_name', 'density', 'default_timing']
+        else:
+            required = ['print_stock_id', 'print_stock_name', 'tone', 'color', 'grain']
         for key in required:
             if key not in self.data:
                 raise ValueError(f"Print stock profile {self.filepath} missing section: '{key}'")
@@ -116,12 +121,12 @@ class PrintStockProfile:
 
     @property
     def tone(self):
-        return self.data['tone']
+        return self.data.get('tone', {})
 
     @property
     def color(self):
-        return self.data['color']
+        return self.data.get('color', {})
 
     @property
     def grain(self):
-        return self.data['grain']
+        return self.data.get('grain', {})

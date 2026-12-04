@@ -1024,7 +1024,8 @@ RenderPlan RenderPlanSolver::solve(
         .sharpness_mask = controls.sharpness_mask,
     };
 
-    if (print_stock != nullptr) {
+    // Print films print from colour negatives only; a slide or B&W film has nothing to print.
+    if (print_stock != nullptr && stock_profile.stock_type == StockType::ColorNegative) {
         plan.print_finish = PrintFinishPlan{
             .strength = controls.print_strength,
             .print_c = controls.print_c,
@@ -1078,6 +1079,20 @@ RenderPlan RenderPlanSolver::solve(
             .highlight_chroma_scale = get_numeric(
                 print_stock->numeric_values, "color.highlight_chroma_scale", 1.0F),
         };
+        if (get_string(print_stock->string_values, "print_pipeline", "") == "print_density_v1") {
+            auto& pf = *plan.print_finish;
+            pf.use_print_density = true;
+            pf.density_tables = load_print_density_tables(*print_stock);
+            pf.negative.curve = plan.film_response.characteristic_curve;
+            pf.negative.scene_midtone_anchor = plan.film_response.scene_midtone_anchor;
+            pf.negative.scene_exposure_shift = plan.film_response.scene_exposure_shift;
+            pf.negative.tone_strength = plan.film_response.tone_response_strength;
+            pf.auto_timing = controls.print_auto_timing;
+            pf.density_points = std::clamp(controls.print_density, -24.0F, 24.0F);
+            pf.light_c = std::clamp(controls.print_light_c, -12.0F, 12.0F);
+            pf.light_m = std::clamp(controls.print_light_m, -12.0F, 12.0F);
+            pf.light_y = std::clamp(controls.print_light_y, -12.0F, 12.0F);
+        }
     }
 
     return plan;

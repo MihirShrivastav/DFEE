@@ -37,6 +37,8 @@ struct NativePrintStockSummary {
     std::string print_stock_id;
     std::string print_stock_name;
     std::filesystem::path path;
+    std::string pipeline;                          // print_pipeline: "print_density_v1", "print_v2" or ""
+    std::array<float, 4> default_timing{};         // density, c, m, y in printer points (density model)
 };
 
 struct NativeProfilesResponse {
@@ -313,6 +315,12 @@ struct NativePreviewRenderRequest {
     float print_y = 0.0F;
     float print_contrast = 0.0F;
     float print_black_point = 0.0F;
+    // Density print model (print_density_v1): printer timing in printer points.
+    bool print_auto_timing = true;
+    float print_density = 0.0F;
+    float print_light_c = 0.0F;
+    float print_light_m = 0.0F;
+    float print_light_y = 0.0F;
     // Geometry (Phase 1): a final spatial transform applied after the full render.
     // Composition order: flip -> 90-degree quadrant rotate -> straighten (fine angle,
     // auto-cropped to the largest inscribed rect) -> normalized crop. crop_* are in

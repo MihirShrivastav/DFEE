@@ -1050,6 +1050,11 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.print_y = request.print_y;
     controls.print_contrast = request.print_contrast;
     controls.print_black_point = request.print_black_point;
+    controls.print_auto_timing = request.print_auto_timing;
+    controls.print_density = request.print_density;
+    controls.print_light_c = request.print_light_c;
+    controls.print_light_m = request.print_light_m;
+    controls.print_light_y = request.print_light_y;
     return controls;
 }
 
@@ -2009,7 +2014,12 @@ std::string serialize_feature_report_json(
     if (render_plan.print_finish.has_value()) {
         const auto& print_finish = *render_plan.print_finish;
         out << "{"
-            << "\"pipeline\": \"" << (print_finish.use_print_v2 ? "print_v2" : "legacy") << "\","
+            << "\"pipeline\": \"" << (print_finish.use_print_density ? "print_density_v1" : print_finish.use_print_v2 ? "print_v2" : "legacy") << "\","
+            << "\"auto_timing\": " << (print_finish.auto_timing ? "true" : "false") << ","
+            << "\"density_points\": " << json_number(print_finish.density_points) << ","
+            << "\"light_c\": " << json_number(print_finish.light_c) << ","
+            << "\"light_m\": " << json_number(print_finish.light_m) << ","
+            << "\"light_y\": " << json_number(print_finish.light_y) << ","
             << "\"strength\": " << json_number(print_finish.strength) << ","
             << "\"print_c\": " << json_number(print_finish.print_c) << ","
             << "\"print_m\": " << json_number(print_finish.print_m) << ","
@@ -2408,6 +2418,19 @@ NativeProfilesResponse EngineSession::list_profiles() const {
                     .print_stock_id = print_stock.print_stock_id,
                     .print_stock_name = print_stock.print_stock_name,
                     .path = print_stock.path,
+                    .pipeline = [&] {
+                        const auto it = print_stock.string_values.find("print_pipeline");
+                        return it == print_stock.string_values.end() ? std::string{} : it->second;
+                    }(),
+                    .default_timing = [&] {
+                        std::array<float, 4> timing{};
+                        const char* keys[4] = {"default_timing.density", "default_timing.c", "default_timing.m", "default_timing.y"};
+                        for (std::size_t i = 0; i < 4; ++i) {
+                            const auto it = print_stock.numeric_values.find(keys[i]);
+                            if (it != print_stock.numeric_values.end()) timing[i] = static_cast<float>(it->second);
+                        }
+                        return timing;
+                    }(),
                 });
             }
         }
@@ -2911,6 +2934,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.print_y = request.print_y;
         controls.print_contrast = request.print_contrast;
         controls.print_black_point = request.print_black_point;
+        controls.print_auto_timing = request.print_auto_timing;
+        controls.print_density = request.print_density;
+        controls.print_light_c = request.print_light_c;
+        controls.print_light_m = request.print_light_m;
+        controls.print_light_y = request.print_light_y;
 
         RenderPlanSolver solver;
         render_plan = solver.solve(

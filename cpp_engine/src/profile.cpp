@@ -150,6 +150,18 @@ void validate_film_stock_profile_schema(const YAML::Node& root, const std::files
 }
 
 void validate_print_stock_profile_schema(const YAML::Node& root, const std::filesystem::path& path) {
+    // The density print model carries measured tables instead of the authored tone/colour sections.
+    if (root["print_pipeline"] && root["print_pipeline"].IsScalar() &&
+        root["print_pipeline"].as<std::string>() == "print_density_v1") {
+        for (const char* key : {"print_stock_id", "print_stock_name", "density", "default_timing"}) {
+            require_mapping_key(root, key, path, "Print stock");
+        }
+        if (!root["print_stock_id"].IsScalar() || !root["print_stock_name"].IsScalar() ||
+            !root["density"].IsMap() || !root["default_timing"].IsMap()) {
+            throw std::runtime_error("Print stock profile " + path.string() + " has one or more required sections with the wrong YAML type.");
+        }
+        return;
+    }
     static constexpr const char* kRequiredKeys[] = {
         "print_stock_id",
         "print_stock_name",
