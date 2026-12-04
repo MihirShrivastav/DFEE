@@ -268,6 +268,13 @@ int main(int argc, char** argv) {
     if (const char* fc = std::getenv("DFEE_SCAN_FADE_COLOR")) req.scan_fade_color = fc;
     req.scan_color = env_f("DFEE_SCAN_COLOR", 0.0F);
     req.scan_palette = env_f("DFEE_SCAN_PALETTE", 0.0F);
+    // Print tab: DFEE_PRINT_STOCK (e.g. kodak_2383), Auto timing, density and printer lights in points.
+    if (const char* ps = std::getenv("DFEE_PRINT_STOCK")) req.print_stock = ps;
+    req.print_auto_timing = env_i("DFEE_PRINT_AUTO", 1) != 0;
+    req.print_density = env_f("DFEE_PRINT_DENSITY", 0.0F);
+    req.print_light_c = env_f("DFEE_PRINT_C", 0.0F);
+    req.print_light_m = env_f("DFEE_PRINT_M", 0.0F);
+    req.print_light_y = env_f("DFEE_PRINT_Y", 0.0F);
     // Light panel (post-film, filmic_v3) — for A/B testing the parametric tone curve.
     req.exposure   = env_f("DFEE_EXPOSURE", 0.0F);
     req.contrast   = env_f("DFEE_CONTRAST", 0.0F);

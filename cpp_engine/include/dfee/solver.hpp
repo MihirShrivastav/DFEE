@@ -80,7 +80,7 @@ struct SolverControls {
     float print_contrast = 0.0F;
     float print_black_point = 0.0F;
     // Density print model (print_density_v1): printer timing in printer points.
-    bool print_auto_timing = true;
+    bool print_auto_timing = false;
     float print_density = 0.0F;
     float print_light_c = 0.0F;
     float print_light_m = 0.0F;
@@ -284,7 +284,7 @@ struct PrintFinishPlan {
     bool use_print_density = false;
     std::optional<PrintDensityTables> density_tables;
     NegativeInversion negative;     // the camera stock's tone, for recovering exposure
-    bool auto_timing = true;
+    bool auto_timing = false;
     float density_points = 0.0F;    // printer points
     float light_c = 0.0F;
     float light_m = 0.0F;

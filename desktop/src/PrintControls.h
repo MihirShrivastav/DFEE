@@ -16,7 +16,7 @@ struct PrintStockInfo {
     double y = 0.0;
 };
 
-// Defaults for a new edit: Auto timing on, timing at zero.
+// Defaults for a new edit: Auto timing off, timing at zero (a print stock then sets its own).
 QVariantMap printTimingDefaults();
 // Slider ranges in printer points: Density +/-24, each light +/-12.
 const QHash<QString, QPair<double, double>>& printTimingRanges();

@@ -172,7 +172,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   picker lists None first (the default), so there is no separate on/off switch.
 - **Print tab:** card, Strength, then the stock's own controls.
   - **Density-model stocks** (Kodak 2383):
-    - an Auto timing switch;
+    - an Auto timing switch, off by default;
     - Density (±24 pt);
     - Contrast;
     - Paper black (Deep–Softer);

@@ -191,7 +191,7 @@ QVariantMap EngineController::defaultFilmControls()
         {"print_contrast", 0.0},
         {"print_black_point", 0.0},
         // Density print model timing (printer points); a density stock writes its own on choice.
-        {"print_auto_timing", true},
+        {"print_auto_timing", false},
         {"print_density", 0.0},
         {"print_light_c", 0.0},
         {"print_light_m", 0.0},
@@ -1214,7 +1214,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.print_y = f("print_y");
     request.print_contrast = f("print_contrast");
     request.print_black_point = f("print_black_point");
-    request.print_auto_timing = controls.value("print_auto_timing", true).toBool();
+    request.print_auto_timing = controls.value("print_auto_timing", false).toBool();
     request.print_density = f("print_density");
     request.print_light_c = f("print_light_c");
     request.print_light_m = f("print_light_m");

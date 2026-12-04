@@ -59,8 +59,8 @@ We are free to replace 2383's internals completely.
   3. 2383's per-layer D–log H curves;
   4. dye cross-talk;
   5. projection to the display.
-- Auto timing, on by default, that times a normal frame to print at Kodak's lab aim. This is the
-  lab timer's job.
+- Auto timing, which times a frame to print at Kodak's lab aim, as the lab timer does. *Amended
+  2026-12-05: off by default (see Auto timing below).*
 - Print-tab controls that act like the real ones:
   - Density (overall light);
   - C/M/Y printer lights;
@@ -185,7 +185,9 @@ scan, the inversion is knowingly approximate; that case is allowed, not correcte
 - Print exposure per channel:
   `logH_c = −D_neg,c + timing_c`, where
   `timing_c = auto_c + 0.025 · (density_points + light_points_c + default_points_c)`.
-- **Auto timing** (on by default): measures the frame's integrated negative density, weighted
+- **Auto timing** (off by default since the RAW review on 2026-12-05: the RAW placement has
+  already exposed the frame, and grey-world timing pulled scene colour, turning a green garden
+  magenta): measures the frame's integrated negative density, weighted
   toward the centre and with saturated, dominant colour areas damped. It sets `auto_c` so that the
   result prints at 2383's LAD (Status A 1.09/1.06/1.03). With Auto off, `auto_c` is a fixed
   value that prints the stock's own mid-grey at LAD.

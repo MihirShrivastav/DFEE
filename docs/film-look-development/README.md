@@ -65,6 +65,9 @@ evidence behind them and their measured effect.
 [Vision3 250D character guide](vision3-250d-character-guide.md) record the
 research, feature-axes targets, profile changes and measured result of their V2
 upgrade.
+[Kodak 2383 print guide](kodak-2383-print-guide.md) explains the density print
+model, its default warm timing, the measurements and what is not established;
+[2383 print data](kodak-2383-print-data.md) records where its curves come from.
 [Gold 200 feature axes](gold-200-feature-axes.md) defines the corresponding
 measurements, uncertainties and review sequence for the existing renderer.
 [Gold 200 first V2 review](gold-200-v2-review-01.md) records the isolated

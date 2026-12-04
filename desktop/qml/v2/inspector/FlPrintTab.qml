@@ -102,7 +102,7 @@ Column {
         label: "Auto timing"
         enabled: sec.active
         checked: engine.filmControls.print_auto_timing === true
-        tip: "Times the print so a normal frame prints at the lab's standard grey."
+        tip: "Re-times each frame to the lab's standard grey. Use it for negatives that are badly over- or underexposed."
         onToggled: engine.setFilmControl("print_auto_timing", !checked)
     }
     FlFilmSlider {

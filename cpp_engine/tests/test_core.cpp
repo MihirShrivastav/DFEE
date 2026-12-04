@@ -5114,6 +5114,10 @@ void test_print_inversion_follows_render_plan() {
 }
 
 void test_print_summary_pipeline() {
+    // Auto timing is off by default: RAW placement has already exposed the frame, and
+    // grey-world timing pulled scene colour (a green garden went magenta).
+    check(!dfee::NativePreviewRenderRequest{}.print_auto_timing && !dfee::SolverControls{}.print_auto_timing,
+          "print auto timing is off by default");
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     dfee::EngineSession session(repo_root);
     const auto profiles = session.list_profiles();
@@ -5122,6 +5126,8 @@ void test_print_summary_pipeline() {
         if (p.print_stock_id == "kodak_2383") {
             saw_2383 = true;
             check(p.pipeline == "print_density_v1", "2383 lists the density pipeline");
+            check(p.default_timing == std::array<float, 4>{0.0F, 0.0F, 1.0F, 2.0F},
+                  "2383's default timing is the warm Hollywood print (M +1, Y +2)");
         }
         if (p.print_stock_id == "fuji_3510") {
             saw_3510 = true;

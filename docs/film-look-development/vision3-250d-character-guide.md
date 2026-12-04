@@ -12,7 +12,7 @@ Vision3 250D is a daylight cinema negative for scanning and colour grading.
 - **Default readout:** the scanned ECN-2 negative, which is how still
   photographers use it. That gives flat-ish, natural, gentle colour.
 - **Cinema print look:** belongs to the Print tab (`kodak_2383`), not to the
-  stock.
+  stock. See the [Kodak 2383 print guide](kodak-2383-print-guide.md).
 
 The target look:
 

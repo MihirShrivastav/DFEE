@@ -2,7 +2,7 @@
 
 QVariantMap printTimingDefaults()
 {
-    return {{"print_auto_timing", true},
+    return {{"print_auto_timing", false},
             {"print_density", 0.0},
             {"print_light_c", 0.0},
             {"print_light_m", 0.0},

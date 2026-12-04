@@ -15,7 +15,7 @@ private slots:
     void timingDefaultsAndRanges()
     {
         const QVariantMap d = printTimingDefaults();
-        QCOMPARE(d.value("print_auto_timing").toBool(), true);
+        QCOMPARE(d.value("print_auto_timing").toBool(), false);
         for (const char* key : {"print_density", "print_light_c", "print_light_m", "print_light_y"})
             QCOMPARE(d.value(key).toDouble(), 0.0);
         QCOMPARE(printTimingRanges().value("print_density"), qMakePair(-24.0, 24.0));
