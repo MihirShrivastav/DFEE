@@ -56,7 +56,7 @@ Column {
             anchors.right: chevron.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 1
+            spacing: 4
             Text {
                 objectName: "filmCardName"
                 width: parent.width
@@ -68,12 +68,35 @@ Column {
             }
             Text {
                 width: parent.width
-                text: top.hasFilm
-                    ? top.stockInfo.typeLabel + (top.stockInfo.iso > 0 ? " · ISO " + top.stockInfo.iso : "")
-                    : "Choose a film stock"
+                visible: !top.hasFilm
+                text: "Choose a film stock"
                 color: Theme.textCaption
                 font.pixelSize: Theme.fontCaption
                 elide: Text.ElideRight
+            }
+            Row {                                      // descriptor pills: film type, ISO
+                objectName: "filmCardTags"
+                visible: top.hasFilm
+                spacing: 4
+                Repeater {
+                    model: top.hasFilm
+                        ? [top.stockInfo.typeLabel].concat(top.stockInfo.iso > 0 ? ["ISO " + top.stockInfo.iso] : [])
+                        : []
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: tagText.implicitWidth + 12
+                        height: 18
+                        radius: height / 2
+                        color: Theme.control
+                        Text {
+                            id: tagText
+                            anchors.centerIn: parent
+                            text: modelData
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontCaption
+                        }
+                    }
+                }
             }
         }
         FlIcon {

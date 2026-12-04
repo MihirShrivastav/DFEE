@@ -14,7 +14,6 @@ Column {
     property bool available: true
     property int modeIndex: 0            // 0 hue, 1 saturation, 2 depth
     property int zoneIndex: 0            // 0 all, 1 shadows, 2 midtones, 3 highlights
-    property int pickedFamily: -1        // the color picker's family, marked in the list
     readonly property var familyNames: ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"]
     readonly property var familyLabels: ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Magenta"]
     readonly property var zoneNames: ["", "shadow", "midtone", "highlight"]
@@ -64,11 +63,6 @@ Column {
         engine.setFilmCharacterEditScoped(edit, family + ":" + zone + ":" + key)
     }
 
-    Connections {
-        target: engine
-        function onColorFamilyPicked(index) { mixer.pickedFamily = index }
-    }
-
     FlFilmSlider {
         controlKey: "scan_palette"; label: "Color character"
         from: -100; to: 100; bipolar: true; available: mixer.available
@@ -91,33 +85,15 @@ Column {
         currentIndex: mixer.modeIndex
         onActivated: (i) => mixer.modeIndex = i
     }
-    Item {
+    FlSegmented {
+        objectName: "mixerZone"
         width: parent.width
-        height: Theme.segmentBarHeight
-        FlSegmented {
-            objectName: "mixerZone"
-            anchors.left: parent.left
-            anchors.right: pickButton.left
-            anchors.rightMargin: Theme.barGap
-            stretch: true
-            model: ["All", "Shadows", "Mid", "Highlights"]
-            currentIndex: mixer.zoneIndex
-            onActivated: (i) => mixer.zoneIndex = i
-        }
-        FlButton {
-            id: pickButton
-            objectName: "pickFilmColor"
-            kind: "well"
-            anchors.right: parent.right
-            width: 64
-            height: parent.height
-            focusPolicy: Qt.StrongFocus
-            text: engine.colorPickerActive ? "Cancel" : "Pick"
-            enabled: engine.hasImage && mixer.available && mixer.characterSupported
-            onClicked: engine.setColorPickerActive(!engine.colorPickerActive)
-        }
+        stretch: true
+        model: ["All", "Shadows", "Mid", "Highlights"]
+        currentIndex: mixer.zoneIndex
+        onActivated: (i) => mixer.zoneIndex = i
         HoverHandler { id: zoneHover }
-        FlTip { visible: zoneHover.hovered; text: "Limits your changes to one tonal range. Pick finds a color in the photo." }
+        FlTip { visible: zoneHover.hovered; text: "Limits your changes to one tonal range." }
     }
     Repeater {
         model: mixer.familyNames.length
@@ -141,12 +117,6 @@ Column {
                    : mixer.modeIndex === 1 ? "Sets the saturation of this color."
                    : "Makes this color deeper or lighter, as denser or thinner dye would."
                 onMoved: (v) => mixer.setFamilyValue(familyRow.family, mixer.modeKey, v)
-            }
-            Rectangle {                                // the color picker's family
-                visible: mixer.pickedFamily === familyRow.index
-                x: -5; width: 2; radius: 1
-                y: 6; height: parent.height - 12
-                color: Theme.accent
             }
         }
     }

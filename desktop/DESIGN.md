@@ -98,7 +98,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   inspector segments). Only for switching views of the same thing; never stacked.
 - **Buttons:** accent filled (one per view, the commit), quiet (`control` fill),
   text-only (`textSecondary`), well (an inspector well, 28 tall: Compare, Show
-  detail, Pick color), icon (transparent, hover `rowSelected`).
+  detail), icon (transparent, hover `rowSelected`).
 - **Section header (legacy, unused in v2 inspector):** 40px row, title 13/600, chevron (down = open, right =
   closed), edited dot (accent, 5px), Reset on hover, optional one-word state
   ("Off", "Auto grain") when collapsed; hairline below. Never boxed.
@@ -141,8 +141,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited. A
   tile's tooltip is the Look's one-line intent.
 - **Color mixer (Develop):** Color character bar (golden↔blue wash), then a
-  Hue / Saturation / Depth segmented row, then a row with the tonal range (All,
-  Shadows, Mid, Highlights) and a 64px Pick button, then seven family bars (Red …
+  Hue / Saturation / Depth segmented row, then a full-width tonal range row (All,
+  Shadows, Mid, Highlights), then seven family bars (Red …
   Magenta), all visible. Each bar's wash says what its ends do (`Theme.mixerWash`):
   Hue fades toward the neighbouring families, Saturation from graphite to the
   family's colour, Depth from a light tint to a deep shade. The picked family gets a
@@ -166,7 +166,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Color wheel:** hue ring fading to `inset` at the centre, 13px handle with a
   `knob` ring; drag from the centre to tint, double-click clears.
 - **Film card:** a 50px `raised` row, radius 11: box art 34 (radius 7),
-  film name 12/600, "type · ISO" 10, chevron; opens the stock picker. The stock's
+  film name 12/600, type and ISO as pills (18 tall, `control` fill,
+  `textSecondary` 10), chevron; opens the stock picker. The stock's
   blurb is its tooltip. The print card (Print tab) has the same surface, 40 tall; its
   picker lists None first (the default), so there is no separate on/off switch.
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live
