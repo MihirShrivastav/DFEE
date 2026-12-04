@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import DFEE
 
 // Develop Looks as thumbnails of the current photo ("look_<id>"); the current Look is
@@ -27,6 +26,30 @@ Item {
                 readonly property int epoch: engine.lookTiles["look:" + modelData.id] || 0
                 width: strip.tileWidth
                 height: strip.height
+                Rectangle {
+                    id: thumb
+                    width: parent.width
+                    height: Theme.lookThumbHeight
+                    radius: Theme.lookTileRadius
+                    color: Theme.inset
+                    Image {
+                        anchors.fill: parent
+                        source: tile.epoch > 0 ? "image://look/look:" + modelData.id + "?e=" + tile.epoch : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                    }
+                    // Rounds the photo's corners: a panel-coloured ring whose inner edge is
+                    // the thumb's radius (no shader mask, so it also draws offscreen).
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        radius: Theme.lookTileRadius + 3
+                        color: "transparent"
+                        border.width: 3
+                        border.color: Theme.panel
+                    }
+                }
                 Rectangle {                                   // 2px gap + 2px accent ring
                     visible: tile.selected
                     x: -4; y: -4
@@ -36,36 +59,6 @@ Item {
                     color: "transparent"
                     border.width: 2
                     border.color: Theme.accent
-                }
-                Rectangle {
-                    id: thumb
-                    width: parent.width
-                    height: Theme.lookThumbHeight
-                    radius: Theme.lookTileRadius
-                    color: Theme.inset
-                    Image {
-                        id: img
-                        anchors.fill: parent
-                        source: tile.epoch > 0 ? "image://look/look:" + modelData.id + "?e=" + tile.epoch : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        visible: false
-                    }
-                    Rectangle {
-                        id: mask
-                        anchors.fill: parent
-                        radius: Theme.lookTileRadius
-                        visible: false
-                        layer.enabled: true
-                    }
-                    MultiEffect {
-                        anchors.fill: img
-                        source: img
-                        visible: img.status === Image.Ready
-                        maskEnabled: true
-                        maskSource: mask
-                    }
                 }
                 Text {
                     anchors.top: thumb.bottom

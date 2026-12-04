@@ -112,6 +112,25 @@ void fail(ScriptState& s, const QString& step, const QString& actual)
     qWarning().noquote() << "UISCRIPT FAIL" << step << "(got '" + actual + "')";
 }
 
+// Like a browser test driver: before pointing at an item, scroll every Flickable that
+// holds it so the point is in view (away from the top edge, where a sticky header may
+// sit). Items already in view are left alone, so the layout under test is unchanged.
+void scrollIntoView(QQuickItem* item, double fy)
+{
+    constexpr qreal kMargin = 48;
+    for (QQuickItem* a = item->parentItem(); a; a = a->parentItem()) {
+        if (!a->inherits("QQuickFlickable")) continue;
+        auto* content = a->property("contentItem").value<QQuickItem*>();
+        if (!content) continue;
+        const qreal py = content->mapFromItem(item, QPointF(0, item->height() * fy)).y();
+        const qreal top = a->property("contentY").toReal();
+        const qreal h = a->height();
+        if (py >= top + kMargin && py <= top + h - kMargin / 2) continue;
+        const qreal maxY = qMax<qreal>(0, a->property("contentHeight").toReal() - h);
+        a->setProperty("contentY", qBound<qreal>(0, py - h / 2, maxY));
+    }
+}
+
 void postClick(ScriptState& s, const QString& spec, bool doubleClick = false,
                Qt::MouseButton button = Qt::LeftButton)
 {
@@ -124,6 +143,7 @@ void postClick(ScriptState& s, const QString& spec, bool doubleClick = false,
     }
     const double fx = frac.isEmpty() ? 0.5 : frac.section(',', 0, 0).toDouble();
     const double fy = frac.isEmpty() ? 0.5 : frac.section(',', 1, 1).toDouble();
+    scrollIntoView(item, fy);
     const QPointF p = item->mapToScene(QPointF(item->width() * fx, item->height() * fy));
     const QPointF g = s.window->mapToGlobal(p);
     // Delivered synchronously with increasing timestamps: Qt Quick tracks each press
@@ -154,6 +174,7 @@ void postHover(ScriptState& s, const QString& spec)
     if (!item) { fail(s, "hover:" + spec, "missing"); return; }
     const double fx = frac.isEmpty() ? 0.5 : frac.section(',', 0, 0).toDouble();
     const double fy = frac.isEmpty() ? 0.5 : frac.section(',', 1, 1).toDouble();
+    scrollIntoView(item, fy);
     const QPointF p = item->mapToScene(QPointF(item->width() * fx, item->height() * fy));
     static ulong timestamp = 500000;
     QMouseEvent event(QEvent::MouseMove, p, p, s.window->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier);

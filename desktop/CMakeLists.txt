@@ -85,8 +85,8 @@ qt_add_qml_module(DFEE
         qml/v2/controls/FlDisclosureRow.qml
         qml/v2/inspector/FlInspector.qml
         qml/v2/inspector/FlScope.qml
-        qml/v2/inspector/FlFilmSection.qml
-        qml/v2/inspector/FlExposureSection.qml
+        qml/v2/inspector/FlTopBlock.qml
+        qml/v2/inspector/FlDevelopTab.qml
         qml/v2/inspector/FlToneSection.qml
         qml/v2/controls/FlColorWheel.qml
         qml/v2/controls/FlToneSwatch.qml
