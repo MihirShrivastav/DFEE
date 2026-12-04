@@ -156,14 +156,46 @@ bool develop_scan_is_identity(const DevelopScanParams& p) {
            p.balance_tint == 0.0F;
 }
 
-float scan_tone_L(float L, const DevelopScanParams& p, const ScanBaseline& base) {
+ScanTone scan_tone(float L, const DevelopScanParams& p, const ScanBaseline& base) {
     float x = L;
+    float k = 1.0F;
     if (base.black_l != 0.0F || base.white_l != 1.0F) x = (x - base.black_l) / (base.white_l - base.black_l);
-    if (p.punch != 0.0F) x = punch_curve(x, p.punch);
-    if (p.highlights != 0.0F) x = highlights_curve(x, p.highlights);
-    if (p.shadows != 0.0F) x = shadow_toe(x, p.shadows);
+    if (p.punch != 0.0F) {
+        // Colour follows the curve's local slope, like a harder or softer paper grade.
+        if (x > 0.0F && x < 1.0F) {
+            constexpr float kPivot = 0.56F;
+            const float g = p.punch >= 0.0F ? 1.0F + 0.8F * p.punch : 1.0F / (1.0F + 0.8F * -p.punch);
+            const float u = x < kPivot ? x / kPivot : (1.0F - x) / (1.0F - kPivot);
+            const float slope = g * std::pow(u, g - 1.0F);
+            k *= std::clamp(1.0F + 0.5F * (slope - 1.0F), 0.85F, 1.2F);
+        }
+        x = punch_curve(x, p.punch);
+    }
+    if (p.highlights != 0.0F) {
+        // Highlight colour follows the dye left above it: thinner as tones open toward white.
+        const float y = highlights_curve(x, p.highlights);
+        if (x > 0.0F && x < 1.0F) {
+            const float w = smoothstep(0.45F, 0.8F, x);
+            const float ratio = std::max(1.0F - y, 1.0e-4F) / (1.0F - x);
+            k *= std::min(std::pow(ratio, 0.5F * w), 1.15F);
+        }
+        x = y;
+    }
+    if (p.shadows != 0.0F) {
+        // Deepened shadows keep their purity; opened shadows gain colour slower than tone.
+        const float y = shadow_toe(x, p.shadows);
+        if (x > 1.0e-4F && x < 0.5F) {
+            const float alpha = p.shadows < 0.0F ? 1.0F : 0.5F;
+            k *= std::min(std::pow(y / x, alpha), 2.0F);
+        }
+        x = y;
+    }
     if (p.fade != 0.0F) x = 0.12F * p.fade + x * (1.0F - 0.18F * p.fade);
-    return x;
+    return {x, k};
+}
+
+float scan_tone_L(float L, const DevelopScanParams& p, const ScanBaseline& base) {
+    return scan_tone(L, p, base).L;
 }
 
 Image apply_develop_scan(const Image& rgb_linear, const DevelopScanParams& p, const ScanBaseline& base,
@@ -175,23 +207,28 @@ Image apply_develop_scan(const Image& rgb_linear, const DevelopScanParams& p, co
     // Pass 1: scan levels and tone on L; grey balance, Color and Fade on chroma.
     const bool tone = p.punch != 0.0F || p.highlights != 0.0F || p.shadows != 0.0F || p.fade != 0.0F ||
                       base.black_l != 0.0F || base.white_l != 1.0F;
-    const float gain = (1.0F + 0.5F * p.color) * (1.0F + 0.15F * p.punch);
-    const bool chroma = colour && (gain != 1.0F || p.fade != 0.0F || base.balance_a != 0.0F || base.balance_b != 0.0F);
+    const float gain = 1.0F + 0.5F * p.color;
+    const bool tone_colour = p.punch != 0.0F || p.highlights != 0.0F || p.shadows != 0.0F;
+    const bool chroma = colour && (gain != 1.0F || tone_colour || p.fade != 0.0F ||
+                                   base.balance_a != 0.0F || base.balance_b != 0.0F);
     if (tone || chroma) {
         parallel_for_index(static_cast<std::ptrdiff_t>(out.pixel_count()), [&](std::ptrdiff_t i) {
             float* px = &out.pixels[static_cast<std::size_t>(i) * 3U];
             auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
-            L = scan_tone_L(L, p, base);
+            const ScanTone t = scan_tone(L, p, base);
+            L = t.L;
             if (chroma) {
-                a -= base.balance_a;
-                b -= base.balance_b;
+                a = (a - base.balance_a) * t.chroma;
+                b = (b - base.balance_b) * t.chroma;
                 if (gain != 1.0F) {
-                    // Neutrals are protected; dense colours darken as they saturate.
+                    // Colour behaves like dye density: richer colours darken, thinner ones
+                    // lighten (never past white). Neutrals are protected.
                     const float c = std::hypot(a, b);
                     const float f = 1.0F + (gain - 1.0F) * smoothstep(0.008F, 0.04F, c);
                     a *= f;
                     b *= f;
-                    if (p.color > 0.0F) L = std::max(0.0F, L - 0.35F * std::max(0.0F, c * f - c));
+                    const float lit = L - 0.35F * (c * f - c);
+                    L = lit > L ? std::min(lit, std::max(L, 1.0F)) : std::max(0.0F, lit);
                 }
                 if (p.fade != 0.0F) {
                     // Strongest in the shadows: the faded base shows where the print is thinnest.

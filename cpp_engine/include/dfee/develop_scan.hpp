@@ -38,6 +38,17 @@ struct ScanBaseline {
 // Only Fade lifts black.
 [[nodiscard]] float scan_tone_L(float L, const DevelopScanParams& p, const ScanBaseline& base);
 
+// The same tone mapping plus the chroma factor that follows it, as on film and paper:
+// Contrast enriches colour where it steepens the tones and thins it where it compresses
+// them; opened highlights thin toward white and held ones regain a little density;
+// deepened shadows keep their purity and opened ones stay subtle. Neutrals stay neutral
+// because the factor scales chroma.
+struct ScanTone {
+    float L = 0.0F;
+    float chroma = 1.0F;
+};
+[[nodiscard]] ScanTone scan_tone(float L, const DevelopScanParams& p, const ScanBaseline& base);
+
 // OKLab a,b of the Fade base at full Fade. Stock: a warm-orange residue for negatives and a
 // neutral-cool one for reversal, or the stock's scan.fade_base_oklab override. Monochrome is
 // always neutral.

@@ -410,6 +410,83 @@ void test_baseline_scale_stable() {
 }
 }  // namespace
 
+// --- Film behaviour of the tone controls and Color (2026-12-04 redesign) -------------
+
+dfee::Image lab_patch(float L, float a, float b) {
+    const auto rgb = rgb_of_lab(L, a, b);
+    return patch(rgb[0], rgb[1], rgb[2]);
+}
+
+float chroma_of(const std::array<float, 3>& lab) { return std::hypot(lab[1], lab[2]); }
+
+void test_muted_color_lightens() {
+    const auto in = patch(0.6F, 0.3F, 0.1F);
+    const auto lab = lab_at(in, 0);
+    dfee::DevelopScanParams muted; muted.color = -1.0F;
+    const auto m = lab_at(dfee::apply_develop_scan(in, muted, {}, nullptr), 0);
+    check(m[0] > lab[0] + 1e-3F, "muted colour lightens like thinner dye");
+    check(m[0] <= 1.0F, "muted colour never passes white");
+    std::cout << "test_muted_color_lightens passed\n";
+}
+
+void test_contrast_color_follows_slope() {
+    dfee::DevelopScanParams hard; hard.punch = 1.0F;
+    const auto mid = lab_patch(0.56F, 0.05F, 0.04F);
+    const auto deep = lab_patch(0.15F, 0.03F, 0.02F);
+    const float c_mid = chroma_of(lab_at(mid, 0)), c_deep = chroma_of(lab_at(deep, 0));
+    const float c_mid2 = chroma_of(lab_at(dfee::apply_develop_scan(mid, hard, {}, nullptr), 0));
+    const float c_deep2 = chroma_of(lab_at(dfee::apply_develop_scan(deep, hard, {}, nullptr), 0));
+    check(c_mid2 >= c_mid * 1.18F, "harder grade enriches steepened mids (" + std::to_string(c_mid2 / c_mid) + ")");
+    check(c_mid2 <= c_mid * 1.21F, "contrast colour gain is bounded");
+    check(c_deep2 < c_deep, "harder grade thins compressed shadows (" + std::to_string(c_deep2 / c_deep) + ")");
+    std::cout << "test_contrast_color_follows_slope passed\n";
+}
+
+void test_highlights_color_follows_dye() {
+    const auto in = lab_patch(0.85F, 0.02F, 0.035F);
+    const float c0 = chroma_of(lab_at(in, 0));
+    dfee::DevelopScanParams open; open.highlights = 1.0F;
+    dfee::DevelopScanParams held; held.highlights = -1.0F;
+    const float co = chroma_of(lab_at(dfee::apply_develop_scan(in, open, {}, nullptr), 0));
+    const float ch = chroma_of(lab_at(dfee::apply_develop_scan(in, held, {}, nullptr), 0));
+    check(co < c0 * 0.95F, "open highlights thin toward white (" + std::to_string(co / c0) + ")");
+    check(ch > c0 * 1.01F && ch <= c0 * 1.151F, "held highlights regain a little density (" + std::to_string(ch / c0) + ")");
+    std::cout << "test_highlights_color_follows_dye passed\n";
+}
+
+void test_shadows_color_behaviour() {
+    const auto in = lab_patch(0.30F, 0.04F, 0.045F);
+    const auto lab = lab_at(in, 0);
+    const float c0 = chroma_of(lab);
+    dfee::DevelopScanParams deepen; deepen.shadows = -1.0F;
+    dfee::DevelopScanParams opened; opened.shadows = 1.0F;
+    const auto d = lab_at(dfee::apply_develop_scan(in, deepen, {}, nullptr), 0);
+    const auto o = lab_at(dfee::apply_develop_scan(in, opened, {}, nullptr), 0);
+    const float purity0 = c0 / lab[0], purity_d = chroma_of(d) / d[0];
+    check(std::abs(purity_d / purity0 - 1.0F) < 0.03F, "deepened shadows keep their purity (" + std::to_string(purity_d / purity0) + ")");
+    const float rl = o[0] / lab[0], rc = chroma_of(o) / c0;
+    check(rc > 1.0F && rc < rl, "opened shadow colour grows slower than its tone (L x" + std::to_string(rl) +
+          ", C x" + std::to_string(rc) + ")");
+    std::cout << "test_shadows_color_behaviour passed\n";
+}
+
+void test_tone_controls_keep_neutrals_neutral() {
+    const auto ramp = grey_ramp(64, 1.0F);
+    for (const char* k : {"punch", "highlights", "shadows"}) {
+        for (float v : {-1.0F, 1.0F}) {
+            dfee::DevelopScanParams p;
+            (std::string(k) == "punch" ? p.punch : std::string(k) == "highlights" ? p.highlights : p.shadows) = v;
+            const auto out = dfee::apply_develop_scan(ramp, p, {}, nullptr);
+            for (int i = 0; i < 64; ++i) {
+                const auto b = lab_at(out, i);
+                check(std::abs(b[1]) < 1e-4F && std::abs(b[2]) < 1e-4F, std::string(k) + " keeps neutrals neutral");
+            }
+            check(lab_at(out, 0)[0] < 1e-4F, std::string(k) + " keeps black");
+        }
+    }
+    std::cout << "test_tone_controls_keep_neutrals_neutral passed\n";
+}
+
 int main() {
     try {
         test_identity_is_exact();
@@ -421,6 +498,11 @@ int main() {
         test_fade_is_the_only_haze();
         test_neutrals_untouched();
         test_color_direction();
+        test_muted_color_lightens();
+        test_contrast_color_follows_slope();
+        test_highlights_color_follows_dye();
+        test_shadows_color_behaviour();
+        test_tone_controls_keep_neutrals_neutral();
         test_palette_direction_and_bound();
         test_palette_blue_depth_and_lush_greens();
         test_balance_uniform();
