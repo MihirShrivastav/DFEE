@@ -72,34 +72,34 @@ Column {
         checked: sec.autoGrain
         enabled: !engine.grainResolving
         onToggled: engine.setAutoGrain(!checked)
-        tip: "Automatically matches grain to the film speed (ISO) and stock. Turn off to seed and edit Amount, Size and Character by hand."
+        tip: "Sets the grain automatically from this film and its speed (ISO). Turn off to set Amount, Size and Character yourself; they start from the automatic values."
     }
     FlFilmSlider {
         controlKey: "grain_strength"; label: "Amount"
         fromLabel: "Clean"; toLabel: "Gritty"
         from: 0; to: 2; stepSize: 0.05; decimals: 2
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "How visible the grain is — the apparent film speed."
+        tip: "How visible the grain is. Higher looks like a faster, grainier film."
     }
     FlFilmSlider {
         controlKey: "grain_size"; label: "Size"
         fromLabel: "Fine"; toLabel: "Coarse"
         from: 0.1; to: 2; stepSize: 0.05; decimals: 2; neutral: 0.6
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Particle size — larger reads as a coarser, higher-ISO stock."
+        tip: "Size of the grain. Larger looks like a coarser, higher-ISO film."
     }
     FlFilmSlider {
         controlKey: "grain_roughness"; label: "Character"
         fromLabel: "Smooth"; toLabel: "Rough"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Irregularity of the grain clumping — higher is grittier and more organic, lower is finer and more even."
+        tip: "How irregular the grain is. Higher clumps more for a rougher, more organic texture; lower is finer and more even."
     }
     FlGroupLabel { text: "Halation" }
     FlFilmSlider {
         controlKey: "halation_strength"; label: "Strength"
         from: 0; to: 200; neutral: 100
-        tip: "Strength of the warm red-orange glow that bleeds around bright edges against dark backgrounds."
+        tip: "Strength of the red-orange glow film produces around bright lights and bright edges next to dark areas. 100 is this stock's own amount."
     }
     FlSliderRow {                    // Reach = 100 - halation_threshold: right reaches further
         objectName: "ctl_halation_threshold"
@@ -108,24 +108,24 @@ Column {
         from: 0; to: 100; neutral: 50
         value: 100 - Number(engine.filmControls.halation_threshold)
         fromLabel: "Only the brightest"; toLabel: "More highlights"
-        tip: "How far into the highlights the glow reaches: left keeps it to the brightest lights, right lets more of the bright tones halate."
+        tip: "Which highlights glow. Left limits the glow to the brightest lights; right lets more of the bright tones glow too."
         onMoved: (v) => engine.setFilmControl("halation_threshold", 100 - v)
     }
     FlFilmSlider {
         controlKey: "halation_saturation"; label: "Color intensity"
         from: 0; to: 200; neutral: 100
-        tip: "Color intensity of the halation only. 100 preserves the film stock's color."
+        tip: "How saturated the halation glow is. 100 keeps this stock's own color; lower makes the glow more neutral."
     }
     FlFilmSlider {
         controlKey: "halation_color"; label: "Color"
         from: -100; to: 100; neutral: 0
         fromLabel: "Red"; toLabel: "Amber"
-        tip: "Shift the halo toward red on the left or amber on the right. Zero preserves the stock color."
+        tip: "Color of the halation glow. Left makes it redder, right more amber. 0 keeps this stock's own color."
     }
     FlGroupLabel { text: "Bloom" }
     FlFilmSlider {
         controlKey: "bloom"; label: "Glow"
         from: 0; to: 100
-        tip: "Soft optical glow spreading from the highlights, like light diffusing in the lens."
+        tip: "A soft glow spreading from the highlights, like light diffusing in a lens."
     }
 }

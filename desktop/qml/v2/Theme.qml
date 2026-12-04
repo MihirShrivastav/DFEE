@@ -37,21 +37,18 @@ QtObject {
     readonly property color sliderKnob: "#e6e6ea"            // 14px light knob over a 5px track (2026-12-04 inspector)
     readonly property color centreTick: "#1affffff"          // rgba(255,255,255,.10): zero on two-way sliders
     // Bar sliders (2026-12-04 tablet inspector): a 30px well with the label and value
-    // inside, a frosted fill from the neutral point, a 2px handle inside the fill's end.
+    // inside, a soft fill from the neutral point to a 2px handle at the value.
     readonly property color well: "#1a1a1d"
     readonly property color wellHover: "#1e1e22"
     readonly property color raised: "#222226"
-    readonly property color topHighlight: "#0bffffff"        // inset hairline along a surface's top
     readonly property color labelEdited: "#d6d6db"
-    readonly property color fillTop: "#13ffffff"             // frosted fill, white 7.5% -> 4.5%
-    readonly property color fillBottom: "#0bffffff"
-    readonly property color fillEdge: "#1cffffff"            // its top hairline, white 11%
+    readonly property color fillMid: "#0bffffff"             // the fill: nothing at its origin,
+    readonly property color fillPeak: "#17ffffff"            // white 4.5% at 70%, 9% at the handle
     readonly property color handle: "#5f5f66"
     readonly property color handleEdited: "#8a8a91"
     readonly property color focusRing: "#990a84ff"
     readonly property int barHeight: 30
     readonly property int barRadius: 9
-    readonly property int fillRadius: 7
     readonly property int barGap: 5                          // between stacked bars
     // Switch: grey, never accent
     readonly property color switchOff: "#2a2a2e"

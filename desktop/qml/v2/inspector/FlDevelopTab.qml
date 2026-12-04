@@ -35,7 +35,7 @@ Column {
         label: "Auto scan"
         enabled: tab.hasFilm
         checked: engine.filmControls.scan_auto === true
-        tip: "Sets the scan's black, white and grey balance for this frame, like a lab operator. Your sliders start from there."
+        tip: "Sets the black point, white point and gray balance for this photo automatically, as a lab scanner operator would. The Develop sliders adjust from that starting point."
         onToggled: engine.setFilmControl("scan_auto", !checked)
     }
 
@@ -44,24 +44,24 @@ Column {
         controlKey: "scan_punch"; label: "Punch"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Soft"; toLabel: "Punchy"
-        tip: "Scan contrast about mid-grey. Black and white stay put."
+        tip: "Contrast of the scan, centered on mid-gray. Right adds contrast, left softens it. Pure black and pure white do not move."
     }
     FlFilmSlider {
         controlKey: "scan_highlights"; label: "Highlights"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Held"; toLabel: "Open"
-        tip: "Open gives a soft shoulder into white (airy); held keeps highlights dense."
+        tip: "How the brightest tones roll off into white. Right gives a softer, brighter roll-off for an airy look; left keeps highlights denser and darker."
     }
     FlFilmSlider {
         controlKey: "scan_shadows"; label: "Shadows"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Deep"; toLabel: "Open"
-        tip: "Shapes the shadow gradation. True black stays black."
+        tip: "How the dark tones step down to black. Right opens the shadows to show more detail; left deepens them. Pure black stays black."
     }
     FlFilmSlider {
         controlKey: "scan_fade"; label: "Fade"
         from: 0; to: 100; available: tab.hasFilm
-        tip: "Lifts the black toward the film base, like a faded print. The only control that lifts black."
+        tip: "Lifts the black point toward the color of the film base, like an old or faded print. This is the only control that makes black lighter. Pick the color of the lifted black in the row that appears below."
     }
     FlFadeDots {
         objectName: "fadeColor"
@@ -76,19 +76,19 @@ Column {
         controlKey: "scan_color"; label: "Color"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Muted"; toLabel: "Dense"
-        tip: "Color density. Dense colors also darken a little, as on film; neutrals stay neutral."
+        tip: "How dense and saturated colors are. Right gives richer colors, which also darken slightly, as on film; left mutes them. Grays are not affected."
     }
     FlFilmSlider {
         controlKey: "scan_palette"; label: "Palette"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Golden"; toLabel: "Cool"
-        tip: "Golden warms skin and greens; cool gives neutral-pink skin, truer greens and deeper blues. Neutrals never move."
+        tip: "Shifts the film's color character. Left (golden) warms skin tones and yellows the greens. Right (cool) gives pinker, more neutral skin, truer greens and deeper blues. Grays are not affected."
     }
     FlFilmSlider {
         controlKey: "crossover"; label: "Crossover"
         from: 0; to: 200; neutral: 100; suffix: "%"; available: tab.colorOk
         fromLabel: "None"; toLabel: "Strong"
-        tip: "Strength of the film's color crossover: cool shadows and warm highlights. 100 is the stock's own amount."
+        tip: "How strongly the film tints shadows cool and highlights warm. 100% is this stock's own amount; 0% removes the effect."
     }
     FlBalancePad {
         id: pad

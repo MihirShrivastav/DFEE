@@ -62,12 +62,6 @@ Rectangle {
             PathRectangle { x: 0; y: 0; width: pad.width; height: pad.height; radius: pad.radius }
         }
     }
-    Rectangle {                                      // top hairline highlight
-        x: pad.radius
-        width: parent.width - 2 * pad.radius
-        height: 1
-        color: Theme.topHighlight
-    }
     Rectangle { x: parent.width / 2; y: 14; width: 1; height: parent.height - 28; color: Theme.centreTick }
     Rectangle { y: parent.height / 2; x: 14; width: parent.width - 28; height: 1; color: Theme.centreTick }
     Text {
@@ -93,7 +87,7 @@ Rectangle {
         Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 0; anchors.bottomMargin: -2; radius: 5; color: Theme.tabShadow }
     }
     HoverHandler { id: hover; enabled: pad.available }
-    FlTip { visible: hover.hovered; text: "Drag to balance the scan: cool and warm across, green and magenta up and down. Double-click to centre." }
+    FlTip { visible: hover.hovered; text: "Corrects the color balance of the scan. Drag left or right for cooler or warmer, up or down for more magenta or more green. Double-click to reset." }
     MouseArea {
         anchors.fill: parent
         enabled: pad.available

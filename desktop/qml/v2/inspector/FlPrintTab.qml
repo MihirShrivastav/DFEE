@@ -37,7 +37,7 @@ Column {
         label: "Print stock"
         enabled: engine.hasImage && sec.printRows.length > 0
         checked: sec.active
-        tip: "Prints the developed film onto a print stock, as in a cinema or darkroom print."
+        tip: "Prints the developed negative onto a print film or paper, as a cinema or darkroom print would. Off shows the scan of the negative."
         onToggled: {
             if (checked) { engine.setFilmControl("print_stock", "none"); return; }
             const known = sec.printRows.some(r => r.id === prefs.lastPrint);
@@ -51,12 +51,6 @@ Column {
         height: 40
         radius: Theme.barRadius + 2
         color: cardHover.hovered && sec.active ? Theme.controlHover : Theme.raised
-        Rectangle {                                   // top hairline highlight
-            x: parent.radius
-            width: parent.width - 2 * parent.radius
-            height: 1
-            color: Theme.topHighlight
-        }
         opacity: sec.active ? 1.0 : 0.4
         HoverHandler { id: cardHover }
         MouseArea {
@@ -99,25 +93,25 @@ Column {
     FlFilmSlider {
         controlKey: "print_strength"; label: "Strength"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 1.0; available: sec.active
-        tip: "Blend between the film and the selected print material. One is the calibrated print response."
+        tip: "How much of the print's look is applied. 1.00 is the full print; 0 shows the film without it."
     }
     FlFilmSlider {
         controlKey: "print_contrast"; label: "Contrast"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Soft"; toLabel: "Hard"
-        tip: "Adjust the middle slope of the selected print material while retaining its toe and shoulder."
+        tip: "Contrast of the print in the midtones. Right is harder, left softer. The print's blacks and whites keep their shape."
     }
     FlFilmSlider {
         controlKey: "print_black_point"; label: "Paper black"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Deep"; toLabel: "Lifted"
-        tip: "Positive opens the paper base and lower shadows; negative produces a denser, tighter print toe. It never globally lifts or clips the image."
+        tip: "Density of the print's blacks. Right makes them lighter and the shadows more open; left makes them deeper. It does not lift or clip the whole image."
     }
     FlGroupLabel { text: "Color head" }
     Repeater {
-        model: [{ key: "print_c", label: "Cyan", tip: "A bounded cyan printer-timing correction. It cools the printable mid-scale without clipping red." },
-                { key: "print_m", label: "Magenta", tip: "A bounded magenta printer-timing correction. It shifts the printable mid-scale without clipping green." },
-                { key: "print_y", label: "Yellow", tip: "A bounded yellow printer-timing correction. It warms the printable mid-scale without clipping blue." }]
+        model: [{ key: "print_c", label: "Cyan", tip: "Printer light correction, as in a darkroom. Right adds cyan, left adds red. Works on the midtones without clipping." },
+                { key: "print_m", label: "Magenta", tip: "Printer light correction, as in a darkroom. Right adds magenta, left adds green. Works on the midtones without clipping." },
+                { key: "print_y", label: "Yellow", tip: "Printer light correction, as in a darkroom. Right adds yellow, left adds blue. Works on the midtones without clipping." }]
         delegate: FlFilmSlider {
             width: parent.width
             controlKey: modelData.key; label: modelData.label

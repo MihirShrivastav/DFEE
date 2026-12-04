@@ -21,12 +21,6 @@ Column {
         radius: Theme.barRadius
         color: headerHover.hovered ? Theme.wellHover : Theme.well
         HoverHandler { id: headerHover }
-        Rectangle {                                   // top hairline highlight
-            x: parent.radius
-            width: parent.width - 2 * parent.radius
-            height: 1
-            color: Theme.topHighlight
-        }
         Text {
             id: titleText
             anchors.left: parent.left

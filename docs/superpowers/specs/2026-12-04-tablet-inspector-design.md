@@ -107,6 +107,15 @@ caption inside at the top. 7px light knob with a soft shadow.
 No capitals. Labels 11px, group headings 10.5px, tabs and Look names 9.5px, film card title
 12px with a 10px caption.
 
+## Revision (same day, after using the build)
+
+The user rejected the top hairline highlights ("hate that bright line on top of slider
+bars") and the inset frosted pill fill ("looks really bad and off putting"). Now: no
+hairline highlights on any control; the fill is a full-height band of light from the
+neutral point to the handle, transparent at its origin and brightest at the handle,
+with no outline; the handle sits at the value. Tooltips were rewritten to one plain
+pattern: what the control changes, what left and right do, what 0 or 100 means.
+
 ## Constraints
 
 - Qt 6.8 Quick; MultiEffect draws nothing offscreen, so the glass, wash and shadows are

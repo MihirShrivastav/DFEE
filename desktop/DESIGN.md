@@ -24,8 +24,8 @@ That supersedes the Phase 3 top block and the earlier "one scrolling column" rul
    tab rows inside tab rows.
 3. **Lines between panels, wells inside them.** Panels meet at 1px hairlines.
    Inside the inspector every control is a rounded well (bars, switches, segments)
-   in one 5px rhythm; a small caption separates groups. One light source: a faint
-   hairline along each surface's top edge, shadows only under what you grab.
+   in one 5px rhythm; a small caption separates groups. No hairline highlights or
+   edge lines on controls; shadows only under what you grab.
 4. **Quiet until changed.** Defaults read dim, edits read brighter, edited
    sections carry a dot.
 5. **Every action, two ways.** Each command is in the menu bar with its shortcut;
@@ -44,7 +44,6 @@ That supersedes the Phase 3 top block and the earlier "one scrolling column" rul
 | `raised` / `card` | `#222226` | film and print cards, selected tab |
 | `control` | `#2A2A2E` | quiet button fill |
 | `selected` | `#2C2C31` | active segment, with `0 1px 2px rgba(0,0,0,.35)` |
-| `topHighlight` | `rgba(255,255,255,.045)` | 1px hairline along a surface's top edge |
 | `rowSelected` | `rgba(255,255,255,0.08)` | selected sidebar / history row |
 | `hairline` | `rgba(255,255,255,0.07)` | panel separators |
 | `accent` | `#0A84FF` | the one commit button per view, keyboard focus, sidebar selection |
@@ -53,7 +52,7 @@ That supersedes the Phase 3 top block and the earlier "one scrolling column" rul
 | `textSecondary` | `#9D9DA3` | control labels, direction words |
 | `textCaption` | `#7F7F86` | captions |
 | `textTertiary` | `#66666C` | default values, group captions, idle tabs |
-| `fillTop` → `fillBottom`, `fillEdge` | white 7.5% → 4.5%, edge 11% | the frosted slider fill |
+| `fillMid` → `fillPeak` | white 4.5% → 9% | the slider fill, transparent at its origin |
 | `handle` / `handleEdited` | `#5F5F66` / `#8A8A91` | the 2px slider handle |
 | `switchOff` / `switchOn` / `switchKnob` | `#2A2A2E` / `#48484E` / `#D4D4D9` | switch |
 | `lookRing` | `rgba(240,240,244,.85)` | selected Look tile |
@@ -81,7 +80,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 
 - Inspector rhythm: bars 30 tall, 5 apart (`barGap`); segmented controls 28; switch
   rows 30; group captions add 12 above. Inspector content padded 12.
-- Radii: bars, switches, segments 9 (segments inside 7, fill 7), cards 11, tabs 9,
+- Radii: bars, switches, segments 9 (segments inside 7), cards 11, tabs 9,
   Look tiles 7, popovers and window 10, other controls 6.
 - Panel widths: sidebar 232, inspector 300; tray 176; toolbar 52.
 - Motion 120–160ms ease-out, opacity and position only. No bounce.
@@ -94,7 +93,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   camera line (11, `textCaption`, tabular); centred compare segmented control;
   zoom; Crop, Export (accent), help; window controls.
 - **Segmented control:** a 28px well, 2px padding, active segment `selected` with a
-  small shadow and top hairline, 11px text. `stretch` shares the width equally (all
+  small shadow, 11px
+  text. `stretch` shares the width equally (all
   inspector segments). Only for switching views of the same thing; never stacked.
 - **Buttons:** accent filled (one per view, the commit), quiet (`control` fill),
   text-only (`textSecondary`), well (an inspector well, 28 tall: Compare, Show
@@ -107,9 +107,11 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   tint, light character, Color, Palette, Crossover, halation colour and intensity,
   print C/M/Y, colour mixer; `Theme.washFor`) carry a wash at ~19% alpha that fades
   to nothing at the neutral point, each side in its own hue; tone sliders stay
-  graphite. The amount is a frosted pill inset 2px (radius 7) from the neutral point
-  (from the start on one-way sliders); the handle is a 2×12 capsule tucked 6px
-  inside the pill's moving end, on the value when neutral. Two-way sliders have a
+  graphite. The amount is a soft band of light across the full bar height, from the
+  neutral point (the start on one-way sliders) to the handle: transparent at its
+  origin, brightest at the handle, no edges or outline; only corners that meet the
+  bar's ends are rounded. The handle is a 2×12 capsule at the value, kept 6px from
+  the ends. Two-way sliders have a
   faint centre tick. Colour values read with a direction word ("Warm 32",
   `Theme.directionWords`); tone values are signed ("+25"). No end labels under the
   bar; the tooltip (hover the label) says what each direction does. Click or drag
@@ -118,7 +120,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   thin track with a 14px knob.
 - **Tab bar (inspector only):** five equal tabs — Film, Develop, Texture, Print,
   Tune — each a 15px Phosphor icon over a 10px label, 40 tall, no track. The selected
-  tab is a `raised` tile (radius 9) with a top hairline; idle tabs `textTertiary`.
+  tab is a `raised` tile (radius 9); idle tabs `textTertiary`.
   One row, never nested. Sticks to the top of the inspector once scrolled past.
 - **Switch:** a 30px well row: label left, a 26×15 grey switch right (`switchOff`,
   `switchOn`, 11px `switchKnob`). Never accent.
@@ -147,7 +149,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   vectorscope (152 tall).
 - **Color wheel:** hue ring fading to `inset` at the centre, 13px handle with a
   `knob` ring; drag from the centre to tint, double-click clears.
-- **Film card:** a 50px `raised` row, radius 11, top hairline: box art 34 (radius 7),
+- **Film card:** a 50px `raised` row, radius 11: box art 34 (radius 7),
   film name 12/600, "type · ISO" 10, chevron; opens the stock picker. The stock's
   blurb is its tooltip. The print card (Print tab) has the same surface, 40 tall.
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live

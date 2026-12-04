@@ -15,12 +15,6 @@ Rectangle {
     radius: Theme.barRadius
     color: hover.hovered && enabled ? Theme.wellHover : Theme.well
     opacity: enabled ? 1.0 : 0.35
-    Rectangle {                                       // top hairline highlight
-        x: Theme.barRadius
-        width: parent.width - 2 * Theme.barRadius
-        height: 1
-        color: Theme.topHighlight
-    }
     Text {
         anchors.left: parent.left
         anchors.leftMargin: 11

@@ -31,13 +31,6 @@ Item {
                     radius: Theme.tabPillRadius
                     color: pill.on ? Theme.tabSelected : (hover.hovered ? Theme.rowHover : "transparent")
                     Behavior on color { ColorAnimation { duration: Theme.motionFast } }
-                    Rectangle {
-                        visible: pill.on
-                        x: parent.radius
-                        width: parent.width - 2 * parent.radius
-                        height: 1
-                        color: Theme.topHighlight
-                    }
                 }
                 Column {
                     anchors.centerIn: parent

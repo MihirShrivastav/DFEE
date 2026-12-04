@@ -16,12 +16,6 @@ Rectangle {
     height: implicitHeight
     radius: Theme.barRadius
     color: Theme.well
-    Rectangle {                                       // top hairline highlight
-        x: Theme.barRadius
-        width: parent.width - 2 * Theme.barRadius
-        height: 1
-        color: Theme.topHighlight
-    }
     Row {
         id: row
         anchors.centerIn: parent
@@ -55,13 +49,6 @@ Rectangle {
                     anchors.bottomMargin: -1
                     radius: parent.radius
                     color: Theme.tabShadow
-                }
-                Rectangle {                           // its top highlight
-                    visible: s.on
-                    x: parent.radius
-                    width: parent.width - 2 * parent.radius
-                    height: 1
-                    color: Theme.topHighlight
                 }
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

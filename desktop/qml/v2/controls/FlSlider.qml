@@ -42,9 +42,9 @@ Slider {
     readonly property real neutralPos: Math.max(0, Math.min(1, (neutral - from) / Math.max(0.0001, to - from)))
 
     // Two forms. `bar` (inspector, export; spec 2026-12-04-tablet-inspector): a 30px well
-    // with an optional colour wash, a frosted fill from the neutral point and a 2px handle
-    // tucked inside the fill's moving end; the owner draws the label and value on top.
-    // Otherwise the thin 5px track with a 14px knob (crop toolbar).
+    // with an optional colour wash, a soft fill of light from the neutral point to a 2px
+    // handle at the value; the owner draws the label and value on top. Otherwise the thin
+    // 5px track with a 14px knob (crop toolbar).
     property bool bar: false
     property var wash: null                  // {from, to} hues, Theme.washFor(key)
     readonly property bool edited: Math.abs(value - neutral) > 0.0001
@@ -52,18 +52,16 @@ Slider {
     // from the start otherwise.
     readonly property real fillA: bipolar ? Math.min(visualPosition, neutralPos) : 0
     readonly property real fillB: bipolar ? Math.max(visualPosition, neutralPos) : visualPosition
-    readonly property real innerW: Math.max(0, width - 4)
-    readonly property real fillX: 2 + fillA * innerW
-    readonly property real fillW: Math.max(0, (fillB - fillA) * innerW)
-    // The handle sits 6px inside the fill's moving end; centred in a short fill; on the
-    // value when there is no fill; never closer than 6px to the bar's ends.
-    readonly property real handleX: {
-        let x;
-        if (fillW >= 12) x = (bipolar && visualPosition < neutralPos) ? fillX + 6 : fillX + fillW - 6;
-        else if (fillW > 0.5) x = fillX + fillW / 2;
-        else x = 2 + visualPosition * innerW;
-        return Math.max(6, Math.min(width - 6, x));
-    }
+    // The handle marks the value, kept 6px clear of the bar's ends.
+    readonly property real handleX: Math.max(6, Math.min(width - 6, visualPosition * width))
+    readonly property bool fillsLeft: bipolar && visualPosition < neutralPos
+    // The fill runs from its origin (no edge: it fades in from nothing) to the handle, or
+    // to the bar's end when the value is at an end of the range.
+    readonly property real originX: (bipolar ? neutralPos : 0) * width
+    readonly property real endX: fillsLeft ? (visualPosition <= 0.001 ? 0 : handleX)
+                                           : (visualPosition >= 0.999 ? width : handleX)
+    readonly property real fillX: Math.min(originX, endX)
+    readonly property real fillW: Math.abs(endX - originX)
 
     background: Item {
         x: 0
@@ -94,37 +92,29 @@ Slider {
                     GradientStop { position: 1; color: Qt.alpha(washRect.b, washRect.bAlpha) }
                 }
             }
-            Rectangle {                               // top hairline highlight
-                x: Theme.barRadius
-                width: parent.width - 2 * Theme.barRadius
-                height: 1
-                color: Theme.topHighlight
-            }
             Rectangle {                               // centre tick (two-way)
                 visible: control.bipolar
-                x: 2 + control.neutralPos * control.innerW
+                x: Math.max(6, Math.min(control.width - 6, control.neutralPos * control.width))
                 y: 11
                 width: 1
                 height: parent.height - 22
                 color: Theme.centreTick
             }
-            Rectangle {                               // the frosted fill
+            Rectangle {                               // the fill: light gathering toward the handle
                 visible: control.fillW > 0.5
                 x: control.fillX
-                y: 2
                 width: control.fillW
-                height: parent.height - 4
-                radius: Math.min(Theme.fillRadius, width / 2)
+                height: parent.height
+                // Round only the corners that meet the bar's own rounded ends.
+                topLeftRadius: x < 0.5 ? Theme.barRadius : 0
+                bottomLeftRadius: topLeftRadius
+                topRightRadius: x + width > control.width - 0.5 ? Theme.barRadius : 0
+                bottomRightRadius: topRightRadius
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.fillTop }
-                    GradientStop { position: 0.6; color: Theme.fillBottom }
-                    GradientStop { position: 1; color: Theme.fillBottom }
-                }
-                Rectangle {
-                    x: Math.min(Theme.fillRadius, parent.width / 2)
-                    width: Math.max(0, parent.width - 2 * x)
-                    height: 1
-                    color: Theme.fillEdge
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: control.fillsLeft ? Theme.fillPeak : "transparent" }
+                    GradientStop { position: control.fillsLeft ? 0.3 : 0.7; color: Theme.fillMid }
+                    GradientStop { position: 1; color: control.fillsLeft ? "transparent" : Theme.fillPeak }
                 }
             }
         }

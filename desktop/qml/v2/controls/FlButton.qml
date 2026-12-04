@@ -29,12 +29,5 @@ Button {
              : b.kind === "quiet" ? (b.hovered ? Theme.controlHover : Theme.control)
              : b.kind === "well" ? (b.hovered ? Theme.wellHover : Theme.well)
              : "transparent"
-        Rectangle {                                   // well: top hairline highlight
-            visible: b.kind === "well"
-            x: parent.radius
-            width: parent.width - 2 * parent.radius
-            height: 1
-            color: Theme.topHighlight
-        }
     }
 }
