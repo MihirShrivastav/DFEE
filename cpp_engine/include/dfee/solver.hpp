@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dfee/develop_scan.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -49,6 +50,13 @@ struct SolverControls {
     float film_contrast = 100.0F;
     float crossover = 100.0F;           // 0..200, 100 = stock's authored dye-layer crossover
     float light_character = 0.0F;       // 0..100, share of the shooting light's colour the film keeps
+    // Develop & Scan (slider units; all neutral = the stage is skipped).
+    bool scan_auto = false;
+    float scan_punch = 0.0F, scan_highlights = 0.0F, scan_shadows = 0.0F;   // -100..100
+    float scan_fade = 0.0F;                                                  // 0..100
+    std::string scan_fade_color = "stock";                                   // stock | neutral | warm | cool
+    float scan_color = 0.0F, scan_palette = 0.0F;                            // -100..100
+    float scan_balance_warmth = 0.0F, scan_balance_tint = 0.0F;              // -100..100
     float profile_strength = 100.0F;
     bool adaptive = true;              // scene-referred steering on/off
     float film_exposure_ev = 0.0F;        // Film Exposure slider value (stops); used for curve placement
@@ -267,6 +275,7 @@ struct RenderPlan {
     InputDiagnosis input_diagnosis;
     PreFilmNormalization pre_film_normalization;
     FilmResponsePlan film_response;
+    DevelopScanParams develop_scan;   // Develop & Scan stage, after grain and before print
     MaterialEffectsPlan material_effects;
     std::optional<PrintFinishPlan> print_finish;
     std::vector<std::string> warnings;

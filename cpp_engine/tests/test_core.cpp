@@ -6,6 +6,7 @@
 #include "dfee/curve_mapping.hpp"
 #include "dfee/image.hpp"
 #include "dfee/light_character.hpp"
+#include "dfee/develop_scan.hpp"
 #include "dfee/profile.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
@@ -4293,6 +4294,70 @@ static void test_solver_light_cast_requires_developed_raw() {
     std::printf("test_solver_light_cast_requires_developed_raw passed\n");
 }
 
+static dfee::SolverControls develop_scan_controls() {
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    return controls;
+}
+
+static void test_solver_develop_scan_plan() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto portra = dfee::load_film_stock_profile(stocks / "portra_160.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    const dfee::RenderPlanSolver solver;
+    auto controls = develop_scan_controls();
+    check(dfee::develop_scan_is_identity(solver.solve(input, portra, controls).develop_scan), "default scan controls are identity");
+    controls.scan_punch = 50.0F;
+    controls.scan_fade = 30.0F;
+    controls.scan_fade_color = "warm";
+    controls.scan_balance_warmth = -40.0F;
+    const auto plan = solver.solve(input, portra, controls).develop_scan;
+    check(std::abs(plan.punch - 0.5F) < 1e-6F && std::abs(plan.fade - 0.3F) < 1e-6F, "sliders are normalised");
+    check(std::abs(plan.balance_warmth + 0.4F) < 1e-6F, "balance warmth is normalised");
+    check(std::abs(plan.fade_tint_ab[0] - 0.010F) < 1e-7F && std::abs(plan.fade_tint_ab[1] - 0.030F) < 1e-7F, "warm fade tint");
+    check(!plan.monochrome, "Portra is colour");
+    controls.scan_punch = 250.0F;
+    controls.scan_color = std::numeric_limits<float>::quiet_NaN();
+    const auto clamped = solver.solve(input, portra, controls).develop_scan;
+    check(clamped.punch == 1.0F && clamped.color == 0.0F, "out-of-range clamps and NaN is neutral");
+    controls.scan_fade_color = "sepia";
+    bool threw = false;
+    try { (void)solver.solve(input, portra, controls); } catch (const std::invalid_argument&) { threw = true; }
+    check(threw, "unknown fade colour is rejected");
+    controls.scan_fade_color = "stock";
+    const auto mono = solver.solve(input, dfee::load_film_stock_profile(stocks / "delta_100.yaml"), controls).develop_scan;
+    check(mono.monochrome && mono.fade_tint_ab[0] == 0.0F && mono.fade_tint_ab[1] == 0.0F, "monochrome stock: neutral and no colour");
+    std::printf("test_solver_develop_scan_plan passed\n");
+}
+
+static void test_profile_fade_base_validation() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    int n = 0;
+    const auto write_with = [&](const std::string& value) {
+        const auto path = std::filesystem::temp_directory_path() / ("dfee_fade_base_" + std::to_string(n++) + ".yaml");
+        std::ofstream(path) << text << "\nscan:\n  fade_base_oklab: " << value << "\n";
+        return path;
+    };
+    const auto ok = dfee::load_film_stock_profile(write_with("[0.01, 0.02]"));
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    auto controls = develop_scan_controls();
+    controls.scan_fade = 50.0F;
+    const auto tint = dfee::RenderPlanSolver().solve(input, ok, controls).develop_scan.fade_tint_ab;
+    check(std::abs(tint[0] - 0.01F) < 1e-6F && std::abs(tint[1] - 0.02F) < 1e-6F, "stock fade base reaches the plan");
+    for (const std::string bad : {"[0.2, 0.0]", "[0.01, 0.02, 0.0]"}) {
+        bool rejected = false;
+        try { (void)dfee::load_film_stock_profile(write_with(bad)); } catch (const std::exception&) { rejected = true; }
+        check(rejected, "fade_base_oklab " + bad + " is rejected");
+    }
+    std::printf("test_profile_fade_base_validation passed\n");
+}
+
 static void test_v2_stock_crossover_direction() {
     const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
     const auto curve_of = [](const dfee::FilmStockProfile& p) {
@@ -4602,6 +4667,8 @@ int main() {
         test_profile_design_illuminant_range();
         test_solver_light_cast_requires_developed_raw();
         test_v2_stock_crossover_direction();
+    test_solver_develop_scan_plan();
+    test_profile_fade_base_validation();
         std::cout << "dfee_tests passed\n";
         return 0;
     } catch (const std::exception& ex) {

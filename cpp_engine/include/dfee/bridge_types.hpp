@@ -285,6 +285,13 @@ struct NativePreviewRenderRequest {
     float film_contrast = 100.0F;
     float crossover = 100.0F;  // 0..200, 100 = stock's authored dye-layer crossover strength
     float light_character = 0.0F;  // 0..100, share of the shooting light's colour the film keeps (RAW only)
+    // Develop & Scan (slider units; all neutral = the stage is skipped).
+    bool scan_auto = false;
+    float scan_punch = 0.0F, scan_highlights = 0.0F, scan_shadows = 0.0F;   // -100..100
+    float scan_fade = 0.0F;                                                  // 0..100
+    std::string scan_fade_color = "stock";                                   // stock | neutral | warm | cool
+    float scan_color = 0.0F, scan_palette = 0.0F;                            // -100..100
+    float scan_balance_warmth = 0.0F, scan_balance_tint = 0.0F;              // -100..100
     // Master stock-tone control. 100 = the profile's authored baseline.
     float profile_strength = 100.0F;
     // Rendered-input (TIFF) handling: how much to trust the TIFF's baked exposure/tone

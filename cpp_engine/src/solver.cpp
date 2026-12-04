@@ -322,6 +322,41 @@ constexpr float kRolloffMax      = 1.80F; // Highlight Rolloff -> renderer shoul
 
 }  // namespace
 
+namespace {
+
+// Develop & Scan controls (slider units) to stage parameters, with the stock's fade base.
+DevelopScanParams develop_scan_plan(const SolverControls& controls, const FilmStockProfile& stock,
+                                    const std::array<float, 2>& light_cast_ab) {
+    const auto unit = [](float value, float lo) {
+        return std::isfinite(value) ? std::clamp(value, lo, 100.0F) / 100.0F : 0.0F;
+    };
+    DevelopScanParams p;
+    p.auto_scan = controls.scan_auto;
+    p.punch = unit(controls.scan_punch, -100.0F);
+    p.highlights = unit(controls.scan_highlights, -100.0F);
+    p.shadows = unit(controls.scan_shadows, -100.0F);
+    p.fade = unit(controls.scan_fade, 0.0F);
+    p.color = unit(controls.scan_color, -100.0F);
+    p.palette = unit(controls.scan_palette, -100.0F);
+    p.balance_warmth = unit(controls.scan_balance_warmth, -100.0F);
+    p.balance_tint = unit(controls.scan_balance_tint, -100.0F);
+    FadeColor color = FadeColor::Stock;
+    if (controls.scan_fade_color == "neutral") color = FadeColor::Neutral;
+    else if (controls.scan_fade_color == "warm") color = FadeColor::Warm;
+    else if (controls.scan_fade_color == "cool") color = FadeColor::Cool;
+    else if (controls.scan_fade_color != "stock")
+        throw std::invalid_argument("scan_fade_color must be stock, neutral, warm or cool");
+    std::optional<std::array<float, 2>> base;
+    if (const auto it = stock.numeric_arrays.find("scan.fade_base_oklab"); it != stock.numeric_arrays.end())
+        base = std::array<float, 2>{static_cast<float>(it->second[0]), static_cast<float>(it->second[1])};
+    p.fade_tint_ab = resolve_fade_tint(color, stock.stock_type, base);
+    p.light_cast_ab = light_cast_ab;
+    p.monochrome = stock.stock_type == StockType::Monochrome;
+    return p;
+}
+
+}  // namespace
+
 RenderPlan RenderPlanSolver::solve(
     const SolverInput& input,
     const FilmStockProfile& stock_profile,
@@ -738,6 +773,8 @@ RenderPlan RenderPlanSolver::solve(
             get_numeric(stock_profile.numeric_values, "adaptation.design_illuminant_k", 5500.0F),
             controls.light_character);
     }
+
+    plan.develop_scan = develop_scan_plan(controls, stock_profile, plan.film_response.light_cast_ab);
 
     const ColorCharacterDefaults cc_defaults = color_character_defaults(stock_profile.stock_type);
     plan.film_response.highlight_hold_sensitivity = get_numeric(

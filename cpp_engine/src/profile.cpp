@@ -284,6 +284,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "authored_character.default_edit_json",
     };
     static const std::unordered_set<std::string> kVariableArrayFields{
+        "scan.fade_base_oklab",
         "color_character.palette.anchors",
         "color_character.palette.anchor_weights",
     };
@@ -292,6 +293,11 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
     if (illuminant != profile.numeric_values.end() &&
         !(illuminant->second >= 2000.0 && illuminant->second <= 10000.0)) {
         throw std::invalid_argument("Film stock adaptation.design_illuminant_k must be within 2000-10000 K");
+    }
+    if (const auto fade = profile.numeric_arrays.find("scan.fade_base_oklab"); fade != profile.numeric_arrays.end()) {
+        if (fade->second.size() != 2 ||
+            !std::all_of(fade->second.begin(), fade->second.end(), [](double v) { return std::abs(v) <= 0.05; }))
+            throw std::invalid_argument("Film stock scan.fade_base_oklab must be two OKLab values within +/-0.05");
     }
 }
 
