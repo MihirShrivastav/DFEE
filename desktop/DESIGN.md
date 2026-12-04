@@ -8,16 +8,22 @@ https://claude.ai/artifact/595M73HfHvmwkhUFEiJQpB — layout and behaviour are i
 
 Character: **dark, quiet, structured — macOS-grade.** The photo is the only thing
 allowed to be loud. Supersedes v1 "Graphite" (bevels, gradient cards, 38px
-buttons, pill tab rows), which is retired.
+buttons), which is retired.
+
+The inspector follows `docs/superpowers/specs/2026-12-04-develop-and-scan-design.md`
+("Inspector UI"): a top block, then one row of icon tabs. That supersedes the earlier
+"one scrolling column, no tab rows" rule.
 
 ## Principles
 
 1. **The photo leads.** Neutral graphite chrome; the only color is the photo, the
    film tiles and one accent.
-2. **One place for each thing.** Films and looks in the tray, adjustments in the
-   inspector, files in the sidebar. Never tab rows inside tab rows.
-3. **Lines, not boxes.** Panels meet at 1px hairlines. Rounded cards only for
-   things you pick up: tiles, the film card, popovers.
+2. **One place for each thing.** Films and presets in the tray, adjustments in the
+   inspector, files in the sidebar. The inspector has one row of icon tabs; never
+   tab rows inside tab rows.
+3. **Lines, not boxes.** Panels meet at 1px hairlines. Inside the inspector,
+   spacing alone separates groups. Rounded cards only for things you pick up:
+   tiles, the film and print cards, popovers.
 4. **Quiet until changed.** Defaults read dim, edits read brighter, edited
    sections carry a dot.
 5. **Every action, two ways.** Each command is in the menu bar with its shortcut;
@@ -42,7 +48,9 @@ buttons, pill tab rows), which is retired.
 | `textCaption` | `#8E8E93` | captions, group headers, default values |
 | `textTertiary` | `#6E6E73` | counts, hints, ISO lines |
 | `sliderFill` | `#636368` | slider amount (tempered, never bright) |
-| `knob` | `#CFCFD4` | slider knob, with `0 1px 3px rgba(0,0,0,.5)` shadow |
+| `knob` | `#CFCFD4` | switch knob |
+| `sliderKnob` | `#E6E6EA` | slider knob (14px), with `0 1px 3px rgba(0,0,0,.5)` shadow |
+| `tabSelected` | `#48484C` | selected inspector tab pill, with `0 1px 2px rgba(0,0,0,.35)` |
 | `danger` | `#E0655B` | errors only |
 
 White text appears only on the accent fill (commit button, highlighted menu item).
@@ -59,14 +67,15 @@ White text appears only on the accent fill (commit button, highlighted menu item
 | Group headers (Library, History) | 11 · 600 · `textCaption`, sentence case |
 | Empty-state title | 28 · 600 |
 
-Never below 11px. Sentence case for labels; US spelling ("Color").
+Never below 11px, except slider end labels and Look names under thumbnails
+(10 · `textTertiary` / `textCaption`). Sentence case for labels; US spelling ("Color").
 
 ## Space, shape, motion
 
-- 4px grid. Control height 26; segment height 24; section header row 40;
-  slider row = 12px label line + 7px gap + 4px track.
-- Radii: controls 6, segmented track 7 (segments 5), cards/tiles 6–8, popovers
-  and window 10.
+- 4px grid. Control height 26; segment height 24; tab pill 28; section header
+  row 40; slider row = 12px label line + 7px gap + 5px track (+ 10px end labels).
+- Radii: controls 6, segmented track 7 (segments 5), tab track 10 (pills 7),
+  cards/tiles 6–8, Balance pad 9, popovers and window 10.
 - Panel widths: sidebar 232, inspector 300; tray 176; toolbar 52.
 - Motion 120–160ms ease-out, opacity and position only. No bounce.
 - Icons: Phosphor, 16px, ~1.6 stroke, tinted `textSecondary`; every icon-only
@@ -85,15 +94,39 @@ Never below 11px. Sentence case for labels; US spelling ("Color").
 - **Section header:** 40px row, title 13/600, chevron (down = open, right =
   closed), edited dot (accent, 5px), Reset on hover, optional one-word state
   ("Off", "Auto grain") when collapsed; hairline below. Never boxed.
-- **Slider row:** label left, value right; 4px `control` track, `sliderFill`
-  amount (bipolar sliders fill from a centre tick), 14px `knob`. Double-click
-  resets; keyboard focus shows an accent ring around the knob.
+- **Slider row:** label left, value right; 5px track. Where the direction has a
+  visible meaning the track is a gradient of the effect (`Theme.colorTrackPalette`:
+  Exposure dark→light, Temperature blue→amber, Tint green→magenta, Palette
+  gold→blue…), otherwise `control` with a `sliderFill` amount. Two-way sliders
+  have a 1×11 centre tick (`rgba(255,255,255,.18)`). Optional end labels under
+  the track name what each direction does ("Soft · Punchy"). 14px `sliderKnob`.
+  Double-click resets; keyboard focus shows an accent ring around the knob.
+- **Tab bar (inspector only):** an `inset` track (radius 10, padding 3, gap 4)
+  of equal pills, 28 tall, radius 7; each pill a 15px Phosphor icon and a 12px
+  label. Selected pill `tabSelected` with a soft shadow; no borders or
+  underlines. One row, never nested. Sticks to the top of the inspector once
+  scrolled past.
 - **Switch:** label left (12, `textSecondary`), 26×16 track right — `control`
   off, `accent` on, 12px `knob`. For on/off film behaviours (Adaptive scene tone,
   Match grain to film speed).
-- **Inspector section:** section header (above) over a body padded 16 / 14,
-  rows 14 apart, hairline under the whole section. Subgroups inside a section get
-  an 11/600 caption ("Grain", "Halation"), never a nested header.
+- **Inspector:** scope pinned at the top; then the top block (film card,
+  Strength, Exposure, scene placement, Temperature, Tint, Light character),
+  never inside a tab; then the tab bar and the open tab, in one scrolling
+  column padded 16, rows 14 apart. Groups inside a tab get an 11/600 caption
+  ("Tone", "Halation"), never a nested header.
+- **Disclosure row (Tune):** 32px row: title 12 `text`, a one-line hint in
+  caption, edited dot, caret right/down; opens its tools below. Used for the
+  deeper tools (Tone, Detail, Color mixer, Color grading, Film color detail,
+  Earlier adjustments). Earlier adjustments shows only on photos that use a
+  retired control.
+- **Look strip (Develop):** five thumbnails of the current photo (36 tall,
+  radius 7) with short names below; current Look ringed in accent (2px gap +
+  2px ring); "Custom" in the caption once any Look slider is edited.
+- **Fade dots:** 18px circles (film base, neutral, warm, cool), current one
+  ringed in accent, the name beside them.
+- **Balance pad:** 96 tall, radius 9; warm↔cool across, green↔magenta up and
+  down (50% overlays), centre lines, a 14px light ring as the knob. Drag moves,
+  double-click centres.
 - **Picker popover:** popover surface, rows 28 (40 with box art), group captions
   11/600, current row bold with an accent check; hover `rowSelected`.
 - **Scope:** `inset` well, radius 6, pinned above the inspector sections;
@@ -102,7 +135,8 @@ Never below 11px. Sentence case for labels; US spelling ("Color").
 - **Color wheel:** hue ring fading to `inset` at the centre, 13px handle with a
   `knob` ring; drag from the centre to tint, double-click clears.
 - **Film card:** 8px-radius raised row (`#2A2A2D`, inner hairline): box art 40,
-  film name, "type · ISO", chevron; opens the Films tray. Blurb below in caption.
+  film name, "type · ISO", chevron; opens the stock picker. The stock's blurb is
+  its tooltip. The print card (Print tab) has the same shape.
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live
   preview on the canvas; selected = 2px gap + 2px accent ring. Box-art badge
   18px bottom-left on film tiles; edited badge on roll tiles.

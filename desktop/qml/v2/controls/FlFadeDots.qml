@@ -44,7 +44,12 @@ Row {
             MouseArea {
                 anchors.fill: parent
                 enabled: dots.available
-                onClicked: dots.picked(modelData.value)
+                onClicked: {
+                    // A slider keeps the arrows only until something else is clicked.
+                    const w = dots.Window.window;
+                    if (w && w.activeFocusItem && w.activeFocusItem.keepsArrowKeys === true && w.returnFocus) w.returnFocus();
+                    dots.picked(modelData.value);
+                }
             }
         }
     }

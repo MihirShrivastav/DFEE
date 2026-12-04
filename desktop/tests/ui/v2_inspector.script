@@ -1,8 +1,8 @@
-# Film picker, exposure placement, a tone slider with keyboard + undo, the adaptive
-# switch, the scope switch and a section collapse.
+# Film picker, exposure placement, a Develop slider with keyboard + undo, arrow keys
+# released by tab and row clicks, the scope switch.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
-expect:filmSection.open=true
+expect:filmCard.visible=true
 expect:filmCardName.text=No film
 click:filmCard@0.5,0.5
 wait:300
@@ -22,51 +22,52 @@ expect:filmCardName.text=CineStill 400D
 click:placementSegmented@0.85,0.5
 wait:200
 expect:engine.filmControls.exposure_placement=auto_balanced
-# Collapse Film so every Tone row sits well inside the panel.
-click:filmSectionHeader@0.2,0.5
+click:inspectorTab_develop@0.5,0.5
 wait:200
-expect:filmSection.open=false
-click:slider_film_contrast@0.75,0.5
+click:slider_scan_punch@0.75,0.5
 wait:200
-expect:engine.filmControls.film_contrast=150
+expect:engine.filmControls.scan_punch=50
 # A mouse click focuses the slider without drawing the keyboard focus ring.
-expect:slider_film_contrast.showsFocusRing=false
-expect:toneSection.edited=true
+expect:slider_scan_punch.showsFocusRing=false
+expect:engine.editedGroups.develop=true
 expect:v2Root.arrowKeysFree=false
 key:16777234
 wait:150
-expect:engine.filmControls.film_contrast=149
+expect:engine.filmControls.scan_punch=49
 key:16777216
 wait:150
 expect:v2Root.arrowKeysFree=true
 key:90+ctrl
 wait:300
-expect:engine.filmControls.film_contrast=100
-expect:slider_film_contrast.value=100
-click:slider_shadow_lift@0.5,0.5
+expect:engine.filmControls.scan_punch=0
+expect:slider_scan_punch.value=0
+click:slider_scan_shadows@0.5,0.5
 wait:150
 expect:v2Root.arrowKeysFree=false
 click:photoCanvas@0.5,0.5
 wait:150
 expect:v2Root.arrowKeysFree=true
-# Collapsing a section must not leave its slider holding the arrow keys (review I1).
-click:slider_film_contrast@0.5,0.5
+# Switching tabs must not leave a hidden slider holding the arrow keys (review I1).
+click:slider_scan_punch@0.5,0.5
 wait:150
 expect:v2Root.arrowKeysFree=false
-click:toneSectionHeader@0.2,0.5
+click:inspectorTab_tune@0.5,0.5
 wait:200
-expect:toneSection.open=false
+expect:inspectorTabs.currentIndex=3
 expect:v2Root.arrowKeysFree=true
-click:toneSectionHeader@0.2,0.5
+# Opening a Tune row does the same.
+click:inspectorTab_develop@0.5,0.5
+wait:150
+click:slider_scan_punch@0.5,0.5
+wait:150
+click:inspectorTab_tune@0.5,0.5
+wait:150
+click:tuneRow_tone@0.5,0.05
 wait:200
-click:adaptiveSwitch@0.95,0.5
-wait:200
-expect:engine.filmControls.adaptive=false
+expect:tuneRow_tone.open=true
+expect:v2Root.arrowKeysFree=true
 click:scope@0.5,0.5
 wait:300
 expect:scope.mode=vectorscope
-click:exposureSectionHeader@0.2,0.5
-wait:200
-expect:exposureSection.open=false
 shot:${TEMP}/v2_inspector.png
 quit

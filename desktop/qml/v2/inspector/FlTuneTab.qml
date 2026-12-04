@@ -125,7 +125,7 @@ Column {
             title: "Film color detail"; subtitle: "7 families, crossover"; group: "film_color"
             open: prefs.tuneFilmColorOpen
             onToggled: prefs.tuneFilmColorOpen = !prefs.tuneFilmColorOpen
-            FlFilmColorDetail { width: parent.width }
+            FlFilmColorDetail { objectName: "filmColorDetail"; width: parent.width }
         }
         FlEarlierAdjustments {
             open: prefs.tuneLegacyOpen

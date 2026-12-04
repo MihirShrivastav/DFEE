@@ -1,15 +1,12 @@
+# Texture: the grain loupe shows by default and the button hides and shows it.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
-set:grainSection.open=true
-set:filmSection.open=false
-set:exposureSection.open=false
-set:toneSection.open=false
-set:inspectorFlick.contentY=0
+click:inspectorTab_texture@0.5,0.5
 wait:300
+expect:grainDetailView.visible=true
+click:grainDetailButton
 expect:grainDetailView.visible=false
 click:grainDetailButton
 expect:grainDetailView.visible=true
 wait:1000
-click:grainDetailButton
-expect:grainDetailView.visible=false
 quit

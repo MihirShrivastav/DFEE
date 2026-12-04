@@ -57,7 +57,12 @@ Column {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: dr.toggled()
+            onClicked: {
+                // A slider keeps the arrows only until something else is clicked.
+                const w = dr.Window.window;
+                if (w && w.activeFocusItem && w.activeFocusItem.keepsArrowKeys === true && w.returnFocus) w.returnFocus();
+                dr.toggled();
+            }
         }
     }
     Column {

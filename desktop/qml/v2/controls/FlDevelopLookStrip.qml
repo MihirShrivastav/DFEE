@@ -75,7 +75,12 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     enabled: strip.available
-                    onClicked: strip.picked(modelData.id)
+                    onClicked: {
+                        // A slider keeps the arrows only until something else is clicked.
+                        const w = strip.Window.window;
+                        if (w && w.activeFocusItem && w.activeFocusItem.keepsArrowKeys === true && w.returnFocus) w.returnFocus();
+                        strip.picked(modelData.id);
+                    }
                 }
             }
         }

@@ -62,7 +62,12 @@ Rectangle {
                 HoverHandler { id: hover }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: bar.activated(index)
+                    onClicked: {
+                        // A slider keeps the arrows only until something else is clicked.
+                        const w = bar.Window.window;
+                        if (w && w.activeFocusItem && w.activeFocusItem.keepsArrowKeys === true && w.returnFocus) w.returnFocus();
+                        bar.activated(index);
+                    }
                 }
             }
         }

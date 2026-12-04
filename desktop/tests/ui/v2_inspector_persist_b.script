@@ -1,5 +1,6 @@
 # Second launch with the same settings file: the state came back.
-expect:toneSection.open=false
+expect:inspectorTabs.currentIndex=1
+expect:tuneRow_detail.open=true
+expect:tuneRow_tone.open=false
 expect:scope.mode=vectorscope
-expect:filmSection.open=true
 quit

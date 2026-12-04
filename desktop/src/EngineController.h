@@ -159,7 +159,6 @@ public:
     Q_INVOKABLE void setFilmControl(const QString& key, const QVariant& value);
     Q_INVOKABLE bool setFilmCharacterEdit(const QVariantMap& edit);
     Q_INVOKABLE bool setFilmCharacterEditScoped(const QVariantMap& edit, const QString& scope);
-    Q_INVOKABLE void applyColorStartingPoint(const QString& name);
     // One history step; keeps the user's own Film exposure trim (see DevelopLooks.h).
     Q_INVOKABLE void applyDevelopLook(const QString& id);
     QVariantList developLooksModel() const;

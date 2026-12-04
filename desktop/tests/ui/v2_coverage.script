@@ -1,10 +1,22 @@
 # Every film control (geometry aside: crop mode, plan 1C) has a home in the v2
-# inspector.
+# inspector. `adaptive` has had no control since 2026-11-18; the legacy keys live in
+# Tune > Earlier adjustments (shown only when used, but always instantiated).
 waitfor:inspector.visible=true,5000
 expect:placementSegmented.currentIndex=0
-expect:adaptiveSwitch.checked=true
+expect:scanAutoSwitch.checked=true
 expect:grainAutoSwitch.checked=true
-expect:printField.objectName=printField
+expect:printCard.objectName=printCard
+expect:printSwitch.checked=false
+expect:developLooks.objectName=developLooks
+expect:balancePad.objectName=balancePad
+expect:fade_stock.objectName=fade_stock
+expect:ctl_scan_punch.controlKey=scan_punch
+expect:ctl_scan_highlights.controlKey=scan_highlights
+expect:ctl_scan_shadows.controlKey=scan_shadows
+expect:ctl_scan_fade.controlKey=scan_fade
+expect:ctl_scan_color.controlKey=scan_color
+expect:ctl_scan_palette.controlKey=scan_palette
+expect:ctl_light_character.controlKey=light_character
 expect:ctl_profile_strength.controlKey=profile_strength
 expect:ctl_film_exposure_ev.controlKey=film_exposure_ev
 expect:ctl_rendered_input.controlKey=rendered_input
@@ -25,7 +37,9 @@ expect:ctl_grain_strength.controlKey=grain_strength
 expect:ctl_grain_size.controlKey=grain_size
 expect:ctl_grain_roughness.controlKey=grain_roughness
 expect:ctl_halation_strength.controlKey=halation_strength
-expect:ctl_halation_threshold.controlKey=halation_threshold
+expect:ctl_halation_threshold.label=Reach
+expect:ctl_halation_saturation.controlKey=halation_saturation
+expect:ctl_halation_color.controlKey=halation_color
 expect:ctl_bloom.controlKey=bloom
 expect:ctl_print_strength.controlKey=print_strength
 expect:ctl_print_c.controlKey=print_c
@@ -65,7 +79,7 @@ expect:ctl_hsl_aqua_h.controlKey=hsl_aqua_h
 expect:ctl_hsl_blue_h.controlKey=hsl_blue_h
 expect:ctl_hsl_purple_h.controlKey=hsl_purple_h
 expect:ctl_hsl_magenta_h.controlKey=hsl_magenta_h
-set:fineTuneSection.hslIndex=1
+set:tuneTab.hslIndex=1
 wait:150
 expect:hslSegmented.currentIndex=1
 expect:ctl_hsl_red_s.controlKey=hsl_red_s
@@ -76,7 +90,7 @@ expect:ctl_hsl_aqua_s.controlKey=hsl_aqua_s
 expect:ctl_hsl_blue_s.controlKey=hsl_blue_s
 expect:ctl_hsl_purple_s.controlKey=hsl_purple_s
 expect:ctl_hsl_magenta_s.controlKey=hsl_magenta_s
-set:fineTuneSection.hslIndex=2
+set:tuneTab.hslIndex=2
 wait:150
 expect:ctl_hsl_red_l.controlKey=hsl_red_l
 expect:ctl_hsl_orange_l.controlKey=hsl_orange_l
@@ -86,11 +100,11 @@ expect:ctl_hsl_aqua_l.controlKey=hsl_aqua_l
 expect:ctl_hsl_blue_l.controlKey=hsl_blue_l
 expect:ctl_hsl_purple_l.controlKey=hsl_purple_l
 expect:ctl_hsl_magenta_l.controlKey=hsl_magenta_l
-# Fine-tune edits light the section's dot and reset as one step.
+# Tune edits light the row's dot and reset as one step.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 control:clarity=30
-expect:fineTuneSection.edited=true
-call:resetControlGroup=fine_tune
-expect:fineTuneSection.edited=false
+expect:tuneRow_detail.edited=true
+call:resetControlGroup=tune_detail
+expect:tuneRow_detail.edited=false
 quit

@@ -5,6 +5,20 @@ stock, shape the image, then refine color and texture. The controls are creative
 approximations, not a measured simulation of a particular negative, scanner or
 development process. Results depend on the input image and the chosen stock.
 
+> **Layout changed (2026-12-04).** The inspector is now a top block (film, Exposure,
+> Temperature, Tint, Light character) and four tabs: Develop, Texture, Print and Tune.
+> The slider meanings below still apply. Where things went:
+> - Tone and Finish: Contrast, Brightness and Saturation are in Tune.
+> - Film contrast, Highlight rolloff, Shadow lift, Color density, Color boost and the
+>   highlight/shadow saturation controls appear in Tune > Earlier adjustments, and only
+>   on photos that use them.
+> - Starting points (Balanced/Rich/Soft) are replaced by Looks in Develop.
+> - Grain & Light is now Texture. Threshold is called Reach and runs the other way.
+>   Bloom Amount is called Glow.
+> - Film color detail and grading open as rows in Tune.
+>
+> See [Application controls](../filmlab-guide/application-controls.md) for the new layout.
+
 ## A practical order
 
 1. Choose a **Film** and decide on **Scene** placement.

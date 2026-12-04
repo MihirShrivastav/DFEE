@@ -6,9 +6,11 @@ wait:300
 click:stock_cinestill_400d@0.5,0.5
 wait:300
 expect:engine.stock=cinestill_400d
-click:slider_film_contrast@0.75,0.5
+click:inspectorTab_develop@0.5,0.5
+wait:200
+click:slider_scan_punch@0.75,0.5
 wait:300
-expect:engine.filmControls.film_contrast=150
+expect:engine.filmControls.scan_punch=50
 wait:1200
 expect:editStore.recordCount=0
 quit

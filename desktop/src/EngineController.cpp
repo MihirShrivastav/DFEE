@@ -575,23 +575,6 @@ bool EngineController::setFilmCharacterEditScoped(const QVariantMap& edit, const
     return true;
 }
 
-void EngineController::applyColorStartingPoint(const QString& name)
-{
-    if (!hasImage_ || currentStockMonochrome()) return;
-    double contrast = 0.0;
-    double color = 0.0;
-    if (name == QStringLiteral("rich")) { contrast = 20.0; color = 20.0; }
-    else if (name == QStringLiteral("soft")) { contrast = -20.0; color = -15.0; }
-    else if (name != QStringLiteral("balanced")) return;
-    if (filmControls_.value(QStringLiteral("contrast")).toDouble() == contrast &&
-        filmControls_.value(QStringLiteral("emulsion_color_density")).toDouble() == color) return;
-    filmControls_.insert(QStringLiteral("contrast"), contrast);
-    filmControls_.insert(QStringLiteral("emulsion_color_density"), color);
-    emit filmControlsChanged();
-    recordHistory(QStringLiteral("Starting point: ") + name, QString());
-    scheduleRender();
-}
-
 void EngineController::applyDevelopLook(const QString& id)
 {
     if (!hasImage_) return;

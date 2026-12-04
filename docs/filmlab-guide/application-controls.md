@@ -8,31 +8,62 @@ is linked rather than duplicated so its details have one maintained source.
 
 ## Quick reference
 
-| Section | Main purpose |
+The inspector has a top block and four tabs (spec
+[2026-12-04 Develop & Scan](../superpowers/specs/2026-12-04-develop-and-scan-design.md)).
+The top block holds everything that acts **before** the film, so it changes how the
+stock responds. It is never inside a tab.
+
+| Place | Controls |
 | --- | --- |
-| Film | Select a stock and adjust its authored tone-curve strength. |
-| Exposure | Choose scene placement, virtual film exposure, Light character (RAW only: how much of the recorded shooting light's color the film keeps) and output brightness; compare three film-exposure previews. |
-| Tone | Adjust output contrast, shadow detail/depth and whites alongside film contrast, rolloff, shadow lift and rendered-tone preservation. |
-| Color | Edit color density/boost, crossover and tonal saturation; select hue families and exposure zones; adjust neutral crossover, white balance and grading. |
-| Grain & light | Choose grain model and auto/manual grain settings; adjust halation and bloom; inspect a preview-resolution crop. |
-| Finish | Adjust output brightness, contrast, color intensity and balance; optionally select a print stock and adjust its response. |
-| Fine-tune | Refine output tone, texture, clarity, dehaze, sharpness, HSL and color grading. |
+| Top block | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Temperature**, **Tint**, **Light character** (RAW only: how much of the shooting light's colour the film keeps). |
+| Develop | Looks and Auto scan; Tone: Punch, Highlights, Shadows, Fade with its base colour; Color: Color, Palette, Crossover, Balance (a 2D pad). Needs a film; colour controls rest on B&W stocks. |
+| Texture | Grain loupe, grain Model, Match film speed, Amount, Size, Character; Halation Strength, **Reach**, Color intensity, Color; **Glow**. |
+| Print | Print stock switch and card, Strength, Contrast, Paper black, C/M/Y colour head. |
+| Tune | Brightness, Contrast, Saturation; rows for Tone, Detail, Color mixer (with Vibrance), Color grading, Film color detail; Earlier adjustments. |
 
-Brightness, Contrast, output Saturation/Color intensity and the global color
-wheel are shared edits when shown in more than one section; they are not
-independent copies. Balanced/Rich/Soft replace specific Contrast and Color boost
-values, not the whole edit. Section reset affects its control group, including
-shared values. See the detailed guide for exceptions, ranges and limitations.
+UI names that differ from the edit key: Exposure = `film_exposure_ev`, Brightness =
+`exposure`, Reach = `halation_threshold` (shown as 100 − threshold, so right reaches
+further), Glow = `bloom`, Amount/Size/Character = `grain_strength`/`grain_size`/
+`grain_roughness`.
 
-Develop & Scan controls exist in the engine and the controller, but the inspector
-has no sliders for them yet; they arrive with the tabbed inspector. Their edit keys:
-- `scan_auto`
+### Looks
+
+A Look sets the visible Develop sliders only. Any later edit to one of them shows
+"Custom". Values are starting points for photographic review, not claims about a lab.
+
+| Look | Sets |
+| --- | --- |
+| Neutral scan | all Develop sliders neutral |
+| Lab rich | Punch +25, Color +20, Palette −15 |
+| Airy | Exposure +1.3, Highlights +40, Punch −20, Color −10, Palette −15 |
+| Faded print | Fade 45 (film base), Punch −15, Color −20 |
+| Moody | Exposure −0.7, Shadows −40, Punch +15, Color +30, Palette +30, Crossover 130 |
+
+A Look's exposure is an offset. Picking Airy after setting Exposure to +0.3 gives
++1.6, and going back to Neutral scan returns to +0.3 (clamped to ±3). Changing Exposure
+by hand never turns a Look into "Custom". One undo step reverses a Look.
+
+### Develop & Scan edit keys
+
+- `scan_auto` (on for new edits; edits saved before it existed load with it off)
 - `scan_punch`, `scan_highlights`, `scan_shadows` (−100..100)
 - `scan_fade` (0..100) and `scan_fade_color` (stock, neutral, warm or cool)
 - `scan_color`, `scan_palette`, `scan_balance_warmth`, `scan_balance_tint` (−100..100)
+- `crossover` (0..200, 100 = the stock's own amount)
 
-Edits saved before these keys existed load with Auto scan off. See the
-[pipeline page](emulation-pipeline.md#develop--scan-stage).
+See the [pipeline page](emulation-pipeline.md#develop--scan-stage).
+
+### Earlier adjustments
+
+These controls left the main panel: `film_contrast`, `highlight_rolloff`, `shadow_lift`,
+`film_color_density`, `emulsion_color_density`, `highlight_color_hold` and
+`shadow_color_retention`. Old edits keep and apply them. Tune shows them under
+**Earlier adjustments** only when the photo has a non-default value, with a reset. The
+Balanced/Rich/Soft starting points are gone; they only ever set Contrast (now in Tune)
+and Color boost (`emulsion_color_density`, now in Earlier adjustments).
+
+The [FilmLab Controls Guide](../film-look-development/controls-guide.md) still
+describes the section layout before the tabs. Its slider meanings still apply.
 
 The current implementation is defined by the QML under
 [`desktop/qml/v2/inspector`](../../desktop/qml/v2/inspector) and the

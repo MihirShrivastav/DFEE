@@ -3,11 +3,9 @@ waitfor:engine.hasImage=true,60000
 stock:cinestill_800t
 expect:engine.filmControls.halation_saturation=100
 expect:engine.filmControls.halation_color=0
-set:filmSection.open=false
-set:exposureSection.open=false
-set:toneSection.open=false
-set:grainSection.open=true
-set:inspectorFlick.contentY=300
+click:inspectorTab_texture@0.5,0.5
+wait:200
+set:inspectorFlick.contentY=500
 expect:ctl_halation_saturation.controlKey=halation_saturation
 expect:ctl_halation_color.controlKey=halation_color
 control:grain_auto=false
@@ -38,7 +36,7 @@ waitfor:engine.stock=cinestill_800t,60000
 waitfor:engine.filmControls.halation_color=100,60000
 expect:engine.filmControls.halation_saturation=0
 expect:engine.filmControls.halation_color=100
-call:resetControlGroup=grain_light
+call:resetControlGroup=texture
 wait:300
 expect:engine.filmControls.halation_saturation=100
 expect:engine.filmControls.halation_color=0
