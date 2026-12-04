@@ -16,9 +16,9 @@ QVariantMap scanControlDefaults()
     };
 }
 
-QHash<QString, QPair<double, double>> scanControlRanges()
+const QHash<QString, QPair<double, double>>& scanControlRanges()
 {
-    return {
+    static const QHash<QString, QPair<double, double>> ranges = {
         {"scan_punch", {-100.0, 100.0}},
         {"scan_highlights", {-100.0, 100.0}},
         {"scan_shadows", {-100.0, 100.0}},
@@ -28,11 +28,12 @@ QHash<QString, QPair<double, double>> scanControlRanges()
         {"scan_balance_warmth", {-100.0, 100.0}},
         {"scan_balance_tint", {-100.0, 100.0}},
     };
+    return ranges;
 }
 
-QHash<QString, QString> scanControlLabels()
+const QHash<QString, QString>& scanControlLabels()
 {
-    return {
+    static const QHash<QString, QString> labels = {
         {"scan_auto", "Auto scan"},
         {"scan_punch", "Punch"},
         {"scan_highlights", "Scan highlights"},
@@ -44,6 +45,7 @@ QHash<QString, QString> scanControlLabels()
         {"scan_balance_warmth", "Balance warmth"},
         {"scan_balance_tint", "Balance tint"},
     };
+    return labels;
 }
 
 bool scanKeyAlwaysStored(const QString& key)
