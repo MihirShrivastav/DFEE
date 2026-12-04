@@ -25,10 +25,10 @@ on stock type, profile values, input type, build flags and user controls.
 ```text
 decode/develop -> proxy analysis -> solver + stock + user controls -> render plan
 -> pre-film adjustments and normalization
--> monochrome conversion when selected -> film tone -> dye interaction
--> color response/coupling -> subtractive density -> hue saturation
--> color compression -> optional stock/user character edits
--> acutance -> halation/bloom -> [Auto scan measurement] -> grain
+-> monochrome conversion when selected -> film tone (Push/Pull shapes the curve)
+-> dye interaction -> color response/coupling -> subtractive density
+-> hue saturation -> color compression -> optional stock/user character edits
+-> Tonal cast -> acutance -> halation/bloom -> [Auto scan measurement] -> grain
 -> Develop & Scan -> print/output adjustments -> encode
 ```
 
@@ -44,29 +44,53 @@ print response shape the final photograph. The desktop's raw input can pass
 through a developed-input path, so a virtual film exposure adjustment is not
 identical to changing the camera exposure of a film negative.
 
+## Push/Pull and Tonal cast (film stage)
+
+Push/Pull (`develop_push`, stops) is development time, so it acts on the film, not the
+scan. The solver multiplies the characteristic curve's gamma (push +12% per stop, pull
+−10%), shoulder hardness (±15%) and toe onset (∓8%), all about mid-grey, so midtone
+brightness does not move. Grain strength (+25% per stop pushed, −12% pulled) and size
+(±8%) scale the resolved grain; Auto grain still reports unpushed values. On colour
+stocks, density (±8%) and the dye-layer mismatch (channel gamma divergence, the stock's
+shadow/highlight Lab biases and its Tonal cast, ±30%) follow, and a push adds a little
+yellow to the highlights. This follows Kodak's description of push/pull processing
+(higher contrast and granularity, colour bias from red/green layer contrast mismatch);
+the numbers are starting values for photographic review, not measurements. Code:
+`development_push` in [curve_mapping.cpp](../../cpp_engine/src/curve_mapping.cpp).
+
+Tonal cast (`crossover`) is the stock's authored shadow/highlight cast, scaled 0..2 and
+modulated by exposure. `apply_stock_tonal_cast` applies it at the end of the film colour
+stage, before halation, in preview, proxy and export, so Auto scan and Develop see it.
+Colour grading keeps only Split toning and the wheels.
+
 ## Develop & Scan stage
 
 Develop & Scan covers what development and scanning do to a finished negative or
 slide. It runs after grain and before print, in both preview and export, and
 only when a stock is selected. Its controls are named for the outcome:
-- Punch: scan contrast about mid-grey.
+- Contrast (`scan_punch`): scan contrast about mid-grey, like a paper grade.
 - Highlights: held to open.
 - Shadows: deep to open.
 - Fade, with a fade colour.
-- Color: muted to dense.
-- Palette: golden to cool.
-- Balance: warmth and tint.
+- Color: thin to dense.
+- Color character (`scan_palette`): golden to cool.
+- Scan color (`scan_balance_*`): warmth and tint.
 
-Only Fade lifts black. Color and Palette leave neutrals alone, and Balance is a
-uniform OKLab a/b offset. Palette reuses the film-character hue evaluator. Code:
-[`develop_scan.cpp`](../../cpp_engine/src/develop_scan.cpp).
+Colour follows tone (`scan_tone` in the code): Contrast scales chroma by its curve's
+local slope (bounded 0.85..1.2); opened highlights thin toward white and held ones
+regain up to 15%; deepened shadows keep c/L and opened shadows grow chroma by the square
+root of their lightening. Color is dye density both ways: L moves by −0.35 × the chroma
+change, so thinner colours lighten. Only Fade lifts black. Tone and Color leave neutrals
+alone, and Scan color is a uniform OKLab a/b offset. Color character reuses the
+film-character hue evaluator. Code: [`develop_scan.cpp`](../../cpp_engine/src/develop_scan.cpp).
 
 Auto scan sets per-photo levels and a grey balance, like a lab operator setting
 each frame. It measures the whole film frame before grain and before any crop, so
 preview and export use the same baseline:
 - Levels move 35% of the way toward the frame's darkest and brightest tones.
-- The grey balance comes from mid-tone neutrals, keeps the Light character cast,
-  and is capped.
+- The grey balance comes from mid-tone neutrals, keeps the chosen white balance,
+  and is capped. The preview reports it (`scan_auto_balance`, in Scan color units) so
+  the pad can mark it; manual Scan color is an offset from it.
 - A frame without neutrals gets no balance.
 
 These are starting values, not measurements of any lab or scanner. With every

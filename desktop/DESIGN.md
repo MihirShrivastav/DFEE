@@ -125,27 +125,39 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Switch:** a 30px well row: label left, a 26×15 grey switch right (`switchOff`,
   `switchOn`, 11px `switchKnob`). Never accent.
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
-  everything is in a tab. Film: film card, Strength; Exposure (Exposure, scene
+  everything is in a tab. Film: film card, Strength, Tonal cast; Exposure (Exposure, scene
   placement + Compare); White balance (Scene light: a labelled row with a Neutralize / Keep
   segmented control, shown only for a RAW with a recorded light; Temperature; Tint).
+  Develop: Look strip, Auto scan; Development (Push / Pull, reading "Pull 0.7 /
+  Normal / Push 1.3", graphite); Tone (Contrast, Highlights, Shadows, Fade + fade
+  colour); Color (Color, Scan color pad); Color mixer.
 - **Disclosure section (Tune):** a header directly on the panel, not a well or card:
   title 11/600 (`textSecondary`, `text` when open or hovered), a small light dot when
   edited, caret right/down; its tools appear below with no frame. No hint text. Used
-  for the deeper tools (Tone, Detail, Color mixer, Color grading, Film color detail,
-  Earlier adjustments). Earlier adjustments shows only on photos that use a retired
+  for the deeper tools (Tone, Detail, Color grading, Earlier adjustments). Earlier adjustments shows only on photos that use a retired
   control.
-- **Look strip (Develop):** five thumbnails of the current photo sharing the width
+- **Look strip (Develop):** six thumbnails of the current photo sharing the width
   (36 tall, radius 7) with short names below; the current Look ringed in soft white
-  (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited.
+  (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited. A
+  tile's tooltip is the Look's one-line intent.
+- **Color mixer (Develop):** Color character bar (golden↔blue wash), then a
+  Hue / Saturation / Depth segmented row, then a row with the tonal range (All,
+  Shadows, Mid, Highlights) and a 64px Pick button, then seven family bars (Red …
+  Magenta), all visible. Each bar's wash says what its ends do (`Theme.mixerWash`):
+  Hue fades toward the neighbouring families, Saturation from graphite to the
+  family's colour, Depth from a light tint to a deep shade. The picked family gets a
+  2px accent mark at the bar's left edge.
 - **Fade colour:** a 24px segmented row under the Fade bar (Film base, Neutral,
   Warm, Cool, each with a 6px dot), shown only while Fade is above 0.
 - **Scan color pad:** a square the width of the inspector, radius 9, with a fine
   grid edge to edge (lines every 20 units, `balanceGridLine`) and thicker zero axes
   (2px, `balanceGridAxis`), like a camera's white-balance grid; cool↔warm across and magenta↔green down,
   each edge in its own hue fading to nothing at the middle, a dark pool at the
-  centre so neutral reads as neutral; "Scan color" and the caption ("Warm 6",
-  "Neutral") inside at the top; a 7px light knob with a soft shadow. Drag moves,
-  double-click centres.
+  centre so neutral reads as neutral; "Scan color" and the caption (the manual
+  offset: "Warm 6", or "Auto" / "Neutral" at zero) inside at the top; a 7px light
+  knob with a soft shadow. With Auto scan, a 13px ring (`balanceAutoRing`) marks Auto
+  scan's balance and the knob sits at Auto plus the offset. Drag moves, double-click
+  returns to the Auto point (the centre without Auto scan).
 - **Picker popover:** popover surface, rows 28 (40 with box art), group captions
   10/600, current row bold with an accent check; hover `rowSelected`.
 - **Scope:** `inset` well, radius 10, pinned above the inspector tabs;
