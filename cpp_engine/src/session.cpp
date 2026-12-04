@@ -1020,6 +1020,7 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.highlight_rolloff = request.highlight_rolloff;
     controls.film_contrast = request.film_contrast;
     controls.crossover = request.crossover;
+    controls.develop_push = request.develop_push;
     controls.light_character = request.light_character;
     controls.white_balance_temp = request.temp;
     controls.white_balance_tint = request.tint;
@@ -2848,6 +2849,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.highlight_rolloff = request.highlight_rolloff;
         controls.film_contrast = request.film_contrast;
         controls.crossover = request.crossover;
+        controls.develop_push = request.develop_push;
         controls.light_character = request.light_character;
         controls.white_balance_temp = request.temp;
         controls.white_balance_tint = request.tint;

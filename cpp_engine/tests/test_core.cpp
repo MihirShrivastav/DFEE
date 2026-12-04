@@ -4609,6 +4609,77 @@ static void test_curve_mapping() {
     std::printf("test_curve_mapping passed\n");
 }
 
+
+// Push/Pull (develop_push): development time changes character, never midtone brightness.
+static void test_development_push_curve() {
+    dfee::CharacteristicCurve base;
+    base.gamma = 1.6f; base.latitude_stops = 10.f; base.toe_onset = 2.5f; base.toe_hardness = 1.0f;
+    base.shoulder_onset = 2.5f; base.shoulder_hardness = 1.0f; base.d_min = 0.03f; base.d_max = 0.98f;
+    const auto none = dfee::development_push(0.0f);
+    check(none.gamma_mult == 1.0f && none.grain_strength_mult == 1.0f && none.crossover_mult == 1.0f &&
+          none.highlight_b_bias == 0.0f, "push 0 is identity");
+    const auto push = dfee::development_push(1.0f);
+    const auto pull = dfee::development_push(-1.0f);
+    check(std::abs(push.gamma_mult - 1.12f) < 1e-4f, "push +1 raises gamma 12%");
+    check(std::abs(pull.gamma_mult - 0.90f) < 1e-4f, "pull -1 lowers gamma 10%");
+    check(std::abs(push.grain_strength_mult - 1.25f) < 1e-4f, "push +1 grain +25%");
+    check(std::abs(pull.grain_strength_mult - 0.88f) < 1e-4f, "pull -1 grain finer");
+    check(pull.grain_size_mult < 1.0f && push.grain_size_mult > 1.0f, "grain size follows push");
+    check(push.crossover_mult > 1.0f && pull.crossover_mult < 1.0f, "crossover follows push");
+    check(push.highlight_b_bias > 0.0f && pull.highlight_b_bias == 0.0f, "only push yellows highlights");
+    check(dfee::development_push(5.0f).gamma_mult == dfee::development_push(2.0f).gamma_mult, "push clamps to 2 stops");
+    for (float p : {-2.0f, -1.0f, 0.0f, 1.0f, 2.0f}) {
+        const auto c = dfee::apply_development_push(base, dfee::development_push(p));
+        check(std::abs(dfee::curve_eval(c, 0.0f) - dfee::curve_eval(base, 0.0f)) < 1e-3f, "push keeps mid-grey");
+    }
+    const auto cp = dfee::apply_development_push(base, push), cl = dfee::apply_development_push(base, pull);
+    const auto slope = [](const dfee::CharacteristicCurve& c) { return dfee::curve_eval(c, 0.5f) - dfee::curve_eval(c, -0.5f); };
+    check(slope(cp) > slope(base) && slope(cl) < slope(base), "push steepens, pull softens");
+    check(dfee::curve_eval(cp, -4.0f) < dfee::curve_eval(base, -4.0f), "push deepens shadows");
+    check(cp.shoulder_hardness > base.shoulder_hardness && cl.shoulder_hardness < base.shoulder_hardness, "shoulder follows push");
+    std::printf("test_development_push_curve passed\n");
+}
+
+static void test_development_push_solver() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "portra_400.yaml");
+    const auto mono = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "tri_x_400.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.dynamic_range_stops = 9.0F;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    input.tonal_distribution.highlight_headroom = 0.3F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    const dfee::RenderPlanSolver solver;
+    const auto normal = solver.solve(input, stock, controls, nullptr);
+    controls.develop_push = 1.0F;
+    const auto pushed = solver.solve(input, stock, controls, nullptr);
+    controls.develop_push = -1.0F;
+    const auto pulled = solver.solve(input, stock, controls, nullptr);
+    check(pushed.film_response.characteristic_curve.gamma > normal.film_response.characteristic_curve.gamma, "solver: push gamma");
+    check(pulled.film_response.characteristic_curve.gamma < normal.film_response.characteristic_curve.gamma, "solver: pull gamma");
+    check(pushed.material_effects.grain_strength > normal.material_effects.grain_strength, "solver: push grain");
+    check(pulled.material_effects.grain_strength < normal.material_effects.grain_strength, "solver: pull grain");
+    check(pushed.material_effects.grain_custom_strength == normal.material_effects.grain_custom_strength,
+          "solver: resolved Auto grain is reported before push");
+    check(std::abs(pushed.film_response.crossover_highlight_cast[1]) > std::abs(normal.film_response.crossover_highlight_cast[1]),
+          "solver: push widens tonal cast");
+    check(pushed.film_response.density_strength > normal.film_response.density_strength, "solver: push denser color");
+    check(pushed.film_response.highlight_bias_lab[2] > normal.film_response.highlight_bias_lab[2], "solver: push yellows highlights");
+    dfee::SolverControls mc = controls;
+    mc.develop_push = 0.0F;
+    const auto m0 = solver.solve(input, mono, mc, nullptr);
+    mc.develop_push = 2.0F;
+    const auto m2 = solver.solve(input, mono, mc, nullptr);
+    check(m2.film_response.characteristic_curve.gamma > m0.film_response.characteristic_curve.gamma, "mono: push gamma");
+    check(m2.film_response.highlight_bias_lab == m0.film_response.highlight_bias_lab &&
+          m2.film_response.density_strength == m0.film_response.density_strength &&
+          m2.film_response.crossover_highlight_cast == m0.film_response.crossover_highlight_cast, "mono: push adds no color");
+    std::printf("test_development_push_solver passed\n");
+}
+
 }  // namespace
 
 int main() {
@@ -4699,6 +4770,8 @@ int main() {
         test_pipeline_gate();
         test_curve_render();
         test_curve_mapping();
+        test_development_push_curve();
+        test_development_push_solver();
         test_crossover_ratio_identity();
         test_crossover_ratio_luminance_preserving();
         test_crossover_ratio_direction_and_bounds();

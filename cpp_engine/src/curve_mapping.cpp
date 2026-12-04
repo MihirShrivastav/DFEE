@@ -21,4 +21,29 @@ float map_exposure_shift(float film_exposure_ev, bool is_reversal) {
     const float bias = is_reversal ? 0.0f : 0.20f; // gentle expose-to-right for negatives; larger blows highlights
     return film_exposure_ev + bias;
 }
+
+DevelopmentPush development_push(float stops) {
+    const float p = std::clamp(stops, -2.0f, 2.0f);
+    DevelopmentPush d;
+    d.stops = p;
+    if (p == 0.0f) return d;
+    d.gamma_mult = 1.0f + (p > 0.0f ? 0.12f : 0.10f) * p;
+    d.shoulder_hardness_mult = 1.0f + 0.15f * p;
+    d.toe_onset_mult = 1.0f - 0.08f * p;
+    d.grain_strength_mult = 1.0f + (p > 0.0f ? 0.25f : 0.12f) * p;
+    d.grain_size_mult = 1.0f + 0.08f * p;
+    d.density_mult = 1.0f + 0.08f * p;
+    d.crossover_mult = 1.0f + 0.30f * p;
+    d.highlight_b_bias = 0.35f * std::max(p, 0.0f);
+    return d;
+}
+
+CharacteristicCurve apply_development_push(const CharacteristicCurve& c, const DevelopmentPush& push) {
+    // Every change leaves logE = 0 on the straight line, so mid-grey output is unchanged.
+    CharacteristicCurve out = c;
+    out.gamma = std::clamp(c.gamma * push.gamma_mult, 0.3f, 3.0f);
+    out.shoulder_hardness = std::max(c.shoulder_hardness * push.shoulder_hardness_mult, 0.05f);
+    out.toe_onset = std::max(c.toe_onset * push.toe_onset_mult, 0.05f);
+    return out;
+}
 }

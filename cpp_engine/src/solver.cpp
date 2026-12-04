@@ -668,7 +668,12 @@ RenderPlan RenderPlanSolver::solve(
     // crossover, 200 = double. Midtone palette bias is left alone (it's the stock's base
     // warmth, not part of the shadow<->highlight split). The separate Split Toning control
     // (crossbalance) adds a manual cast on top of this.
-    const float crossover_scale = std::clamp(controls.crossover / 100.0F, 0.0F, 2.0F);
+    // Push/Pull: development changes the film's character, never its midtone brightness.
+    // Colour effects (layer mismatch, density, warmer highlights) only apply to colour stocks.
+    const DevelopmentPush push = development_push(controls.develop_push);
+    const bool push_color = stock_profile.stock_type != StockType::Monochrome;
+    const float crossover_scale = std::clamp(controls.crossover / 100.0F, 0.0F, 2.0F)
+        * (push_color ? push.crossover_mult : 1.0F);
     const auto scale_mult = [crossover_scale](std::array<float, 3> m) {
         for (float& v : m) { v = 1.0F + (v - 1.0F) * crossover_scale; }
         return m;
@@ -751,6 +756,8 @@ RenderPlan RenderPlanSolver::solve(
         authored.d_max            = get_numeric(stock_profile.numeric_values, "characteristic_curve.d_max", 1.0F);
         plan.film_response.characteristic_curve = map_characteristic_curve(
             authored, controls.film_contrast, controls.highlight_rolloff, controls.shadow_lift);
+        plan.film_response.characteristic_curve = apply_development_push(
+            plan.film_response.characteristic_curve, push);
         plan.film_response.use_characteristic_curve = true;
         // Shadow Lift drives a black-preserving toe in the renderer (not d_min).
         plan.film_response.shadow_lift_norm = shadow_lift_norm;
@@ -799,7 +806,8 @@ RenderPlan RenderPlanSolver::solve(
     const DensityDefaults dens = density_defaults(stock_profile.stock_type);
     plan.film_response.film_color_density = controls.film_color_density;
     plan.film_response.density_strength = get_numeric(
-        stock_profile.numeric_values, "density.strength", dens.strength);
+        stock_profile.numeric_values, "density.strength", dens.strength)
+        * (push_color ? push.density_mult : 1.0F);
     plan.film_response.density_low_luma_limit = get_numeric(
         stock_profile.numeric_values, "density.low_luma_limit", dens.low_luma_limit);
 
@@ -833,6 +841,9 @@ RenderPlan RenderPlanSolver::solve(
             get_numeric(stock_profile.numeric_values, "crossover.highlight_cast_b", 0.60F)};
         plan.film_response.crossover_exposure_sensitivity =
             get_numeric(stock_profile.numeric_values, "crossover.exposure_sensitivity", 0.40F);
+        for (float& v : plan.film_response.crossover_shadow_cast) v *= push.crossover_mult;
+        for (float& v : plan.film_response.crossover_highlight_cast) v *= push.crossover_mult;
+        plan.film_response.highlight_bias_lab[2] += push.highlight_b_bias;
     }
     // Scene-exposure key from the (raw) midtone anchor: dark scene = underexposed (-1),
     // bright scene = overexposed (+1).
@@ -968,9 +979,11 @@ RenderPlan RenderPlanSolver::solve(
             throw std::invalid_argument("Unsupported grain model");
         correlated_grain = model == "correlated";
     }
+    // Push/Pull acts on the resolved grain; the Custom values Auto reports stay unpushed so
+    // switching Auto -> Custom keeps the image and push is never applied twice.
     plan.material_effects = {
-        .grain_strength = grain_strength,
-        .grain_size = grain_size,
+        .grain_strength = grain_strength * push.grain_strength_mult,
+        .grain_size = grain_size * push.grain_size_mult,
         .grain_roughness = grain_roughness,
         .grain_correlated = correlated_grain,
         .grain_custom_strength = grain_custom_strength,

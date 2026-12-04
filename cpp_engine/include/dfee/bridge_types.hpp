@@ -285,6 +285,7 @@ struct NativePreviewRenderRequest {
     float highlight_rolloff = 100.0F;
     float film_contrast = 100.0F;
     float crossover = 100.0F;  // 0..200, 100 = stock's authored dye-layer crossover strength
+    float develop_push = 0.0F;  // Push/Pull, stops (-2..2); 0 = normal development
     float light_character = 0.0F;  // 0..100, share of the shooting light's colour the film keeps (RAW only)
     // Develop & Scan (slider units; all neutral = the stage is skipped).
     bool scan_auto = false;
