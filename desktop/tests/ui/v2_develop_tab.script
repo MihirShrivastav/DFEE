@@ -1,6 +1,6 @@
-# Tabbed inspector: the Film tab opens first; Develop tab (Looks, Auto scan, tone, the
-# fade colour row shown only while Fade > 0, colour, Scan color pad), monochrome and no-film
-# availability.
+# Tabbed inspector: the Film tab opens first (Tonal cast under Strength); Develop tab
+# (Looks, Auto scan, Push/Pull, tone, the fade colour row shown only while Fade > 0,
+# colour, Scan color pad with Auto scan's ring), monochrome and no-film availability.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 stock:portra_400
@@ -10,6 +10,8 @@ expect:filmTab.visible=true
 expect:filmCard.visible=true
 expect:ctl_film_exposure_ev.visible=true
 expect:ctl_temp.visible=true
+expect:ctl_crossover.visible=true
+expect:ctl_crossover.label=Tonal cast
 # Scene light: one step that sets Temperature and Tint; the row lights the matching choice.
 expect:sceneLightSegmented.visible=true
 expect:sceneLightSegmented.currentIndex=0
@@ -29,6 +31,12 @@ wait:150
 expect:inspectorTabs.currentIndex=1
 expect:filmCard.visible=false
 expect:scanAutoSwitch.checked=true
+expect:ctl_develop_push.visible=true
+expect:ctl_develop_push.edited=false
+control:develop_push=1
+expect:engine.filmControls.develop_push=1
+expect:ctl_scan_punch.label=Contrast
+waitfor:balanceAutoRing.visible=true,30000
 click:look_airy@0.5,0.3
 wait:150
 expect:engine.developLook=airy
@@ -41,13 +49,6 @@ expect:fadeColor.visible=true
 click:fade_warm@0.5,0.5
 wait:150
 expect:engine.filmControls.scan_fade_color=warm
-click:balancePad@0.9,0.5
-wait:150
-expect:engine.filmControls.scan_balance_warmth=80
-expect:engine.filmControls.scan_balance_tint=0
-dclick:balancePad@0.5,0.5
-wait:200
-expect:engine.filmControls.scan_balance_warmth=0
 set:inspectorFlick.contentY=380
 wait:300
 shot:${TEMP}/develop_scrolled.png
@@ -59,6 +60,14 @@ shot:${TEMP}/develop_top.png
 click:scanAutoSwitch@0.95,0.5
 wait:150
 expect:engine.filmControls.scan_auto=false
+expect:balanceAutoRing.visible=false
+click:balancePad@0.9,0.5
+wait:150
+expect:engine.filmControls.scan_balance_warmth=80
+expect:engine.filmControls.scan_balance_tint=0
+dclick:balancePad@0.5,0.5
+wait:200
+expect:engine.filmControls.scan_balance_warmth=0
 stock:tri_x_400
 wait:300
 expect:ctl_scan_color.available=false

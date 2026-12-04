@@ -300,6 +300,15 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
 
     if (provider_) provider_->setImage(img);
 
+    if (detailMaxEdge <= 1024) {   // the detail view renders a proxy, which does not measure Auto scan
+        const QVariantMap autoBalance{
+            {QStringLiteral("measured"), resp.scan_auto_balance.measured},
+            {QStringLiteral("warmth"), static_cast<double>(resp.scan_auto_balance.warmth)},
+            {QStringLiteral("tint"), static_cast<double>(resp.scan_auto_balance.tint)}};
+        QMetaObject::invokeMethod(controller_, "onScanAutoBalance", Qt::QueuedConnection,
+                                  Q_ARG(QVariantMap, autoBalance));
+    }
+
     if (!img.isNull()) {
         QVariantList hr, hg, hb;
         computeHistogram(img, hr, hg, hb);

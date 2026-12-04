@@ -73,6 +73,7 @@ QtObject {
     readonly property real balanceEdgeAlpha: 0.40
     readonly property color balancePool: "#8c1a1a1d"          // the neutral centre, well at 55%
     readonly property color balanceKnob: "#f4f4f6"
+    readonly property color balanceAutoRing: "#99f4f4f6"      // Auto scan's point on the pad
     // Scan color pad: a square with a fine grid, like a camera's temperature/tint grid.
     readonly property int balanceGridDivisions: 10       // lines every 20 units
     readonly property color balanceGridLine: "#0fffffff"   // rgba(255,255,255,.06)
@@ -135,6 +136,7 @@ QtObject {
         if (key === "temp") return ["Cool", "Warm"];
         if (key === "tint") return ["Green", "Magenta"];
         if (key === "scan_palette") return ["Golden", "Cool"];
+        if (key === "develop_push") return ["Pull", "Push"];
         if (key === "halation_color") return ["Red", "Amber"];
         return null;
     }

@@ -6,14 +6,23 @@ import DFEE
 // green<->magenta up and down (-100..100 each). Each edge carries its colour, fading to
 // nothing at the middle, with a dark pool at the centre so neutral reads as neutral. A
 // fine grid spans the pad, its two zero axes thicker, like a camera's white-balance grid.
-// The label and the caption sit inside. Drag moves the knob (moved), double-click centres it
-// (reset). Controlled: the owner binds warmth and tint. `caption` reads e.g. "Warm 6",
-// "Cool 12 · Magenta 4" or "Neutral".
+// The label and the caption sit inside. With Auto scan, a ring marks Auto scan's balance
+// (autoWarmth, autoTint) and the knob sits at Auto + the manual offset; dragging sets the
+// offset (moved), double-click returns to the Auto point (reset). Controlled: the owner
+// binds warmth and tint (the manual offset). `caption` reads the offset, e.g. "Warm 6",
+// "Cool 12 · Magenta 4", or "Auto" / "Neutral" at zero.
 Rectangle {
     id: pad
     property real warmth: 0
     property real tint: 0
     property bool available: true
+    property bool autoMeasured: false
+    property real autoWarmth: 0
+    property real autoTint: 0
+    readonly property real baseWarmth: autoMeasured ? autoWarmth : 0
+    readonly property real baseTint: autoMeasured ? autoTint : 0
+    readonly property real knobWarmth: Math.max(-100, Math.min(100, baseWarmth + warmth))
+    readonly property real knobTint: Math.max(-100, Math.min(100, baseTint + tint))
     signal moved(real warmth, real tint)
     signal reset()
     readonly property string caption: {
@@ -21,7 +30,7 @@ Rectangle {
         const parts = [];
         if (w !== 0) parts.push((w > 0 ? "Warm " : "Cool ") + Math.abs(w));
         if (t !== 0) parts.push((t > 0 ? "Magenta " : "Green ") + Math.abs(t));
-        return parts.length ? parts.join(" · ") : "Neutral";
+        return parts.length ? parts.join(" · ") : (autoMeasured ? "Auto" : "Neutral");
     }
     readonly property bool edited: Math.round(warmth) !== 0 || Math.round(tint) !== 0
     width: parent ? parent.width : 268
@@ -90,24 +99,40 @@ Rectangle {
         font.pixelSize: Theme.fontLabel
         font.features: { "tnum": 1 }
     }
+    Rectangle {                                      // Auto scan's point: a thin ring
+        objectName: "balanceAutoRing"
+        visible: pad.autoMeasured
+        width: 13; height: 13; radius: 6.5
+        x: (pad.autoWarmth + 100) / 200 * pad.width - width / 2
+        y: (1 - (pad.autoTint + 100) / 200) * pad.height - height / 2
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.balanceAutoRing
+    }
     Rectangle {                                      // knob: a small light dot
         width: 7; height: 7; radius: 3.5
-        x: (pad.warmth + 100) / 200 * pad.width - width / 2
-        y: (1 - (pad.tint + 100) / 200) * pad.height - height / 2
+        x: (pad.knobWarmth + 100) / 200 * pad.width - width / 2
+        y: (1 - (pad.knobTint + 100) / 200) * pad.height - height / 2
         color: Theme.balanceKnob
         Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 0; anchors.bottomMargin: -2; radius: 5; color: Theme.tabShadow }
     }
     HoverHandler { id: hover; enabled: pad.available }
-    FlTip { visible: hover.hovered; text: "Shifts the color of the whole scan evenly. Double-click to reset." }
+    FlTip {
+        visible: hover.hovered
+        text: pad.autoMeasured
+            ? "Corrects the color of the scan. It starts from Auto scan's balance, marked by the ring. Double-click to return to it."
+            : "Corrects the color of the scan. Double-click to reset."
+    }
     MouseArea {
         anchors.fill: parent
         enabled: pad.available
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         function emitAt(mouse) {
-            const w = Math.round(Math.max(-100, Math.min(100, (mouse.x / Math.max(1, width) - 0.5) * 200)));
-            const t = Math.round(Math.max(-100, Math.min(100, (0.5 - mouse.y / Math.max(1, height)) * 200)));
-            pad.moved(w, t);
+            const kw = Math.max(-100, Math.min(100, (mouse.x / Math.max(1, width) - 0.5) * 200));
+            const kt = Math.max(-100, Math.min(100, (0.5 - mouse.y / Math.max(1, height)) * 200));
+            pad.moved(Math.round(Math.max(-100, Math.min(100, kw - pad.baseWarmth))),
+                      Math.round(Math.max(-100, Math.min(100, kt - pad.baseTint))));
         }
         onPressed: (mouse) => emitAt(mouse)
         onPositionChanged: (mouse) => { if (pressed) emitAt(mouse); }

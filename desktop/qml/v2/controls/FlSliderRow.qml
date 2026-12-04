@@ -19,6 +19,7 @@ Item {
     property string suffix: ""
     property bool available: true
     property string autoText: ""             // e.g. "Auto": shown instead of the number
+    property string neutralText: ""          // e.g. "Normal": shown at the neutral value
     property var wash: null                  // {from, to}: Theme.washFor(key)
     property var words: null                 // [negative, positive]: Theme.directionWords(key)
     property string tip: ""
@@ -81,7 +82,8 @@ Item {
         }
         Text {
             id: valueText
-            text: row.autoText.length ? row.autoText : row.numberText
+            text: row.autoText.length ? row.autoText
+                : (!row.edited && row.neutralText.length ? row.neutralText : row.numberText)
             color: row.edited && !row.autoText.length ? Theme.text : Theme.textTertiary
             font.pixelSize: Theme.fontLabel
             font.features: { "tnum": 1 }

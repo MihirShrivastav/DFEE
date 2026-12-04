@@ -10,6 +10,7 @@ expect:printCardName.text=None
 expect:developLooks.objectName=developLooks
 expect:balancePad.objectName=balancePad
 expect:fade_stock.objectName=fade_stock
+expect:ctl_develop_push.controlKey=develop_push
 expect:ctl_scan_punch.controlKey=scan_punch
 expect:ctl_scan_highlights.controlKey=scan_highlights
 expect:ctl_scan_shadows.controlKey=scan_shadows

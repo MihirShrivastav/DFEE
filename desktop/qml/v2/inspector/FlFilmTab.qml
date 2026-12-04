@@ -109,6 +109,15 @@ Column {
         available: top.hasFilm
         tip: "Sets how strongly the film's look is applied. 100% is the film as designed."
     }
+    FlFilmSlider {
+        controlKey: "crossover"
+        label: "Tonal cast"
+        from: 0; to: 200; neutral: 100
+        suffix: "%"
+        available: top.hasFilm && !engine.currentStockMonochrome
+        fromLabel: "None"; toLabel: "Strong"
+        tip: "Sets how strongly this film tints its shadows and highlights differently. 100% is the film's own amount."
+    }
     FlGroupLabel { text: "Exposure" }
     FlFilmSlider {
         controlKey: "film_exposure_ev"

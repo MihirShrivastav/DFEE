@@ -35,7 +35,7 @@ const QHash<QString, QString>& scanControlLabels()
 {
     static const QHash<QString, QString> labels = {
         {"scan_auto", "Auto scan"},
-        {"scan_punch", "Punch"},
+        {"scan_punch", "Scan contrast"},
         {"scan_highlights", "Scan highlights"},
         {"scan_shadows", "Scan shadows"},
         {"scan_fade", "Fade"},

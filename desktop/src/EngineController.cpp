@@ -143,6 +143,7 @@ QVariantMap EngineController::defaultFilmControls()
         {"highlight_rolloff", 100.0},
         {"film_contrast", 100.0},
         {"crossover", 100.0},
+        {"develop_push", 0.0},
         {"profile_strength", 100.0},
         {"film_character", QVariantMap{}},
         {"shadow_lift", 0.0},
@@ -430,6 +431,7 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
         {"highlight_rolloff", {0.0, 200.0}},
         {"film_contrast", {0.0, 200.0}},
         {"crossover", {0.0, 200.0}},
+        {"develop_push", {-2.0, 2.0}},
         {"profile_strength", {0.0, 200.0}},
         {"shadow_lift", {-100.0, 100.0}},
         {"film_color_density", {0.0, 200.0}},
@@ -697,7 +699,7 @@ const QHash<QString, QStringList>& controlGroups()
         "print_y", "print_contrast", "print_black_point"};
     static const QHash<QString, QStringList> groups = {
         // v2 inspector sections
-        {"film", {"profile_strength"}},
+        {"film", {"profile_strength", "crossover"}},
         {"exposure", {"exposure_placement", "film_exposure_ev", "exposure"}},
         {"tone", {"rendered_input", "adaptive", "highlight_rolloff", "film_contrast", "shadow_lift",
                   "contrast", "shadows", "blacks", "whites"}},
@@ -705,8 +707,8 @@ const QHash<QString, QStringList>& controlGroups()
                    "shadow_color_retention", "crossover", "cg_crossbalance", "temp", "tint",
                    "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
-        {"develop", {"scan_auto", "scan_punch", "scan_highlights", "scan_shadows", "scan_fade", "scan_fade_color",
-                     "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint", "crossover"}},
+        {"develop", {"scan_auto", "develop_push", "scan_punch", "scan_highlights", "scan_shadows", "scan_fade",
+                     "scan_fade_color", "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint"}},
         // v2 tabs (Texture, Tune rows, Earlier adjustments)
         {"texture", grainLight},
         {"tune_finish", {"exposure", "contrast", "saturation"}},
@@ -1093,6 +1095,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.highlight_rolloff = static_cast<float>(controls.value("highlight_rolloff").toDouble());
     request.film_contrast = static_cast<float>(controls.value("film_contrast").toDouble());
     request.crossover = static_cast<float>(controls.value("crossover").toDouble());
+    request.develop_push = static_cast<float>(controls.value("develop_push").toDouble());
     request.scan_auto = controls.value("scan_auto").toBool();
     request.scan_punch = static_cast<float>(controls.value("scan_punch").toDouble());
     request.scan_highlights = static_cast<float>(controls.value("scan_highlights").toDouble());
@@ -1224,6 +1227,13 @@ dfee::NativeExportRequest EngineController::buildExportRequest() const
 }
 
 // --- Callbacks marshalled back to the GUI thread ---
+
+void EngineController::onScanAutoBalance(const QVariantMap& balance)
+{
+    if (balance == scanAutoBalance_) return;
+    scanAutoBalance_ = balance;
+    emit scanAutoBalanceChanged();
+}
 
 void EngineController::onPreviewReady()
 {
@@ -1562,7 +1572,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"exposure_placement", "Exposure placement"}, {"film_exposure_ev", "Film exposure"},
         {"adaptive", "Adaptive scene tone"}, {"rendered_input", "Preserve rendered tone"},
         {"highlight_rolloff", "Highlight rolloff"}, {"film_contrast", "Film contrast"},
-        {"crossover", "Crossover"}, {"profile_strength", "Film strength"},
+        {"crossover", "Tonal cast"}, {"develop_push", "Push/Pull"}, {"profile_strength", "Film strength"},
         {"shadow_lift", "Shadow lift"}, {"film_color_density", "Color density"},
         {"emulsion_color_density", "Color boost"}, {"highlight_color_hold", "Highlight saturation"},
         {"shadow_color_retention", "Shadow saturation"}, {"grain_strength", "Grain strength"},

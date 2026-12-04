@@ -51,6 +51,9 @@ class EngineController : public QObject {
     Q_PROPERTY(QVariantMap imageInfo READ imageInfo NOTIFY imageInfoChanged)
     // Scene light "Keep": {available, temp, tint, kelvin} for this photo and film.
     Q_PROPERTY(QVariantMap shootingLight READ shootingLight NOTIFY shootingLightChanged)
+    // Auto scan's grey balance for the last preview, in Scan color units:
+    // {measured, warmth, tint}. The Scan color pad marks it.
+    Q_PROPERTY(QVariantMap scanAutoBalance READ scanAutoBalance NOTIFY scanAutoBalanceChanged)
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)
     Q_PROPERTY(int previewRevision READ previewRevision NOTIFY previewChanged)
@@ -121,6 +124,7 @@ public:
     bool grainResolving() const { return grainResolving_; }
     bool currentStockMonochrome() const;
     QVariantMap shootingLight() const;
+    QVariantMap scanAutoBalance() const { return scanAutoBalance_; }
     void setExportPrefs(ExportPrefs* prefs) { exportPrefs_ = prefs; }
     QString lastExportPath() const { return lastExportPath_; }
     bool exporting() const { return exporting_; }
@@ -256,6 +260,7 @@ public:
 
     // Called by RenderWorker (via QueuedConnection) to update GUI-thread state.
     Q_INVOKABLE void onPreviewReady();
+    Q_INVOKABLE void onScanAutoBalance(const QVariantMap& balance);
     Q_INVOKABLE void onBeforeReady(bool ok);
     Q_INVOKABLE void onHistogram(
         const QVariantList& r, const QVariantList& g, const QVariantList& b, const QVariantList& scope);
@@ -272,6 +277,7 @@ signals:
     void stocksChanged();
     void stockChanged();
     void shootingLightChanged();
+    void scanAutoBalanceChanged();
     void paramsChanged();
     void filmControlsChanged();
     void grainResolvingChanged();
@@ -354,6 +360,7 @@ private:
     QStringList printStockIds_;
     QHash<QString, bool> monochromeStocks_;
     QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin
+    QVariantMap scanAutoBalance_{{QStringLiteral("measured"), false}};
     QString stockId_ = "none";
 
     PreviewImageProvider* provider_ = nullptr;

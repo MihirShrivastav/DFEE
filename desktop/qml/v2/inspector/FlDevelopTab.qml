@@ -2,9 +2,10 @@ import QtQuick
 import DFEE
 
 // Develop tab: how the film was developed and scanned. Looks (thumbnails of this photo)
-// and Auto scan, then Tone (Punch, Highlights, Shadows, Fade; its base colour row only
-// while Fade is above 0) and Color (Color, Color character, Crossover, Scan color). The stage needs
-// a film; on B&W stocks the colour controls rest.
+// and Auto scan, then Development (Push/Pull, a film-stage control), Tone (Contrast,
+// Highlights, Shadows, Fade; its base colour row only while Fade is above 0) and Color
+// (Color, Color character, Scan color). The stage needs a film; on B&W stocks the colour
+// controls rest.
 Column {
     id: tab
     readonly property bool hasFilm: engine.stock !== "none"
@@ -39,24 +40,33 @@ Column {
         onToggled: engine.setFilmControl("scan_auto", !checked)
     }
 
+    FlGroupLabel { text: "Development" }
+    FlFilmSlider {
+        controlKey: "develop_push"; label: "Push / Pull"
+        from: -2; to: 2; stepSize: 1 / 3; decimals: 1; bipolar: true; available: tab.hasFilm
+        neutralText: "Normal"
+        fromLabel: "Pull"; toLabel: "Push"
+        tip: "Develops the film longer or shorter. Push adds contrast, grain and saturation; Pull softens them, without changing midtone brightness."
+    }
+
     FlGroupLabel { text: "Tone" }
     FlFilmSlider {
-        controlKey: "scan_punch"; label: "Punch"
+        controlKey: "scan_punch"; label: "Contrast"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
-        fromLabel: "Soft"; toLabel: "Punchy"
-        tip: "Adjusts the contrast of the scan."
+        fromLabel: "Soft"; toLabel: "Hard"
+        tip: "Sets the contrast of the scan, like a harder or softer paper grade. Blacks and whites stay fixed."
     }
     FlFilmSlider {
         controlKey: "scan_highlights"; label: "Highlights"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Held"; toLabel: "Open"
-        tip: "Brightens or darkens the bright tones."
+        tip: "Rolls the bright tones softly into white, or holds them dense. Their color fades toward white as they open, as on film."
     }
     FlFilmSlider {
         controlKey: "scan_shadows"; label: "Shadows"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Deep"; toLabel: "Open"
-        tip: "Opens up or deepens the dark tones."
+        tip: "Opens up or deepens the dark tones. Pure black stays black, and shadow colors stay subtle as they open."
     }
     FlFilmSlider {
         controlKey: "scan_fade"; label: "Fade"
@@ -75,20 +85,14 @@ Column {
     FlFilmSlider {
         controlKey: "scan_color"; label: "Color"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
-        fromLabel: "Muted"; toLabel: "Dense"
-        tip: "Makes colors richer or more muted."
+        fromLabel: "Thin"; toLabel: "Dense"
+        tip: "Makes colors richer and denser, or thinner and lighter, as more or less dye would."
     }
     FlFilmSlider {
         controlKey: "scan_palette"; label: "Color character"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Golden"; toLabel: "Cool"
         tip: "Moves the film's colors toward golden skin and lush greens, or toward neutral skin and deeper blues."
-    }
-    FlFilmSlider {
-        controlKey: "crossover"; label: "Crossover"
-        from: 0; to: 200; neutral: 100; suffix: "%"; available: tab.colorOk
-        fromLabel: "None"; toLabel: "Strong"
-        tip: "Sets how different the colors of the shadows and highlights are. 100% is this film's own amount."
     }
     FlBalancePad {
         id: pad
@@ -97,6 +101,9 @@ Column {
         available: tab.colorOk
         warmth: Number(engine.filmControls.scan_balance_warmth) || 0
         tint: Number(engine.filmControls.scan_balance_tint) || 0
+        autoMeasured: engine.filmControls.scan_auto === true && engine.scanAutoBalance.measured === true
+        autoWarmth: Number(engine.scanAutoBalance.warmth) || 0
+        autoTint: Number(engine.scanAutoBalance.tint) || 0
         onMoved: (w, t) => {
             if (w !== warmth) engine.setFilmControl("scan_balance_warmth", w);
             if (t !== tint) engine.setFilmControl("scan_balance_tint", t);
