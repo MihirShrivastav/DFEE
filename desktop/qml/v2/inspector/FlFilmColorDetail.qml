@@ -5,7 +5,7 @@ import DFEE
 // crossover, split toning and tone swatches. Unchanged backend (film_character).
 Column {
     id: sec
-    spacing: 14
+    spacing: Theme.barGap
     readonly property bool mono: engine.currentStockMonochrome
     property int familyIndex: 0
     property int zoneIndex: 0
@@ -84,6 +84,8 @@ Column {
     }
     FlButton {
         objectName: "pickFilmColor"
+        kind: "well"
+        width: parent.width
         focusPolicy: Qt.StrongFocus
         text: engine.colorPickerActive ? "Cancel color picker" : "Pick color"
         enabled: engine.hasImage && !sec.mono && sec.characterSupported
@@ -103,18 +105,24 @@ Column {
     }
     FlSegmented {
         objectName: "characterFamilyWarm"
+        width: parent.width
+        stretch: true
         model: ["Red", "Orange", "Yellow", "Green"]
         currentIndex: sec.familyIndex < 4 ? sec.familyIndex : -1
         onActivated: (i) => sec.familyIndex = i
     }
     FlSegmented {
         objectName: "characterFamilyCool"
+        width: parent.width
+        stretch: true
         model: ["Cyan", "Blue", "Magenta"]
         currentIndex: sec.familyIndex >= 4 ? sec.familyIndex - 4 : -1
         onActivated: (i) => sec.familyIndex = i + 4
     }
     FlSegmented {
         objectName: "characterZone"
+        width: parent.width
+        stretch: true
         model: ["All", "Shadow", "Mid", "High"]
         currentIndex: sec.zoneIndex
         onActivated: (i) => sec.zoneIndex = i
@@ -137,6 +145,8 @@ Column {
     FlGroupLabel { text: "Neutral crossover" }
     FlSegmented {
         objectName: "characterNeutralZone"
+        width: parent.width
+        stretch: true
         model: ["Shadows", "Midtones", "Highlights"]
         currentIndex: sec.neutralZoneIndex
         onActivated: (i) => sec.neutralZoneIndex = i

@@ -8,15 +8,18 @@ is linked rather than duplicated so its details have one maintained source.
 
 ## Quick reference
 
-The inspector has a top block and four tabs (spec
-[2026-12-04 Develop & Scan](../superpowers/specs/2026-12-04-develop-and-scan-design.md)).
-The top block holds everything that acts **before** the film, so it changes how the
-stock responds. It is never inside a tab.
+The inspector has five tabs: Film, Develop, Texture, Print, Tune (spec
+[2026-12-04 tablet inspector](../superpowers/specs/2026-12-04-tablet-inspector-design.md);
+controls from [2026-12-04 Develop & Scan](../superpowers/specs/2026-12-04-develop-and-scan-design.md)).
+The Film tab holds everything that acts **before** the film, so it changes how the
+stock responds. Every slider is a bar with its name and value inside; colour sliders
+read with a direction ("Warm 32"), and hovering a slider's name explains each
+direction.
 
 | Place | Controls |
 | --- | --- |
-| Top block | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Temperature**, **Tint**, **Light character** (RAW only: how much of the shooting light's colour the film keeps). |
-| Develop | Looks and Auto scan; Tone: Punch, Highlights, Shadows, Fade with its base colour; Color: Color, Palette, Crossover, Balance (a 2D pad). Needs a film; colour controls rest on B&W stocks. |
+| Film | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Temperature**, **Tint**, **Light character** (RAW only: how much of the shooting light's colour the film keeps). |
+| Develop | Looks and Auto scan; Tone: Punch, Highlights, Shadows, Fade (its base colour row appears once Fade is above 0); Color: Color, Palette, Crossover, Balance (a 2D pad). Needs a film; colour controls rest on B&W stocks. |
 | Texture | Grain loupe, grain Model, Match film speed, Amount, Size, Character; Halation Strength, **Reach**, Color intensity, Color; **Glow**. |
 | Print | Print stock switch and card, Strength, Contrast, Paper black, C/M/Y colour head. |
 | Tune | Brightness, Contrast, Saturation; rows for Tone, Detail, Color mixer (with Vibrance), Color grading, Film color detail; Earlier adjustments. |
@@ -28,8 +31,8 @@ further), Glow = `bloom`, Amount/Size/Character = `grain_strength`/`grain_size`/
 
 ### Looks
 
-A Look sets the visible Develop sliders only. Any later edit to one of them shows
-"Custom". Values are starting points for photographic review, not claims about a lab.
+A Look sets the visible Develop sliders only. Any later edit to one of them makes the
+Look "Custom": no Look tile is ringed. Values are starting points for photographic review, not claims about a lab.
 
 | Look | Sets |
 | --- | --- |

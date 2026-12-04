@@ -13,6 +13,7 @@ FlSliderRow {
     readonly property real engineValue: Number(engine.filmControls[controlKey])
     value: autoValue ? neutral : engineValue
     autoText: autoValue ? "Auto" : ""
-    trackPalette: Theme.colorTrackPalette(controlKey)
+    wash: Theme.washFor(controlKey)
+    words: Theme.directionWords(controlKey)
     onMoved: (v) => engine.setFilmControl(fs.controlKey, v)
 }

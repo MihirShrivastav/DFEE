@@ -3,9 +3,8 @@ import QtQuick.Controls
 import DFEE
 
 // v2 slider. Ports v1 InspectorSlider behaviour: click/drag sets, modifier keys give
-// precision drag, double-click resets to `neutral`, Left/Right nudge. Restyled per
-// DESIGN.md v2: 5px track (a gradient that shows the effect, where one exists),
-// tempered fill otherwise (from a centre tick when bipolar), 14px knob, accent focus ring.
+// precision drag, double-click resets to `neutral`, Left/Right nudge. Drawn as a bar
+// (see `bar` below; DESIGN.md "Bar slider") or as a thin track with a knob.
 Slider {
     id: control
     // MainV2.arrowKeysFree: a focused slider keeps Left/Right for nudging.
@@ -17,7 +16,7 @@ Slider {
     property var trackPalette: null          // {start, middle, end} for informational tracks
     // Not `moved`: Slider already declares a parameterless moved() signal.
     signal valueMoved(real value)
-    implicitHeight: 18
+    implicitHeight: bar ? Theme.barHeight : 18
     padding: 0
 
     function clampValue(v) { return Math.max(from, Math.min(to, v)); }
@@ -42,12 +41,96 @@ Slider {
     }
     readonly property real neutralPos: Math.max(0, Math.min(1, (neutral - from) / Math.max(0.0001, to - from)))
 
+    // Two forms. `bar` (inspector, export; spec 2026-12-04-tablet-inspector): a 30px well
+    // with an optional colour wash, a frosted fill from the neutral point and a 2px handle
+    // tucked inside the fill's moving end; the owner draws the label and value on top.
+    // Otherwise the thin 5px track with a 14px knob (crop toolbar).
+    property bool bar: false
+    property var wash: null                  // {from, to} hues, Theme.washFor(key)
+    readonly property bool edited: Math.abs(value - neutral) > 0.0001
+    // Fill span as fractions of the range: from the neutral point on two-way sliders,
+    // from the start otherwise.
+    readonly property real fillA: bipolar ? Math.min(visualPosition, neutralPos) : 0
+    readonly property real fillB: bipolar ? Math.max(visualPosition, neutralPos) : visualPosition
+    readonly property real innerW: Math.max(0, width - 4)
+    readonly property real fillX: 2 + fillA * innerW
+    readonly property real fillW: Math.max(0, (fillB - fillA) * innerW)
+    // The handle sits 6px inside the fill's moving end; centred in a short fill; on the
+    // value when there is no fill; never closer than 6px to the bar's ends.
+    readonly property real handleX: {
+        let x;
+        if (fillW >= 12) x = (bipolar && visualPosition < neutralPos) ? fillX + 6 : fillX + fillW - 6;
+        else if (fillW > 0.5) x = fillX + fillW / 2;
+        else x = 2 + visualPosition * innerW;
+        return Math.max(6, Math.min(width - 6, x));
+    }
+
     background: Item {
         x: 0
         width: control.width
         height: control.height
-        Rectangle {                                   // track
+        Rectangle {                                   // bar: the well
+            visible: control.bar
+            anchors.fill: parent
+            radius: Theme.barRadius
+            color: barHover.hovered && control.enabled ? Theme.wellHover : Theme.well
+            border.width: control.showsFocusRing ? 1 : 0
+            border.color: Theme.focusRing
+            HoverHandler { id: barHover }
+            Rectangle {                               // the wash: each side fades in its own hue
+                id: washRect
+                anchors.fill: parent
+                radius: parent.radius
+                visible: control.wash !== null && control.wash !== undefined
+                readonly property color a: control.wash && control.wash.from ? control.wash.from : "#000000"
+                readonly property color b: control.wash && control.wash.to ? control.wash.to : "#000000"
+                readonly property real aAlpha: control.wash && control.wash.from ? Theme.washAlpha : 0
+                readonly property real bAlpha: control.wash && control.wash.to ? Theme.washAlpha : 0
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(washRect.a, washRect.aAlpha) }
+                    GradientStop { position: Math.max(0.0001, control.neutralPos - 0.0001); color: Qt.alpha(washRect.a, 0) }
+                    GradientStop { position: Math.min(0.9999, control.neutralPos + 0.0001); color: Qt.alpha(washRect.b, 0) }
+                    GradientStop { position: 1; color: Qt.alpha(washRect.b, washRect.bAlpha) }
+                }
+            }
+            Rectangle {                               // top hairline highlight
+                x: Theme.barRadius
+                width: parent.width - 2 * Theme.barRadius
+                height: 1
+                color: Theme.topHighlight
+            }
+            Rectangle {                               // centre tick (two-way)
+                visible: control.bipolar
+                x: 2 + control.neutralPos * control.innerW
+                y: 11
+                width: 1
+                height: parent.height - 22
+                color: Theme.centreTick
+            }
+            Rectangle {                               // the frosted fill
+                visible: control.fillW > 0.5
+                x: control.fillX
+                y: 2
+                width: control.fillW
+                height: parent.height - 4
+                radius: Math.min(Theme.fillRadius, width / 2)
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.fillTop }
+                    GradientStop { position: 0.6; color: Theme.fillBottom }
+                    GradientStop { position: 1; color: Theme.fillBottom }
+                }
+                Rectangle {
+                    x: Math.min(Theme.fillRadius, parent.width / 2)
+                    width: Math.max(0, parent.width - 2 * x)
+                    height: 1
+                    color: Theme.fillEdge
+                }
+            }
+        }
+        Rectangle {                                   // track (thin form)
             id: track
+            visible: !control.bar
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: 5
@@ -76,18 +159,16 @@ Slider {
                 }
             }
             Rectangle {                               // amount
-                readonly property real a: control.bipolar ? Math.min(control.visualPosition, control.neutralPos) : 0
-                readonly property real b: control.bipolar ? Math.max(control.visualPosition, control.neutralPos) : control.visualPosition
                 visible: control.trackPalette === null
-                x: a * parent.width
-                width: Math.max(0, (b - a) * parent.width)
+                x: control.fillA * parent.width
+                width: Math.max(0, (control.fillB - control.fillA) * parent.width)
                 height: parent.height
                 radius: 2.5
                 color: Theme.sliderFill
             }
         }
-        Rectangle {                                   // centre tick (bipolar)
-            visible: control.bipolar
+        Rectangle {                                   // centre tick (thin form, two-way)
+            visible: control.bipolar && !control.bar
             x: control.neutralPos * parent.width
             anchors.verticalCenter: parent.verticalCenter
             width: 1
@@ -97,21 +178,21 @@ Slider {
     }
 
     handle: Rectangle {
-        x: control.visualPosition * (control.width - width)
+        x: control.bar ? control.handleX - width / 2 : control.visualPosition * (control.width - width)
         anchors.verticalCenter: parent.verticalCenter
-        width: 14
-        height: 14
-        radius: 7
-        color: Theme.sliderKnob
-        border.width: control.showsFocusRing ? 3 : 0
-        border.color: "#730a84ff"                      // accent focus ring at ~45%
-        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: 7; color: "#80000000" }
+        width: control.bar ? 2 : 14
+        height: control.bar ? 12 : 14
+        radius: control.bar ? 1 : 7
+        color: control.bar ? (control.edited ? Theme.handleEdited : Theme.handle) : Theme.sliderKnob
+        border.width: !control.bar && control.showsFocusRing ? 3 : 0
+        border.color: Theme.focusRing
+        Rectangle { visible: !control.bar; z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: 7; color: "#80000000" }
     }
 
     MouseArea {
         anchors.fill: parent
-        anchors.topMargin: -6
-        anchors.bottomMargin: -6
+        anchors.topMargin: control.bar ? 0 : -6
+        anchors.bottomMargin: control.bar ? 0 : -6
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         property real startX: 0

@@ -1,11 +1,14 @@
 import QtQuick
 import DFEE
 
-// Subgroup caption inside a section ("Grain", "Halation"): 11/600, caption color.
+// Group heading inside a tab ("Tone", "White balance"): sentence case, 10px semibold,
+// tertiary, with room above it to separate it from the bars before.
 Text {
     width: parent ? parent.width : 0
-    topPadding: 4
-    color: Theme.textCaption
+    leftPadding: 3
+    topPadding: 12
+    bottomPadding: 2
+    color: Theme.textTertiary
     font.pixelSize: Theme.fontCaption
     font.weight: Font.DemiBold
 }

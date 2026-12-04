@@ -66,7 +66,7 @@ ApplicationWindow {
             subtitle: "Highlights, shadows, whites, blacks"
             open: root.galleryDisclosureOpen
             onToggled: root.galleryDisclosureOpen = !root.galleryDisclosureOpen
-            FlSliderRow { width: parent.width; label: "Punch"; from: -100; to: 100; bipolar: true; value: 25; fromLabel: "Soft"; toLabel: "Punchy"; trackPalette: Theme.colorTrackPalette("scan_punch") }
+            FlSliderRow { width: parent.width; label: "Punch"; from: -100; to: 100; bipolar: true; value: 25; fromLabel: "Soft"; toLabel: "Punchy" }
         }
     }
 
@@ -99,7 +99,7 @@ ApplicationWindow {
             Column {
                 x: 16
                 width: 268
-                spacing: 14
+                spacing: Theme.barGap
                 FlSliderRow {
                     id: contrastRow
                     width: parent.width
@@ -110,7 +110,7 @@ ApplicationWindow {
                     onMoved: (v) => value = v
                 }
                 FlSliderRow { width: parent.width; label: "Shadow lift"; from: -100; to: 100; neutral: 0; bipolar: true; value: 24 }
-                FlSliderRow { width: parent.width; label: "Temperature"; from: -100; to: 100; neutral: 0; bipolar: true; value: -10; trackPalette: Theme.colorTrackPalette("temp") }
+                FlSliderRow { width: parent.width; label: "Temperature"; from: -100; to: 100; neutral: 0; bipolar: true; value: -10; wash: Theme.washFor("temp"); words: Theme.directionWords("temp") }
                 FlSwitch { objectName: "gallerySwitch"; label: "Adaptive scene tone"; checked: root.gallerySwitchOn; onToggled: root.gallerySwitchOn = !root.gallerySwitchOn }
                 FlFilmSlider { controlKey: "film_contrast"; label: "Film contrast (engine)"; from: 0; to: 200; neutral: 100; fromLabel: "Soft"; toLabel: "Hard"; tip: "Bound to engine.filmControls.film_contrast." }
             }

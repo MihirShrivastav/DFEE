@@ -3,11 +3,10 @@ import QtQuick.Controls
 import QtCore
 import DFEE
 
-// Right-hand inspector (layout C, spec 2026-12-04): the pinned scope, the top block
-// (film, exposure, white balance; never inside a tab), then one row of icon tabs -
-// Develop, Texture, Print, Tune. The open tab, the Tune rows and the scope
-// mode persist (QtCore Settings, category "inspector"; UI tests point `location` at a
-// throwaway ini).
+// Right-hand inspector (spec 2026-12-04-tablet-inspector): the pinned scope, one row of
+// tabs - Film, Develop, Texture, Print, Tune - and the open tab below; everything lives
+// in a tab. The open tab, the Tune rows and the scope mode persist (QtCore Settings,
+// category "inspector"; UI tests point `location` at a throwaway ini).
 Rectangle {
     id: insp
     objectName: "inspector"
@@ -17,8 +16,17 @@ Rectangle {
         id: prefs
         category: "inspector"
         location: uiSettingsLocation
-        property int tab: 0
+        property int tab: -1                 // before 2026-12-04: 0..3 = develop..tune
+        property string tabId: ""
         property string scopeMode: "histogram"
+    }
+    readonly property var tabIds: ["film", "develop", "texture", "print", "tune"]
+    // The open tab: the stored id, else the old four-tab index carried forward, else Film.
+    readonly property int tabIndex: {
+        const i = tabIds.indexOf(prefs.tabId);
+        if (i >= 0) return i;
+        if (prefs.tab >= 0 && prefs.tab <= 3) return prefs.tab + 1;
+        return 0;
     }
 
     Item {
@@ -26,13 +34,13 @@ Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: scope.height + 28
+        height: scope.height + 24
         FlScope {
             id: scope
             objectName: "scope"
-            x: 16
-            y: 14
-            width: parent.width - 32
+            x: 12
+            y: 12
+            width: parent.width - 24
             mode: prefs.scopeMode
             onSwitchRequested: prefs.scopeMode = prefs.scopeMode === "histogram" ? "vectorscope" : "histogram"
         }
@@ -56,22 +64,17 @@ Rectangle {
         Column {
             id: column
             width: flick.width
-            FlTopBlock {
-                id: topBlock
-                objectName: "topBlock"
-                x: 16
-                width: parent.width - 32
-            }
-            Item { id: tabSlot; width: parent.width; height: tabs.height + 30 }
+            Item { id: tabSlot; width: parent.width; height: tabs.height + 12 }
             Item {
                 id: pages
-                x: 16
-                width: parent.width - 32
-                height: [developPage, texturePage, printPage, tunePage][tabs.currentIndex].height
-                FlDevelopTab { id: developPage; objectName: "developTab"; width: parent.width; visible: tabs.currentIndex === 0 }
-                FlTextureTab { id: texturePage; objectName: "textureTab"; width: parent.width; visible: tabs.currentIndex === 1 }
-                FlPrintTab { id: printPage; objectName: "printTab"; width: parent.width; visible: tabs.currentIndex === 2 }
-                FlTuneTab { id: tunePage; objectName: "tuneTab"; width: parent.width; visible: tabs.currentIndex === 3 }
+                x: 12
+                width: parent.width - 24
+                height: [filmPage, developPage, texturePage, printPage, tunePage][tabs.currentIndex].height
+                FlFilmTab { id: filmPage; objectName: "filmTab"; width: parent.width; visible: tabs.currentIndex === 0 }
+                FlDevelopTab { id: developPage; objectName: "developTab"; width: parent.width; visible: tabs.currentIndex === 1 }
+                FlTextureTab { id: texturePage; objectName: "textureTab"; width: parent.width; visible: tabs.currentIndex === 2 }
+                FlPrintTab { id: printPage; objectName: "printTab"; width: parent.width; visible: tabs.currentIndex === 3 }
+                FlTuneTab { id: tunePage; objectName: "tuneTab"; width: parent.width; visible: tabs.currentIndex === 4 }
             }
         }
     }
@@ -80,20 +83,21 @@ Rectangle {
         x: 0
         y: flick.y + Math.max(0, tabSlot.y - flick.contentY)
         width: parent.width
-        height: tabs.height + 24
+        height: tabs.height + 8
         color: Theme.panel
         FlTabBar {
             id: tabs
             objectName: "inspectorTabs"
-            x: 12
-            y: 14
-            width: parent.width - 24
-            model: [{ id: "develop", label: "Develop", icon: "aperture" },
+            x: 10
+            y: 0
+            width: parent.width - 20
+            model: [{ id: "film", label: "Film", icon: "film-strip" },
+                    { id: "develop", label: "Develop", icon: "aperture" },
                     { id: "texture", label: "Texture", icon: "dots-nine" },
                     { id: "print", label: "Print", icon: "printer" },
                     { id: "tune", label: "Tune", icon: "sliders-horizontal" }]
-            currentIndex: Math.max(0, Math.min(3, prefs.tab))
-            onActivated: (i) => { prefs.tab = i; flick.contentY = Math.min(flick.contentY, tabSlot.y); }
+            currentIndex: insp.tabIndex
+            onActivated: (i) => { prefs.tabId = insp.tabIds[i]; flick.contentY = Math.min(flick.contentY, tabSlot.y); }
         }
         FlHairline { anchors.bottom: parent.bottom; visible: flick.contentY > tabSlot.y }
     }

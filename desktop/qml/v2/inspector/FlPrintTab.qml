@@ -4,7 +4,7 @@ import DFEE
 
 // Print tab: an optional print stock (the paper the negative is printed on). Off prints
 // nothing; on restores the last print stock. Strength, contrast, paper black, then the
-// C/M/Y colour head side by side.
+// C/M/Y colour head.
 Column {
     id: sec
     readonly property string printId: engine.filmControls.print_stock || "none"
@@ -22,7 +22,7 @@ Column {
         for (const r of printRows) if (r.id === printId) return r.name;
         return "No print stock";
     }
-    spacing: 14
+    spacing: Theme.barGap
 
     Settings {
         id: prefs
@@ -48,11 +48,15 @@ Column {
         id: card
         objectName: "printCard"
         width: parent.width
-        height: 48
-        radius: Theme.radiusCard
-        color: cardHover.hovered && sec.active ? "#303033" : Theme.card
-        border.width: 1
-        border.color: "#0dffffff"
+        height: 40
+        radius: Theme.barRadius + 2
+        color: cardHover.hovered && sec.active ? Theme.controlHover : Theme.raised
+        Rectangle {                                   // top hairline highlight
+            x: parent.radius
+            width: parent.width - 2 * parent.radius
+            height: 1
+            color: Theme.topHighlight
+        }
         opacity: sec.active ? 1.0 : 0.4
         HoverHandler { id: cardHover }
         MouseArea {
@@ -110,19 +114,15 @@ Column {
         tip: "Positive opens the paper base and lower shadows; negative produces a denser, tighter print toe. It never globally lifts or clips the image."
     }
     FlGroupLabel { text: "Color head" }
-    Row {
-        width: parent.width
-        spacing: 12
-        Repeater {
-            model: [{ key: "print_c", label: "Cyan", tip: "A bounded cyan printer-timing correction. It cools the printable mid-scale without clipping red." },
-                    { key: "print_m", label: "Magenta", tip: "A bounded magenta printer-timing correction. It shifts the printable mid-scale without clipping green." },
-                    { key: "print_y", label: "Yellow", tip: "A bounded yellow printer-timing correction. It warms the printable mid-scale without clipping blue." }]
-            delegate: FlFilmSlider {
-                width: (parent.width - 24) / 3
-                controlKey: modelData.key; label: modelData.label
-                from: -100; to: 100; bipolar: true; available: sec.active
-                tip: modelData.tip
-            }
+    Repeater {
+        model: [{ key: "print_c", label: "Cyan", tip: "A bounded cyan printer-timing correction. It cools the printable mid-scale without clipping red." },
+                { key: "print_m", label: "Magenta", tip: "A bounded magenta printer-timing correction. It shifts the printable mid-scale without clipping green." },
+                { key: "print_y", label: "Yellow", tip: "A bounded yellow printer-timing correction. It warms the printable mid-scale without clipping blue." }]
+        delegate: FlFilmSlider {
+            width: parent.width
+            controlKey: modelData.key; label: modelData.label
+            from: -100; to: 100; bipolar: true; available: sec.active
+            tip: modelData.tip
         }
     }
 }

@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import DFEE
 
-// The inspector's fixed top block (layout C): the film, then what the film sees -
-// Exposure, Temperature, Tint and Light character. Always visible, never collapsed:
-// these act before the film stage, so they change how the stock responds.
+// Film tab (spec 2026-12-04-tablet-inspector): the film and its strength, then what
+// the film sees - Exposure and the scene placement, Temperature, Tint and Light
+// character. These act before the film stage, so they change how the stock responds.
 Column {
     id: top
     readonly property var stockInfo: {
@@ -14,34 +14,38 @@ Column {
     }
     readonly property bool hasFilm: stockInfo.id !== "none"
     readonly property bool asShot: engine.filmControls.exposure_placement === "as_shot"
-    spacing: 14
+    spacing: Theme.barGap
 
     Rectangle {
         id: card
         objectName: "filmCard"
         width: parent.width
-        height: 60
-        radius: Theme.radiusCard
-        color: cardHover.hovered ? "#303033" : Theme.card
-        border.width: 1
-        border.color: "#0dffffff"
+        height: 50
+        radius: Theme.barRadius + 2
+        color: cardHover.hovered ? Theme.controlHover : Theme.raised
         HoverHandler { id: cardHover }
+        Rectangle {                                   // top hairline highlight
+            x: parent.radius
+            width: parent.width - 2 * parent.radius
+            height: 1
+            color: Theme.topHighlight
+        }
         FlTip { visible: cardHover.hovered && !picker.visible && (top.stockInfo.blurb || "").length > 0; text: top.stockInfo.blurb || "" }
         MouseArea { anchors.fill: parent; onClicked: picker.visible ? picker.close() : picker.open() }
         Rectangle {
             id: art
-            x: 10
+            x: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: 40
-            height: 40
-            radius: 5
+            width: 34
+            height: 34
+            radius: 7
             color: Theme.inset
             clip: true
             Image {
                 anchors.fill: parent
                 visible: top.hasFilm
                 source: top.hasFilm ? "qrc:/boxart/" + top.stockInfo.id + ".svg" : ""
-                sourceSize: Qt.size(80, 80)
+                sourceSize: Qt.size(68, 68)
                 fillMode: Image.PreserveAspectCrop
             }
             FlIcon {
@@ -54,11 +58,11 @@ Column {
         }
         Column {
             anchors.left: art.right
-            anchors.leftMargin: 12
+            anchors.leftMargin: 10
             anchors.right: chevron.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: 1
             Text {
                 objectName: "filmCardName"
                 width: parent.width
@@ -84,7 +88,7 @@ Column {
             size: 12
             color: Theme.textTertiary
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: 11
             anchors.verticalCenter: parent.verticalCenter
         }
         FlListPopup {
@@ -111,6 +115,7 @@ Column {
         available: top.hasFilm
         tip: "Master strength of this stock's authored tone curve. At 100, you get the stock's intended baseline; lower softens its toe, midtones, and shoulder together, while higher reinforces them within that stock's safe limits."
     }
+    FlGroupLabel { text: "Exposure" }
     FlFilmSlider {
         controlKey: "film_exposure_ev"
         label: "Exposure"
@@ -121,11 +126,14 @@ Column {
     }
     Item {
         width: parent.width
-        height: Theme.segmentHeight + 4
+        height: Theme.segmentBarHeight
         FlSegmented {
             objectName: "placementSegmented"
             anchors.left: parent.left
+            anchors.right: compareButton.left
+            anchors.rightMargin: Theme.barGap
             anchors.verticalCenter: parent.verticalCenter
+            stretch: true
             model: ["As shot", "Auto balanced"]
             currentIndex: top.asShot ? 0 : 1
             onActivated: (i) => engine.setFilmControl("exposure_placement", i === 0 ? "as_shot" : "auto_balanced")
@@ -136,10 +144,11 @@ Column {
             }
         }
         FlButton {
+            id: compareButton
             objectName: "exposureCompareButton"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            kind: "text"
+            kind: "well"
             focusPolicy: Qt.StrongFocus
             text: engine.exposureComparisonPending ? "Rendering..." : "Compare"
             enabled: engine.hasImage && !engine.exposureComparisonPending
@@ -181,6 +190,7 @@ Column {
             }
         }
     }
+    FlGroupLabel { text: "White balance" }
     FlFilmSlider {
         controlKey: "temp"; label: "Temperature"
         from: -100; to: 100; bipolar: true

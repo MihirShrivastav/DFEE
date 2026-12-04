@@ -5,62 +5,88 @@ import QtQuick
 // comes from here; no hex literals in v2 components.
 QtObject {
     // Surfaces
-    readonly property color window: "#1c1c1e"
-    readonly property color panel: "#202022"
-    readonly property color toolbar: "#242426"
-    readonly property color canvas: "#131314"
-    readonly property color inset: "#161618"
-    readonly property color control: "#3a3a3c"
-    readonly property color controlHover: "#444447"
-    readonly property color selected: "#4a4a4e"
+    readonly property color window: "#111113"
+    readonly property color panel: "#131315"
+    readonly property color toolbar: "#151517"
+    readonly property color canvas: "#0c0c0e"
+    readonly property color inset: "#1a1a1d"
+    readonly property color control: "#2a2a2e"
+    readonly property color controlHover: "#333338"
+    readonly property color selected: "#2c2c31"
     readonly property color rowSelected: "#14ffffff"   // rgba(255,255,255,0.08)
     readonly property color rowHover: "#0bffffff"      // rgba(255,255,255,0.045)
     readonly property color hairline: "#12ffffff"      // rgba(255,255,255,0.07)
-    readonly property color card: "#2a2a2d"
-    readonly property color popover: "#2a2a2d"
-    readonly property color scrollThumb: "#2c2c2f"        // a shade above `panel`
-    readonly property color scrollThumbHover: "#3a3a3c"
+    readonly property color card: "#222226"
+    readonly property color popover: "#232327"
+    readonly property color scrollThumb: "#232326"        // a shade above `panel`
+    readonly property color scrollThumbHover: "#303034"
     // Accent + text
     readonly property color accent: "#0a84ff"
     readonly property color accentHover: "#409cff"
-    readonly property color text: "#d4d4d8"
-    readonly property color textBody: "#b8b8bd"
-    readonly property color textSecondary: "#949499"
-    readonly property color textCaption: "#8e8e93"
-    readonly property color textTertiary: "#6e6e73"
+    readonly property color text: "#ededf0"
+    readonly property color textBody: "#c4c4c9"
+    readonly property color textSecondary: "#9d9da3"
+    readonly property color textCaption: "#7f7f86"
+    readonly property color textTertiary: "#66666c"
     readonly property color textOnAccent: "#ffffff"
     readonly property color danger: "#e0655b"
     // Sliders
-    readonly property color sliderTrack: "#3a3a3c"
+    readonly property color sliderTrack: "#2e2e32"
     readonly property color sliderFill: "#636368"
     readonly property color knob: "#cfcfd4"
     readonly property color sliderKnob: "#e6e6ea"            // 14px light knob over a 5px track (2026-12-04 inspector)
-    readonly property color centreTick: "#2effffff"          // rgba(255,255,255,.18): zero on two-way sliders
-    // Inspector tabs (one row of pills in an inset track; DESIGN.md "Tab bar")
-    readonly property color tabSelected: "#48484c"
+    readonly property color centreTick: "#1affffff"          // rgba(255,255,255,.10): zero on two-way sliders
+    // Bar sliders (2026-12-04 tablet inspector): a 30px well with the label and value
+    // inside, a frosted fill from the neutral point, a 2px handle inside the fill's end.
+    readonly property color well: "#1a1a1d"
+    readonly property color wellHover: "#1e1e22"
+    readonly property color raised: "#222226"
+    readonly property color topHighlight: "#0bffffff"        // inset hairline along a surface's top
+    readonly property color labelEdited: "#d6d6db"
+    readonly property color fillTop: "#13ffffff"             // frosted fill, white 7.5% -> 4.5%
+    readonly property color fillBottom: "#0bffffff"
+    readonly property color fillEdge: "#1cffffff"            // its top hairline, white 11%
+    readonly property color handle: "#5f5f66"
+    readonly property color handleEdited: "#8a8a91"
+    readonly property color focusRing: "#990a84ff"
+    readonly property int barHeight: 30
+    readonly property int barRadius: 9
+    readonly property int fillRadius: 7
+    readonly property int barGap: 5                          // between stacked bars
+    // Switch: grey, never accent
+    readonly property color switchOff: "#2a2a2e"
+    readonly property color switchOn: "#48484e"
+    readonly property color switchKnob: "#d4d4d9"
+    readonly property color lookRing: "#d9f0f0f4"
+    // Inspector tabs (icon over label; DESIGN.md "Tab bar")
+    readonly property color tabSelected: "#222226"
     readonly property color tabShadow: "#59000000"           // 0 1px 2px rgba(0,0,0,.35)
-    readonly property int tabTrackRadius: 10
-    readonly property int tabPillRadius: 7
-    readonly property int tabPillHeight: 28
+    readonly property int tabPillRadius: 9
+    readonly property int tabPillHeight: 40
     // Develop tab: fade base dots and the Balance pad
     readonly property color fadeStock: "#b7aaa2"
     readonly property color fadeNeutral: "#9a9a9f"
     readonly property color fadeWarm: "#d6a35c"
     readonly property color fadeCool: "#7d9ccc"
-    readonly property color balanceCool: "#5b86d8"
-    readonly property color balanceWarm: "#e3a548"
-    readonly property color balanceGreen: "#8055b071"        // 50% alpha overlays
-    readonly property color balanceMagenta: "#80c766bd"
+    readonly property color balanceCool: "#5284e6"            // drawn at balanceSideAlpha
+    readonly property color balanceWarm: "#f2a83e"
+    readonly property color balanceGreen: "#4cbe70"           // drawn at balanceEdgeAlpha
+    readonly property color balanceMagenta: "#d460c8"
+    readonly property real balanceSideAlpha: 0.55
+    readonly property real balanceEdgeAlpha: 0.40
+    readonly property color balancePool: "#8c1a1a1d"          // the neutral centre, well at 55%
+    readonly property color balanceKnob: "#f4f4f6"
+    readonly property int balancePadHeight: 72
     readonly property int radiusPad: 9
     readonly property int lookThumbHeight: 36
     readonly property int lookTileRadius: 7
     // Type
     readonly property string fontFamily: "Geist"
-    readonly property int fontTitle: 13
+    readonly property int fontTitle: 12
     readonly property int fontBody: 13
-    readonly property int fontLabel: 12
-    readonly property int fontCaption: 11
-    readonly property int fontTiny: 10                       // slider end labels and Look names only
+    readonly property int fontLabel: 11
+    readonly property int fontCaption: 10
+    readonly property int fontTiny: 10                       // direction words, Look names, tab labels
     // Geometry
     readonly property int toolbarHeight: 52
     readonly property int sidebarWidth: 232
@@ -68,6 +94,7 @@ QtObject {
     readonly property int trayHeight: 184
     readonly property int controlHeight: 26
     readonly property int segmentHeight: 24
+    readonly property int segmentBarHeight: 28
     readonly property int sectionRow: 40
     readonly property int radiusControl: 6
     readonly property int radiusTrack: 7
@@ -79,29 +106,38 @@ QtObject {
     readonly property int motionFast: 120
     readonly property int motionNormal: 160
 
-    // Informational color tracks (temperature, tint, print head, HSL), muted. Each end
-    // shows what moving that way does: positive temperature warms (OKLab +b) and
-    // positive tint adds magenta (OKLab +a), as in Lightroom.
-    function colorTrackPalette(key) {
-        if (key === "halation_saturation") return { start: "#696969", middle: "#a85144", end: "#f04432" };
-        if (key === "halation_color") return { start: "#bd3434", middle: "#c2663b", end: "#cda14f" };
-        if (key === "temp") return { start: "#5b86d8", middle: "#8d8d93", end: "#e3a548" };
-        if (key === "tint") return { start: "#55b071", middle: "#8d8d93", end: "#c766bd" };
-        // Develop & Scan and the top block: each track shows what its direction does.
-        if (key === "film_exposure_ev") return { start: "#1a1a1c", middle: "#77777b", end: "#f2f2f4" };
-        if (key === "light_character") return { start: "#6c6c71", middle: "#ae8959", end: "#f0a640" };
-        if (key === "scan_punch") return { start: "#6d6d72", middle: "#8a8a8f", q3: "#2b2b2e", end: "#f4f4f6" };
-        if (key === "scan_highlights") return { start: "#9a9a9f", middle: "#cdcdcf", end: "#ffffff" };
-        if (key === "scan_shadows") return { start: "#060607", middle: "#38383b", end: "#6a6a6f" };
-        if (key === "scan_fade") return { start: "#3a3a3c", middle: "#79726f", end: "#b7aaa2" };
-        if (key === "scan_color") return { start: "#8f8f94", middle: "#b0907a", q3: "#d9452e", end: "#7a1a10" };
-        if (key === "scan_palette") return { start: "#d9a441", middle: "#9a9aa0", end: "#5d8fd0" };
-        if (key === "crossover") return { start: "#8d8d93", middle: "#3a8f97", end: "#e48b3c" };
-        if (key === "print_c") return { start: "#b45d4b", middle: "#6e6e6e", end: "#348fa7" };
-        if (key === "print_m") return { start: "#459466", middle: "#6e6e6e", end: "#b35295" };
-        if (key === "print_y") return { start: "#4b78a9", middle: "#6e6e6e", end: "#c7ad39" };
+    // Bar-slider washes (spec 2026-12-04-tablet-inspector): only on sliders whose meaning
+    // is a colour. {from, to}: the hue each side fades in from, drawn at washAlpha and
+    // fading to nothing at the slider's neutral point (null: that side stays graphite).
+    // Tone sliders (exposure, punch, grain...) return null and stay graphite.
+    readonly property real washAlpha: 0.19
+    function washFor(key) {
+        if (key === "temp") return { from: "#5b86d8", to: "#e3a548" };
+        if (key === "tint") return { from: "#55b071", to: "#c766bd" };
+        if (key === "light_character") return { from: null, to: "#f0a640" };
+        if (key === "scan_color") return { from: null, to: "#d9452e" };
+        if (key === "scan_palette") return { from: "#d9a441", to: "#5d8fd0" };
+        if (key === "crossover") return { from: null, to: "#e48b3c" };
+        if (key === "halation_saturation") return { from: null, to: "#f04432" };
+        if (key === "halation_color") return { from: "#bd3434", to: "#cda14f" };
+        if (key === "print_c") return { from: "#b45d4b", to: "#348fa7" };
+        if (key === "print_m") return { from: "#459466", to: "#b35295" };
+        if (key === "print_y") return { from: "#4b78a9", to: "#c7ad39" };
         const hsl = /^hsl_([a-z]+)_([hsl])$/.exec(key || "");
-        if (hsl && hslBandHue[hsl[1]] !== undefined) return hslTrack(hsl[1], hsl[2]);
+        if (hsl && hslBandHue[hsl[1]] !== undefined) {
+            const t = hslTrack(hsl[1], hsl[2]);
+            if (hsl[2] === "h") return { from: t.start, to: t.end };
+            if (hsl[2] === "s") return { from: null, to: t.end };
+            return { from: null, to: t.middle };
+        }
+        return null;
+    }
+    // Direction words a colour slider's value reads with ("Warm 32"), [negative, positive].
+    function directionWords(key) {
+        if (key === "temp") return ["Cool", "Warm"];
+        if (key === "tint") return ["Green", "Magenta"];
+        if (key === "scan_palette") return ["Golden", "Cool"];
+        if (key === "halation_color") return ["Red", "Amber"];
         return null;
     }
 

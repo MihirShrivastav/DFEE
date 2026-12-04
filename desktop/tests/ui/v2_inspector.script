@@ -53,7 +53,7 @@ wait:150
 expect:v2Root.arrowKeysFree=false
 click:inspectorTab_tune@0.5,0.5
 wait:200
-expect:inspectorTabs.currentIndex=3
+expect:inspectorTabs.currentIndex=4
 expect:v2Root.arrowKeysFree=true
 # Opening a Tune row does the same.
 click:inspectorTab_develop@0.5,0.5

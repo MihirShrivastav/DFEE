@@ -31,6 +31,7 @@ click:gallerySwitch@0.9,0.5
 wait:150
 expect:gallerySwitch.checked=true
 # An engine-bound slider writes the control and follows outside changes.
+expect:slider_film_contrast.height=30
 click:slider_film_contrast@0.75,0.5
 wait:150
 expect:engine.filmControls.film_contrast=150

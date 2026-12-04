@@ -6,10 +6,12 @@ import DFEE
 Column {
     id: sec
     readonly property bool autoGrain: engine.filmControls.grain_auto === true
-    spacing: 14
+    spacing: Theme.barGap
 
     FlButton {
         objectName: "grainDetailButton"
+        kind: "well"
+        width: parent.width
         text: detail.visible ? "Hide detail" : "Show detail"
         focusPolicy: Qt.StrongFocus
         enabled: engine.hasImage
@@ -19,7 +21,7 @@ Column {
         id: detail
         objectName: "grainDetailView"
         width: parent.width
-        height: visible ? 160 : 0
+        height: visible ? 150 : 0
         visible: true
         clip: true
         interactive: visible
@@ -55,25 +57,14 @@ Column {
     }
 
     FlGroupLabel { text: "Grain" }
-    Item {
+    FlSegmented {
+        objectName: "grainModelSegmented"
         width: parent.width
-        height: Theme.segmentHeight + 4
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Model"
-            color: Theme.textSecondary
-            font.pixelSize: Theme.fontLabel
-        }
-        FlSegmented {
-            objectName: "grainModelSegmented"
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            model: ["Stock", "Classic", "Correlated"]
-            currentIndex: engine.filmControls.grain_model === "classic" ? 1 :
-                engine.filmControls.grain_model === "correlated" ? 2 : 0
-            onActivated: (i) => engine.setFilmControl("grain_model", ["stock", "classic", "correlated"][i])
-        }
+        stretch: true
+        model: ["Stock", "Classic", "Correlated"]
+        currentIndex: engine.filmControls.grain_model === "classic" ? 1 :
+            engine.filmControls.grain_model === "correlated" ? 2 : 0
+        onActivated: (i) => engine.setFilmControl("grain_model", ["stock", "classic", "correlated"][i])
     }
     FlSwitch {
         objectName: "grainAutoSwitch"
@@ -116,7 +107,6 @@ Column {
         label: "Reach"
         from: 0; to: 100; neutral: 50
         value: 100 - Number(engine.filmControls.halation_threshold)
-        trackPalette: Theme.colorTrackPalette("halation_threshold")
         fromLabel: "Only the brightest"; toLabel: "More highlights"
         tip: "How far into the highlights the glow reaches: left keeps it to the brightest lights, right lets more of the bright tones halate."
         onMoved: (v) => engine.setFilmControl("halation_threshold", 100 - v)

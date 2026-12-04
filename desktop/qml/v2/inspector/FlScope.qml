@@ -9,7 +9,7 @@ Rectangle {
     signal switchRequested()
     width: parent ? parent.width : 268
     height: mode === "histogram" ? 64 : 152
-    radius: Theme.radiusTile
+    radius: Theme.barRadius + 1
     color: Theme.inset
     clip: true
     Behavior on height { NumberAnimation { duration: Theme.motionNormal; easing.type: Easing.OutCubic } }

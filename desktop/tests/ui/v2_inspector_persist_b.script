@@ -1,5 +1,5 @@
 # Second launch with the same settings file: the state came back.
-expect:inspectorTabs.currentIndex=1
+expect:inspectorTabs.currentIndex=2
 expect:tuneRow_detail.open=true
 expect:tuneRow_tone.open=false
 expect:scope.mode=vectorscope

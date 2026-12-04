@@ -4,7 +4,7 @@ open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 click:inspectorTab_tune@0.5,0.5
 wait:150
-expect:inspectorTabs.currentIndex=3
+expect:inspectorTabs.currentIndex=4
 expect:tuneRow_tone.visible=true
 expect:tuneRow_legacy.visible=false
 click:tuneRow_detail@0.5,0.05
@@ -30,7 +30,7 @@ open:${SAMPLE_B}
 waitfor:engine.hasImage=true,30000
 wait:300
 expect:tuneRow_legacy.visible=false
-expect:inspectorTabs.currentIndex=3
+expect:inspectorTabs.currentIndex=4
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 wait:300

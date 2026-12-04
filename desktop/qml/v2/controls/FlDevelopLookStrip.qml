@@ -2,7 +2,7 @@ import QtQuick
 import DFEE
 
 // Develop Looks as thumbnails of the current photo ("look_<id>"); the current Look is
-// ringed in accent. Controlled: a click only emits picked(id). Thumbnails are the
+// ringed in soft white. Controlled: a click only emits picked(id). Thumbnails are the
 // engine's "look:<id>" tiles (engine.developLookTilesWanted must be on).
 Item {
     id: strip
@@ -10,8 +10,8 @@ Item {
     property string current: ""
     property bool available: true
     signal picked(string id)
-    readonly property int gap: 8
-    readonly property real tileWidth: Math.min(52, (width - gap * Math.max(0, looks.length - 1)) / Math.max(1, looks.length))
+    readonly property int gap: 6
+    readonly property real tileWidth: Math.min(64, (width - gap * Math.max(0, looks.length - 1)) / Math.max(1, looks.length))
     width: parent ? parent.width : 268
     height: Theme.lookThumbHeight + 18
     opacity: available ? 1.0 : 0.4
@@ -50,19 +50,19 @@ Item {
                         border.color: Theme.panel
                     }
                 }
-                Rectangle {                                   // 2px gap + 2px accent ring
+                Rectangle {                                   // 1.5px gap + 1px soft white ring
                     visible: tile.selected
-                    x: -4; y: -4
-                    width: thumb.width + 8
-                    height: thumb.height + 8
-                    radius: Theme.lookTileRadius + 4
+                    x: -2.5; y: -2.5
+                    width: thumb.width + 5
+                    height: thumb.height + 5
+                    radius: Theme.lookTileRadius + 2.5
                     color: "transparent"
-                    border.width: 2
-                    border.color: Theme.accent
+                    border.width: 1
+                    border.color: Theme.lookRing
                 }
                 Text {
                     anchors.top: thumb.bottom
-                    anchors.topMargin: 4
+                    anchors.topMargin: 5
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData.shortName || modelData.name

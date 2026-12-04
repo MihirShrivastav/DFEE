@@ -2,15 +2,15 @@ import QtQuick
 import DFEE
 
 // Develop tab: how the film was developed and scanned. Looks (thumbnails of this photo)
-// and Auto scan, then Tone (Punch, Highlights, Shadows, Fade + base colour) and Color
-// (Color, Palette, Crossover, Balance). The stage needs a film; on B&W stocks the
-// colour controls rest.
+// and Auto scan, then Tone (Punch, Highlights, Shadows, Fade; its base colour row only
+// while Fade is above 0) and Color (Color, Palette, Crossover, Balance). The stage needs
+// a film; on B&W stocks the colour controls rest.
 Column {
     id: tab
     readonly property bool hasFilm: engine.stock !== "none"
     readonly property bool mono: engine.currentStockMonochrome
     readonly property bool colorOk: hasFilm && !mono
-    spacing: 14
+    spacing: Theme.barGap
     onVisibleChanged: engine.developLookTilesWanted = visible && hasFilm
     onHasFilmChanged: engine.developLookTilesWanted = visible && hasFilm
     Component.onCompleted: engine.developLookTilesWanted = visible && hasFilm
@@ -22,29 +22,6 @@ Column {
         color: Theme.textCaption
         font.pixelSize: Theme.fontCaption
     }
-    Item {
-        width: parent.width
-        height: 24
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: engine.developLook === "custom" ? "Look · Custom" : "Look"
-            color: Theme.textCaption
-            font.pixelSize: Theme.fontCaption
-            font.weight: Font.DemiBold
-        }
-        FlSwitch {
-            objectName: "scanAutoSwitch"
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: 110
-            label: "Auto scan"
-            enabled: tab.hasFilm
-            checked: engine.filmControls.scan_auto === true
-            tip: "Sets the scan's black, white and grey balance for this frame, like a lab operator. Your sliders start from there."
-            onToggled: engine.setFilmControl("scan_auto", !checked)
-        }
-    }
     FlDevelopLookStrip {
         objectName: "developLooks"
         width: parent.width
@@ -52,6 +29,14 @@ Column {
         current: engine.developLook
         available: tab.hasFilm
         onPicked: (id) => engine.applyDevelopLook(id)
+    }
+    FlSwitch {
+        objectName: "scanAutoSwitch"
+        label: "Auto scan"
+        enabled: tab.hasFilm
+        checked: engine.filmControls.scan_auto === true
+        tip: "Sets the scan's black, white and grey balance for this frame, like a lab operator. Your sliders start from there."
+        onToggled: engine.setFilmControl("scan_auto", !checked)
     }
 
     FlGroupLabel { text: "Tone" }
@@ -73,29 +58,17 @@ Column {
         fromLabel: "Deep"; toLabel: "Open"
         tip: "Shapes the shadow gradation. True black stays black."
     }
-    Column {
-        width: parent.width
-        spacing: 8
-        FlFilmSlider {
-            controlKey: "scan_fade"; label: "Fade"
-            from: 0; to: 100; available: tab.hasFilm
-            tip: "Lifts the black toward the film base, like a faded print. The only control that lifts black."
-        }
-        Row {
-            spacing: 10
-            FlFadeDots {
-                id: fadeDots
-                value: engine.filmControls.scan_fade_color || "stock"
-                available: tab.colorOk
-                onPicked: (v) => engine.setFilmControl("scan_fade_color", v)
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: fadeDots.currentName
-                color: Theme.textCaption
-                font.pixelSize: Theme.fontCaption
-            }
-        }
+    FlFilmSlider {
+        controlKey: "scan_fade"; label: "Fade"
+        from: 0; to: 100; available: tab.hasFilm
+        tip: "Lifts the black toward the film base, like a faded print. The only control that lifts black."
+    }
+    FlFadeDots {
+        objectName: "fadeColor"
+        visible: Number(engine.filmControls.scan_fade) > 0
+        value: engine.filmControls.scan_fade_color || "stock"
+        available: tab.colorOk
+        onPicked: (v) => engine.setFilmControl("scan_fade_color", v)
     }
 
     FlGroupLabel { text: "Color" }
@@ -117,50 +90,20 @@ Column {
         fromLabel: "None"; toLabel: "Strong"
         tip: "Strength of the film's color crossover: cool shadows and warm highlights. 100 is the stock's own amount."
     }
-    Column {
+    FlBalancePad {
+        id: pad
+        objectName: "balancePad"
         width: parent.width
-        spacing: 7
-        Item {
-            width: parent.width
-            height: 15
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Balance"
-                color: Theme.textSecondary
-                font.pixelSize: Theme.fontLabel
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: pad.caption
-                color: (pad.warmth !== 0 || pad.tint !== 0) ? Theme.text : Theme.textCaption
-                font.pixelSize: Theme.fontLabel
-                font.features: { "tnum": 1 }
-            }
+        available: tab.colorOk
+        warmth: Number(engine.filmControls.scan_balance_warmth) || 0
+        tint: Number(engine.filmControls.scan_balance_tint) || 0
+        onMoved: (w, t) => {
+            if (w !== warmth) engine.setFilmControl("scan_balance_warmth", w);
+            if (t !== tint) engine.setFilmControl("scan_balance_tint", t);
         }
-        FlBalancePad {
-            id: pad
-            objectName: "balancePad"
-            width: parent.width
-            available: tab.colorOk
-            warmth: Number(engine.filmControls.scan_balance_warmth) || 0
-            tint: Number(engine.filmControls.scan_balance_tint) || 0
-            onMoved: (w, t) => {
-                if (w !== warmth) engine.setFilmControl("scan_balance_warmth", w);
-                if (t !== tint) engine.setFilmControl("scan_balance_tint", t);
-            }
-            onReset: {
-                engine.setFilmControl("scan_balance_warmth", 0);
-                engine.setFilmControl("scan_balance_tint", 0);
-            }
-        }
-        Item {
-            width: parent.width
-            height: 10
-            Text { anchors.left: parent.left; text: "Cool"; color: Theme.textTertiary; font.pixelSize: Theme.fontTiny }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Green ↓  Magenta ↑"; color: Theme.textTertiary; font.pixelSize: Theme.fontTiny }
-            Text { anchors.right: parent.right; text: "Warm"; color: Theme.textTertiary; font.pixelSize: Theme.fontTiny }
+        onReset: {
+            engine.setFilmControl("scan_balance_warmth", 0);
+            engine.setFilmControl("scan_balance_tint", 0);
         }
     }
 }

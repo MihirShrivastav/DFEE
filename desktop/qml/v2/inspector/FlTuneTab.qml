@@ -3,13 +3,13 @@ import QtCore
 import DFEE
 
 // Tune tab: the digital layer on top of the film. Brightness, Contrast and Saturation
-// are always visible; the deeper tools open as rows (blue dot when edited). Earlier
+// are always visible; the deeper tools open as rows (a dot when edited). Earlier
 // adjustments shows only on photos that still use retired controls.
 Column {
     id: tune
     property int hslIndex: 0                 // 0 hue, 1 saturation, 2 luminance
     readonly property string hslSuffix: ["h", "s", "l"][hslIndex]
-    spacing: 14
+    spacing: Theme.barGap
 
     Settings {
         id: prefs
@@ -27,7 +27,7 @@ Column {
     FlFilmSlider {
         controlKey: "exposure"; label: "Brightness"
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
-        tip: "Finished-image brightness. It does not change film exposure (that is Exposure, at the top)."
+        tip: "Finished-image brightness. It does not change film exposure (that is Exposure, on the Film tab)."
     }
     FlFilmSlider {
         controlKey: "contrast"; label: "Contrast"
@@ -40,9 +40,10 @@ Column {
         tip: "Overall color intensity, applied evenly to all hues after the film."
     }
 
+    Item { width: 1; height: 7 }
     Column {
         width: parent.width
-        spacing: 0
+        spacing: Theme.barGap
         FlDisclosureRow {
             objectName: "tuneRow_tone"
             title: "Tone"; subtitle: "Highlights, shadows, whites, blacks"; group: "tune_tone"
@@ -78,6 +79,8 @@ Column {
             FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Smart saturation that protects skin tones and already-saturated colors." }
         FlSegmented {
             objectName: "hslSegmented"
+            width: parent.width
+            stretch: true
             model: ["Hue", "Saturation", "Luminance"]
             currentIndex: tune.hslIndex
             onActivated: (i) => tune.hslIndex = i

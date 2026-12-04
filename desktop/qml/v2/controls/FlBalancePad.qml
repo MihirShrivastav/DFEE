@@ -1,9 +1,13 @@
 import QtQuick
+import QtQuick.Shapes
 import DFEE
 
-// Balance as one 2D pad: warm<->cool across, green<->magenta up and down (-100..100
-// each). Drag moves the dot (moved), double-click centres it (reset). Controlled: the
-// owner binds warmth and tint. `caption` reads e.g. "Warm 6 · Tint 0".
+// Balance as one 2D pad (DESIGN.md "Balance pad"): cool<->warm across, green<->magenta
+// up and down (-100..100 each). Each edge carries its colour, fading to nothing at the
+// middle, with a small dark pool at the centre so neutral reads as neutral. The label
+// and the caption sit inside. Drag moves the knob (moved), double-click centres it
+// (reset). Controlled: the owner binds warmth and tint. `caption` reads e.g. "Warm 6",
+// "Cool 12 · Magenta 4" or "Neutral".
 Rectangle {
     id: pad
     property real warmth: 0
@@ -13,40 +17,83 @@ Rectangle {
     signal reset()
     readonly property string caption: {
         const w = Math.round(warmth), t = Math.round(tint);
-        const across = w > 0 ? "Warm " + w : w < 0 ? "Cool " + (-w) : "Neutral";
-        const up = t > 0 ? "Magenta " + t : t < 0 ? "Green " + (-t) : "Tint 0";
-        return across + " · " + up;
+        const parts = [];
+        if (w !== 0) parts.push((w > 0 ? "Warm " : "Cool ") + Math.abs(w));
+        if (t !== 0) parts.push((t > 0 ? "Magenta " : "Green ") + Math.abs(t));
+        return parts.length ? parts.join(" · ") : "Neutral";
     }
+    readonly property bool edited: Math.round(warmth) !== 0 || Math.round(tint) !== 0
     width: parent ? parent.width : 268
-    height: 96
-    radius: Theme.radiusPad
-    opacity: available ? 1.0 : 0.4
-    gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0; color: Theme.balanceCool }
-        GradientStop { position: 0.5; color: Theme.control }
-        GradientStop { position: 1; color: Theme.balanceWarm }
+    height: Theme.balancePadHeight
+    radius: Theme.barRadius
+    color: Theme.well
+    opacity: available ? 1.0 : 0.35
+    Rectangle {                                      // cool (left) -> warm (right)
+        anchors.fill: parent
+        radius: pad.radius
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.alpha(Theme.balanceCool, Theme.balanceSideAlpha) }
+            GradientStop { position: 0.4999; color: Qt.alpha(Theme.balanceCool, 0) }
+            GradientStop { position: 0.5001; color: Qt.alpha(Theme.balanceWarm, 0) }
+            GradientStop { position: 1; color: Qt.alpha(Theme.balanceWarm, Theme.balanceSideAlpha) }
+        }
     }
     Rectangle {                                      // magenta (top) -> green (bottom)
         anchors.fill: parent
         radius: pad.radius
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.balanceMagenta }
-            GradientStop { position: 0.5; color: "transparent" }
-            GradientStop { position: 1; color: Theme.balanceGreen }
+            GradientStop { position: 0; color: Qt.alpha(Theme.balanceMagenta, Theme.balanceEdgeAlpha) }
+            GradientStop { position: 0.4999; color: Qt.alpha(Theme.balanceMagenta, 0) }
+            GradientStop { position: 0.5001; color: Qt.alpha(Theme.balanceGreen, 0) }
+            GradientStop { position: 1; color: Qt.alpha(Theme.balanceGreen, Theme.balanceEdgeAlpha) }
         }
     }
-    Rectangle { x: parent.width / 2; width: 1; height: parent.height; color: Theme.centreTick }
-    Rectangle { y: parent.height / 2; width: parent.width; height: 1; color: Theme.centreTick }
-    Rectangle {                                      // knob: a light ring
-        width: 14; height: 14; radius: 7
+    Shape {                                          // the neutral pool at the centre
+        anchors.fill: parent
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: pad.width / 2; centerY: pad.height / 2; centerRadius: pad.height * 0.6
+                focalX: centerX; focalY: centerY
+                GradientStop { position: 0; color: Theme.balancePool }
+                GradientStop { position: 1; color: "transparent" }
+            }
+            PathRectangle { x: 0; y: 0; width: pad.width; height: pad.height; radius: pad.radius }
+        }
+    }
+    Rectangle {                                      // top hairline highlight
+        x: pad.radius
+        width: parent.width - 2 * pad.radius
+        height: 1
+        color: Theme.topHighlight
+    }
+    Rectangle { x: parent.width / 2; y: 14; width: 1; height: parent.height - 28; color: Theme.centreTick }
+    Rectangle { y: parent.height / 2; x: 14; width: parent.width - 28; height: 1; color: Theme.centreTick }
+    Text {
+        x: 11; y: 7
+        text: "Balance"
+        color: pad.edited ? Theme.labelEdited : Theme.textBody
+        font.pixelSize: Theme.fontLabel
+    }
+    Text {
+        anchors.right: parent.right
+        anchors.rightMargin: 11
+        y: 7
+        text: pad.caption
+        color: pad.edited ? Theme.text : Theme.textBody
+        font.pixelSize: Theme.fontLabel
+        font.features: { "tnum": 1 }
+    }
+    Rectangle {                                      // knob: a small light dot
+        width: 7; height: 7; radius: 3.5
         x: (pad.warmth + 100) / 200 * pad.width - width / 2
         y: (1 - (pad.tint + 100) / 200) * pad.height - height / 2
-        color: "transparent"
-        border.width: 2
-        border.color: Theme.sliderKnob
-        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; radius: 8; color: "transparent"; border.width: 1; border.color: "#80000000" }
+        color: Theme.balanceKnob
+        Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 0; anchors.bottomMargin: -2; radius: 5; color: Theme.tabShadow }
     }
+    HoverHandler { id: hover; enabled: pad.available }
+    FlTip { visible: hover.hovered; text: "Drag to balance the scan: cool and warm across, green and magenta up and down. Double-click to centre." }
     MouseArea {
         anchors.fill: parent
         enabled: pad.available

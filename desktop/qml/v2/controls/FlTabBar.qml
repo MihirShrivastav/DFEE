@@ -1,23 +1,21 @@
 import QtQuick
 import DFEE
 
-// One row of icon tabs: rounded pills in an inset track, the selected pill lighter with a
-// soft shadow; no borders or underlines (DESIGN.md "Tab bar"). Controlled: a click only
-// emits activated(index). model: [{id, label, icon}]; pills are "inspectorTab_<id>".
-Rectangle {
+// One row of tabs (DESIGN.md "Tab bar"): an icon over a small label, equal widths, no
+// track, borders or underlines. The selected tab is a raised tile with a hairline top
+// highlight. Controlled: a click only emits activated(index). model: [{id, label, icon}];
+// tabs are "inspectorTab_<id>".
+Item {
     id: bar
     property var model: []
     property int currentIndex: 0
     signal activated(int index)
-    implicitHeight: Theme.tabPillHeight + 6
+    implicitHeight: Theme.tabPillHeight
     height: implicitHeight
-    radius: Theme.tabTrackRadius
-    color: Theme.inset
     Row {
         id: pills
         anchors.fill: parent
-        anchors.margins: 3
-        spacing: 4
+        spacing: 2
         Repeater {
             model: bar.model
             delegate: Item {
@@ -28,35 +26,34 @@ Rectangle {
                 height: Theme.tabPillHeight
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData.label
-                Rectangle {                                   // shadow, 1px down
-                    visible: pill.on
-                    anchors.fill: parent
-                    anchors.topMargin: 1
-                    anchors.bottomMargin: -1
-                    radius: Theme.tabPillRadius
-                    color: Theme.tabShadow
-                }
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.tabPillRadius
                     color: pill.on ? Theme.tabSelected : (hover.hovered ? Theme.rowHover : "transparent")
                     Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+                    Rectangle {
+                        visible: pill.on
+                        x: parent.radius
+                        width: parent.width - 2 * parent.radius
+                        height: 1
+                        color: Theme.topHighlight
+                    }
                 }
-                Row {
+                Column {
                     anchors.centerIn: parent
-                    spacing: 5
+                    spacing: 3
                     FlIcon {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
                         name: modelData.icon
                         size: 15
-                        color: pill.on ? Theme.text : Theme.textSecondary
+                        color: pill.on ? Theme.text : Theme.textTertiary
                     }
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
                         text: modelData.label
-                        color: pill.on ? Theme.text : Theme.textSecondary
-                        font.pixelSize: Theme.fontLabel
-                        font.weight: pill.on ? Font.DemiBold : Font.Normal
+                        color: pill.on ? Theme.text : Theme.textTertiary
+                        font.pixelSize: Theme.fontTiny
+                        font.weight: pill.on ? Font.Medium : Font.Normal
                     }
                 }
                 HoverHandler { id: hover }
