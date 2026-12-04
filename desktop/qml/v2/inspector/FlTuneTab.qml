@@ -3,7 +3,7 @@ import QtCore
 import DFEE
 
 // Tune tab: the digital layer on top of the film. Brightness, Contrast and Saturation
-// are always visible; the deeper tools open as rows (a dot when edited). Earlier
+// are always visible; the deeper tools open as sections (a dot when edited). Earlier
 // adjustments shows only on photos that still use retired controls.
 Column {
     id: tune
@@ -43,10 +43,10 @@ Column {
     Item { width: 1; height: 7 }
     Column {
         width: parent.width
-        spacing: Theme.barGap
+        spacing: 0
         FlDisclosureRow {
             objectName: "tuneRow_tone"
-            title: "Tone"; subtitle: "Highlights, shadows, whites, blacks"; group: "tune_tone"
+            title: "Tone"; group: "tune_tone"
             open: prefs.tuneToneOpen
             onToggled: prefs.tuneToneOpen = !prefs.tuneToneOpen
             FlFilmSlider { controlKey: "highlights"; label: "Highlights"; from: -100; to: 100; bipolar: true; tip: "Right brightens the bright tones, left darkens them to recover detail. Pure white does not move." }
@@ -62,7 +62,7 @@ Column {
         }
         FlDisclosureRow {
             objectName: "tuneRow_detail"
-            title: "Detail"; subtitle: "Sharpening, clarity, dehaze"; group: "tune_detail"
+            title: "Detail"; group: "tune_detail"
             open: prefs.tuneDetailOpen
             onToggled: prefs.tuneDetailOpen = !prefs.tuneDetailOpen
             FlFilmSlider { controlKey: "texture"; label: "Texture"; from: -100; to: 100; bipolar: true; tip: "Medium-sized detail such as skin and foliage. Right makes it more defined, left smoother." }
@@ -73,7 +73,7 @@ Column {
         }
         FlDisclosureRow {
             objectName: "tuneRow_mixer"
-            title: "Color mixer"; subtitle: "HSL"; group: "tune_mixer"
+            title: "Color mixer"; group: "tune_mixer"
             open: prefs.tuneMixerOpen
             onToggled: prefs.tuneMixerOpen = !prefs.tuneMixerOpen
             FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Raises or lowers the intensity of muted colors more than strong ones, and protects skin tones." }
@@ -106,7 +106,7 @@ Column {
         }
         FlDisclosureRow {
             objectName: "tuneRow_grade"
-            title: "Color grading"; subtitle: "Wheels"; group: "grade"
+            title: "Color grading"; group: "grade"
             open: prefs.tuneGradeOpen
             onToggled: prefs.tuneGradeOpen = !prefs.tuneGradeOpen
         Grid {
@@ -128,7 +128,7 @@ Column {
         }
         FlDisclosureRow {
             objectName: "tuneRow_film_color"
-            title: "Film color detail"; subtitle: "7 families, crossover"; group: "film_color"
+            title: "Film color detail"; group: "film_color"
             open: prefs.tuneFilmColorOpen
             onToggled: prefs.tuneFilmColorOpen = !prefs.tuneFilmColorOpen
             FlFilmColorDetail { objectName: "filmColorDetail"; width: parent.width }

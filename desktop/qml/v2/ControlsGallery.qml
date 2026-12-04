@@ -63,7 +63,6 @@ ApplicationWindow {
             objectName: "galleryDisclosure"
             width: parent.width
             title: "Tone"
-            subtitle: "Highlights, shadows, whites, blacks"
             open: root.galleryDisclosureOpen
             onToggled: root.galleryDisclosureOpen = !root.galleryDisclosureOpen
             FlSliderRow { width: parent.width; label: "Punch"; from: -100; to: 100; bipolar: true; value: 25; fromLabel: "Soft"; toLabel: "Punchy" }

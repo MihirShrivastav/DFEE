@@ -21,7 +21,7 @@ direction.
 | Film | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Temperature**, **Tint**, **Light character** (RAW only: how much of the shooting light's colour the film keeps). |
 | Develop | Looks and Auto scan; Tone: Punch, Highlights, Shadows, Fade (its base colour row appears once Fade is above 0); Color: Color, Palette, Crossover, Balance (a 2D pad). Needs a film; colour controls rest on B&W stocks. |
 | Texture | Grain loupe, grain Model, Match film speed, Amount, Size, Character; Halation Strength, **Reach**, Color intensity, Color; **Glow**. |
-| Print | Print stock switch and card, Strength, Contrast, Paper black, C/M/Y colour head. |
+| Print | Print stock picker (None by default), Strength, Contrast, Paper black, C/M/Y colour head. |
 | Tune | Brightness, Contrast, Saturation; rows for Tone, Detail, Color mixer (with Vibrance), Color grading, Film color detail; Earlier adjustments. |
 
 UI names that differ from the edit key: Exposure = `film_exposure_ev`, Brightness =

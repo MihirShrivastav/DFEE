@@ -20,7 +20,7 @@ wait:300
 expect:ctl_print_strength.available=true
 click:inspectorTab_print@0.5,0.5
 wait:200
-expect:printSwitch.checked=true
+expect:printCardName.text!=None
 click:printCard@0.5,0.5
 wait:300
 expect:printPicker.visible=true

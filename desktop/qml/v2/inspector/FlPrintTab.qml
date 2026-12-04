@@ -2,15 +2,15 @@ import QtQuick
 import QtCore
 import DFEE
 
-// Print tab: an optional print stock (the paper the negative is printed on). Off prints
-// nothing; on restores the last print stock. Strength, contrast, paper black, then the
-// C/M/Y colour head.
+// Print tab: an optional print stock (the film or paper the negative is printed on).
+// The picker lists None first; None prints nothing and rests the print controls.
+// Strength, contrast, paper black, then the C/M/Y colour head.
 Column {
     id: sec
     readonly property string printId: engine.filmControls.print_stock || "none"
     readonly property bool active: printId !== "none"
     readonly property var printRows: {
-        const rows = [];
+        const rows = [{ id: "none", name: "None", group: "", detail: "", art: "" }];
         const names = engine.printStockNames;
         for (let i = 0; i < names.length; ++i) {
             const id = engine.printStockIdAt(i);
@@ -20,54 +20,39 @@ Column {
     }
     readonly property string printName: {
         for (const r of printRows) if (r.id === printId) return r.name;
-        return "No print stock";
+        return "None";
     }
     spacing: Theme.barGap
 
-    Settings {
-        id: prefs
-        category: "inspector"
-        location: uiSettingsLocation
-        property string lastPrint: ""
-    }
-    onPrintIdChanged: if (active) prefs.lastPrint = printId
-
-    FlSwitch {
-        objectName: "printSwitch"
-        label: "Print stock"
-        enabled: engine.hasImage && sec.printRows.length > 0
-        checked: sec.active
-        tip: "Prints the developed negative onto a print film or paper, as a cinema or darkroom print would. Off shows the scan of the negative."
-        onToggled: {
-            if (checked) { engine.setFilmControl("print_stock", "none"); return; }
-            const known = sec.printRows.some(r => r.id === prefs.lastPrint);
-            engine.setFilmControl("print_stock", known ? prefs.lastPrint : sec.printRows[0].id);
-        }
-    }
     Rectangle {
         id: card
         objectName: "printCard"
         width: parent.width
         height: 40
         radius: Theme.barRadius + 2
-        color: cardHover.hovered && sec.active ? Theme.controlHover : Theme.raised
-        opacity: sec.active ? 1.0 : 0.4
+        color: cardHover.hovered && enabled ? Theme.controlHover : Theme.raised
+        enabled: engine.hasImage
+        opacity: enabled ? 1.0 : 0.35
         HoverHandler { id: cardHover }
+        FlTip {
+            visible: cardHover.hovered && !printPicker.visible
+            text: "Prints the developed negative onto a print film or paper, as a cinema or darkroom print would. None shows the scan of the negative."
+        }
         MouseArea {
             anchors.fill: parent
-            enabled: sec.active
             onClicked: printPicker.visible ? printPicker.close() : printPicker.open()
         }
         Text {
+            objectName: "printCardName"
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.right: caret.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: sec.active ? sec.printName : "Off"
-            color: Theme.text
+            text: sec.printName
+            color: sec.active ? Theme.text : Theme.textSecondary
             font.pixelSize: Theme.fontTitle
-            font.weight: Font.DemiBold
+            font.weight: sec.active ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
         }
         FlIcon {

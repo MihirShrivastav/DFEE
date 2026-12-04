@@ -40,14 +40,21 @@ click:inspectorTab_print@0.5,0.5
 wait:150
 expect:engine.filmControls.print_stock=none
 expect:ctl_print_strength.available=false
-click:printSwitch@0.95,0.5
+expect:printCardName.text=None
+# The picker lists None first; picking a print turns it on, picking None turns it off.
+click:printCard@0.5,0.5
 wait:200
-expect:engine.filmControls.print_stock!=none
+expect:print_none.visible=true
+click:print_kodak_2383@0.5,0.5
+wait:300
+expect:engine.filmControls.print_stock=kodak_2383
 expect:ctl_print_strength.available=true
-expect:printCard.visible=true
-click:printSwitch@0.95,0.5
+click:printCard@0.5,0.5
 wait:200
+click:print_none@0.5,0.5
+wait:300
 expect:engine.filmControls.print_stock=none
+expect:ctl_print_strength.available=false
 click:inspectorTab_texture@0.5,0.5
 wait:150
 expect:grainDetailView.visible=true

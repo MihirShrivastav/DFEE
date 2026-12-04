@@ -8,7 +8,6 @@ FlDisclosureRow {
     id: row
     objectName: "tuneRow_legacy"
     title: "Earlier adjustments"
-    subtitle: "From older edits"
     group: "legacy"
     visible: engine.hasLegacyEdits
     readonly property bool mono: engine.currentStockMonochrome

@@ -1,45 +1,34 @@
 import QtQuick
 import DFEE
 
-// A row that opens to show deeper tools (Tune tab): a 30px well with the title, a
-// one-line hint, a small light dot when `group` is edited, and a caret. Controlled: a click only emits toggled(). Children
+// A section that opens to show deeper tools (Tune tab). The header sits directly on the
+// panel like a group caption, not in a well: the title, a small light dot when `group`
+// is edited, and a caret. Open sections show their tools below with no frame, so a
+// header never reads as a container. Controlled: a click only emits toggled(). Children
 // go in the body, shown when open.
 Column {
     id: dr
     property string title: ""
-    property string subtitle: ""
     property string group: ""
     property bool open: false
     signal toggled()
     default property alias content: body.data
     readonly property bool edited: group.length > 0 && engine.editedGroups[group] === true
     width: parent ? parent.width : 268
-    Rectangle {
+    Item {
         id: header
         width: parent.width
         height: Theme.barHeight
-        radius: Theme.barRadius
-        color: headerHover.hovered ? Theme.wellHover : Theme.well
         HoverHandler { id: headerHover }
         Text {
             id: titleText
             anchors.left: parent.left
-            anchors.leftMargin: 11
+            anchors.leftMargin: 3
             anchors.verticalCenter: parent.verticalCenter
             text: dr.title
-            color: Theme.textBody
+            color: dr.open || headerHover.hovered ? Theme.text : Theme.textSecondary
             font.pixelSize: Theme.fontLabel
-        }
-        Text {
-            anchors.left: titleText.right
-            anchors.leftMargin: 8
-            anchors.right: dot.left
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            text: dr.subtitle
-            color: Theme.textCaption
-            font.pixelSize: Theme.fontCaption
-            elide: Text.ElideRight
+            font.weight: Font.DemiBold
         }
         Rectangle {
             id: dot
@@ -53,7 +42,7 @@ Column {
         FlIcon {
             id: caret
             anchors.right: parent.right
-            anchors.rightMargin: 11
+            anchors.rightMargin: 3
             anchors.verticalCenter: parent.verticalCenter
             name: dr.open ? "caret-down" : "caret-right"
             size: 12
@@ -75,7 +64,7 @@ Column {
         visible: dr.open
         width: parent.width
         spacing: Theme.barGap
-        topPadding: Theme.barGap
-        bottomPadding: 8
+        topPadding: 0
+        bottomPadding: 12
     }
 }

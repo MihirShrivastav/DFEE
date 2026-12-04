@@ -127,11 +127,12 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
   everything is in a tab. Film: film card, Strength; Exposure (Exposure, scene
   placement + Compare); White balance (Temperature, Tint, Light character).
-- **Disclosure row (Tune):** a 30px well: title 11 `textBody`, a one-line hint in
-  caption, a small light dot when edited, caret right/down; opens its tools below.
-  Used for the deeper tools (Tone, Detail, Color mixer, Color grading, Film color
-  detail, Earlier adjustments). Earlier adjustments shows only on photos that use a
-  retired control.
+- **Disclosure section (Tune):** a header directly on the panel, not a well or card:
+  title 11/600 (`textSecondary`, `text` when open or hovered), a small light dot when
+  edited, caret right/down; its tools appear below with no frame. No hint text. Used
+  for the deeper tools (Tone, Detail, Color mixer, Color grading, Film color detail,
+  Earlier adjustments). Earlier adjustments shows only on photos that use a retired
+  control.
 - **Look strip (Develop):** five thumbnails of the current photo sharing the width
   (36 tall, radius 7) with short names below; the current Look ringed in soft white
   (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited.
@@ -151,7 +152,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   `knob` ring; drag from the centre to tint, double-click clears.
 - **Film card:** a 50px `raised` row, radius 11: box art 34 (radius 7),
   film name 12/600, "type · ISO" 10, chevron; opens the stock picker. The stock's
-  blurb is its tooltip. The print card (Print tab) has the same surface, 40 tall.
+  blurb is its tooltip. The print card (Print tab) has the same surface, 40 tall; its
+  picker lists None first (the default), so there is no separate on/off switch.
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live
   preview on the canvas; selected = 2px gap + 2px accent ring. Box-art badge
   18px bottom-left on film tiles; edited badge on roll tiles.
