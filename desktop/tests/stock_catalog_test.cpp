@@ -38,6 +38,8 @@ private slots:
         QVERIFY(catalog.value("gold_200").upgraded);
         QVERIFY(catalog.value("portra_800").upgraded);
         QVERIFY(catalog.value("portra_160").upgraded);
+        QVERIFY(catalog.value("ultramax_400").upgraded);
+        QVERIFY(catalog.value("vision3_250d").upgraded);
         QVERIFY(!catalog.value("velvia_50").upgraded);
     }
 
