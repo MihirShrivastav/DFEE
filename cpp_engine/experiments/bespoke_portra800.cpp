@@ -257,6 +257,17 @@ int main(int argc, char** argv) {
     req.film_color_density = film_color_density;
     req.film_exposure_ev = film_exposure_ev;
     req.crossover = env_f("DFEE_CROSSOVER", 100.0F);  // scale the stock's dye-layer crossover
+    // Develop tab (desktop defaults: analysis v2, Auto scan on). Env overrides for A/B.
+    req.scene_analysis_version = env_i("DFEE_ANALYSIS", 1);
+    req.develop_push = env_f("DFEE_PUSH", 0.0F);
+    req.scan_auto = env_i("DFEE_SCAN_AUTO", 0) != 0;
+    req.scan_punch = env_f("DFEE_SCAN_PUNCH", 0.0F);
+    req.scan_highlights = env_f("DFEE_SCAN_HIGHLIGHTS", 0.0F);
+    req.scan_shadows = env_f("DFEE_SCAN_SHADOWS", 0.0F);
+    req.scan_fade = env_f("DFEE_SCAN_FADE", 0.0F);
+    if (const char* fc = std::getenv("DFEE_SCAN_FADE_COLOR")) req.scan_fade_color = fc;
+    req.scan_color = env_f("DFEE_SCAN_COLOR", 0.0F);
+    req.scan_palette = env_f("DFEE_SCAN_PALETTE", 0.0F);
     // Light panel (post-film, filmic_v3) — for A/B testing the parametric tone curve.
     req.exposure   = env_f("DFEE_EXPOSURE", 0.0F);
     req.contrast   = env_f("DFEE_CONTRAST", 0.0F);
