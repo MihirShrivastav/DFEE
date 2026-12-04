@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Shapes
 import DFEE
 
-// Balance as one 2D pad (DESIGN.md "Balance pad"): cool<->warm across, green<->magenta
-// up and down (-100..100 each). Each edge carries its colour, fading to nothing at the
-// middle, with a small dark pool at the centre so neutral reads as neutral. The label
-// and the caption sit inside. Drag moves the knob (moved), double-click centres it
+// Scan color as one square 2D pad (DESIGN.md "Scan color pad"): cool<->warm across,
+// green<->magenta up and down (-100..100 each). Each edge carries its colour, fading to
+// nothing at the middle, with a dark pool at the centre so neutral reads as neutral. A
+// fine grid spans the pad, its two zero axes thicker, like a camera's white-balance grid.
+// The label and the caption sit inside. Drag moves the knob (moved), double-click centres it
 // (reset). Controlled: the owner binds warmth and tint. `caption` reads e.g. "Warm 6",
 // "Cool 12 · Magenta 4" or "Neutral".
 Rectangle {
@@ -24,7 +25,7 @@ Rectangle {
     }
     readonly property bool edited: Math.round(warmth) !== 0 || Math.round(tint) !== 0
     width: parent ? parent.width : 268
-    height: Theme.balancePadHeight
+    height: width
     radius: Theme.barRadius
     color: Theme.well
     opacity: available ? 1.0 : 0.35
@@ -54,7 +55,7 @@ Rectangle {
         ShapePath {
             strokeWidth: -1
             fillGradient: RadialGradient {
-                centerX: pad.width / 2; centerY: pad.height / 2; centerRadius: pad.height * 0.6
+                centerX: pad.width / 2; centerY: pad.height / 2; centerRadius: pad.width * 0.32
                 focalX: centerX; focalY: centerY
                 GradientStop { position: 0; color: Theme.balancePool }
                 GradientStop { position: 1; color: "transparent" }
@@ -62,8 +63,18 @@ Rectangle {
             PathRectangle { x: 0; y: 0; width: pad.width; height: pad.height; radius: pad.radius }
         }
     }
-    Rectangle { x: parent.width / 2; y: 14; width: 1; height: parent.height - 28; color: Theme.centreTick }
-    Rectangle { y: parent.height / 2; x: 14; width: parent.width - 28; height: 1; color: Theme.centreTick }
+    Repeater {                                       // fine grid, edge to edge
+        model: Theme.balanceGridDivisions - 1
+        delegate: Item {
+            required property int index
+            readonly property real t: (index + 1) / Theme.balanceGridDivisions
+            visible: Math.abs(t - 0.5) > 0.001          // the axes are drawn below
+            Rectangle { x: Math.round(pad.width * parent.t); y: 0; width: 1; height: pad.height; color: Theme.balanceGridLine }
+            Rectangle { y: Math.round(pad.height * parent.t); x: 0; height: 1; width: pad.width; color: Theme.balanceGridLine }
+        }
+    }
+    Rectangle { x: Math.round(pad.width / 2) - 1; y: 0; width: 2; height: pad.height; color: Theme.balanceGridAxis }
+    Rectangle { y: Math.round(pad.height / 2) - 1; x: 0; height: 2; width: pad.width; color: Theme.balanceGridAxis }
     Text {
         x: 11; y: 7
         text: "Scan color"

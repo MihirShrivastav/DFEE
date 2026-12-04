@@ -73,7 +73,10 @@ QtObject {
     readonly property real balanceEdgeAlpha: 0.40
     readonly property color balancePool: "#8c1a1a1d"          // the neutral centre, well at 55%
     readonly property color balanceKnob: "#f4f4f6"
-    readonly property int balancePadHeight: 72
+    // Scan color pad: a square with a fine grid, like a camera's temperature/tint grid.
+    readonly property int balanceGridDivisions: 10       // lines every 20 units
+    readonly property color balanceGridLine: "#0fffffff"   // rgba(255,255,255,.06)
+    readonly property color balanceGridAxis: "#40ffffff"   // rgba(255,255,255,.25): the 0 axes
     readonly property int radiusPad: 9
     readonly property int lookThumbHeight: 36
     readonly property int lookTileRadius: 7

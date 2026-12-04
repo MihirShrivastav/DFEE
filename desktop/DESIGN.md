@@ -139,7 +139,9 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited.
 - **Fade colour:** a 24px segmented row under the Fade bar (Film base, Neutral,
   Warm, Cool, each with a 6px dot), shown only while Fade is above 0.
-- **Scan color pad:** 72 tall, radius 9; cool↔warm across and magenta↔green down,
+- **Scan color pad:** a square the width of the inspector, radius 9, with a fine
+  grid edge to edge (lines every 20 units, `balanceGridLine`) and thicker zero axes
+  (2px, `balanceGridAxis`), like a camera's white-balance grid; cool↔warm across and magenta↔green down,
   each edge in its own hue fading to nothing at the middle, a dark pool at the
   centre so neutral reads as neutral; "Scan color" and the caption ("Warm 6",
   "Neutral") inside at the top; a 7px light knob with a soft shadow. Drag moves,
