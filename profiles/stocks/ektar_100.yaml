@@ -121,6 +121,12 @@ crossover:
   highlight_cast_a: 0.06
   highlight_cast_b: 0.06
   exposure_sensitivity: 0.30
+authored_character:
+  # Ektar 100: ultra-vivid. Deep saturated reds, ruddy skin, dense deep-blue skies,
+  # bright clean yellows; greens vivid but no longer outrunning the reds.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"chroma":0.288,"depth":-0.078},"orange":{"hue":-6.0,"chroma":0.192,"depth":-0.026},"yellow":{"depth":0.026},"green":{"chroma":-0.24},"cyan":{"chroma":0.032,"depth":-0.039},"blue":{"hue":3.0,"chroma":0.096,"depth":-0.104},"magenta":{"chroma":0.064}},"crossover":{"families":{"blue":{"highlight":{"hue":-6.0}}}}}'
 characteristic_curve:
   # Kodak Ektar 100 is the ultra-fine, ultra-vivid high-definition negative.
   # Its v4 curve has a cleaner, shorter toe and stronger midtone separation than

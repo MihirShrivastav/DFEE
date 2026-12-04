@@ -35,6 +35,7 @@
 #include <string>
 
 #if DFEE_HAS_OPENCV
+#include "dfee/film_character.hpp"
 #include <opencv2/imgcodecs.hpp>
 #endif
 
@@ -4436,6 +4437,43 @@ static void test_profile_fade_base_validation() {
     std::printf("test_profile_fade_base_validation passed\n");
 }
 
+#if DFEE_HAS_OPENCV
+// Every V2 colour stock carries an authored per-family character, and the traits each
+// was authored for keep their direction (docs/film-look-development/v2-stock-color-profiles.md).
+static void test_v2_stock_authored_character() {
+    const auto stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto character = [&](const char* id) {
+        const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
+        const auto it = p.string_values.find("authored_character.default_edit_json");
+        check(it != p.string_values.end() && !it->second.empty(), std::string(id) + ": has an authored character");
+        const auto profile = dfee::character_profile_from_edit_json(it->second);
+        check(!profile.identity(), std::string(id) + ": authored character is not identity");
+        return profile;
+    };
+    for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "ektar_100",
+                           "kodachrome_64", "cinestill_800t"})
+        (void)character(id);
+    // Hue nodes every 30 degrees of OKLab hue: red 1, yellow 3, green 5, cyan 7, blue 9, magenta 11.
+    constexpr int kMid = 1, kHigh = 2, kRed = 1, kYellow = 3, kGreen = 5, kBlue = 9, kMagenta = 11;
+    const auto ektar = character("ektar_100");
+    check(ektar.zones[kMid].hue_chroma_gain[kRed] > 1.0, "Ektar: richer reds");
+    check(ektar.zones[kMid].hue_lightness_ev[kBlue] < 0.0, "Ektar: deeper blues");
+    const auto k64 = character("kodachrome_64");
+    check(k64.zones[kMid].hue_shift_degrees[kRed] < 0.0, "Kodachrome: reds lean crimson");
+    check(k64.zones[kMid].hue_chroma_gain[kGreen] < 1.0, "Kodachrome: muted greens");
+    const auto superia = character("superia_400");
+    check(superia.zones[kMid].hue_shift_degrees[kGreen] > 0.0, "Superia: cooler greens");
+    check(superia.zones[kMid].hue_chroma_gain[kMagenta] > 1.0, "Superia: brighter magentas");
+    const auto gold = character("gold_200");
+    check(gold.zones[kMid].hue_chroma_gain[kYellow] > 1.0, "Gold: richer yellows");
+    const auto p400 = character("portra_400");
+    check(p400.zones[kMid].hue_chroma_gain[kGreen] < 1.0, "Portra 400: muted greens");
+    check(p400.zones[kHigh].hue_chroma_gain[kBlue] > p400.zones[kMid].hue_chroma_gain[kBlue],
+          "Portra 400: blues hold as they brighten");
+    std::printf("test_v2_stock_authored_character passed\n");
+}
+#endif
+
 static void test_v2_stock_crossover_direction() {
     const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
     const auto curve_of = [](const dfee::FilmStockProfile& p) {
@@ -4821,6 +4859,9 @@ int main() {
         test_solver_light_cast_requires_developed_raw();
         test_solver_auto_scan_keeps_white_balance();
         test_v2_stock_crossover_direction();
+#if DFEE_HAS_OPENCV
+        test_v2_stock_authored_character();
+#endif
     test_solver_develop_scan_plan();
     test_profile_fade_base_validation();
         std::cout << "dfee_tests passed\n";

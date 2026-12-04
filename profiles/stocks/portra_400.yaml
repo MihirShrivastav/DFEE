@@ -116,6 +116,12 @@ crossover:
   highlight_cast_a: 0.14
   highlight_cast_b: 0.21
   exposure_sensitivity: 0.38
+authored_character:
+  # Portra 400: natural warm skin with creamy highlights, muted sage greens and
+  # quiet yellows, reds with body, and blues that stay blue as they brighten.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-6.0,"chroma":0.16,"depth":-0.039},"orange":{"hue":-4.5,"chroma":0.048,"depth":0.026},"yellow":{"chroma":-0.08},"green":{"hue":-3.0,"chroma":-0.16,"depth":-0.039},"cyan":{"hue":4.5,"chroma":-0.048},"blue":{"chroma":0.08,"depth":-0.039},"magenta":{"chroma":-0.048}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.24}},"cyan":{"highlight":{"chroma":0.128}}}}}'
 characteristic_curve:
   # Kodak Portra 400 (C-41 negative): low rendered contrast (neg-gamma x print ~1.0), very wide
   # latitude (~10 stops), gentle/long toe and shoulder — the forgiving, soft, creamy look.

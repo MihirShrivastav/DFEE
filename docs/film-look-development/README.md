@@ -58,6 +58,9 @@ measurements of FilmLab's existing profile.
 approaches, traces the current renderer and defines the candidate review gates.
 [Kodak Gold 200 character guide](kodak-gold-200-character-guide.md) describes
 its tone, color families, exposure-dependent cast, grain and reference photos.
+[V2 stock colour profiles](v2-stock-color-profiles.md) records the authored
+per-family hue, saturation and depth of the seven other V2 colour stocks, the
+evidence behind them and their measured effect.
 [Gold 200 feature axes](gold-200-feature-axes.md) defines the corresponding
 measurements, uncertainties and review sequence for the existing renderer.
 [Gold 200 first V2 review](gold-200-v2-review-01.md) records the isolated

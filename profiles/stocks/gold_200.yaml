@@ -118,6 +118,12 @@ crossover:
   highlight_cast_a: 0.08
   highlight_cast_b: 0.12
   exposure_sensitivity: 0.38
+authored_character:
+  # Gold 200: golden, luminous yellows and rich oranges lead; greens lean warm
+  # yellow-green; blues are clean but lighter and quieter than the warm colours.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"depth":-0.026},"orange":{"hue":-3.0,"chroma":0.08},"yellow":{"hue":-6.0,"chroma":0.096,"depth":0.039},"green":{"hue":-6.0,"chroma":-0.096},"cyan":{"chroma":-0.048},"blue":{"chroma":-0.064,"depth":0.026},"magenta":{"chroma":-0.032}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.16}},"cyan":{"highlight":{"chroma":0.08}}}}}'
 characteristic_curve:
   # Kodak Gold 200 is a daylight consumer negative with published tolerance of
   # roughly two stops under and three stops over. Its v4 response is therefore

@@ -124,6 +124,12 @@ crossover:
   highlight_cast_a: 0.04
   highlight_cast_b: 0.06
   exposure_sensitivity: 0.45
+authored_character:
+  # Portra 800: the richest Portra. Substantial reds, deep cool greens and dense
+  # blues beside natural skin; colour holds its weight in low light.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-6.0,"chroma":0.128,"depth":-0.052},"orange":{"hue":-4.5,"chroma":0.032},"yellow":{"chroma":0.048,"depth":-0.026},"green":{"chroma":-0.032,"depth":-0.039},"cyan":{"chroma":0.048,"depth":-0.026},"blue":{"chroma":0.128,"depth":-0.065},"magenta":{"chroma":0.032}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.24}},"cyan":{"highlight":{"chroma":0.128}}}}}'
 characteristic_curve:
   # Portra 800: the punchiest, densest Portra — a bit more contrast than 400/160, still soft
   # and wide-latitude with lifted shadows and held highlights.

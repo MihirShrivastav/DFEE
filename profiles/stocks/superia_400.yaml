@@ -123,6 +123,12 @@ crossover:
   highlight_cast_a: 0.04
   highlight_cast_b: 0.07
   exposure_sensitivity: 0.65
+authored_character:
+  # Superia X-TRA 400: Fuji's cooler palette. Deep, cool emerald greens, bright
+  # pinks and magentas, lighter rose-leaning reds, pinker skin, violet-leaning blues.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"depth":0.039},"orange":{"hue":-4.5,"chroma":-0.048,"depth":0.026},"yellow":{"hue":4.5,"chroma":-0.032},"green":{"hue":7.5,"depth":-0.052},"cyan":{"depth":-0.026},"blue":{"hue":6.0,"chroma":0.048},"magenta":{"hue":-4.5,"chroma":0.128,"depth":0.026}}}'
 characteristic_curve:
   # Superia X-TRA 400 is the more vivid, higher-speed consumer Fuji option.
   # It has stronger midtone separation and more texture than C200, while its

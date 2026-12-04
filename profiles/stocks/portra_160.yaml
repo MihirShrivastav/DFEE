@@ -117,6 +117,12 @@ crossover:
   highlight_cast_a: 0.04
   highlight_cast_b: 0.06
   exposure_sensitivity: 0.30
+authored_character:
+  # Portra 160: the quietest Portra. Distinct but gentle reds, luminous skin, pale
+  # cyan-leaning skies and airy blues; greens and yellows natural, not boosted.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-6.0,"chroma":0.144,"depth":-0.026},"orange":{"hue":-4.5,"chroma":0.064,"depth":0.039},"yellow":{"chroma":-0.032},"green":{"chroma":-0.048},"cyan":{"hue":-4.5,"depth":0.052},"blue":{"hue":-9.0,"depth":0.052}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.24}},"cyan":{"highlight":{"chroma":0.128}}}}}'
 characteristic_curve:
   # Portra 160: the cleanest, smoothest Portra — soft, very wide latitude, airy lifted
   # shadows and gently held highlights (a touch softer than 400).

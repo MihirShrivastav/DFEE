@@ -129,6 +129,12 @@ crossover:
   highlight_cast_a: 0.05
   highlight_cast_b: 0.08
   exposure_sensitivity: 0.40
+authored_character:
+  # Kodachrome 64: dense crimson reds, copper skin, rich golden yellows, deep
+  # ultramarine blues; greens and cyans muted and dark, which makes the reds sing.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-10.5,"chroma":0.128,"depth":-0.078},"orange":{"hue":-3.0,"chroma":0.064,"depth":-0.026},"yellow":{"hue":-4.5,"chroma":0.096,"depth":-0.026},"green":{"hue":-4.5,"chroma":-0.24,"depth":-0.019},"cyan":{"hue":4.5,"chroma":-0.032,"depth":-0.052},"blue":{"hue":4.5,"chroma":0.064,"depth":-0.078},"magenta":{"hue":-4.5}}}'
 characteristic_curve:
   # Kodak Kodachrome 64 (KR/PKR, K-14): a distinctly dense, contrast-forward
   # transparency with deep but graded blacks. Its published sensitometric
