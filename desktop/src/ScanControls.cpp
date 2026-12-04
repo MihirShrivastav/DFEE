@@ -3,7 +3,7 @@
 QVariantMap scanControlDefaults()
 {
     return {
-        {"scan_auto", false},
+        {"scan_auto", true},
         {"scan_punch", 0.0},
         {"scan_highlights", 0.0},
         {"scan_shadows", 0.0},

@@ -8,7 +8,7 @@ private slots:
     void defaultsAreNeutral()
     {
         const QVariantMap d = scanControlDefaults();
-        QCOMPARE(d.value("scan_auto").toBool(), false);
+        QCOMPARE(d.value("scan_auto").toBool(), true);
         QCOMPARE(d.value("scan_fade_color").toString(), QString("stock"));
         for (const char* key : {"scan_punch", "scan_highlights", "scan_shadows", "scan_fade", "scan_color",
                                 "scan_palette", "scan_balance_warmth", "scan_balance_tint"})

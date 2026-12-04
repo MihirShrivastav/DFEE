@@ -8,7 +8,7 @@
 // Develop & Scan edit keys (engine stage after grain). Pure helpers so the stored-edit rule
 // is testable without an engine session.
 
-// Neutral defaults. scan_auto stays off until the inspector shows its switch (Phase 3).
+// Defaults for a new edit: sliders neutral, Auto scan on (old edits stay off, see below).
 QVariantMap scanControlDefaults();
 // Slider ranges: -100..100, Fade 0..100. One shared table, so iterators from separate calls
 // compare safely.
