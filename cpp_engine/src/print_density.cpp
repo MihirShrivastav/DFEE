@@ -1,0 +1,232 @@
+#include "dfee/print_density.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+
+namespace dfee {
+namespace {
+
+constexpr float kLog10Of2 = 0.30103F;
+constexpr float kPrinterPoint = 0.025F;     // log10 exposure per printer point
+constexpr float kContrastRange = 0.15F;     // print slope x (1 +/- 0.15) at the slider ends
+constexpr float kPaperBlackRange = 0.10F;   // largest density reshaping near D-max (fraction of D-max)
+constexpr float kDisplayMidGrey = 0.18F;
+constexpr float kLadVisualDensity = 1.0F;   // LAD grey above clear base
+
+// Fritsch-Carlson monotone cubic tangents for (x, y).
+std::vector<float> monotone_tangents(const std::vector<float>& x, const std::vector<float>& y) {
+    const std::size_t n = x.size();
+    std::vector<float> secant(n - 1);
+    for (std::size_t i = 0; i + 1 < n; ++i) secant[i] = (y[i + 1] - y[i]) / (x[i + 1] - x[i]);
+    std::vector<float> m(n);
+    m[0] = secant[0];
+    m[n - 1] = secant[n - 2];
+    for (std::size_t i = 1; i + 1 < n; ++i) {
+        m[i] = secant[i - 1] * secant[i] <= 0.0F ? 0.0F : 0.5F * (secant[i - 1] + secant[i]);
+    }
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+        if (secant[i] == 0.0F) {
+            m[i] = 0.0F;
+            m[i + 1] = 0.0F;
+            continue;
+        }
+        const float a = m[i] / secant[i];
+        const float b = m[i + 1] / secant[i];
+        const float h = a * a + b * b;
+        if (h > 9.0F) {
+            const float t = 3.0F / std::sqrt(h);
+            m[i] = t * a * secant[i];
+            m[i + 1] = t * b * secant[i];
+        }
+    }
+    return m;
+}
+
+float hermite(const std::vector<float>& x, const std::vector<float>& y, const std::vector<float>& m, float v) {
+    if (v <= x.front()) return y.front();
+    if (v >= x.back()) return y.back();
+    const auto it = std::upper_bound(x.begin(), x.end(), v);
+    const std::size_t i = static_cast<std::size_t>(it - x.begin()) - 1U;
+    const float h = x[i + 1] - x[i];
+    const float t = (v - x[i]) / h;
+    const float t2 = t * t;
+    const float t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * y[i + 1] +
+           (t3 - t2) * h * m[i + 1];
+}
+
+template <typename F>
+float bisect_increasing(F f, float target, float lo, float hi) {
+    if (target <= f(lo)) return lo;
+    if (target >= f(hi)) return hi;
+    for (int i = 0; i < 60; ++i) {
+        const float mid = 0.5F * (lo + hi);
+        (f(mid) < target ? lo : hi) = mid;
+    }
+    return 0.5F * (lo + hi);
+}
+
+std::array<float, 9> invert3(const std::array<float, 9>& m) {
+    const float a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5], g = m[6], h = m[7], i = m[8];
+    const float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    if (std::abs(det) < 1e-6F) throw std::runtime_error("print crosstalk matrix is singular");
+    const float k = 1.0F / det;
+    return {(e * i - f * h) * k, (c * h - b * i) * k, (b * f - c * e) * k,
+            (f * g - d * i) * k, (a * i - c * g) * k, (c * d - a * f) * k,
+            (d * h - e * g) * k, (b * g - a * h) * k, (a * e - b * d) * k};
+}
+
+// Tangents are recomputed per call only in the scalar API below; the image stage
+// samples these functions into LUTs once per render.
+float analytical_at(const PrintDensityTables& t, int c, float log_h) {
+    const auto& y = t.analytical[static_cast<std::size_t>(c)];
+    return hermite(t.log_h, y, monotone_tangents(t.log_h, y), log_h);
+}
+
+std::vector<float> read_array(const PrintStockProfile& p, const std::string& key) {
+    const auto it = p.numeric_arrays.find(key);
+    if (it == p.numeric_arrays.end()) throw std::runtime_error("print profile is missing " + key);
+    std::vector<float> out;
+    out.reserve(it->second.size());
+    for (const double v : it->second) out.push_back(static_cast<float>(v));
+    return out;
+}
+
+float paper_black_shape(float density, float d_max, float paper_black) {
+    const float pb = std::clamp(paper_black / 100.0F, -1.0F, 1.0F);
+    if (pb == 0.0F || d_max <= 0.0F) return density;
+    const float x = density / d_max;
+    if (x <= 0.5F || x >= 1.0F) return density;
+    const float s = std::sin(3.14159265F * (x - 0.5F) / 0.5F);
+    // Positive softens the approach to D-max; negative deepens it. D-max itself is kept.
+    return d_max * (x - pb * kPaperBlackRange * s * s);
+}
+
+}  // namespace
+
+PrintDensityTables load_print_density_tables(const PrintStockProfile& profile) {
+    PrintDensityTables t;
+    t.log_h = read_array(profile, "density.log_h");
+    const char* rows[3] = {"density.red", "density.green", "density.blue"};
+    for (std::size_t c = 0; c < 3; ++c) t.density[c] = read_array(profile, rows[c]);
+    const auto lad = read_array(profile, "density.lad");
+    const auto xt = read_array(profile, "density.crosstalk");
+    if (t.log_h.size() < 4 || lad.size() != 3 || xt.size() != 9) throw std::runtime_error("print density tables malformed");
+    for (std::size_t i = 1; i < t.log_h.size(); ++i) {
+        if (!(t.log_h[i] > t.log_h[i - 1])) throw std::runtime_error("print density log_h must increase");
+    }
+    for (std::size_t c = 0; c < 3; ++c) {
+        if (t.density[c].size() != t.log_h.size()) throw std::runtime_error("print density row length mismatch");
+        t.lad[c] = lad[c];
+    }
+    std::copy(xt.begin(), xt.end(), t.crosstalk.begin());
+
+    // Kodak's curves are integral densities of a neutral exposure: integral = M * analytical
+    // with every layer at the same log H. Remove the crosstalk per sample.
+    const auto inv = invert3(t.crosstalk);
+    for (std::size_t c = 0; c < 3; ++c) t.analytical[c].resize(t.log_h.size());
+    for (std::size_t i = 0; i < t.log_h.size(); ++i) {
+        for (std::size_t c = 0; c < 3; ++c) {
+            float v = 0.0F;
+            for (std::size_t k = 0; k < 3; ++k) v += inv[c * 3 + k] * t.density[k][i];
+            t.analytical[c][i] = i > 0 ? std::max(v, t.analytical[c][i - 1]) : v;
+        }
+    }
+    // Base timing: the layer exposures whose dyes integrate to LAD.
+    std::array<float, 3> target{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        target[c] = inv[c * 3 + 0] * t.lad[0] + inv[c * 3 + 1] * t.lad[1] + inv[c * 3 + 2] * t.lad[2];
+    }
+    for (int c = 0; c < 3; ++c) {
+        t.base_log_h[static_cast<std::size_t>(c)] = bisect_increasing(
+            [&](float e) { return analytical_at(t, c, e); }, target[static_cast<std::size_t>(c)],
+            t.log_h.front(), t.log_h.back());
+    }
+    return t;
+}
+
+float print_density_at(const PrintDensityTables& t, int channel, float log_h) {
+    const auto& y = t.density[static_cast<std::size_t>(channel)];
+    return hermite(t.log_h, y, monotone_tangents(t.log_h, y), log_h);
+}
+
+float print_log_h_for_density(const PrintDensityTables& t, int channel, float density) {
+    const auto& y = t.density[static_cast<std::size_t>(channel)];
+    const auto m = monotone_tangents(t.log_h, y);
+    return bisect_increasing([&](float e) { return hermite(t.log_h, y, m, e); }, density, t.log_h.front(), t.log_h.back());
+}
+
+float invert_film_tone(const NegativeInversion& inv, float luma_linear) {
+    const float k = std::clamp(inv.tone_strength, 0.0F, 1.0F);
+    const float target = std::pow(std::max(luma_linear, 0.0F), 1.0F / 2.2F);
+    const auto forward = [&](float stops) {
+        const float luma_in = std::max(inv.scene_midtone_anchor, 1e-6F) * std::exp2(stops - inv.scene_exposure_shift);
+        const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
+        return in_tone + k * (curve_eval(inv.curve, stops) - in_tone);
+    };
+    return bisect_increasing(forward, target, -16.0F, 12.0F);
+}
+
+std::array<float, 3> negative_density(const NegativeInversion& inv, float r, float g, float b) {
+    const float rr = std::max(r, 0.0F), gg = std::max(g, 0.0F), bb = std::max(b, 0.0F);
+    const float y = 0.2126F * rr + 0.7152F * gg + 0.0722F * bb;
+    const float stops_y = invert_film_tone(inv, y);
+    std::array<float, 3> out{};
+    const float v[3] = {rr, gg, bb};
+    for (std::size_t c = 0; c < 3; ++c) {
+        float stops = stops_y;
+        if (y > 1e-9F) stops += std::log2(std::max(v[c], 1e-6F * y) / y);
+        stops = std::clamp(stops, -20.0F, 16.0F);
+        out[c] = inv.gamma_negative * kLog10Of2 * stops;
+    }
+    return out;
+}
+
+std::array<float, 3> print_log_h(const PrintDensityTables& t, const PrintSettings& s, const std::array<float, 3>& negative) {
+    const float lights[3] = {s.light_c, s.light_m, s.light_y};
+    std::array<float, 3> out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        out[c] = t.base_log_h[c] - negative[c] + kPrinterPoint * (s.density_points + lights[c]) + s.auto_log_h[c];
+    }
+    return out;
+}
+
+std::array<float, 3> print_status_a(const PrintDensityTables& t, const PrintSettings& s, const std::array<float, 3>& negative) {
+    const auto log_h = print_log_h(t, s, negative);
+    const float slope = 1.0F + kContrastRange * std::clamp(s.contrast / 100.0F, -1.0F, 1.0F);
+    std::array<float, 3> dye{};
+    for (int c = 0; c < 3; ++c) {
+        const std::size_t i = static_cast<std::size_t>(c);
+        dye[i] = analytical_at(t, c, t.base_log_h[i] + (log_h[i] - t.base_log_h[i]) * slope);
+    }
+    std::array<float, 3> out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        const float integral = t.crosstalk[c * 3 + 0] * dye[0] + t.crosstalk[c * 3 + 1] * dye[1] + t.crosstalk[c * 3 + 2] * dye[2];
+        out[c] = paper_black_shape(integral, t.density[c].back(), s.paper_black);
+    }
+    return out;
+}
+
+std::array<float, 3> project_print(const PrintDensityTables& t, const std::array<float, 3>& status_a) {
+    // Power view transform on transmittance: LAD (visual density 1.0 above base) -> 0.18,
+    // clear base -> about 1, D-max -> near 0. Smooth and monotone; no clip, no floor.
+    const float p = std::log(kDisplayMidGrey) / std::log(std::pow(10.0F, -kLadVisualDensity));
+    std::array<float, 3> out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        const float d_min = t.density[c].front();
+        const float lad_t = std::pow(10.0F, -(t.lad[c] - d_min));
+        const float scale = kDisplayMidGrey / std::pow(lad_t, p);
+        const float transmittance = std::pow(10.0F, -std::max(status_a[c] - d_min, 0.0F));
+        out[c] = scale * std::pow(transmittance, p);
+    }
+    return out;
+}
+
+std::array<float, 3> print_pixel(const PrintDensityTables& t, const NegativeInversion& inv, const PrintSettings& s,
+                                 float r, float g, float b) {
+    return project_print(t, print_status_a(t, s, negative_density(inv, r, g, b)));
+}
+
+}  // namespace dfee

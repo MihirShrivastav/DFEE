@@ -30,6 +30,7 @@ add_library(dfee_core STATIC
     src/characteristic_curve.cpp
     src/light_character.cpp
     src/develop_scan.cpp
+    src/print_density.cpp
     src/color_spaces.cpp
     src/curve_mapping.cpp
     src/cuda_runtime.cpp

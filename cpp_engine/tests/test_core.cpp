@@ -7,6 +7,7 @@
 #include "dfee/image.hpp"
 #include "dfee/light_character.hpp"
 #include "dfee/develop_scan.hpp"
+#include "dfee/print_density.hpp"
 #include "dfee/profile.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
@@ -4822,6 +4823,114 @@ void test_print_2383_density_tables() {
     for (int i = 0; i < 3; ++i) check(xt[i * 4] >= 0.8 && xt[i * 4] <= 1.2, "2383 crosstalk diagonal near one");
 }
 
+// ---- Density print model (print_density_v1) ----
+namespace print_test {
+dfee::PrintDensityTables tables_2383() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    return dfee::load_print_density_tables(
+        dfee::load_print_stock_profile(repo_root / "profiles" / "print_stocks" / "kodak_2383.yaml"));
+}
+dfee::NegativeInversion negative_250d_like(float tone_strength) {
+    dfee::NegativeInversion inv;
+    inv.curve = dfee::CharacteristicCurve{1.08F, 11.4F, 3.2F, 0.65F, 2.6F, 0.8F, 0.02F, 0.98F};
+    inv.tone_strength = tone_strength;
+    return inv;
+}
+// The film stage's luminance mapping: out = in + k*(curve - in) in perceptual tone.
+float film_output_luma(const dfee::NegativeInversion& inv, float stops) {
+    const float luma_in = inv.scene_midtone_anchor * std::exp2(stops - inv.scene_exposure_shift);
+    const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
+    const float curve = dfee::curve_eval(inv.curve, stops);
+    return std::pow(std::max(0.0F, in_tone + inv.tone_strength * (curve - in_tone)), 2.2F);
+}
+float luminance(const std::array<float, 3>& v) { return 0.2126F * v[0] + 0.7152F * v[1] + 0.0722F * v[2]; }
+}  // namespace print_test
+
+void test_print_density_interpolation() {
+    const auto t = print_test::tables_2383();
+    for (int c = 0; c < 3; ++c) {
+        for (std::size_t i = 0; i < t.log_h.size(); ++i) {
+            check(std::abs(dfee::print_density_at(t, c, t.log_h[i]) - t.density[c][i]) < 1e-4F, "print density equals table at knots");
+        }
+        float previous = -1.0F;
+        for (float e = t.log_h.front(); e <= t.log_h.back(); e += 0.01F) {
+            const float d = dfee::print_density_at(t, c, e);
+            check(d >= previous - 1e-6F, "print density monotone between knots");
+            previous = d;
+            if (d > t.density[c].front() + 0.02F && d < t.density[c].back() - 0.02F) {
+                check(std::abs(dfee::print_log_h_for_density(t, c, d) - e) < 1e-3F, "print density inverse recovers log H");
+            }
+        }
+    }
+}
+
+void test_print_inversion_roundtrip() {
+    const auto inv = print_test::negative_250d_like(1.0F);
+    for (float s = -4.0F; s <= 4.0F; s += 0.5F) {
+        check(std::abs(dfee::invert_film_tone(inv, print_test::film_output_luma(inv, s)) - s) < 0.02F,
+              "film tone inversion recovers exposure (full curve)");
+    }
+}
+
+void test_print_inversion_partial_tone() {
+    const auto inv = print_test::negative_250d_like(0.6F);
+    for (float s = -4.0F; s <= 4.0F; s += 0.5F) {
+        check(std::abs(dfee::invert_film_tone(inv, print_test::film_output_luma(inv, s)) - s) < 0.02F,
+              "film tone inversion recovers exposure (developed TIFF blend)");
+    }
+}
+
+void test_print_mid_grey_hits_lad() {
+    const auto t = print_test::tables_2383();
+    const auto d = dfee::print_status_a(t, dfee::PrintSettings{}, {0.0F, 0.0F, 0.0F});
+    for (int c = 0; c < 3; ++c) check(std::abs(d[c] - t.lad[c]) < 0.01F, "mid-grey negative prints at LAD");
+}
+
+void test_print_points_scale() {
+    const auto t = print_test::tables_2383();
+    const auto base = dfee::print_log_h(t, dfee::PrintSettings{}, {0.0F, 0.0F, 0.0F});
+    dfee::PrintSettings denser;
+    denser.density_points = 12.0F;
+    const auto up = dfee::print_log_h(t, denser, {0.0F, 0.0F, 0.0F});
+    for (int c = 0; c < 3; ++c) check(std::abs((up[c] - base[c]) - 0.30F) < 1e-4F, "12 printer points is one stop of print exposure");
+    dfee::PrintSettings magenta;
+    magenta.light_m = 6.0F;
+    const auto m = dfee::print_log_h(t, magenta, {0.0F, 0.0F, 0.0F});
+    check(m[1] - base[1] > 0.14F && std::abs(m[0] - base[0]) < 1e-6F && std::abs(m[2] - base[2]) < 1e-6F,
+          "a magenta light raises green exposure only");
+    const auto d0 = dfee::print_status_a(t, dfee::PrintSettings{}, {0.0F, 0.0F, 0.0F});
+    const auto dm = dfee::print_status_a(t, magenta, {0.0F, 0.0F, 0.0F});
+    check(dm[1] - d0[1] > dm[0] - d0[0] && dm[1] - d0[1] > dm[2] - d0[2], "a magenta light adds most density to green");
+}
+
+void test_print_projection_grey() {
+    const auto t = print_test::tables_2383();
+    const auto grey = dfee::project_print(t, {t.lad[0], t.lad[1], t.lad[2]});
+    check(std::abs(print_test::luminance(grey) - 0.18F) < 0.01F, "LAD projects to display mid-grey");
+    check(std::abs(grey[0] - grey[1]) < 0.01F && std::abs(grey[2] - grey[1]) < 0.01F, "LAD projects neutral");
+    float previous = 1e9F;
+    for (float d = 0.0F; d <= 4.2F; d += 0.05F) {
+        const float y = print_test::luminance(dfee::project_print(t, {d, d, d}));
+        check(y <= previous, "projection is monotone in density");
+        previous = y;
+    }
+}
+
+void test_print_density_extremes() {
+    const auto t = print_test::tables_2383();
+    const auto inv = print_test::negative_250d_like(1.0F);
+    const dfee::PrintSettings settings;
+    const auto black = dfee::print_pixel(t, inv, settings, 0.0F, 0.0F, 0.0F);
+    const std::array<std::array<float, 3>, 5> inputs{{{0.0F, 0.0F, 0.0F}, {1e-8F, 1e-8F, 1e-8F}, {0.0F, 0.5F, 0.0F},
+                                                     {0.18F, 0.18F, 0.18F}, {64.0F, 64.0F, 64.0F}}};
+    for (const auto& in : inputs) {
+        const auto out = dfee::print_pixel(t, inv, settings, in[0], in[1], in[2]);
+        for (const float v : out) check(std::isfinite(v) && v >= 0.0F, "print output finite and non-negative");
+        check(print_test::luminance(out) >= print_test::luminance(black) - 1e-7F, "black stays the darkest print output");
+    }
+    check(print_test::luminance(black) < 0.01F, "a black frame prints near the print's D-max");
+}
+
 int main() {
 #if defined(_WIN32) && defined(_DEBUG)
     // Route Debug CRT assert/error reporting to stderr instead of a modal dialog so
@@ -4928,6 +5037,13 @@ int main() {
         test_solver_auto_scan_keeps_white_balance();
         test_v2_stock_crossover_direction();
         test_print_2383_density_tables();
+        test_print_density_interpolation();
+        test_print_inversion_roundtrip();
+        test_print_inversion_partial_tone();
+        test_print_mid_grey_hits_lad();
+        test_print_points_scale();
+        test_print_projection_grey();
+        test_print_density_extremes();
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif
