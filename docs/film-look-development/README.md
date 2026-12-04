@@ -61,6 +61,10 @@ its tone, color families, exposure-dependent cast, grain and reference photos.
 [V2 stock colour profiles](v2-stock-color-profiles.md) records the authored
 per-family hue, saturation and depth of the seven other V2 colour stocks, the
 evidence behind them and their measured effect.
+[UltraMax 400 character guide](ultramax-400-character-guide.md) and
+[Vision3 250D character guide](vision3-250d-character-guide.md) record the
+research, feature-axes targets, profile changes and measured result of their V2
+upgrade.
 [Gold 200 feature axes](gold-200-feature-axes.md) defines the corresponding
 measurements, uncertainties and review sequence for the existing renderer.
 [Gold 200 first V2 review](gold-200-v2-review-01.md) records the isolated

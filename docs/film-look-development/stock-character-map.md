@@ -93,10 +93,10 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `pro_400h` | Airy hypothesis | Pastel, mint-green hypothesis | ? | Portra 400 for portrait context; independent green response |
 | `provia_100f` | Slide; ? curve | Neutral color hypothesis | ? | Ektachrome for clean slide; independent curve |
 | `superia_400` | Consumer contrast target | Vivid consumer color, green/skin behavior under review | Visible grain target; model selection is separate | Reviewed anchor; not a generic Fuji template |
-| `ultramax_400` | ? | Bright consumer color hypothesis | Visible grain intent | Superia for vivid consumer character; Gold for warm color |
+| `ultramax_400` | Firmer than Portra 400, deep blacks | Vivid everyday color; see [guide](ultramax-400-character-guide.md) | PGI 46 (Kodak E-7023) | Gold and Superia gallery anchors; own targets |
 | `velvia_100` | Slide; ? curve | Vivid color hypothesis | ? | Velvia 50 or Ektar for colorfulness; independent hue/tonal review |
 | `velvia_50` | Dense blacks hypothesis | Intense color hypothesis | ? | Ektar for vivid color; K64 for reversal contrast, independently |
-| `vision3_250d` | Wide-latitude, gentle cinema hypothesis | Daylight; gentle color hypothesis | ? | 50D for daylight behavior; Eterna for tone |
+| `vision3_250d` | Lowest V2 contrast, long shoulder (H-1-5207) | Quietest V2 palette, scanned ECN-2; see [guide](vision3-250d-character-guide.md) | Very fine; rem-jet, near-zero halation | Distinct from Eterna 250D and CineStill 400D |
 | `vision3_500t` | ? | Tungsten-balanced, light-dependent | Generation-dependent anti-halation; ? grain | 800T for shared questions, not assumed identical response |
 
 These proposed cross-references are shortlists for asking questions, not

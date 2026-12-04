@@ -122,6 +122,12 @@ Stored values (H hue, S saturation, D depth in EV):
 | Superia 400 | H -4.5°, D +0.04 | H -4.5°, S -5%, D +0.03 | H +4.5°, S -3% | H +7.5°, D -0.05 | D -0.03 | H +6°, S +5% | H -4.5°, S +13%, D +0.03 | – |
 | Ektar 100 | H -4.5°, S +29%, D -0.08 | H -6°, S +19%, D -0.03 | D +0.03 | S -24% | S +3%, D -0.04 | H +3°, S +10%, D -0.10 | S +6% | highlight blue H -6° |
 | Kodachrome 64 | H -10.5°, S +13%, D -0.08 | H -3°, S +6%, D -0.03 | H -4.5°, S +10%, D -0.03 | H -4.5°, S -24%, D -0.02 | H +4.5°, S -3%, D -0.05 | H +4.5°, S +6%, D -0.08 | H -4.5° | – |
+| UltraMax 400 | H -9°, S +5%, D -0.03 | S +10% | S +13% | D -0.03 | S -11% | D -0.07 | S -5% | highlight blue S +13%, cyan S +8% |
+| Vision3 250D | H -4.5°, D -0.05 | – | D +0.04 | S -18%, D +0.04 | S -11%, D +0.04 | H +4.5°, S -6% | S -13%, D -0.04 | highlight cyan S +32%, blue S +26% |
+
+UltraMax 400 and Vision3 250D were added later the same day, with their own
+research: see the [UltraMax 400](ultramax-400-character-guide.md) and
+[Vision3 250D](vision3-250d-character-guide.md) guides.
 
 Per-stock intent (also in each YAML):
 
