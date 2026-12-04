@@ -41,9 +41,9 @@ const QHash<QString, QString>& scanControlLabels()
         {"scan_fade", "Fade"},
         {"scan_fade_color", "Fade color"},
         {"scan_color", "Color"},
-        {"scan_palette", "Palette"},
-        {"scan_balance_warmth", "Balance warmth"},
-        {"scan_balance_tint", "Balance tint"},
+        {"scan_palette", "Color character"},
+        {"scan_balance_warmth", "Scan color warmth"},
+        {"scan_balance_tint", "Scan color tint"},
     };
     return labels;
 }

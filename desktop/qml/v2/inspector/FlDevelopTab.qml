@@ -3,7 +3,7 @@ import DFEE
 
 // Develop tab: how the film was developed and scanned. Looks (thumbnails of this photo)
 // and Auto scan, then Tone (Punch, Highlights, Shadows, Fade; its base colour row only
-// while Fade is above 0) and Color (Color, Palette, Crossover, Balance). The stage needs
+// while Fade is above 0) and Color (Color, Color character, Crossover, Scan color). The stage needs
 // a film; on B&W stocks the colour controls rest.
 Column {
     id: tab
@@ -79,16 +79,16 @@ Column {
         tip: "How dense and saturated colors are. Right gives richer colors, which also darken slightly, as on film; left mutes them. Grays are not affected."
     }
     FlFilmSlider {
-        controlKey: "scan_palette"; label: "Palette"
+        controlKey: "scan_palette"; label: "Color character"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Golden"; toLabel: "Cool"
-        tip: "Shifts the film's color character. Left (golden) warms skin tones and yellows the greens. Right (cool) gives pinker, more neutral skin, truer greens and deeper blues. Grays are not affected."
+        tip: "Shifts which way the film renders colors. Left (golden): golden skin, lusher yellow-greens, lighter and softer blues. Right (cool): pinker, more neutral skin, truer greens, deeper and richer blues. Grays are not affected."
     }
     FlFilmSlider {
         controlKey: "crossover"; label: "Crossover"
         from: 0; to: 200; neutral: 100; suffix: "%"; available: tab.colorOk
         fromLabel: "None"; toLabel: "Strong"
-        tip: "How strongly the film tints shadows cool and highlights warm. 100% is this stock's own amount; 0% removes the effect."
+        tip: "How far this film's shadows and highlights drift apart in color, because its three dye layers do not respond in step. The direction belongs to the stock: on most color negative films the shadows go cool and the highlights warm; slide films have very little. 100% is this stock's own amount, 0% removes it, 200% doubles it."
     }
     FlBalancePad {
         id: pad

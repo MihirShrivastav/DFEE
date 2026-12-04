@@ -9,13 +9,6 @@ control:exposure=0.5
 expect:engine.editedGroups.exposure=true
 call:resetControlGroup=exposure
 expect:engine.filmControls.exposure=0
-# Light character belongs to Exposure and resets with it.
-control:light_character=40
-expect:engine.editedGroups.exposure=true
-expect:engine.history.0.label=Light character 40
-call:resetControlGroup=exposure
-expect:engine.filmControls.light_character=0
-expect:engine.editedGroups.exposure=false
 control:contrast=35
 control:shadows=20
 expect:engine.editedGroups.tone=true

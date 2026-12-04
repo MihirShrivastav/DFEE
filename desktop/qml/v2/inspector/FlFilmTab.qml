@@ -185,6 +185,30 @@ Column {
         }
     }
     FlGroupLabel { text: "White balance" }
+    // Film sees: a shortcut that sets Temperature and Tint. Neutral light is 0 / 0 (the
+    // camera's white balance); Shooting light makes the film see the recorded light as a film
+    // balanced for its design light would (tungsten on daylight film goes warm). Neither is
+    // lit once the sliders are moved by hand.
+    FlSegmented {
+        objectName: "filmSeesSegmented"
+        readonly property var light: engine.shootingLight
+        readonly property real temp: Number(engine.filmControls.temp)
+        readonly property real tint: Number(engine.filmControls.tint)
+        width: parent.width
+        stretch: true
+        visible: light.available === true
+        model: ["Neutral light", "Shooting light"]
+        currentIndex: temp === 0 && tint === 0 ? 0
+            : (light.available === true && temp === light.temp && tint === light.tint ? 1 : -1)
+        onActivated: (i) => engine.setFilmSees(i === 1 ? "shooting" : "neutral")
+        HoverHandler { id: filmSeesHover }
+        FlTip {
+            visible: filmSeesHover.hovered
+            text: "What color of light the film sees. This photo was shot under light of about "
+                + parent.light.kelvin + " K. Neutral light sets Temperature and Tint to 0, as if the light matched the film. "
+                + "Shooting light sets them so the film sees that light as it was: tungsten turns daylight film warm, daylight turns tungsten film blue. Adjust Temperature and Tint from either."
+        }
+    }
     FlFilmSlider {
         controlKey: "temp"; label: "Temperature"
         from: -100; to: 100; bipolar: true
@@ -196,17 +220,5 @@ Column {
         from: -100; to: 100; bipolar: true
         fromLabel: "Green"; toLabel: "Magenta"
         tip: "Corrects a green or magenta cast in the light reaching the film. Left is greener, right more magenta."
-    }
-    FlFilmSlider {
-        readonly property bool lightKnown: engine.imageInfo.sceneLightKelvin !== undefined
-        controlKey: "light_character"
-        label: "Light character"
-        from: 0; to: 100; stepSize: 1; decimals: 0
-        fromLabel: "Lab neutral"; toLabel: "As the film saw it"
-        available: lightKnown
-        tip: lightKnown
-            ? "How much of the shooting light's color the film keeps. This photo was shot under light of about "
-              + engine.imageInfo.sceneLightKelvin + " K. At 0 the light's color is neutralized, as in a lab scan; higher keeps more of it."
-            : "Unavailable: this photo has no recorded camera white balance, which this control needs."
     }
 }

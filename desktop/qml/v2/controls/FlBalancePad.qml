@@ -66,7 +66,7 @@ Rectangle {
     Rectangle { y: parent.height / 2; x: 14; width: parent.width - 28; height: 1; color: Theme.centreTick }
     Text {
         x: 11; y: 7
-        text: "Balance"
+        text: "Scan color"
         color: pad.edited ? Theme.labelEdited : Theme.textBody
         font.pixelSize: Theme.fontLabel
     }
@@ -87,7 +87,7 @@ Rectangle {
         Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 0; anchors.bottomMargin: -2; radius: 5; color: Theme.tabShadow }
     }
     HoverHandler { id: hover; enabled: pad.available }
-    FlTip { visible: hover.hovered; text: "Corrects the color balance of the scan. Drag left or right for cooler or warmer, up or down for more magenta or more green. Double-click to reset." }
+    FlTip { visible: hover.hovered; text: "Corrects the color of the scan after the film, as a lab does when printing: the whole image shifts evenly and the film's own colors stay as they are. Unlike Temperature, the film does not react to it. Drag left or right for cooler or warmer, up or down for more magenta or more green. Double-click to reset." }
     MouseArea {
         anchors.fill: parent
         enabled: pad.available

@@ -49,6 +49,8 @@ class EngineController : public QObject {
     // Camera / capture details of the open photo (camera, lens, iso, shutter, aperture,
     // focal, width, height, inputKind, developerProfile); empty until decoded.
     Q_PROPERTY(QVariantMap imageInfo READ imageInfo NOTIFY imageInfoChanged)
+    // "Film sees: Shooting light": {available, temp, tint, kelvin} for this photo and film.
+    Q_PROPERTY(QVariantMap shootingLight READ shootingLight NOTIFY shootingLightChanged)
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)
     Q_PROPERTY(int previewRevision READ previewRevision NOTIFY previewChanged)
@@ -118,6 +120,7 @@ public:
     QVariantMap filmControls() const { return filmControls_; }
     bool grainResolving() const { return grainResolving_; }
     bool currentStockMonochrome() const;
+    QVariantMap shootingLight() const;
     void setExportPrefs(ExportPrefs* prefs) { exportPrefs_ = prefs; }
     QString lastExportPath() const { return lastExportPath_; }
     bool exporting() const { return exporting_; }
@@ -161,6 +164,8 @@ public:
     Q_INVOKABLE bool setFilmCharacterEditScoped(const QVariantMap& edit, const QString& scope);
     // One history step; keeps the user's own Film exposure trim (see DevelopLooks.h).
     Q_INVOKABLE void applyDevelopLook(const QString& id);
+    // Sets Temperature / Tint so the film sees neutral light (0, 0) or the shooting light.
+    Q_INVOKABLE void setFilmSees(const QString& light);   // "neutral" | "shooting"
     QVariantList developLooksModel() const;
     QString developLook() const;
     bool hasLegacyEdits() const;
@@ -266,6 +271,7 @@ public:
 signals:
     void stocksChanged();
     void stockChanged();
+    void shootingLightChanged();
     void paramsChanged();
     void filmControlsChanged();
     void grainResolvingChanged();
@@ -347,6 +353,7 @@ private:
     QStringList printStockNames_;
     QStringList printStockIds_;
     QHash<QString, bool> monochromeStocks_;
+    QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin
     QString stockId_ = "none";
 
     PreviewImageProvider* provider_ = nullptr;

@@ -104,7 +104,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   ("Off", "Auto grain") when collapsed; hairline below. Never boxed.
 - **Bar slider (every inspector and export slider):** a 30px `well`, radius 9, with
   the label inside at the left and the value at the right. Colour sliders (temperature,
-  tint, light character, Color, Palette, Crossover, halation colour and intensity,
+  tint, Color, Color character, halation colour and intensity,
   print C/M/Y, colour mixer; `Theme.washFor`) carry a wash at ~19% alpha that fades
   to nothing at the neutral point, each side in its own hue; tone sliders stay
   graphite. The amount is a soft band of light across the full bar height, from the
@@ -126,7 +126,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   `switchOn`, 11px `switchKnob`). Never accent.
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
   everything is in a tab. Film: film card, Strength; Exposure (Exposure, scene
-  placement + Compare); White balance (Temperature, Tint, Light character).
+  placement + Compare); White balance (Film sees: Neutral light / Shooting light, a
+  stretch segmented row shown only for a RAW with a recorded light; Temperature; Tint).
 - **Disclosure section (Tune):** a header directly on the panel, not a well or card:
   title 11/600 (`textSecondary`, `text` when open or hovered), a small light dot when
   edited, caret right/down; its tools appear below with no frame. No hint text. Used
@@ -138,9 +139,9 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   (1.5px gap + 1px `lookRing`). No tile is ringed once any Look control is edited.
 - **Fade colour:** a 24px segmented row under the Fade bar (Film base, Neutral,
   Warm, Cool, each with a 6px dot), shown only while Fade is above 0.
-- **Balance pad:** 72 tall, radius 9; cool↔warm across and magenta↔green down,
+- **Scan color pad:** 72 tall, radius 9; cool↔warm across and magenta↔green down,
   each edge in its own hue fading to nothing at the middle, a dark pool at the
-  centre so neutral reads as neutral; "Balance" and the caption ("Warm 6",
+  centre so neutral reads as neutral; "Scan color" and the caption ("Warm 6",
   "Neutral") inside at the top; a 7px light knob with a soft shadow. Drag moves,
   double-click centres.
 - **Picker popover:** popover surface, rows 28 (40 with box art), group captions

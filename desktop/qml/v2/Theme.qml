@@ -60,7 +60,7 @@ QtObject {
     readonly property color tabShadow: "#59000000"           // 0 1px 2px rgba(0,0,0,.35)
     readonly property int tabPillRadius: 9
     readonly property int tabPillHeight: 40
-    // Develop tab: fade base dots and the Balance pad
+    // Develop tab: fade base dots and the Scan color pad
     readonly property color fadeStock: "#b7aaa2"
     readonly property color fadeNeutral: "#9a9a9f"
     readonly property color fadeWarm: "#d6a35c"
@@ -111,10 +111,8 @@ QtObject {
     function washFor(key) {
         if (key === "temp") return { from: "#5b86d8", to: "#e3a548" };
         if (key === "tint") return { from: "#55b071", to: "#c766bd" };
-        if (key === "light_character") return { from: null, to: "#f0a640" };
         if (key === "scan_color") return { from: null, to: "#d9452e" };
         if (key === "scan_palette") return { from: "#d9a441", to: "#5d8fd0" };
-        if (key === "crossover") return { from: null, to: "#e48b3c" };
         if (key === "halation_saturation") return { from: null, to: "#f04432" };
         if (key === "halation_color") return { from: "#bd3434", to: "#cda14f" };
         if (key === "print_c") return { from: "#b45d4b", to: "#348fa7" };

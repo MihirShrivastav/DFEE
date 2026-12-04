@@ -12,6 +12,7 @@
 
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
+#include "dfee/light_character.hpp"
 
 #include <QFileInfo>
 #include <QMetaObject>
@@ -93,6 +94,8 @@ EngineController::EngineController(PreviewImageProvider* provider,
     , store_(store)
 {
     filmControls_ = defaultFilmControls();
+    connect(this, &EngineController::imageInfoChanged, this, &EngineController::shootingLightChanged);
+    connect(this, &EngineController::stockChanged, this, &EngineController::shootingLightChanged);
     previewDebounceTimer_.setSingleShot(true);
     previewDebounceTimer_.setInterval(90);
     connect(&previewDebounceTimer_, &QTimer::timeout,
@@ -140,7 +143,6 @@ QVariantMap EngineController::defaultFilmControls()
         {"highlight_rolloff", 100.0},
         {"film_contrast", 100.0},
         {"crossover", 100.0},
-        {"light_character", 0.0},
         {"profile_strength", 100.0},
         {"film_character", QVariantMap{}},
         {"shadow_lift", 0.0},
@@ -236,6 +238,7 @@ void EngineController::loadStocks()
         stockIds_ << QString::fromStdString(s.stock_id);
         monochromeStocks_.insert(QString::fromStdString(s.stock_id),
                                  s.stock_type == "monochrome");
+        designIlluminants_.insert(QString::fromStdString(s.stock_id), s.design_illuminant_k);
     }
     for (const auto& p : profiles.print_stocks) {
         printStockNames_ << QString::fromStdString(p.print_stock_name);
@@ -322,6 +325,44 @@ bool EngineController::currentStockMonochrome() const
     return monochromeStocks_.value(stockId_, false);
 }
 
+QVariantMap EngineController::shootingLight() const
+{
+    QVariantMap out{{"available", false}};
+    if (!designIlluminants_.contains(stockId_) || currentStockMonochrome()) return out;
+    const QVariant kelvin = imageInfo_.value(QStringLiteral("sceneLightKelvin"));
+    if (!kelvin.isValid()) return out;
+    const auto wb = dfee::shooting_light_white_balance(
+        kelvin.toFloat(), imageInfo_.value(QStringLiteral("sceneLightTint")).toFloat(),
+        static_cast<float>(designIlluminants_.value(stockId_)));
+    if (!wb) return out;
+    // Whole slider units, so the choice reads back exactly from the sliders.
+    out.insert("available", true);
+    out.insert("temp", std::round(wb->temp));
+    out.insert("tint", std::round(wb->tint));
+    out.insert("kelvin", kelvin.toInt());
+    return out;
+}
+
+void EngineController::setFilmSees(const QString& light)
+{
+    if (light != QLatin1String("neutral") && light != QLatin1String("shooting")) return;
+    const bool shootingLight = light == QLatin1String("shooting");
+    double temp = 0.0, tint = 0.0;
+    if (shootingLight) {
+        const QVariantMap known = this->shootingLight();
+        if (!known.value("available").toBool()) return;
+        temp = known.value("temp").toDouble();
+        tint = known.value("tint").toDouble();
+    }
+    if (filmControls_.value("temp").toDouble() == temp && filmControls_.value("tint").toDouble() == tint) return;
+    filmControls_.insert("temp", temp);
+    filmControls_.insert("tint", tint);
+    emit filmControlsChanged();
+    recordHistory(shootingLight ? QStringLiteral("Film sees: shooting light")
+                                : QStringLiteral("Film sees: neutral light"), QStringLiteral("film_sees"));
+    scheduleRender();
+}
+
 ExportNaming::Tokens EngineController::exportTokens() const
 {
     ExportNaming::Tokens t;
@@ -389,7 +430,6 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
         {"highlight_rolloff", {0.0, 200.0}},
         {"film_contrast", {0.0, 200.0}},
         {"crossover", {0.0, 200.0}},
-        {"light_character", {0.0, 100.0}},
         {"profile_strength", {0.0, 200.0}},
         {"shadow_lift", {-100.0, 100.0}},
         {"film_color_density", {0.0, 200.0}},
@@ -658,7 +698,7 @@ const QHash<QString, QStringList>& controlGroups()
     static const QHash<QString, QStringList> groups = {
         // v2 inspector sections
         {"film", {"profile_strength"}},
-        {"exposure", {"exposure_placement", "film_exposure_ev", "light_character", "exposure"}},
+        {"exposure", {"exposure_placement", "film_exposure_ev", "exposure"}},
         {"tone", {"rendered_input", "adaptive", "highlight_rolloff", "film_contrast", "shadow_lift",
                   "contrast", "shadows", "blacks", "whites"}},
         {"color", {"film_color_density", "emulsion_color_density", "highlight_color_hold",
@@ -1053,7 +1093,6 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.highlight_rolloff = static_cast<float>(controls.value("highlight_rolloff").toDouble());
     request.film_contrast = static_cast<float>(controls.value("film_contrast").toDouble());
     request.crossover = static_cast<float>(controls.value("crossover").toDouble());
-    request.light_character = static_cast<float>(controls.value("light_character").toDouble());
     request.scan_auto = controls.value("scan_auto").toBool();
     request.scan_punch = static_cast<float>(controls.value("scan_punch").toDouble());
     request.scan_highlights = static_cast<float>(controls.value("scan_highlights").toDouble());
@@ -1523,7 +1562,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"exposure_placement", "Exposure placement"}, {"film_exposure_ev", "Film exposure"},
         {"adaptive", "Adaptive scene tone"}, {"rendered_input", "Preserve rendered tone"},
         {"highlight_rolloff", "Highlight rolloff"}, {"film_contrast", "Film contrast"},
-        {"crossover", "Crossover"}, {"light_character", "Light character"}, {"profile_strength", "Film strength"},
+        {"crossover", "Crossover"}, {"profile_strength", "Film strength"},
         {"shadow_lift", "Shadow lift"}, {"film_color_density", "Color density"},
         {"emulsion_color_density", "Color boost"}, {"highlight_color_hold", "Highlight saturation"},
         {"shadow_color_retention", "Shadow saturation"}, {"grain_strength", "Grain strength"},
