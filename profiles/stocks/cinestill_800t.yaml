@@ -50,8 +50,10 @@ hue_saturation_response:
   neon_compression: 0.50
   highlight_desaturation: 0.38
 grain:
-  size: 0.48
-  strength: 0.38
+  # 2026-12-04: the user's tuned defaults (Amount 0.45, Size 0.75, Character 0.55).
+  size: 0.75
+  strength: 0.45
+  roughness: 0.55
   default_model: correlated
   chroma_strength: 0.2
   peak_zone: lower_mid_to_mid
@@ -70,8 +72,10 @@ halation:
   trigger: specular_only
   # Rem-jet removal makes clipped practicals bloom readily. Keep the onset below
   # display white, but retain a specular-only response rather than glowing skies.
-  strength: 0.40
-  threshold: 0.68
+  # 2026-12-04: the user's tuned defaults, baked in so the neutral sliders reproduce
+  # them: Strength 80 of the former 0.40, Reach 25 (0.68 - 25 x 0.0034).
+  strength: 0.32
+  threshold: 0.595
   radius_inner: 5
   radius_outer: 48
   # Measure emitters before RAW display shaping; keep the response bounded.
@@ -82,13 +86,15 @@ halation:
   core_weight: 0.65
   fringe_weight: 1.70
   bloom_strength: 0.06
+  # Colors: the former core [1.0, 0.22, 0.035] and fringe [1.0, 0.03, 0.0] with the
+  # user's Color Red 12 and Color intensity 123 applied as the renderer would.
   warm_core:
   - 1.0
-  - 0.22
-  - 0.035
+  - 0.159
+  - 0.0
   red_fringe:
   - 1.0
-  - 0.03
+  - 0.0
   - 0.0
 chroma_coupling:
   hi_rolloff_start: 0.68

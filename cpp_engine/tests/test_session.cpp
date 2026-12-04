@@ -1092,7 +1092,7 @@ void test_halation_desktop_control_path() {
         std::ifstream stream(exported.report_path);
         const auto json = nlohmann::json::parse(stream);
         const auto onset = json.at("render_plan").at("material_effects").at("halation_threshold").get<float>();
-        expect(std::fabs(onset - (threshold == 0 ? 0.51F : 0.85F)) < 1e-5F,
+        expect(std::fabs(onset - (threshold == 0 ? 0.425F : 0.765F)) < 1e-5F,
             "export report records the effective halation onset");
     }
     const auto easy_red = cv::sum(easy)[2];
@@ -1135,11 +1135,14 @@ void test_halation_desktop_control_path() {
                "800T scene emitter response reaches export");
     }
     expect(!compare_images(red, amber).exact, "red and amber halation must differ through session");
+    // An engine property, measured at a fixed physical setup independent of 800T's tuned
+    // defaults: onset 0.51 (0.595 - 25 x 0.0034) and strength 0.40 (0.32 x 1.25).
+    proxy_request_v2.look.halation_threshold = 25;
     std::vector<double> spill_by_exposure;
     for (float stops : {0.0F, 1.0F, 2.0F}) {
         proxy_request_v2.look.film_exposure_ev = stops;
         proxy_request_v2.look.halation_color = -100;
-        proxy_request_v2.look.halation_strength = 100;
+        proxy_request_v2.look.halation_strength = 125;
         const auto on = session.render_look_proxy(proxy_request_v2);
         proxy_request_v2.look.halation_strength = 0;
         const auto off = session.render_look_proxy(proxy_request_v2);
