@@ -170,6 +170,18 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   `textSecondary` 10), chevron; opens the stock picker. The stock's
   blurb is its tooltip. The print card (Print tab) has the same surface, 40 tall; its
   picker lists None first (the default), so there is no separate on/off switch.
+- **Print tab:** card, Strength, then the stock's own controls.
+  - **Density-model stocks** (Kodak 2383):
+    - an Auto timing switch;
+    - Density (±24 pt);
+    - Contrast;
+    - Paper black (Deep–Softer);
+    - Color head lights C/M/Y (±12 pt).
+    Choosing the stock sets Density and the lights to its default timing, and a
+    double-click resets them there.
+  - **Other print stocks:** Contrast, Paper black, and the ±100 colour head.
+  - **Slide, B&W or no film:** the card and controls are disabled, with the caption
+    "Print films print from colour negatives."
 - **Tiles (Films/Looks/Roll):** radius 6; hover = 1px light ring and a live
   preview on the canvas; selected = 2px gap + 2px accent ring. Box-art badge
   18px bottom-left on film tiles; edited badge on roll tiles.

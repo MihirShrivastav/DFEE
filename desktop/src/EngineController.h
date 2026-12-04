@@ -10,6 +10,8 @@
 #include <QSet>
 #include <QVariant>
 #include <QVariantMap>
+
+#include "PrintControls.h"
 #include <QVariantList>
 #include <QVector>
 #include <memory>
@@ -38,6 +40,12 @@ class EngineController : public QObject {
     Q_PROPERTY(QVariantMap filmControls READ filmControls NOTIFY filmControlsChanged)
     Q_PROPERTY(bool grainResolving READ grainResolving NOTIFY grainResolvingChanged)
     Q_PROPERTY(bool currentStockMonochrome READ currentStockMonochrome NOTIFY stockChanged)
+    // Print films print from colour negatives only (catalog group "negative"; "none" is not).
+    Q_PROPERTY(bool currentStockIsNegative READ currentStockIsNegative NOTIFY stockChanged)
+    // The chosen print stock's pipeline ("print_density_v1", "print_v2" or "") and its
+    // default timing {print_density, print_light_c/m/y}, which the timing sliders reset to.
+    Q_PROPERTY(QString printPipeline READ printPipeline NOTIFY filmControlsChanged)
+    Q_PROPERTY(QVariantMap printDefaultTiming READ printDefaultTiming NOTIFY filmControlsChanged)
     Q_PROPERTY(QString lastExportPath READ lastExportPath NOTIFY lastExportPathChanged)
     Q_PROPERTY(bool exporting READ exporting NOTIFY exportingChanged)
     Q_PROPERTY(bool lightroomRoundTrip READ lightroomRoundTrip NOTIFY lightroomRoundTripChanged)
@@ -123,6 +131,9 @@ public:
     QVariantMap filmControls() const { return filmControls_; }
     bool grainResolving() const { return grainResolving_; }
     bool currentStockMonochrome() const;
+    bool currentStockIsNegative() const;
+    QString printPipeline() const;
+    QVariantMap printDefaultTiming() const;
     QVariantMap shootingLight() const;
     QVariantMap scanAutoBalance() const { return scanAutoBalance_; }
     void setExportPrefs(ExportPrefs* prefs) { exportPrefs_ = prefs; }
@@ -358,6 +369,7 @@ private:
     QVariantList stockModel_;
     QStringList printStockNames_;
     QStringList printStockIds_;
+    QHash<QString, PrintStockInfo> printStocks_;
     QHash<QString, bool> monochromeStocks_;
     QHash<QString, bool> reversalStocks_;          // slide films: Looks use their exposure offsets
     QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin

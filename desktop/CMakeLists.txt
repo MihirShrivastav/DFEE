@@ -39,6 +39,8 @@ qt_add_executable(DFEE
     src/ExportPrefs.h
     src/ScanControls.cpp
     src/ScanControls.h
+    src/PrintControls.cpp
+    src/PrintControls.h
     src/DevelopLooks.cpp
     src/DevelopLooks.h
     src/LegacyControls.cpp
@@ -184,6 +186,15 @@ qt_add_executable(scan_controls_tests
 target_include_directories(scan_controls_tests PRIVATE src)
 target_link_libraries(scan_controls_tests PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME scan_controls_tests COMMAND scan_controls_tests)
+
+qt_add_executable(print_controls_tests
+    tests/print_controls_test.cpp
+    src/PrintControls.cpp
+    src/PrintControls.h
+)
+target_include_directories(print_controls_tests PRIVATE src)
+target_link_libraries(print_controls_tests PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME print_controls_tests COMMAND print_controls_tests)
 
 qt_add_executable(develop_looks_tests
     tests/develop_looks_test.cpp

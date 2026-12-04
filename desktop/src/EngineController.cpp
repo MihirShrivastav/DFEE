@@ -1,5 +1,6 @@
 #include "EngineController.h"
 #include "ScanControls.h"
+#include "PrintControls.h"
 #include "DevelopLooks.h"
 #include "LegacyControls.h"
 #include "RenderWorker.h"
@@ -188,6 +189,12 @@ QVariantMap EngineController::defaultFilmControls()
         {"print_y", 0.0},
         {"print_contrast", 0.0},
         {"print_black_point", 0.0},
+        // Density print model timing (printer points); a density stock writes its own on choice.
+        {"print_auto_timing", true},
+        {"print_density", 0.0},
+        {"print_light_c", 0.0},
+        {"print_light_m", 0.0},
+        {"print_light_y", 0.0},
         // Geometry (Phase 1) — normalized crop rect, fine straighten, 90-degree
         // quadrant, mirror. Identity defaults = whole frame, no transform.
         {"crop_x", 0.0}, {"crop_y", 0.0}, {"crop_w", 1.0}, {"crop_h", 1.0},
@@ -245,6 +252,9 @@ void EngineController::loadStocks()
     for (const auto& p : profiles.print_stocks) {
         printStockNames_ << QString::fromStdString(p.print_stock_name);
         printStockIds_ << QString::fromStdString(p.print_stock_id);
+        printStocks_.insert(QString::fromStdString(p.print_stock_id),
+                            PrintStockInfo{QString::fromStdString(p.pipeline), p.default_timing[0],
+                                           p.default_timing[1], p.default_timing[2], p.default_timing[3]});
     }
 
     // Category-grouped model for the stock picker (None first, then by type).
@@ -325,6 +335,25 @@ void EngineController::setShadowLift(double v)
 bool EngineController::currentStockMonochrome() const
 {
     return monochromeStocks_.value(stockId_, false);
+}
+
+bool EngineController::currentStockIsNegative() const
+{
+    for (const QVariant& v : stockModel_) {
+        const QVariantMap m = v.toMap();
+        if (m.value("id").toString() == stockId_) return printAllowedFor(stockId_, m.value("group").toString());
+    }
+    return false;
+}
+
+QString EngineController::printPipeline() const
+{
+    return printStocks_.value(filmControls_.value("print_stock").toString()).pipeline;
+}
+
+QVariantMap EngineController::printDefaultTiming() const
+{
+    return printTimingNeutral(filmControls_.value("print_stock").toString(), printStocks_);
 }
 
 QVariantMap EngineController::shootingLight() const
@@ -474,6 +503,10 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
         {"print_y", {-100.0, 100.0}},
         {"print_contrast", {-100.0, 100.0}},
         {"print_black_point", {-100.0, 100.0}},
+        {"print_density", {-24.0, 24.0}},
+        {"print_light_c", {-12.0, 12.0}},
+        {"print_light_m", {-12.0, 12.0}},
+        {"print_light_y", {-12.0, 12.0}},
         // Geometry
         {"straighten_deg", {-45.0, 45.0}},
         // Colour grading
@@ -524,7 +557,7 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
     if (key == "print_stock") {
         const QString id = value.toString();
         if (filmControls_.value(key).toString() == id) return;
-        filmControls_.insert(key, id);
+        applyPrintStock(filmControls_, id, printStocks_);   // a density stock brings its default timing
         emit filmControlsChanged();
         recordHistory(friendlyLabel(key), key);
         scheduleRender();
@@ -542,7 +575,7 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         return;
     }
     if (key == "adaptive" || key == "grain_auto" || key == "grain_correlated" || key == "flip_h" || key == "flip_v" ||
-        key == "scan_auto") {
+        key == "scan_auto" || key == "print_auto_timing") {
         const bool enabled = value.toBool();
         if (filmControls_.value(key).toBool() == enabled &&
             (key != "grain_correlated" || filmControls_.value("grain_model").toString() ==
@@ -698,7 +731,8 @@ const QHash<QString, QStringList>& controlGroups()
     static const QStringList grainLight = {"grain_auto", "grain_correlated", "grain_model", "grain_strength", "grain_size",
         "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom"};
     static const QStringList print = {"print_stock", "print_strength", "print_c", "print_m",
-        "print_y", "print_contrast", "print_black_point"};
+        "print_y", "print_contrast", "print_black_point", "print_auto_timing", "print_density",
+        "print_light_c", "print_light_m", "print_light_y"};
     static const QHash<QString, QStringList> groups = {
         // v2 inspector sections
         {"film", {"profile_strength", "crossover"}},
@@ -1168,6 +1202,11 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.print_y = f("print_y");
     request.print_contrast = f("print_contrast");
     request.print_black_point = f("print_black_point");
+    request.print_auto_timing = controls.value("print_auto_timing", true).toBool();
+    request.print_density = f("print_density");
+    request.print_light_c = f("print_light_c");
+    request.print_light_m = f("print_light_m");
+    request.print_light_y = f("print_light_y");
 
     // Geometry (Phase 1)
     request.crop_x = f("crop_x");
@@ -1591,6 +1630,9 @@ QString EngineController::friendlyLabel(const QString& key)
         {"print_stock", "Print stock"}, {"print_strength", "Print strength"},
         {"print_c", "Color head: cyan"}, {"print_m", "Color head: magenta"}, {"print_y", "Color head: yellow"},
         {"print_contrast", "Print contrast"}, {"print_black_point", "Paper black"},
+        {"print_auto_timing", "Auto timing"}, {"print_density", "Print density"},
+        {"print_light_c", "Printer light: cyan"}, {"print_light_m", "Printer light: magenta"},
+        {"print_light_y", "Printer light: yellow"},
         {"straighten_deg", "Straighten"}, {"cg_crossbalance", "Split toning"},
         {"flip_h", "Flip horizontal"}, {"flip_v", "Flip vertical"}, {"grain_auto", "Auto grain"},
         {"grain_correlated", "Correlated grain"},
