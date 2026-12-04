@@ -327,12 +327,22 @@ struct NativePreviewRenderRequest {
     bool flip_v = false;
 };
 
+// Auto scan's grey balance for the rendered photo, in Scan color slider units
+// (-100..100; + warm, + magenta): the correction Auto scan applies. The Scan color pad
+// marks it and adds the manual offset on top. measured is false without Auto scan.
+struct NativeScanAutoBalance {
+    bool measured = false;
+    float warmth = 0.0F;
+    float tint = 0.0F;
+};
+
 struct NativePreviewRenderResponse {
     bool ok = false;
     std::string filename;
     std::string status;
     std::string content_type = "image/jpeg";
     std::vector<std::uint8_t> jpeg_bytes;
+    NativeScanAutoBalance scan_auto_balance;
     NativeError error;
     NativeEngineMetadata engine;
 };

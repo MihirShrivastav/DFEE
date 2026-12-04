@@ -3463,6 +3463,40 @@ void test_crossbalance_stock_and_exposure() {
     assert(shift_under > shift_normal * 1.4F); // underexposure intensifies the shadow crossover
 }
 
+// Tonal cast (the Crossover control) is the film's own trait: it is applied in the film
+// stage by apply_stock_tonal_cast, so Auto scan sees it. Grading no longer applies it.
+void test_stock_tonal_cast_is_a_film_stage() {
+    dfee::Image img(2, 1, 3);
+    for (int c = 0; c < 3; ++c) { img.at(0, 0, c) = 0.03F; img.at(1, 0, c) = 0.50F; }
+    const auto a_at = [](const dfee::Image& im, int x) { return dfee::rgb_to_oklab(im).at(x, 0, 1); };
+    dfee::ColorGradeParams p;
+    p.cross_shadow_a = -0.25F;
+    p.cross_highlight_a = 0.6F;
+    p.crossover_strength = 1.0F;
+
+    dfee::Image graded = img;
+    dfee::apply_color_grading(graded, p);
+    for (std::size_t i = 0; i < img.pixels.size(); ++i)
+        check(graded.pixels[i] == img.pixels[i], "grading no longer applies the stock tonal cast");
+
+    dfee::Image cast = img;
+    dfee::apply_stock_tonal_cast(cast, p);
+    check(a_at(cast, 0) < a_at(img, 0) - 1.0e-4F, "tonal cast tints the shadows");
+    check(a_at(cast, 1) > a_at(img, 1) + 1.0e-4F, "tonal cast tints the highlights");
+
+    dfee::Image off = img;
+    auto p0 = p; p0.crossover_strength = 0.0F;
+    dfee::apply_stock_tonal_cast(off, p0);
+    check(off.pixels == img.pixels, "tonal cast 0 is a no-op");
+
+    dfee::Image under = img;
+    auto pu = p; pu.cross_exposure_sensitivity = 0.8F; pu.scene_exposure_key = -1.0F;
+    dfee::apply_stock_tonal_cast(under, pu);
+    check(a_at(img, 0) - a_at(under, 0) > (a_at(img, 0) - a_at(cast, 0)) * 1.4F,
+          "underexposure intensifies the shadow cast");
+    std::printf("test_stock_tonal_cast_is_a_film_stage passed\n");
+}
+
 void test_hue_saturation_targets_hue_bounded() {
     dfee::Image img(4, 1, 3);
     // red, green, blue, neutral gray
@@ -4770,6 +4804,7 @@ int main() {
         test_pipeline_gate();
         test_curve_render();
         test_curve_mapping();
+        test_stock_tonal_cast_is_a_film_stage();
         test_development_push_curve();
         test_development_push_solver();
         test_crossover_ratio_identity();

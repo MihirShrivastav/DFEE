@@ -47,4 +47,11 @@ struct ColorGradeParams {
 void apply_color_grading(Image& rendered, const ColorGradeParams& params,
     const LuminanceImage* exposure_proxy = nullptr);
 
+// Tonal cast: the film's own shadow/highlight cast (cross_* directions) at
+// crossover_strength, modulated by exposure. A film-stage effect, applied after the
+// film's colour response and before halation, so Auto scan and Develop see it. Uses
+// fixed tone zones (the grading Balance and Blending controls do not move it).
+void apply_stock_tonal_cast(Image& rendered, const ColorGradeParams& params,
+    const LuminanceImage* exposure_proxy = nullptr);
+
 }  // namespace dfee

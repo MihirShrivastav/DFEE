@@ -2239,9 +2239,8 @@ void apply_scene_referred_tone(
 // Perceptual 3-way + global colour grading. See dfee/color_grading.hpp and
 // documentation/planning/color-grading-spec.md.
 void apply_color_grading(Image& rendered, const ColorGradeParams& params, const LuminanceImage* exposure_proxy) {
-    const float xover = std::clamp(params.crossover_strength, 0.0F, 2.0F);
     const float cross = std::clamp(params.crossbalance / 100.0F, -1.0F, 1.0F);
-    // Per-stock authored crossover cast (drives the always-on Crossover control).
+    // Per-stock authored cast directions, borrowed by Split Toning.
     const float cs_a = params.cross_shadow_a, cs_b = params.cross_shadow_b;
     const float ch_a = params.cross_highlight_a, ch_b = params.cross_highlight_b;
     const bool cast_present = cs_a != 0.0F || cs_b != 0.0F || ch_a != 0.0F || ch_b != 0.0F;
@@ -2256,9 +2255,9 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
     const bool any_lum =
         params.shadow_lum != 0.0F || params.midtone_lum != 0.0F ||
         params.highlight_lum != 0.0F || params.global_lum != 0.0F;
-    // The Crossover control applies the stock's authored cast by default (xover ~ 1);
-    // Split Toning (crossbalance) adds a manual cast on top.
-    const bool has_cross = (xover > 0.0F && cast_present) || cross != 0.0F;
+    // Split Toning (crossbalance) is a manual cast in the stock's directions. The stock's
+    // own cast (Tonal cast) is a film-stage effect: apply_stock_tonal_cast.
+    const bool has_cross = cross != 0.0F;
     if (!any_color && !any_lum && !has_cross) {
         return;
     }
@@ -2318,15 +2317,45 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
         const float wh = gauss(l, 0.75F);
         float a = oklab.pixels[i * 3 + 1] + ws * a_sh + wm * a_mid + wh * a_hi + a_g;
         float b = oklab.pixels[i * 3 + 2] + ws * b_sh + wm * b_mid + wh * b_hi + b_g;
-        // Crossover (film's own cast, default-on via xover) + Split Toning (manual cross),
-        // both as shadow/highlight OKLab casts modulated by scene exposure.
-        a += kCrossover * (xover * (ws * cs_a * shadow_exposure_gain + wh * ch_a * highlight_exposure_gain)
-                         + cross * (ws * gs_a * shadow_exposure_gain + wh * gh_a * highlight_exposure_gain));
-        b += kCrossover * (xover * (ws * cs_b * shadow_exposure_gain + wh * ch_b * highlight_exposure_gain)
-                         + cross * (ws * gs_b * shadow_exposure_gain + wh * gh_b * highlight_exposure_gain));
+        // Split Toning (manual cross): shadow/highlight OKLab casts modulated by exposure.
+        a += kCrossover * cross * (ws * gs_a * shadow_exposure_gain + wh * gh_a * highlight_exposure_gain);
+        b += kCrossover * cross * (ws * gs_b * shadow_exposure_gain + wh * gh_b * highlight_exposure_gain);
         oklab.pixels[i * 3 + 0] = std::clamp(l + ws * lum_sh + wm * lum_mid + wh * lum_hi + lum_g, 0.0F, 1.0F);
         oklab.pixels[i * 3 + 1] = a;
         oklab.pixels[i * 3 + 2] = b;
+    }
+    rendered = oklab_to_rgb(oklab);
+}
+
+void apply_stock_tonal_cast(Image& rendered, const ColorGradeParams& params, const LuminanceImage* exposure_proxy) {
+    const float xover = std::clamp(params.crossover_strength, 0.0F, 2.0F);
+    const float cs_a = params.cross_shadow_a, cs_b = params.cross_shadow_b;
+    const float ch_a = params.cross_highlight_a, ch_b = params.cross_highlight_b;
+    if (xover <= 0.0F || (cs_a == 0.0F && cs_b == 0.0F && ch_a == 0.0F && ch_b == 0.0F)) return;
+    if (params.exposure_referenced && (exposure_proxy == nullptr || exposure_proxy->empty()))
+        throw std::invalid_argument("Exposure-referenced tonal cast requires an exposure proxy");
+    std::optional<EmulationExposureV2> exposure;
+    if (params.exposure_referenced)
+        exposure.emplace(*exposure_proxy, rendered.width, rendered.height, params.material_exposure_ev);
+    constexpr float kCrossover = 0.115F;        // same scale as Split Toning
+    constexpr float kSigma = 0.16F * 0.7F;      // grading zones at Blending 0
+    constexpr float kInvTwoSigmaSq = 1.0F / (2.0F * kSigma * kSigma);
+    const auto gauss = [](float lightness, float center) {
+        const float d = lightness - center;
+        return std::exp(-d * d * kInvTwoSigmaSq);
+    };
+    const float key = std::clamp(params.scene_exposure_key, -1.0F, 1.0F);
+    Image oklab = rgb_to_oklab(rendered);
+    for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
+        float k = key;
+        if (exposure.has_value())
+            k = std::clamp(exposure->at(static_cast<int>(i % rendered.width), static_cast<int>(i / rendered.width)), -1.0F, 1.0F);
+        const float sh_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, -k);
+        const float hi_gain = 1.0F + params.cross_exposure_sensitivity * std::max(0.0F, k);
+        const float l = oklab.pixels[i * 3 + 0];
+        const float ws = gauss(l, 0.25F) * sh_gain, wh = gauss(l, 0.75F) * hi_gain;
+        oklab.pixels[i * 3 + 1] += kCrossover * xover * (ws * cs_a + wh * ch_a);
+        oklab.pixels[i * 3 + 2] += kCrossover * xover * (ws * cs_b + wh * ch_b);
     }
     rendered = oklab_to_rgb(oklab);
 }
@@ -3008,6 +3037,10 @@ std::optional<Image> EngineSession::run_film_pipeline(
         if (!request.film_character_edit.empty())
             throw std::invalid_argument("Film character edits require OpenCV support");
 #endif
+        if (render_plan.stock_type != "monochrome") {
+            ScopedStageTimer substage(engine, p + "_film_stage_tonal_cast");
+            apply_stock_tonal_cast(rendered, make_color_grade_params(request, render_plan.film_response), &zone_masks.exposure_ev);
+        }
         {
             ScopedStageTimer substage(engine, p + "_film_stage_acutance");
             rendered = renderer.apply_acutance_shaping(rendered, render_plan.material_effects, options.pixel_scale);
@@ -3024,6 +3057,14 @@ std::optional<Image> EngineSession::run_film_pipeline(
         // so preview, proxy and export agree.
         const bool develop_scan = !develop_scan_is_identity(render_plan.develop_scan);
         const ScanBaseline scan_base = develop_scan ? estimate_scan_baseline(rendered, render_plan.develop_scan) : ScanBaseline{};
+        if (options.scan_auto_out != nullptr && render_plan.develop_scan.auto_scan) {
+            // Auto scan subtracts its measured cast; in slider units that is -balance / 0.03.
+            *options.scan_auto_out = {
+                .measured = true,
+                .warmth = -scan_base.balance_b / 0.03F * 100.0F,
+                .tint = -scan_base.balance_a / 0.03F * 100.0F,
+            };
+        }
         if (options.include_grain) {
             ScopedStageTimer substage(engine, p + "_film_stage_grain");
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
@@ -3366,7 +3407,9 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             .spatial_masks = &spatial_masks,
         };
         NativeError pipeline_error;
-        auto pipeline = run_film_pipeline(request, response.filename, source, PipelineOptions{}, response.engine, pipeline_error);
+        PipelineOptions pipeline_options;
+        pipeline_options.scan_auto_out = &response.scan_auto_balance;
+        auto pipeline = run_film_pipeline(request, response.filename, source, pipeline_options, response.engine, pipeline_error);
         if (!pipeline.has_value()) {
             response.status = "error";
             response.error = pipeline_error;
@@ -3816,6 +3859,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (request.stock != "none" && !request.film_character_edit.empty())
                         throw std::invalid_argument("Film character edits require OpenCV support");
 #endif
+                    if (request.stock != "none" && render_plan->stock_type != "monochrome") {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_tonal_cast");
+                        apply_stock_tonal_cast(rendered, make_color_grade_params(request, render_plan->film_response),
+                            &working_zone_masks.exposure_ev);
+                    }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_acutance");
                         rendered = renderer.apply_acutance_shaping(rendered, render_plan->material_effects);

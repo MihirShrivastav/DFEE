@@ -820,6 +820,27 @@ void test_develop_scan_session_identity_and_effect() {
     std::cout << "test_develop_scan_session_identity_and_effect passed\n";
 }
 
+// The preview reports Auto scan's grey balance in Scan color units, so the pad can mark it.
+void test_scan_auto_balance_reported() {
+    const auto file = write_scene("scan_auto_balance", 0, 160, 120);
+    dfee::EngineSession session(kRepoRoot);
+    auto request = develop_scan_request(file);
+    request.scan_auto = false;
+    const auto off = session.render_preview(request);
+    expect(off.ok && !off.scan_auto_balance.measured, "no Auto scan, no reported balance");
+    request.scan_auto = true;
+    const auto on = session.render_preview(request);
+    expect(on.ok && on.scan_auto_balance.measured, "Auto scan reports its balance");
+    expect(std::abs(on.scan_auto_balance.warmth) <= 67.0F && std::abs(on.scan_auto_balance.tint) <= 67.0F,
+           "reported balance stays within Auto scan's clamp");
+    request.scan_balance_warmth = 40.0F;
+    const auto manual = session.render_preview(request);
+    expect(std::abs(manual.scan_auto_balance.warmth - on.scan_auto_balance.warmth) < 1e-4F,
+           "the manual Scan color does not move the Auto point");
+    std::filesystem::remove(file);
+    std::cout << "test_scan_auto_balance_reported passed\n";
+}
+
 void test_develop_scan_preview_export_parity() {
     const auto file = write_scene("develop_scan_parity", 0, 128, 96);
     const auto output = kFixtureDir / "session_test_develop_scan_output.png";
@@ -1187,6 +1208,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         test_develop_scan_session_identity_and_effect();
+        test_scan_auto_balance_reported();
         test_develop_scan_preview_export_parity();
         test_develop_scan_crop_uses_full_frame();
         test_light_character_tiff_is_noop();
