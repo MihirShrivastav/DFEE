@@ -1,4 +1,5 @@
 #include "EngineController.h"
+#include "ScanControls.h"
 #include "RenderWorker.h"
 #include "PreviewImageProvider.h"
 #include "LookPreviewProvider.h"
@@ -127,7 +128,7 @@ EngineController::EngineController(PreviewImageProvider* provider,
 
 QVariantMap EngineController::defaultFilmControls()
 {
-    return QVariantMap{
+    QVariantMap controls{
         // Every input reaches the film path already developed (a Lightroom TIFF, or a
         // RAW developed natively to Lightroom's default render), so it is exposed already.
         {"exposure_placement", "as_shot"},
@@ -205,6 +206,8 @@ QVariantMap EngineController::defaultFilmControls()
         {"hsl_purple_h", 0.0}, {"hsl_purple_s", 0.0}, {"hsl_purple_l", 0.0},
         {"hsl_magenta_h", 0.0}, {"hsl_magenta_s", 0.0}, {"hsl_magenta_l", 0.0},
     };
+    controls.insert(scanControlDefaults());   // Develop & Scan
+    return controls;
 }
 
 EngineController::~EngineController()
@@ -444,12 +447,16 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
         {"hsl_purple_h", {-100.0, 100.0}}, {"hsl_purple_s", {-100.0, 100.0}}, {"hsl_purple_l", {-100.0, 100.0}},
         {"hsl_magenta_h", {-100.0, 100.0}}, {"hsl_magenta_s", {-100.0, 100.0}}, {"hsl_magenta_l", {-100.0, 100.0}},
     };
-    const auto it = ranges.constFind(key);
-    if (it == ranges.cend()) {
+    Range range{};
+    if (const auto it = ranges.constFind(key); it != ranges.cend()) {
+        range = it.value();
+    } else if (const auto scan = scanControlRanges().constFind(key); scan != scanControlRanges().cend()) {
+        range = {scan->first, scan->second};
+    } else {
         qWarning() << "DFEE: unsupported film control" << key;
         return false;
     }
-    const double bounded = std::clamp(value, it->minimum, it->maximum);
+    const double bounded = std::clamp(value, range.minimum, range.maximum);
     if (qFuzzyCompare(filmControls_.value(key).toDouble() + 1.0, bounded + 1.0)) {
         return false;
     }
@@ -489,7 +496,8 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         scheduleRender();
         return;
     }
-    if (key == "adaptive" || key == "grain_auto" || key == "grain_correlated" || key == "flip_h" || key == "flip_v") {
+    if (key == "adaptive" || key == "grain_auto" || key == "grain_correlated" || key == "flip_h" || key == "flip_v" ||
+        key == "scan_auto") {
         const bool enabled = value.toBool();
         if (filmControls_.value(key).toBool() == enabled &&
             (key != "grain_correlated" || filmControls_.value("grain_model").toString() ==
@@ -517,6 +525,15 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         emit filmControlsChanged();
         recordHistory(placement == "as_shot" ? QStringLiteral("Exposure: as shot")
                                              : QStringLiteral("Exposure: auto balanced"), key);
+        scheduleRender();
+        return;
+    }
+    if (key == "scan_fade_color") {
+        const QString color = value.toString();
+        if (!isScanFadeColor(color) || filmControls_.value(key).toString() == color) return;
+        filmControls_.insert(key, color);
+        emit filmControlsChanged();
+        recordHistory(friendlyLabel(key) + QStringLiteral(" ") + color, key);
         scheduleRender();
         return;
     }
@@ -625,6 +642,8 @@ const QHash<QString, QStringList>& controlGroups()
                    "shadow_color_retention", "crossover", "cg_crossbalance", "temp", "tint",
                    "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
+        {"develop", {"scan_auto", "scan_punch", "scan_highlights", "scan_shadows", "scan_fade", "scan_fade_color",
+                     "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint"}},
         {"print", print},
         {"finish", print + QStringList({"exposure", "contrast", "saturation", "cg_global_hue", "cg_global_sat", "cg_global_lum"})},
         {"fine_tune", QStringList({"highlights", "midtones", "texture", "clarity", "dehaze", "sharpness", "sharpness_mask"}) + grade + hsl},
@@ -646,7 +665,7 @@ QString groupLabel(const QString& group)
 {
     static const QHash<QString, QString> labels = {
         {"film", "Film"}, {"exposure", "Exposure"}, {"tone", "Tone"}, {"color", "Color"},
-        {"grain_light", "Grain & light"}, {"print", "Print"}, {"finish", "Finish"}, {"fine_tune", "Fine-tune"},
+        {"grain_light", "Grain & light"}, {"develop", "Develop"}, {"print", "Print"}, {"finish", "Finish"}, {"fine_tune", "Fine-tune"},
         {"film_tone", "Film tone"}, {"color_character", "Color character"},
         {"material", "Material finish"}, {"light", "Light"}, {"color_balance", "Color balance"},
         {"grade", "Color grading"},
@@ -997,6 +1016,16 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequest() const
     request.film_contrast = static_cast<float>(filmControls_.value("film_contrast").toDouble());
     request.crossover = static_cast<float>(filmControls_.value("crossover").toDouble());
     request.light_character = static_cast<float>(filmControls_.value("light_character").toDouble());
+    request.scan_auto = filmControls_.value("scan_auto").toBool();
+    request.scan_punch = static_cast<float>(filmControls_.value("scan_punch").toDouble());
+    request.scan_highlights = static_cast<float>(filmControls_.value("scan_highlights").toDouble());
+    request.scan_shadows = static_cast<float>(filmControls_.value("scan_shadows").toDouble());
+    request.scan_fade = static_cast<float>(filmControls_.value("scan_fade").toDouble());
+    request.scan_fade_color = filmControls_.value("scan_fade_color").toString().toStdString();
+    request.scan_color = static_cast<float>(filmControls_.value("scan_color").toDouble());
+    request.scan_palette = static_cast<float>(filmControls_.value("scan_palette").toDouble());
+    request.scan_balance_warmth = static_cast<float>(filmControls_.value("scan_balance_warmth").toDouble());
+    request.scan_balance_tint = static_cast<float>(filmControls_.value("scan_balance_tint").toDouble());
     request.profile_strength = static_cast<float>(filmControls_.value("profile_strength").toDouble());
     request.shadow_lift = static_cast<float>(filmControls_.value("shadow_lift").toDouble());
     request.film_color_density = static_cast<float>(filmControls_.value("film_color_density").toDouble());
@@ -1466,6 +1495,7 @@ QString EngineController::friendlyLabel(const QString& key)
     };
     const auto it = names.constFind(key);
     if (it != names.cend()) return it.value();
+    if (const auto scan = scanControlLabels().constFind(key); scan != scanControlLabels().cend()) return scan.value();
     if (key.startsWith(QStringLiteral("cg_"))) return QStringLiteral("Color grading");
     if (key.startsWith(QStringLiteral("hsl_"))) return QStringLiteral("Color mixer");
     if (key.startsWith(QStringLiteral("crop_"))) return QStringLiteral("Crop");
@@ -1525,7 +1555,7 @@ QVariantMap EngineController::sparseControls(const QVariantMap& controls)
     const QVariantMap defaults = defaultFilmControls();
     QVariantMap sparse;
     for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
-        if (!defaults.contains(it.key())) { sparse.insert(it.key(), it.value()); continue; }
+        if (!defaults.contains(it.key()) || scanKeyAlwaysStored(it.key())) { sparse.insert(it.key(), it.value()); continue; }
         if (!sameControls({{it.key(), it.value()}}, {{it.key(), defaults.value(it.key())}})) {
             sparse.insert(it.key(), it.value());
         }
@@ -1541,6 +1571,7 @@ QVariantMap EngineController::mergeOnDefaults(const QVariantMap& sparse)
     }
     if (!sparse.contains("grain_model") && sparse.contains("grain_correlated"))
         controls.insert("grain_model", sparse.value("grain_correlated").toBool() ? "correlated" : "classic");
+    migrateStoredScan(controls, sparse);   // edits saved before Develop & Scan render as before
     return controls;
 }
 
@@ -1768,7 +1799,7 @@ void EngineController::copyLookFrom(const QString& photoPath)
     if (!store_) return;
     const auto rec = store_->load(photoPath);
     QVariantMap controls;
-    const QVariantMap full = mergeOnDefaults(rec ? rec->controls : QVariantMap{});
+    const QVariantMap full = rec ? mergeOnDefaults(rec->controls) : defaultFilmControls();
     for (auto it = full.cbegin(); it != full.cend(); ++it) {
         if (!isGeometryKey(it.key())) controls.insert(it.key(), it.value());
     }
@@ -1788,7 +1819,7 @@ void EngineController::pasteLookTo(const QString& photoPath)
     if (isOpenPhoto(photoPath)) { pasteLook(); return; }
     if (!store_) return;
     const auto rec = store_->load(photoPath);
-    QVariantMap controls = mergeOnDefaults(rec ? rec->controls : QVariantMap{});  // keeps its geometry
+    QVariantMap controls = rec ? mergeOnDefaults(rec->controls) : defaultFilmControls();  // keeps its geometry
     const QVariantMap look = copiedLook_.value(QStringLiteral("controls")).toMap();
     const QString characterKey = QStringLiteral("film_character");
     if (unsupportedCharacter(controls.value(characterKey)) && look.contains(characterKey) &&

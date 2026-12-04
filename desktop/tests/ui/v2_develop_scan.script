@@ -1,0 +1,19 @@
+# Develop & Scan keys: edited flags, effect-named history labels, one-step group reset.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+expect:engine.editedGroups.develop=false
+expect:engine.filmControls.scan_auto=false
+control:scan_punch=40
+expect:engine.editedGroups.develop=true
+expect:engine.history.0.label=Punch 40
+control:scan_fade_color=warm
+expect:engine.history.0.label=Fade color warm
+control:scan_fade_color=sepia
+expect:engine.filmControls.scan_fade_color=warm
+control:scan_highlights=25
+expect:engine.history.0.label=Scan highlights 25
+call:resetControlGroup=develop
+expect:engine.filmControls.scan_punch=0
+expect:engine.filmControls.scan_fade_color=stock
+expect:engine.editedGroups.develop=false
+quit

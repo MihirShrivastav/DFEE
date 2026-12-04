@@ -37,6 +37,8 @@ qt_add_executable(DFEE
     src/ExportNaming.h
     src/ExportPrefs.cpp
     src/ExportPrefs.h
+    src/ScanControls.cpp
+    src/ScanControls.h
     src/ImageInfo.cpp
     src/ImageInfo.h
     src/StockCatalog.cpp
@@ -165,6 +167,15 @@ qt_add_executable(image_info_tests
 target_include_directories(image_info_tests PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../cpp_engine/include)
 target_link_libraries(image_info_tests PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME image_info_tests COMMAND image_info_tests)
+
+qt_add_executable(scan_controls_tests
+    tests/scan_controls_test.cpp
+    src/ScanControls.cpp
+    src/ScanControls.h
+)
+target_include_directories(scan_controls_tests PRIVATE src)
+target_link_libraries(scan_controls_tests PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME scan_controls_tests COMMAND scan_controls_tests)
 
 qt_add_executable(stock_catalog_tests
     tests/stock_catalog_test.cpp

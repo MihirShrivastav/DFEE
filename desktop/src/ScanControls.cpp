@@ -1,0 +1,63 @@
+#include "ScanControls.h"
+
+QVariantMap scanControlDefaults()
+{
+    return {
+        {"scan_auto", false},
+        {"scan_punch", 0.0},
+        {"scan_highlights", 0.0},
+        {"scan_shadows", 0.0},
+        {"scan_fade", 0.0},
+        {"scan_fade_color", QStringLiteral("stock")},
+        {"scan_color", 0.0},
+        {"scan_palette", 0.0},
+        {"scan_balance_warmth", 0.0},
+        {"scan_balance_tint", 0.0},
+    };
+}
+
+QHash<QString, QPair<double, double>> scanControlRanges()
+{
+    return {
+        {"scan_punch", {-100.0, 100.0}},
+        {"scan_highlights", {-100.0, 100.0}},
+        {"scan_shadows", {-100.0, 100.0}},
+        {"scan_fade", {0.0, 100.0}},
+        {"scan_color", {-100.0, 100.0}},
+        {"scan_palette", {-100.0, 100.0}},
+        {"scan_balance_warmth", {-100.0, 100.0}},
+        {"scan_balance_tint", {-100.0, 100.0}},
+    };
+}
+
+QHash<QString, QString> scanControlLabels()
+{
+    return {
+        {"scan_auto", "Auto scan"},
+        {"scan_punch", "Punch"},
+        {"scan_highlights", "Scan highlights"},
+        {"scan_shadows", "Scan shadows"},
+        {"scan_fade", "Fade"},
+        {"scan_fade_color", "Fade color"},
+        {"scan_color", "Color"},
+        {"scan_palette", "Palette"},
+        {"scan_balance_warmth", "Balance warmth"},
+        {"scan_balance_tint", "Balance tint"},
+    };
+}
+
+bool scanKeyAlwaysStored(const QString& key)
+{
+    return key == QLatin1String("scan_auto");
+}
+
+void migrateStoredScan(QVariantMap& merged, const QVariantMap& stored)
+{
+    if (!stored.contains(QStringLiteral("scan_auto"))) merged.insert(QStringLiteral("scan_auto"), false);
+}
+
+bool isScanFadeColor(const QString& value)
+{
+    return value == QLatin1String("stock") || value == QLatin1String("neutral") ||
+           value == QLatin1String("warm") || value == QLatin1String("cool");
+}
