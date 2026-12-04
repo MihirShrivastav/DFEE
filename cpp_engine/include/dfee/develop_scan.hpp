@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include "dfee/image.hpp"
+#include "dfee/profile.hpp"
 
 namespace dfee {
 
@@ -35,6 +37,16 @@ struct ScanBaseline {
 // The tone mapping of OKLab L: scan levels, Punch, Highlights, Shadows, then Fade.
 // Only Fade lifts black.
 [[nodiscard]] float scan_tone_L(float L, const DevelopScanParams& p, const ScanBaseline& base);
+
+// OKLab a,b of the Fade base at full Fade. Stock: a warm-orange residue for negatives and a
+// neutral-cool one for reversal, or the stock's scan.fade_base_oklab override. Monochrome is
+// always neutral.
+[[nodiscard]] std::array<float, 2> resolve_fade_tint(FadeColor color, StockType type,
+                                                     const std::optional<std::array<float, 2>>& stock_override);
+
+// Palette hue shifts (degrees) on the film_character evaluator's 12 nodes (h * 30 deg).
+// +1 is cool (neutral-pink skin, truer greens, deeper blues), -1 golden.
+[[nodiscard]] std::array<double, 12> palette_hue_shifts(float palette);
 
 // Applies the stage to linear sRGB. Values above 1 and below 0 pass through unclamped.
 // exposure_proxy is the film's exposure map (needed only for Palette).

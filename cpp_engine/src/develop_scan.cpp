@@ -1,9 +1,11 @@
 #include "dfee/develop_scan.hpp"
+#include "dfee/film_character.hpp"
 #include "dfee/parallel.hpp"
 #include "dfee/tone_controls.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace dfee {
 
@@ -69,6 +71,29 @@ float highlights_curve(float x, float h) {
 
 }  // namespace
 
+std::array<float, 2> resolve_fade_tint(FadeColor color, StockType type,
+                                       const std::optional<std::array<float, 2>>& stock_override) {
+    if (type == StockType::Monochrome) return {0.0F, 0.0F};
+    switch (color) {
+        case FadeColor::Stock:
+            if (stock_override.has_value()) return *stock_override;
+            return type == StockType::ColorReversal ? std::array<float, 2>{-0.004F, -0.012F}
+                                                    : std::array<float, 2>{0.012F, 0.030F};
+        case FadeColor::Neutral: return {0.0F, 0.0F};
+        case FadeColor::Warm: return {0.010F, 0.030F};
+        case FadeColor::Cool: return {-0.006F, -0.024F};
+    }
+    return {0.0F, 0.0F};
+}
+
+std::array<double, 12> palette_hue_shifts(float palette) {
+    // Degrees at palette = +1 (cool), nodes 0, 30, ..., 330 deg of OKLab hue. Golden negates.
+    constexpr std::array<double, 12> kCool{-3, -5, -6, -3, 5, 6, 3, 0, 4, 6, 2, 0};
+    std::array<double, 12> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) out[i] = kCool[i] * static_cast<double>(palette);
+    return out;
+}
+
 bool develop_scan_is_identity(const DevelopScanParams& p) {
     return !p.auto_scan && p.punch == 0.0F && p.highlights == 0.0F && p.shadows == 0.0F &&
            p.fade == 0.0F && p.color == 0.0F && p.palette == 0.0F && p.balance_warmth == 0.0F &&
@@ -86,16 +111,68 @@ float scan_tone_L(float L, const DevelopScanParams& p, const ScanBaseline& base)
 }
 
 Image apply_develop_scan(const Image& rgb_linear, const DevelopScanParams& p, const ScanBaseline& base,
-                         const LuminanceImage* /*exposure_proxy*/) {
+                         const LuminanceImage* exposure_proxy) {
     if (develop_scan_is_identity(p) && baseline_is_identity(base)) return rgb_linear;
+    const bool colour = !p.monochrome;
     Image out = rgb_linear;
-    parallel_for_index(static_cast<std::ptrdiff_t>(out.pixel_count()), [&](std::ptrdiff_t i) {
-        float* px = &out.pixels[static_cast<std::size_t>(i) * 3U];
-        auto lab = to_oklab(px[0], px[1], px[2]);
-        lab[0] = scan_tone_L(lab[0], p, base);
-        const auto rgb = from_oklab(lab[0], lab[1], lab[2]);
-        px[0] = rgb[0]; px[1] = rgb[1]; px[2] = rgb[2];
-    });
+
+    // Pass 1: scan levels and tone on L; grey balance, Color and Fade on chroma.
+    const bool tone = p.punch != 0.0F || p.highlights != 0.0F || p.shadows != 0.0F || p.fade != 0.0F ||
+                      base.black_l != 0.0F || base.white_l != 1.0F;
+    const float gain = (1.0F + 0.5F * p.color) * (1.0F + 0.15F * p.punch);
+    const bool chroma = colour && (gain != 1.0F || p.fade != 0.0F || base.balance_a != 0.0F || base.balance_b != 0.0F);
+    if (tone || chroma) {
+        parallel_for_index(static_cast<std::ptrdiff_t>(out.pixel_count()), [&](std::ptrdiff_t i) {
+            float* px = &out.pixels[static_cast<std::size_t>(i) * 3U];
+            auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
+            L = scan_tone_L(L, p, base);
+            if (chroma) {
+                a -= base.balance_a;
+                b -= base.balance_b;
+                if (gain != 1.0F) {
+                    // Neutrals are protected; dense colours darken as they saturate.
+                    const float c = std::hypot(a, b);
+                    const float f = 1.0F + (gain - 1.0F) * smoothstep(0.008F, 0.04F, c);
+                    a *= f;
+                    b *= f;
+                    if (p.color > 0.0F) L = std::max(0.0F, L - 0.35F * std::max(0.0F, c * f - c));
+                }
+                if (p.fade != 0.0F) {
+                    // Strongest in the shadows: the faded base shows where the print is thinnest.
+                    const float t = std::clamp(1.0F - L, 0.0F, 1.0F) * p.fade;
+                    const float soften = 1.0F - 0.5F * t;
+                    a = a * soften + p.fade_tint_ab[0] * t;
+                    b = b * soften + p.fade_tint_ab[1] * t;
+                }
+            }
+            const auto rgb = from_oklab(L, a, b);
+            px[0] = rgb[0]; px[1] = rgb[1]; px[2] = rgb[2];
+        });
+    }
+
+    // Pass 2: Palette through the film_character hue evaluator (neutrals cannot rotate).
+    if (colour && p.palette != 0.0F) {
+#if DFEE_HAS_OPENCV
+        if (exposure_proxy == nullptr) throw std::invalid_argument("Palette needs the exposure proxy");
+        CharacterProfile profile;
+        profile.id = "develop_scan:palette";
+        for (auto& zone : profile.zones) zone.hue_shift_degrees = palette_hue_shifts(p.palette);
+        out = apply_developed_character(out, *exposure_proxy, profile, 0.0F);
+#else
+        (void)exposure_proxy;
+        throw std::invalid_argument("Palette requires OpenCV support");
+#endif
+    }
+
+    // Pass 3: Balance, a uniform OKLab a/b offset (hue relationships unchanged).
+    if (colour && (p.balance_warmth != 0.0F || p.balance_tint != 0.0F)) {
+        parallel_for_index(static_cast<std::ptrdiff_t>(out.pixel_count()), [&](std::ptrdiff_t i) {
+            float* px = &out.pixels[static_cast<std::size_t>(i) * 3U];
+            const auto lab = to_oklab(px[0], px[1], px[2]);
+            const auto rgb = from_oklab(lab[0], lab[1] + 0.03F * p.balance_tint, lab[2] + 0.03F * p.balance_warmth);
+            px[0] = rgb[0]; px[1] = rgb[1]; px[2] = rgb[2];
+        });
+    }
     return out;
 }
 

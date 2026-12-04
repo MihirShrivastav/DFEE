@@ -3,6 +3,8 @@
 #include "dfee/tone_controls.hpp"
 
 #include <cmath>
+#include <numbers>
+#include <optional>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -115,6 +117,180 @@ void test_fade_is_the_only_haze() {
     std::cout << "test_fade_is_the_only_haze passed\n";
 }
 
+
+// --- Task 2: colour ---------------------------------------------------------------
+
+std::array<float, 3> lab_of(float r, float g, float b) {
+    const float l = std::cbrt(0.4122214708F * r + 0.5363325363F * g + 0.0514459929F * b);
+    const float m = std::cbrt(0.2119034982F * r + 0.6806995451F * g + 0.1073969566F * b);
+    const float s = std::cbrt(0.0883024619F * r + 0.2817188376F * g + 0.6299787005F * b);
+    return {0.2104542553F * l + 0.7936177850F * m - 0.0040720468F * s,
+            1.9779984951F * l - 2.4285922050F * m + 0.4505937099F * s,
+            0.0259040371F * l + 0.7827717612F * m - 0.8086757983F * s};
+}
+
+std::array<float, 3> rgb_of_lab(float L, float a, float b) {
+    const float lp = L + 0.3963377774F * a + 0.2158017574F * b;
+    const float mp = L - 0.1055613458F * a - 0.0638541728F * b;
+    const float sp = L - 0.0894841775F * a - 1.2914855480F * b;
+    const float l = lp * lp * lp, m = mp * mp * mp, s = sp * sp * sp;
+    return {4.0767416621F * l - 3.3077115913F * m + 0.2309699292F * s,
+            -1.2684380046F * l + 2.6097574011F * m - 0.3413193965F * s,
+            -0.0041960863F * l - 0.7034186147F * m + 1.7076147010F * s};
+}
+
+std::array<float, 3> lab_at(const dfee::Image& img, int i) {
+    return lab_of(img.pixels[i * 3], img.pixels[i * 3 + 1], img.pixels[i * 3 + 2]);
+}
+
+float hue_deg(const std::array<float, 3>& lab) {
+    return std::atan2(lab[2], lab[1]) * 180.0F / std::numbers::pi_v<float>;
+}
+
+dfee::Image patch(float r, float g, float b) { return filled(4, 4, {r, g, b}); }
+
+dfee::LuminanceImage proxy_for(const dfee::Image& img) {
+    dfee::LuminanceImage proxy(img.width, img.height);
+    for (auto& v : proxy.values) v = 0.0F;
+    return proxy;
+}
+
+dfee::Image grey_ramp(int n, float top) {
+    dfee::Image img(n, 1, 3);
+    for (int i = 0; i < n; ++i) {
+        const float v = top * static_cast<float>(i) / static_cast<float>(n - 1);
+        img.pixels[i * 3] = img.pixels[i * 3 + 1] = img.pixels[i * 3 + 2] = v;
+    }
+    return img;
+}
+
+void test_neutrals_untouched() {
+    const auto ramp = grey_ramp(64, 1.0F);
+    const auto proxy = proxy_for(ramp);
+    for (const char* k : {"color", "palette"}) {
+        for (float v : {-1.0F, 1.0F}) {
+            dfee::DevelopScanParams p;
+            (std::string(k) == "color" ? p.color : p.palette) = v;
+            const auto out = dfee::apply_develop_scan(ramp, p, {}, &proxy);
+            for (int i = 0; i < 64; ++i) {
+                const auto a = lab_at(ramp, i), b = lab_at(out, i);
+                check(std::abs(b[1]) < 1e-4F && std::abs(b[2]) < 1e-4F, std::string(k) + " keeps neutrals neutral");
+                check(std::abs(a[0] - b[0]) < 1e-4F, std::string(k) + " keeps neutral L");
+            }
+        }
+    }
+    std::cout << "test_neutrals_untouched passed\n";
+}
+
+void test_color_direction() {
+    const auto in = patch(0.6F, 0.3F, 0.1F);
+    const auto lab = lab_at(in, 0);
+    const float c0 = std::hypot(lab[1], lab[2]);
+    dfee::DevelopScanParams dense; dense.color = 1.0F;
+    dfee::DevelopScanParams muted; muted.color = -1.0F;
+    const auto d = lab_at(dfee::apply_develop_scan(in, dense, {}, nullptr), 0);
+    const auto m = lab_at(dfee::apply_develop_scan(in, muted, {}, nullptr), 0);
+    check(std::hypot(d[1], d[2]) >= c0 * 1.15F, "dense raises chroma");
+    check(d[0] < lab[0] - 1e-3F, "dense colour darkens");
+    check(std::hypot(m[1], m[2]) <= c0 * 0.85F, "muted lowers chroma");
+    std::cout << "test_color_direction passed\n";
+}
+
+void test_palette_direction_and_bound() {
+    const auto in = patch(0.6F, 0.3F, 0.1F);
+    const auto proxy = proxy_for(in);
+    const float h0 = hue_deg(lab_at(in, 0));
+    dfee::DevelopScanParams golden; golden.palette = -1.0F;
+    dfee::DevelopScanParams cool; cool.palette = 1.0F;
+    const float hg = hue_deg(lab_at(dfee::apply_develop_scan(in, golden, {}, &proxy), 0));
+    const float hc = hue_deg(lab_at(dfee::apply_develop_scan(in, cool, {}, &proxy), 0));
+    check(hg - h0 >= 2.0F && hg - h0 <= 7.0F, "golden turns orange toward yellow (" + std::to_string(hg - h0) + ")");
+    check(hc < h0 - 1.0F, "cool turns orange toward pink (" + std::to_string(hc - h0) + ")");
+    dfee::Image ring(36, 1, 3);
+    for (int i = 0; i < 36; ++i) {
+        const float t = static_cast<float>(i) * 10.0F * std::numbers::pi_v<float> / 180.0F;
+        const auto rgb = rgb_of_lab(0.65F, 0.08F * std::cos(t), 0.08F * std::sin(t));
+        for (int c = 0; c < 3; ++c) ring.pixels[i * 3 + c] = rgb[c];
+    }
+    const auto ring_proxy = proxy_for(ring);
+    for (float v : {-1.0F, 1.0F}) {
+        dfee::DevelopScanParams p; p.palette = v;
+        const auto out = dfee::apply_develop_scan(ring, p, {}, &ring_proxy);
+        for (int i = 0; i < 36; ++i) {
+            float dh = hue_deg(lab_at(out, i)) - hue_deg(lab_at(ring, i));
+            if (dh > 180.0F) dh -= 360.0F;
+            if (dh < -180.0F) dh += 360.0F;
+            check(std::abs(dh) <= 8.0F, "palette shift stays within 8 degrees (" + std::to_string(dh) + ")");
+        }
+    }
+    std::cout << "test_palette_direction_and_bound passed\n";
+}
+
+void test_balance_uniform() {
+    dfee::Image in(2, 1, 3);
+    const float px[6] = {0.6F, 0.3F, 0.1F, 0.1F, 0.25F, 0.5F};
+    for (int i = 0; i < 6; ++i) in.pixels[i] = px[i];
+    dfee::DevelopScanParams p; p.balance_warmth = 0.5F; p.balance_tint = -0.3F;
+    const auto out = dfee::apply_develop_scan(in, p, {}, nullptr);
+    for (int i = 0; i < 2; ++i) {
+        const auto a = lab_at(in, i), b = lab_at(out, i);
+        check(std::abs((b[1] - a[1]) - -0.009F) < 1e-4F, "balance tint is a uniform a offset");
+        check(std::abs((b[2] - a[2]) - 0.015F) < 1e-4F, "balance warmth is a uniform b offset");
+    }
+    std::cout << "test_balance_uniform passed\n";
+}
+
+void test_monochrome_ignores_colour() {
+    const auto in = filled(6, 4, {0.6F, 0.3F, 0.1F, 0.2F, 0.2F, 0.2F, 0.05F, 0.4F, 0.7F});
+    const auto proxy = proxy_for(in);
+    dfee::ScanBaseline base; base.balance_a = 0.01F; base.balance_b = -0.01F;
+    dfee::DevelopScanParams tone; tone.monochrome = true; tone.punch = 0.5F; tone.auto_scan = true;
+    dfee::DevelopScanParams all = tone;
+    all.color = 1.0F; all.palette = 1.0F; all.balance_warmth = 0.5F; all.balance_tint = 0.5F;
+    const auto a = dfee::apply_develop_scan(in, tone, base, &proxy);
+    const auto b = dfee::apply_develop_scan(in, all, base, &proxy);
+    check(a.pixels == b.pixels, "monochrome ignores colour, palette and balance");
+    std::cout << "test_monochrome_ignores_colour passed\n";
+}
+
+void test_fade_tint_resolution() {
+    using dfee::FadeColor; using dfee::StockType;
+    const std::optional<std::array<float, 2>> none;
+    const auto eq = [](std::array<float, 2> v, float a, float b) { return std::abs(v[0] - a) < 1e-7F && std::abs(v[1] - b) < 1e-7F; };
+    check(eq(dfee::resolve_fade_tint(FadeColor::Stock, StockType::ColorNegative, none), 0.012F, 0.030F), "negative base is warm orange");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Stock, StockType::ColorReversal, none), -0.004F, -0.012F), "reversal base is neutral-cool");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Stock, StockType::Monochrome, none), 0.0F, 0.0F), "monochrome base is neutral");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Warm, StockType::Monochrome, none), 0.0F, 0.0F), "monochrome is always neutral");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Neutral, StockType::ColorNegative, none), 0.0F, 0.0F), "neutral");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Warm, StockType::ColorNegative, none), 0.010F, 0.030F), "warm");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Cool, StockType::ColorNegative, none), -0.006F, -0.024F), "cool");
+    const std::optional<std::array<float, 2>> over{{0.01F, 0.02F}};
+    check(eq(dfee::resolve_fade_tint(FadeColor::Stock, StockType::ColorNegative, over), 0.01F, 0.02F), "stock override");
+    check(eq(dfee::resolve_fade_tint(FadeColor::Cool, StockType::ColorNegative, over), -0.006F, -0.024F), "override only replaces Stock");
+    std::cout << "test_fade_tint_resolution passed\n";
+}
+
+void test_extreme_inputs_stay_finite() {
+    const auto in = filled(9, 7, {-0.05F, 0.0F, 0.02F, 0.18F, 0.5F, 1.0F, 1.8F, 4.0F, 0.33F, 2.5F, -0.01F});
+    const auto ramp = grey_ramp(200, 1.73F);   // OKLab L up to ~1.2
+    for (float s : {-1.0F, 1.0F}) {
+        dfee::DevelopScanParams p;
+        p.punch = p.highlights = p.shadows = p.color = p.palette = p.balance_warmth = p.balance_tint = s;
+        p.fade = 1.0F; p.fade_tint_ab = {0.012F, 0.030F};
+        dfee::ScanBaseline base; base.black_l = 0.03F; base.white_l = 0.95F;
+        const auto pi = proxy_for(in);
+        for (float v : dfee::apply_develop_scan(in, p, base, &pi).pixels) check(std::isfinite(v), "output stays finite");
+        const auto pr = proxy_for(ramp);
+        const auto out = dfee::apply_develop_scan(ramp, p, base, &pr);
+        float prev = -1.0F;
+        for (int i = 0; i < 200; ++i) {
+            const float L = lab_at(out, i)[0];
+            check(std::isfinite(L) && L >= prev - 1e-5F, "ramp keeps its order at extremes");
+            prev = L;
+        }
+    }
+    std::cout << "test_extreme_inputs_stay_finite passed\n";
+}
 }  // namespace
 
 int main() {
@@ -126,6 +302,13 @@ int main() {
         test_highlights_direction();
         test_shadows_is_shared_toe();
         test_fade_is_the_only_haze();
+        test_neutrals_untouched();
+        test_color_direction();
+        test_palette_direction_and_bound();
+        test_balance_uniform();
+        test_monochrome_ignores_colour();
+        test_fade_tint_resolution();
+        test_extreme_inputs_stay_finite();
         std::cout << "dfee_develop_scan_tests passed\n";
         return 0;
     } catch (const std::exception& e) {
