@@ -5059,6 +5059,60 @@ void test_print_gate_non_negative() {
           "the print inverts the camera stock's own tone curve");
 }
 
+// The session changes the film stage after solve (a developed TIFF softens the tone
+// strength; Shadows, Film exposure headroom). The print must invert the film stage that
+// actually ran, or it reads the wrong exposure: on a TIFF at 80, +2 EV came back as
+// about +3.8 stops and printed near paper white.
+void test_print_inversion_follows_render_plan() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto print_2383 = dfee::load_print_stock_profile(repo_root / "profiles" / "print_stocks" / "kodak_2383.yaml");
+    const auto v250d = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "vision3_250d.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    dfee::SolverControls controls;   // as the desktop's filmic_v4 sets them
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    auto plan = dfee::RenderPlanSolver{}.solve(input, v250d, controls, &print_2383);
+    check(plan.print_finish.has_value() && plan.film_response.use_characteristic_curve,
+          "250D + 2383 has a print plan on the characteristic curve");
+    struct Case { float strength; float shadow_lift; bool headroom; float material_ev; };
+    const Case cases[] = {{0.44F, 0.0F, false, 0.0F}, {0.44F, 0.4F, false, 0.0F}, {0.44F, 0.0F, true, 1.0F}};
+    const dfee::FilmRenderer renderer;
+    for (const auto& c : cases) {
+        plan.film_response.tone_response_strength = c.strength;
+        plan.film_response.shadow_lift_norm = c.shadow_lift;
+        plan.film_response.preserve_film_exposure_headroom = c.headroom;
+        plan.film_response.material_exposure_ev = c.material_ev;
+        dfee::sync_print_inversion(plan);
+        for (const float stops : {-2.0F, 0.0F, 1.0F, 2.0F}) {
+            const float luma = 0.18F * std::exp2(stops);
+            dfee::Image grey(1, 1, 3);
+            grey.pixels = {luma, luma, luma};
+            const auto film = renderer.apply_film_tone_response(grey, plan.film_response);
+            // Luminance only: the stock's own crossover tints a grey pixel, which the print keeps.
+            const float film_y = 0.2126F * film.pixels[0] + 0.7152F * film.pixels[1] + 0.0722F * film.pixels[2];
+            const float got = dfee::invert_film_tone(plan.print_finish->negative, film_y);
+            const float expected = std::log2(luma / plan.film_response.scene_midtone_anchor) + plan.film_response.scene_exposure_shift;
+            // The image stage uses the same inversion through a lookup table. Checked below the
+            // headroom dip: at its peak the lowest-exposure inverse jumps inside one table cell.
+            if (stops < 1.5F) {
+                auto pf = *plan.print_finish;
+                pf.auto_timing = false;
+                const auto printed = renderer.apply_print_finish(film, pf);
+                const auto direct = dfee::print_pixel(*pf.density_tables, pf.negative, dfee::PrintSettings{},
+                                                      film.pixels[0], film.pixels[1], film.pixels[2]);
+                check(std::abs(printed.pixels[1] - direct[1]) < 4e-3F * std::max(1.0F, direct[1]),
+                      "the print image stage uses the synced inversion (stops " + std::to_string(stops) + ")");
+            }
+            check(std::abs(got - expected) < 0.05F,
+                  "print inverts the film stage that ran (strength " + std::to_string(c.strength) + ", lift " +
+                      std::to_string(c.shadow_lift) + ", headroom " + std::to_string(c.headroom) + ", stops " +
+                      std::to_string(stops) + "): got " + std::to_string(got) + " stops, want " + std::to_string(expected));
+        }
+    }
+}
+
 void test_print_summary_pipeline() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     dfee::EngineSession session(repo_root);
@@ -5221,6 +5275,7 @@ int main() {
         test_print_density_dispatch();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
+        test_print_inversion_follows_render_plan();
         test_print_summary_pipeline();
         test_paper_finish_matches_editorial_matte();
         test_paper_finish_keeps_black();

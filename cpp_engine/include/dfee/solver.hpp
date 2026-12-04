@@ -324,4 +324,9 @@ public:
     [[nodiscard]] PrintFinishPlan paper_finish_plan(const PrintStockProfile& paper) const;
 };
 
+// Re-derives the density print's negative inversion from the plan's final film stage.
+// The session changes the film stage after solve (rendered-input tone strength, Shadows,
+// Film exposure headroom), so call this after those changes and before printing.
+void sync_print_inversion(RenderPlan& plan);
+
 }  // namespace dfee

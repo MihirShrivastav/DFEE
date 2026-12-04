@@ -2974,6 +2974,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
             apply_rendered_input_adjustments(render_plan, request.rendered_input, request.film_exposure_ev);
         }
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
+        sync_print_inversion(render_plan);   // the print inverts the film stage as adjusted above
         if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(rendered, "00_prefilm");
     }
     {
@@ -3787,6 +3788,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         apply_rendered_input_adjustments(*render_plan, request.rendered_input, request.film_exposure_ev);
                     }
                     fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
+                    sync_print_inversion(*render_plan);
                 }
                 append_export_trace(project_root_, "export_image:fullres_prefilm:done");
                 trace_mem(project_root_, "after_prefilm(decode-still-alive)");

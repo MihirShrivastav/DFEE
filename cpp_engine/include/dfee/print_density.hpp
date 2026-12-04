@@ -43,11 +43,14 @@ struct NegativeInversion {
     float scene_midtone_anchor = 0.18F;
     float scene_exposure_shift = 0.0F;
     float tone_strength = 1.0F;         // FilmResponsePlan::tone_response_strength
+    float shadow_lift = 0.0F;           // FilmResponsePlan::shadow_lift_norm
+    float headroom_weight = 0.0F;       // Film exposure headroom: smoothstep(0, 1, material EV) when preserved
     float gamma_negative = 0.60F;       // ECN-2 camera negative slope
 };
 
-// Film-output linear luminance -> scene exposure in stops from mid-grey, inverting
-// out = in + k * (curve - in) in perceptual tone (the film stage's own blend).
+// Film-output linear luminance -> scene exposure in stops from mid-grey, inverting the
+// film stage's own blend in perceptual tone: out = in + k' * (curve - in), where k' rises
+// toward 1 in the highlights when Film exposure headroom is preserved, then Shadows.
 [[nodiscard]] float invert_film_tone(const NegativeInversion& inversion, float luma_linear);
 // Per-channel negative density relative to the mid-grey negative (mid-grey = 0).
 [[nodiscard]] std::array<float, 3> negative_density(const NegativeInversion& inversion, float r, float g, float b);

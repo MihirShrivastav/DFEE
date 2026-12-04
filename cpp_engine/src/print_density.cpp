@@ -1,6 +1,7 @@
 #include "dfee/print_density.hpp"
 
 #include "dfee/parallel.hpp"
+#include "dfee/tone_controls.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -160,15 +161,58 @@ float print_log_h_for_density(const PrintDensityTables& t, int channel, float de
     return bisect_increasing([&](float e) { return hermite(t.log_h, y, m, e); }, density, t.log_h.front(), t.log_h.back());
 }
 
-float invert_film_tone(const NegativeInversion& inv, float luma_linear) {
+namespace {
+
+// Film stage tone for a neutral pixel at `stops` (perceptual tone, pow 1/2.2); mirrors
+// FilmRenderer::apply_film_tone_response: strength blend, Film exposure headroom, Shadows.
+float film_tone_forward(const NegativeInversion& inv, float stops) {
     const float k = std::clamp(inv.tone_strength, 0.0F, 1.0F);
-    const float target = std::pow(std::max(luma_linear, 0.0F), 1.0F / 2.2F);
-    const auto forward = [&](float stops) {
-        const float luma_in = std::max(inv.scene_midtone_anchor, 1e-6F) * std::exp2(stops - inv.scene_exposure_shift);
-        const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
-        return in_tone + k * (curve_eval(inv.curve, stops) - in_tone);
-    };
-    return bisect_increasing(forward, target, -16.0F, 12.0F);
+    const float luma_in = std::max(inv.scene_midtone_anchor, 1e-6F) * std::exp2(stops - inv.scene_exposure_shift);
+    const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
+    if (k <= 0.0F) return in_tone;   // at zero strength the film stage is identity
+    const float t = std::clamp((luma_in - 0.5F) / 0.5F, 0.0F, 1.0F);
+    const float highlight = std::clamp(inv.headroom_weight, 0.0F, 1.0F) * t * t * (3.0F - 2.0F * t);
+    const float k_eff = k + (1.0F - k) * highlight;
+    float out = std::max(0.0F, in_tone + k_eff * (curve_eval(inv.curve, stops) - in_tone));
+    const float lift = std::clamp(inv.shadow_lift, -1.0F, 1.0F);
+    if (std::abs(lift) > 1.0e-3F) out = std::clamp(shadow_toe(std::clamp(out, 0.0F, 1.0F), lift), 0.0F, 1.0F);
+    return out;
+}
+
+// Lowest exposure whose film tone reaches `tone`.
+float stops_for_tone(const NegativeInversion& inv, float tone) {
+    const auto forward = [&](float stops) { return film_tone_forward(inv, stops); };
+    const float target = tone;
+    // The film stage can dip where Film exposure headroom hands the highlights back to the
+    // stock curve, so the same output can come from two exposures. Take the lowest one: scan
+    // for the first crossing, then bisect inside it.
+    // A narrow peak can sit between scan steps, so where the scan starts falling, find the
+    // local peak and take the crossing below it if the peak reaches the target.
+    constexpr float kLo = -16.0F, kHi = 12.0F, kStep = 0.25F;
+    float fa = forward(kLo);
+    if (target <= fa) return kLo;
+    float a = kLo;
+    for (float b = kLo + kStep; b <= kHi + 1.0e-3F; a = b, b += kStep) {
+        const float fb = forward(b);
+        if (fb >= target) return bisect_increasing(forward, target, a, b);
+        if (fb < fa) {
+            float lo = std::max(kLo, a - kStep), hi = b;   // the peak lies in [a - step, b]
+            for (int i = 0; i < 40; ++i) {
+                const float m1 = lo + (hi - lo) / 3.0F, m2 = hi - (hi - lo) / 3.0F;
+                if (forward(m1) < forward(m2)) lo = m1; else hi = m2;
+            }
+            const float peak = 0.5F * (lo + hi);
+            if (forward(peak) >= target) return bisect_increasing(forward, target, std::max(kLo, a - kStep), peak);
+        }
+        fa = fb;
+    }
+    return kHi;
+}
+
+}  // namespace
+
+float invert_film_tone(const NegativeInversion& inv, float luma_linear) {
+    return stops_for_tone(inv, std::pow(std::max(luma_linear, 0.0F), 1.0F / 2.2F));
 }
 
 std::array<float, 3> negative_density(const NegativeInversion& inv, float r, float g, float b) {
@@ -252,17 +296,11 @@ float lut_at(const std::vector<float>& lut, float u) {
 
 PrintLuts build_luts(const PrintDensityTables& t, const NegativeInversion& inv) {
     PrintLuts l;
-    const float k = std::clamp(inv.tone_strength, 0.0F, 1.0F);
-    const auto forward = [&](float stops) {
-        const float luma_in = std::max(inv.scene_midtone_anchor, 1e-6F) * std::exp2(stops - inv.scene_exposure_shift);
-        const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
-        return in_tone + k * (curve_eval(inv.curve, stops) - in_tone);
-    };
-    l.tone_max = std::max(forward(12.0F), 1e-3F);
+    l.tone_max = std::max(film_tone_forward(inv, 12.0F), 1e-3F);
     l.stops_of_tone.resize(PrintLuts::kN);
     for (int i = 0; i < PrintLuts::kN; ++i) {
         const float tone = l.tone_max * static_cast<float>(i) / static_cast<float>(PrintLuts::kN - 1);
-        l.stops_of_tone[static_cast<std::size_t>(i)] = bisect_increasing(forward, tone, -16.0F, 12.0F);
+        l.stops_of_tone[static_cast<std::size_t>(i)] = stops_for_tone(inv, tone);
     }
     l.log_h_lo = t.log_h.front();
     l.log_h_hi = t.log_h.back();

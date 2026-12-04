@@ -1088,19 +1088,33 @@ RenderPlan RenderPlanSolver::solve(
             auto& pf = *plan.print_finish;
             pf.use_print_density = true;
             pf.density_tables = load_print_density_tables(*print_stock);
-            pf.negative.curve = plan.film_response.characteristic_curve;
-            pf.negative.scene_midtone_anchor = plan.film_response.scene_midtone_anchor;
-            pf.negative.scene_exposure_shift = plan.film_response.scene_exposure_shift;
-            pf.negative.tone_strength = plan.film_response.tone_response_strength;
             pf.auto_timing = controls.print_auto_timing;
             pf.density_points = std::clamp(controls.print_density, -24.0F, 24.0F);
             pf.light_c = std::clamp(controls.print_light_c, -12.0F, 12.0F);
             pf.light_m = std::clamp(controls.print_light_m, -12.0F, 12.0F);
             pf.light_y = std::clamp(controls.print_light_y, -12.0F, 12.0F);
+            sync_print_inversion(plan);
         }
     }
 
     return plan;
+}
+
+void sync_print_inversion(RenderPlan& plan) {
+    if (!plan.print_finish.has_value() || !plan.print_finish->use_print_density) return;
+    const auto& film = plan.film_response;
+    auto& neg = plan.print_finish->negative;
+    neg.curve = film.characteristic_curve;
+    neg.scene_midtone_anchor = film.scene_midtone_anchor;
+    neg.scene_exposure_shift = film.scene_exposure_shift;
+    neg.tone_strength = film.tone_response_strength;
+    neg.shadow_lift = film.shadow_lift_norm;
+    float headroom = 0.0F;
+    if (film.preserve_film_exposure_headroom) {
+        const float t = std::clamp(film.material_exposure_ev, 0.0F, 1.0F);
+        headroom = t * t * (3.0F - 2.0F * t);
+    }
+    neg.headroom_weight = headroom;
 }
 
 PrintFinishPlan RenderPlanSolver::paper_finish_plan(const PrintStockProfile& paper) const {
