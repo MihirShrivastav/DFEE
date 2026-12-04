@@ -359,6 +359,7 @@ private:
     QStringList printStockNames_;
     QStringList printStockIds_;
     QHash<QString, bool> monochromeStocks_;
+    QHash<QString, bool> reversalStocks_;          // slide films: Looks use their exposure offsets
     QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin
     QVariantMap scanAutoBalance_{{QStringLiteral("measured"), false}};
     QString stockId_ = "none";

@@ -239,6 +239,7 @@ void EngineController::loadStocks()
         stockIds_ << QString::fromStdString(s.stock_id);
         monochromeStocks_.insert(QString::fromStdString(s.stock_id),
                                  s.stock_type == "monochrome");
+        reversalStocks_.insert(QString::fromStdString(s.stock_id), s.stock_type == "color_reversal");
         designIlluminants_.insert(QString::fromStdString(s.stock_id), s.design_illuminant_k);
     }
     for (const auto& p : profiles.print_stocks) {
@@ -624,7 +625,7 @@ void EngineController::applyDevelopLook(const QString& id)
     for (const DevelopLook& look : developLooks())
         if (look.id == id) name = look.name;
     if (name.isEmpty()) return;
-    const QVariantMap next = ::applyDevelopLook(filmControls_, id);
+    const QVariantMap next = ::applyDevelopLook(filmControls_, id, reversalStocks_.value(stockId_, false));
     if (next == filmControls_) return;
     filmControls_ = next;
     filmExposure_ = filmControls_.value(QStringLiteral("film_exposure_ev")).toDouble();
@@ -639,7 +640,8 @@ QVariantList EngineController::developLooksModel() const
     QVariantList rows;
     for (const DevelopLook& look : developLooks())
         rows.append(QVariantMap{{QStringLiteral("id"), look.id}, {QStringLiteral("name"), look.name},
-                               {QStringLiteral("shortName"), look.shortName}});
+                               {QStringLiteral("shortName"), look.shortName},
+                               {QStringLiteral("intent"), look.intent}});
     return rows;
 }
 
@@ -1524,7 +1526,8 @@ void EngineController::pumpLookTiles()
     dfee::NativeLookProxyRequest request;
     if (stock.startsWith(QStringLiteral("look:"))) {
         // A Develop Look on the current film: the Look's controls over the current edit.
-        request.look = buildPreviewRequestFrom(::applyDevelopLook(filmControls_, stock.mid(5)));
+        request.look = buildPreviewRequestFrom(
+            ::applyDevelopLook(filmControls_, stock.mid(5), reversalStocks_.value(stockId_, false)));
     } else {
         request.look = buildPreviewRequest();
         request.look.stock = stock.toStdString();

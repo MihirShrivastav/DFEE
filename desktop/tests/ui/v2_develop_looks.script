@@ -1,4 +1,5 @@
-# Develop Looks: matching, exposure offset, one-step undo, legacy flag, Look tiles.
+# Develop Looks: matching, exposure offset (smaller on slide film), Push/Pull, one-step
+# undo, Tonal cast left alone, legacy flag, Look tiles.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 expect:engine.filmControls.scan_auto=true
@@ -6,12 +7,17 @@ expect:engine.developLook=neutral
 control:film_exposure_ev=0.3
 call:applyDevelopLook=airy
 expect:engine.developLook=airy
-expect:engine.filmControls.film_exposure_ev=1.6
-expect:engine.filmControls.scan_highlights=40
+expect:engine.filmControls.film_exposure_ev=1.3
+expect:engine.filmControls.scan_highlights=35
 expect:engine.history.0.label=Look: Airy
 key:90+ctrl
 expect:engine.filmControls.film_exposure_ev=0.3
 expect:engine.filmControls.scan_highlights=0
+control:crossover=140
+call:applyDevelopLook=pushed
+expect:engine.developLook=pushed
+expect:engine.filmControls.develop_push=1
+expect:engine.filmControls.crossover=140
 call:applyDevelopLook=lab_rich
 control:scan_punch=30
 expect:engine.developLook=custom
@@ -24,7 +30,15 @@ expect:engine.hasLegacyEdits=true
 expect:engine.editedGroups.legacy=true
 call:resetControlGroup=legacy
 expect:engine.hasLegacyEdits=false
+stock:ektachrome_100
+wait:300
+control:film_exposure_ev=0.3
+call:applyDevelopLook=airy
+expect:engine.filmControls.film_exposure_ev=0.7
+call:applyDevelopLook=neutral
+expect:engine.filmControls.film_exposure_ev=0.3
 set:engine.developLookTilesWanted=true
 waitfor:engine.lookTilesPending=0,60000
 expect:engine.lookTiles.look:airy!=0
+expect:engine.lookTiles.look:pushed!=0
 quit

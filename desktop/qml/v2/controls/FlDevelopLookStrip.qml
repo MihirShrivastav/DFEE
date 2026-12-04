@@ -6,7 +6,7 @@ import DFEE
 // engine's "look:<id>" tiles (engine.developLookTilesWanted must be on).
 Item {
     id: strip
-    property var looks: []                 // [{id, name, shortName}]
+    property var looks: []                 // [{id, name, shortName, intent}]
     property string current: ""
     property bool available: true
     signal picked(string id)
@@ -71,7 +71,7 @@ Item {
                     font.pixelSize: Theme.fontTiny
                 }
                 HoverHandler { id: hover; enabled: strip.available }
-                FlTip { visible: hover.hovered; text: modelData.name }
+                FlTip { visible: hover.hovered; text: modelData.intent || modelData.name }
                 MouseArea {
                     anchors.fill: parent
                     enabled: strip.available

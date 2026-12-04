@@ -8,24 +8,47 @@ class DevelopLooksTest : public QObject {
 private slots:
     void test_look_table()
     {
-        QCOMPARE(developLooks().size(), 5);
-        const QStringList ids{"neutral", "lab_rich", "airy", "faded", "moody"};
+        QCOMPARE(developLooks().size(), 6);
+        const QStringList ids{"neutral", "lab_rich", "airy", "pushed", "faded", "moody"};
         for (int i = 0; i < ids.size(); ++i) QCOMPARE(developLooks().at(i).id, ids.at(i));
+        for (const DevelopLook& look : developLooks()) QVERIFY(!look.intent.isEmpty());
         QCOMPARE(developLookKeys().size(), 8);
+        QVERIFY(developLookKeys().contains("develop_push"));
+        QVERIFY(!developLookKeys().contains("crossover"));        // Tonal cast is the film's, not a Look's
         QVERIFY(!developLookKeys().contains("film_exposure_ev"));
     }
 
     void test_apply_lab_rich()
     {
         const QVariantMap r = applyDevelopLook({}, "lab_rich");
-        QCOMPARE(r.value("scan_punch").toDouble(), 25.0);
+        QCOMPARE(r.value("scan_punch").toDouble(), 15.0);
+        QCOMPARE(r.value("scan_highlights").toDouble(), -10.0);
+        QCOMPARE(r.value("scan_shadows").toDouble(), -5.0);
         QCOMPARE(r.value("scan_color").toDouble(), 20.0);
-        QCOMPARE(r.value("scan_palette").toDouble(), -15.0);
-        QCOMPARE(r.value("crossover").toDouble(), 100.0);
+        QCOMPARE(r.value("scan_palette").toDouble(), -10.0);
+        QCOMPARE(r.value("develop_push").toDouble(), 0.0);
         QCOMPARE(r.value("scan_fade").toDouble(), 0.0);
         QCOMPARE(r.value("scan_fade_color").toString(), QString("stock"));
         QCOMPARE(r.value("film_exposure_ev").toDouble(), 0.0);
+        QVERIFY(!r.contains("crossover"));
         QCOMPARE(matchDevelopLook(r), QString("lab_rich"));
+    }
+
+    void test_pushed_and_faded()
+    {
+        const QVariantMap pushed = applyDevelopLook({}, "pushed");
+        QCOMPARE(pushed.value("develop_push").toDouble(), 1.0);
+        QCOMPARE(pushed.value("scan_shadows").toDouble(), -10.0);
+        QCOMPARE(matchDevelopLook(pushed), QString("pushed"));
+        const QVariantMap faded = applyDevelopLook({}, "faded");
+        QCOMPARE(faded.value("scan_fade").toDouble(), 40.0);
+        QCOMPARE(faded.value("scan_fade_color").toString(), QString("warm"));
+        const QVariantMap moody = applyDevelopLook({}, "moody");
+        QVERIFY(qAbs(moody.value("develop_push").toDouble() - 2.0 / 3.0) < 1e-9);
+        // A slider step of 1/3 stored as a rounded double still matches.
+        QVariantMap stepped = moody;
+        stepped.insert("develop_push", 0.6666667);
+        QCOMPARE(matchDevelopLook(stepped), QString("moody"));
     }
 
     void test_empty_matches_neutral() { QCOMPARE(matchDevelopLook({}), QString("neutral")); }
@@ -33,11 +56,18 @@ private slots:
     void test_edit_makes_custom()
     {
         QVariantMap r = applyDevelopLook({}, "lab_rich");
-        r.insert("scan_punch", 26.0);
+        r.insert("scan_punch", 16.0);
         QCOMPARE(matchDevelopLook(r), QString("custom"));
         QVariantMap x = applyDevelopLook({}, "lab_rich");
-        x.insert("crossover", 120.0);
+        x.insert("develop_push", 1.0);
         QCOMPARE(matchDevelopLook(x), QString("custom"));
+    }
+
+    void test_tonal_cast_untouched()
+    {
+        const QVariantMap r = applyDevelopLook({{"crossover", 140.0}}, "moody");
+        QCOMPARE(r.value("crossover").toDouble(), 140.0);
+        QCOMPARE(matchDevelopLook(r), QString("moody"));
     }
 
     void test_exposure_ignored_by_match()
@@ -49,12 +79,17 @@ private slots:
 
     void test_look_exposure_offset()
     {
+        // Negatives take Airy's full +1.0 EV; slides clip sooner and take +0.4.
         const QVariantMap airy = applyDevelopLook({{"film_exposure_ev", 0.3}}, "airy");
-        QVERIFY(qAbs(airy.value("film_exposure_ev").toDouble() - 1.6) < 1e-9);
+        QVERIFY(qAbs(airy.value("film_exposure_ev").toDouble() - 1.3) < 1e-9);
         const QVariantMap back = applyDevelopLook(airy, "neutral");
         QVERIFY(qAbs(back.value("film_exposure_ev").toDouble() - 0.3) < 1e-9);
         const QVariantMap moody = applyDevelopLook({{"scan_punch", 7.0}, {"film_exposure_ev", 1.0}}, "moody");
         QVERIFY(qAbs(moody.value("film_exposure_ev").toDouble() - 0.3) < 1e-9);
+        const QVariantMap slide = applyDevelopLook({{"film_exposure_ev", 0.3}}, "airy", true);
+        QVERIFY(qAbs(slide.value("film_exposure_ev").toDouble() - 0.7) < 1e-9);
+        const QVariantMap slideMoody = applyDevelopLook(slide, "moody", true);
+        QVERIFY(qAbs(slideMoody.value("film_exposure_ev").toDouble() - (0.3 - 0.5)) < 1e-9);
     }
 
     void test_look_exposure_clamp()
