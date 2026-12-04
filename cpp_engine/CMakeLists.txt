@@ -29,6 +29,7 @@ add_library(dfee_core STATIC
     src/bridge_utils.cpp
     src/characteristic_curve.cpp
     src/light_character.cpp
+    src/develop_scan.cpp
     src/color_spaces.cpp
     src/curve_mapping.cpp
     src/cuda_runtime.cpp
@@ -273,6 +274,9 @@ if(DFEE_BUILD_TESTS)
     target_link_libraries(dfee_density_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_density_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME dfee_density_tests COMMAND dfee_density_tests)
+    add_executable(dfee_develop_scan_tests tests/test_develop_scan.cpp)
+    target_link_libraries(dfee_develop_scan_tests PRIVATE dfee_core)
+    add_test(NAME dfee_develop_scan_tests COMMAND dfee_develop_scan_tests)
     add_executable(dfee_density_output_tests tests/test_density_output.cpp)
     target_link_libraries(dfee_density_output_tests PRIVATE dfee_core)
     target_compile_definitions(dfee_density_output_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")

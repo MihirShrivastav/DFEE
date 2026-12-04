@@ -19,4 +19,10 @@ void apply_scene_referred_tone(
     float blacks_value,
     float midtones_value);
 
+// Black-preserving shadow toe on a [0, 1] tone: 0 -> 0 and the 0.5 knee -> 0.5, with a
+// gamma of 1 - amount*0.55 below the knee, feathered to identity at the knee. amount in
+// [-1, 1]: + opens shadow detail, - deepens it. Shared by the v4 renderer's Shadow Lift and
+// Develop & Scan Shadows; never a floor lift (no haze).
+[[nodiscard]] float shadow_toe(float y, float amount);
+
 }  // namespace dfee

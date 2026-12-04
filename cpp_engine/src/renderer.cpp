@@ -4,6 +4,7 @@
 #include "dfee/emulation_analysis.hpp"
 #include "dfee/mask_sample.hpp"
 #include "dfee/parallel.hpp"
+#include "dfee/tone_controls.hpp"
 
 #include <array>
 #include <algorithm>
@@ -1546,21 +1547,12 @@ Image FilmRenderer::apply_film_tone_response(
         // at full strength (after the RAW/TIFF tone blend) so it works on TIFF too.
         const float sl = clampf(response.shadow_lift_norm, -1.0F, 1.0F);
         const bool do_shadow = std::abs(sl) > 1.0e-3F;
-        constexpr float kShadowKnee = 0.5F;       // tone below this is treated as shadow
-        constexpr float kShadowGammaSpan = 0.55F; // + lifts (gamma<1), - deepens (gamma>1)
         constexpr int kSL = 1024;
         std::array<float, kSL> shadow_lut{};
         if (do_shadow) {
-            const float sgamma = 1.0F - sl * kShadowGammaSpan;
             for (int i = 0; i < kSL; ++i) {
-                float y = static_cast<float>(i) / static_cast<float>(kSL - 1);
-                if (y < kShadowKnee) {
-                    const float u = y / kShadowKnee;
-                    const float lifted = kShadowKnee * std::pow(u, sgamma);
-                    const float w = 1.0F - u;   // feather to identity at the knee (no slope kink)
-                    y = y + (lifted - y) * w;
-                }
-                shadow_lut[static_cast<std::size_t>(i)] = clamp01(y);
+                const float y = static_cast<float>(i) / static_cast<float>(kSL - 1);
+                shadow_lut[static_cast<std::size_t>(i)] = clamp01(shadow_toe(y, sl));
             }
         }
         const auto shadow_apply = [&](float y) -> float {
