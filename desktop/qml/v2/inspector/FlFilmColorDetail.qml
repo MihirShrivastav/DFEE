@@ -128,9 +128,9 @@ Column {
         onActivated: (i) => sec.zoneIndex = i
     }
     Repeater {
-        model: [ { key: "hue", label: "Hue", tip: "Shifts the selected color family toward its neighboring hues, in the film's color response." },
-                 { key: "chroma", label: "Intensity", tip: "How saturated the selected color family is. Right is more saturated, left more muted." },
-                 { key: "depth", label: "Depth", tip: "How dark the selected color family is. Right makes it deeper and denser, as on film; left lighter." } ]
+        model: [ { key: "hue", label: "Hue", tip: "Shifts this color's hue." },
+                 { key: "chroma", label: "Intensity", tip: "This color's saturation. Right more, left less." },
+                 { key: "depth", label: "Depth", tip: "How dark this color is. Right deeper, left lighter." } ]
         delegate: FlSliderRow {
             required property var modelData
             width: parent.width
@@ -164,14 +164,14 @@ Column {
             from: -100; to: 100; bipolar: true
             available: !sec.mono && sec.characterSupported
             value: sec.neutralValue(modelData.key)
-            tip: "Tints the grays in the selected tonal zone. Left and right move them toward the two colors named."
+            tip: "Tints the grays in this tonal zone."
             onMoved: (v) => sec.setNeutralValue(modelData.key, v)
         }
     }
     FlFilmSlider {
         controlKey: "cg_crossbalance"; label: "Split toning"
         from: -100; to: 100; bipolar: true; available: !sec.mono
-        tip: "Adds your own split tone on top of the film. Right gives teal shadows and warm highlights; left the reverse."
+        tip: "Split tone. Right: teal shadows, warm highlights. Left: the reverse."
     }
     Row {
         width: parent.width

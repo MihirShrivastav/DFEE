@@ -107,7 +107,7 @@ Column {
         from: 0; to: 200; neutral: 100
         suffix: "%"
         available: top.hasFilm
-        tip: "How strongly the film's tone curve is applied. 100% is the stock as designed. Lower softens its contrast in the shadows, midtones and highlights together; higher strengthens it, within the stock's limits."
+        tip: "How strongly the film's look is applied. 100% is the film as designed."
     }
     FlGroupLabel { text: "Exposure" }
     FlFilmSlider {
@@ -116,7 +116,7 @@ Column {
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true
         suffix: " EV"
         fromLabel: "Darker"; toLabel: "Brighter"
-        tip: "How much light reaches the film, in stops. Right gives the film more light, like rating it at a slower speed; left gives it less. The film's contrast and color respond to the change, as on a real negative."
+        tip: "Light reaching the film, in stops. Right more, left less."
     }
     Item {
         width: parent.width
@@ -134,7 +134,7 @@ Column {
             HoverHandler { id: sceneHover }
             FlTip {
                 visible: sceneHover.hovered
-                text: "Where exposure starts before your Exposure setting. As shot keeps the camera's exposure. Auto balanced picks a starting exposure suited to this film and this scene."
+                text: "Starting exposure. As shot: the camera's. Auto balanced: picked for this film and scene."
             }
         }
         FlButton {
@@ -204,21 +204,20 @@ Column {
         HoverHandler { id: filmSeesHover }
         FlTip {
             visible: filmSeesHover.hovered
-            text: "What color of light the film sees. This photo was shot under light of about "
-                + parent.light.kelvin + " K. Neutral light sets Temperature and Tint to 0, as if the light matched the film. "
-                + "Shooting light sets them so the film sees that light as it was: tungsten turns daylight film warm, daylight turns tungsten film blue. Adjust Temperature and Tint from either."
+            text: "Neutral light: no color cast. Shooting light: the film sees the photo's "
+                + parent.light.kelvin + " K light, so tungsten looks warm on daylight film."
         }
     }
     FlFilmSlider {
         controlKey: "temp"; label: "Temperature"
         from: -100; to: 100; bipolar: true
         fromLabel: "Cool"; toLabel: "Warm"
-        tip: "The color of the light reaching the film. Left is cooler (bluer), right is warmer (more amber). The film's color response and halation react to it."
+        tip: "Color of the light reaching the film. Left cooler, right warmer."
     }
     FlFilmSlider {
         controlKey: "tint"; label: "Tint"
         from: -100; to: 100; bipolar: true
         fromLabel: "Green"; toLabel: "Magenta"
-        tip: "Corrects a green or magenta cast in the light reaching the film. Left is greener, right more magenta."
+        tip: "Left greener, right more magenta."
     }
 }

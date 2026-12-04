@@ -27,12 +27,12 @@ Column {
     FlFilmSlider {
         controlKey: "exposure"; label: "Brightness"
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true; suffix: " EV"
-        tip: "Brightness of the finished image, applied after the film. To change how much light the film receives, use Exposure on the Film tab."
+        tip: "Brightness of the final image."
     }
     FlFilmSlider {
         controlKey: "contrast"; label: "Contrast"
         from: -100; to: 100; bipolar: true
-        tip: "Contrast of the finished image around the midtones, applied after the film."
+        tip: "Contrast of the final image."
     }
     FlFilmSlider {
         controlKey: "saturation"; label: "Saturation"
@@ -49,15 +49,15 @@ Column {
             title: "Tone"; group: "tune_tone"
             open: prefs.tuneToneOpen
             onToggled: prefs.tuneToneOpen = !prefs.tuneToneOpen
-            FlFilmSlider { controlKey: "highlights"; label: "Highlights"; from: -100; to: 100; bipolar: true; tip: "Right brightens the bright tones, left darkens them to recover detail. Pure white does not move." }
-            FlFilmSlider { controlKey: "shadows"; label: "Shadow detail"; from: -100; to: 100; bipolar: true; tip: "Right brightens the dark tones to show more detail, left darkens them. Pure black does not move." }
-            FlFilmSlider { controlKey: "whites"; label: "Whites"; from: -100; to: 100; bipolar: true; tip: "Moves the brightest tones of the finished image. Right is brighter, left darker." }
-            FlFilmSlider { controlKey: "blacks"; label: "Shadow depth"; from: -100; to: 100; bipolar: true; tip: "Moves the darkest tones of the finished image. Right is lighter, left deeper." }
-            FlFilmSlider { controlKey: "midtones"; label: "Midtones"; from: -100; to: 100; bipolar: true; tip: "Brightness of the midtones. The darkest and brightest tones stay in place." }
+            FlFilmSlider { controlKey: "highlights"; label: "Highlights"; from: -100; to: 100; bipolar: true; tip: "Bright tones. Right brighter, left darker." }
+            FlFilmSlider { controlKey: "shadows"; label: "Shadow detail"; from: -100; to: 100; bipolar: true; tip: "Dark tones. Right brighter, left darker." }
+            FlFilmSlider { controlKey: "whites"; label: "Whites"; from: -100; to: 100; bipolar: true; tip: "Brightest tones. Right brighter, left darker." }
+            FlFilmSlider { controlKey: "blacks"; label: "Shadow depth"; from: -100; to: 100; bipolar: true; tip: "Darkest tones. Right lighter, left deeper." }
+            FlFilmSlider { controlKey: "midtones"; label: "Midtones"; from: -100; to: 100; bipolar: true; tip: "Midtone brightness." }
             FlFilmSlider {
                 controlKey: "rendered_input"; label: "Preserve rendered tone"
                 from: 0; to: 100; neutral: 80
-                tip: "How much of the photo's existing exposure and tone to keep. Higher applies the film more gently, so skies and highlights are not pushed twice. Lower applies the film's full tone curve."
+                tip: "How much of the photo's own tone to keep. Higher applies the film more gently."
             }
         }
         FlDisclosureRow {
@@ -65,18 +65,18 @@ Column {
             title: "Detail"; group: "tune_detail"
             open: prefs.tuneDetailOpen
             onToggled: prefs.tuneDetailOpen = !prefs.tuneDetailOpen
-            FlFilmSlider { controlKey: "texture"; label: "Texture"; from: -100; to: 100; bipolar: true; tip: "Medium-sized detail such as skin and foliage. Right makes it more defined, left smoother." }
-            FlFilmSlider { controlKey: "clarity"; label: "Clarity"; from: -100; to: 100; bipolar: true; tip: "Local contrast in the midtones. Right adds depth and definition, left softens." }
+            FlFilmSlider { controlKey: "texture"; label: "Texture"; from: -100; to: 100; bipolar: true; tip: "Medium detail. Right more defined, left smoother." }
+            FlFilmSlider { controlKey: "clarity"; label: "Clarity"; from: -100; to: 100; bipolar: true; tip: "Local contrast. Right more depth, left softer." }
             FlFilmSlider { controlKey: "dehaze"; label: "Dehaze"; from: -100; to: 100; bipolar: true; tip: "Right removes haze and low-contrast veiling; left adds it." }
             FlFilmSlider { controlKey: "sharpness"; label: "Sharpening"; from: 0; to: 2; stepSize: 0.05; decimals: 2; tip: "How much edges are sharpened. 0 is off." }
-            FlFilmSlider { controlKey: "sharpness_mask"; label: "Sharpening mask"; from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5; tip: "Limits sharpening to edges. Higher protects smooth areas such as skies from becoming noisy." }
+            FlFilmSlider { controlKey: "sharpness_mask"; label: "Sharpening mask"; from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5; tip: "Sharpen edges only. Higher protects smooth areas." }
         }
         FlDisclosureRow {
             objectName: "tuneRow_mixer"
             title: "Color mixer"; group: "tune_mixer"
             open: prefs.tuneMixerOpen
             onToggled: prefs.tuneMixerOpen = !prefs.tuneMixerOpen
-            FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Raises or lowers the intensity of muted colors more than strong ones, and protects skin tones." }
+            FlFilmSlider { controlKey: "vibrance"; label: "Vibrance"; from: -100; to: 100; bipolar: true; tip: "Boosts muted colors more than strong ones." }
         FlSegmented {
             objectName: "hslSegmented"
             width: parent.width
@@ -123,8 +123,8 @@ Column {
         FlFilmSlider { controlKey: "cg_midtone_lum"; label: "Midtone luminance"; from: -100; to: 100; bipolar: true; tip: "Brightness of the midtones in the grade." }
         FlFilmSlider { controlKey: "cg_highlight_lum"; label: "Highlight luminance"; from: -100; to: 100; bipolar: true; tip: "Brightness of the highlights in the grade." }
         FlFilmSlider { controlKey: "cg_global_lum"; label: "Global luminance"; from: -100; to: 100; bipolar: true; tip: "Overall brightness of the grade." }
-        FlFilmSlider { controlKey: "cg_balance"; label: "Balance"; from: -100; to: 100; bipolar: true; tip: "Moves the point where the grade's shadows end and its highlights begin, giving more of the image to one or the other." }
-        FlFilmSlider { controlKey: "cg_blending"; label: "Blending"; from: 0; to: 100; tip: "How smoothly the shadow, midtone and highlight colors blend into each other. Higher is smoother." }
+        FlFilmSlider { controlKey: "cg_balance"; label: "Balance"; from: -100; to: 100; bipolar: true; tip: "Where the grade's shadows end and highlights begin." }
+        FlFilmSlider { controlKey: "cg_blending"; label: "Blending"; from: 0; to: 100; tip: "How smoothly the grade's zones blend." }
         }
         FlDisclosureRow {
             objectName: "tuneRow_film_color"

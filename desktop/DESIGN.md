@@ -165,7 +165,9 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Menu bar:** File · Edit · Photo · View · Help; every command with its
   shortcut; highlighted item = accent fill, white text.
 - **Tooltips, popovers:** `popover`, radius 8 (tooltip) / 10 (popover), inner
-  hairline, wrap at 260px.
+  hairline, wrap at 260px, centred under the control. Tooltip copy is one short,
+  plain line: what the control does and which way each side goes ("Grain size.
+  Larger is coarser."). No background or story.
 - **Export sheet (520 wide, labels in a 112px column):** *Save to* — inset folder
   box (folder icon, path elided in the middle, caret) opening a picker grouped
   Favourites / Recent / Folders (Film Lab Exports, Next to the original, Choose

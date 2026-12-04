@@ -36,7 +36,7 @@ Column {
         HoverHandler { id: cardHover }
         FlTip {
             visible: cardHover.hovered && !printPicker.visible
-            text: "Prints the developed negative onto a print film or paper, as a cinema or darkroom print would. None shows the scan of the negative."
+            text: "Prints the negative onto a print film. None shows the negative's scan."
         }
         MouseArea {
             anchors.fill: parent
@@ -78,25 +78,25 @@ Column {
     FlFilmSlider {
         controlKey: "print_strength"; label: "Strength"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 1.0; available: sec.active
-        tip: "How much of the print's look is applied. 1.00 is the full print; 0 shows the film without it."
+        tip: "How much of the print is applied."
     }
     FlFilmSlider {
         controlKey: "print_contrast"; label: "Contrast"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Soft"; toLabel: "Hard"
-        tip: "Contrast of the print in the midtones. Right is harder, left softer. The print's blacks and whites keep their shape."
+        tip: "Print contrast. Right harder, left softer."
     }
     FlFilmSlider {
         controlKey: "print_black_point"; label: "Paper black"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Deep"; toLabel: "Lifted"
-        tip: "Density of the print's blacks. Right makes them lighter and the shadows more open; left makes them deeper. It does not lift or clip the whole image."
+        tip: "Print blacks. Right lighter, left deeper."
     }
     FlGroupLabel { text: "Color head" }
     Repeater {
-        model: [{ key: "print_c", label: "Cyan", tip: "Printer light correction, as in a darkroom. Right adds cyan, left adds red. Works on the midtones without clipping." },
-                { key: "print_m", label: "Magenta", tip: "Printer light correction, as in a darkroom. Right adds magenta, left adds green. Works on the midtones without clipping." },
-                { key: "print_y", label: "Yellow", tip: "Printer light correction, as in a darkroom. Right adds yellow, left adds blue. Works on the midtones without clipping." }]
+        model: [{ key: "print_c", label: "Cyan", tip: "Right adds cyan, left adds red." },
+                { key: "print_m", label: "Magenta", tip: "Right adds magenta, left adds green." },
+                { key: "print_y", label: "Yellow", tip: "Right adds yellow, left adds blue." }]
         delegate: FlFilmSlider {
             width: parent.width
             controlKey: modelData.key; label: modelData.label
