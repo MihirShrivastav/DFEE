@@ -72,34 +72,34 @@ Column {
         checked: sec.autoGrain
         enabled: !engine.grainResolving
         onToggled: engine.setAutoGrain(!checked)
-        tip: "Grain set from the film and ISO. Turn off to set it yourself."
+        tip: "Sets the grain automatically from the film and the photo's ISO. Turn it off to set the grain yourself."
     }
     FlFilmSlider {
         controlKey: "grain_strength"; label: "Amount"
         fromLabel: "Clean"; toLabel: "Gritty"
         from: 0; to: 2; stepSize: 0.05; decimals: 2
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "How visible the grain is."
+        tip: "Sets how visible the grain is."
     }
     FlFilmSlider {
         controlKey: "grain_size"; label: "Size"
         fromLabel: "Fine"; toLabel: "Coarse"
         from: 0.1; to: 2; stepSize: 0.05; decimals: 2; neutral: 0.6
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Grain size. Larger is coarser."
+        tip: "Sets the size of the grain. Larger grain looks coarser."
     }
     FlFilmSlider {
         controlKey: "grain_roughness"; label: "Character"
         fromLabel: "Smooth"; toLabel: "Rough"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5
         available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Grain texture. Right rougher, left finer."
+        tip: "Makes the grain rougher or finer."
     }
     FlGroupLabel { text: "Halation" }
     FlFilmSlider {
         controlKey: "halation_strength"; label: "Strength"
         from: 0; to: 200; neutral: 100
-        tip: "Red glow around bright lights. 100 is this film's own."
+        tip: "Sets the strength of the red glow around bright lights. 100 is this film's own amount."
     }
     FlSliderRow {                    // Reach = 100 - halation_threshold: right reaches further
         objectName: "ctl_halation_threshold"
@@ -108,24 +108,24 @@ Column {
         from: 0; to: 100; neutral: 50
         value: 100 - Number(engine.filmControls.halation_threshold)
         fromLabel: "Only the brightest"; toLabel: "More highlights"
-        tip: "Which highlights glow. Right: more of them."
+        tip: "Sets which highlights glow. Higher values let more of the bright tones glow."
         onMoved: (v) => engine.setFilmControl("halation_threshold", 100 - v)
     }
     FlFilmSlider {
         controlKey: "halation_saturation"; label: "Color intensity"
         from: 0; to: 200; neutral: 100
-        tip: "Glow saturation. 100 is this film's own."
+        tip: "Sets how saturated the glow is. 100 is this film's own color."
     }
     FlFilmSlider {
         controlKey: "halation_color"; label: "Color"
         from: -100; to: 100; neutral: 0
         fromLabel: "Red"; toLabel: "Amber"
-        tip: "Glow color. Left redder, right more amber."
+        tip: "Makes the glow redder or more amber."
     }
     FlGroupLabel { text: "Bloom" }
     FlFilmSlider {
         controlKey: "bloom"; label: "Glow"
         from: 0; to: 100
-        tip: "Soft glow spreading from highlights."
+        tip: "Adds a soft glow around the highlights."
     }
 }

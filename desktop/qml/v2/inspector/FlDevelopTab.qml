@@ -44,24 +44,24 @@ Column {
         controlKey: "scan_punch"; label: "Punch"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Soft"; toLabel: "Punchy"
-        tip: "Contrast. Right adds, left softens."
+        tip: "Adjusts the contrast of the scan."
     }
     FlFilmSlider {
         controlKey: "scan_highlights"; label: "Highlights"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Held"; toLabel: "Open"
-        tip: "Bright tones. Right brighter and softer, left denser."
+        tip: "Brightens or darkens the bright tones."
     }
     FlFilmSlider {
         controlKey: "scan_shadows"; label: "Shadows"
         from: -100; to: 100; bipolar: true; available: tab.hasFilm
         fromLabel: "Deep"; toLabel: "Open"
-        tip: "Dark tones. Right opens them, left deepens them."
+        tip: "Opens up or deepens the dark tones."
     }
     FlFilmSlider {
         controlKey: "scan_fade"; label: "Fade"
         from: 0; to: 100; available: tab.hasFilm
-        tip: "Lifts the blacks for a faded look. Pick their color below."
+        tip: "Lifts the blacks for a faded look. You can choose their color below."
     }
     FlFadeDots {
         objectName: "fadeColor"
@@ -76,19 +76,19 @@ Column {
         controlKey: "scan_color"; label: "Color"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Muted"; toLabel: "Dense"
-        tip: "Color richness. Right richer, left muted."
+        tip: "Makes colors richer or more muted."
     }
     FlFilmSlider {
         controlKey: "scan_palette"; label: "Color character"
         from: -100; to: 100; bipolar: true; available: tab.colorOk
         fromLabel: "Golden"; toLabel: "Cool"
-        tip: "Left: golden skin, lush greens. Right: neutral skin, deeper blues."
+        tip: "Moves the film's colors toward golden skin and lush greens, or toward neutral skin and deeper blues."
     }
     FlFilmSlider {
         controlKey: "crossover"; label: "Crossover"
         from: 0; to: 200; neutral: 100; suffix: "%"; available: tab.colorOk
         fromLabel: "None"; toLabel: "Strong"
-        tip: "Color difference between shadows and highlights. 100% is this film's own."
+        tip: "Sets how different the colors of the shadows and highlights are. 100% is this film's own amount."
     }
     FlBalancePad {
         id: pad

@@ -126,8 +126,8 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   `switchOn`, 11px `switchKnob`). Never accent.
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
   everything is in a tab. Film: film card, Strength; Exposure (Exposure, scene
-  placement + Compare); White balance (Film sees: Neutral light / Shooting light, a
-  stretch segmented row shown only for a RAW with a recorded light; Temperature; Tint).
+  placement + Compare); White balance (Scene light: a labelled row with a Neutralize / Keep
+  segmented control, shown only for a RAW with a recorded light; Temperature; Tint).
 - **Disclosure section (Tune):** a header directly on the panel, not a well or card:
   title 11/600 (`textSecondary`, `text` when open or hovered), a small light dot when
   edited, caret right/down; its tools appear below with no frame. No hint text. Used

@@ -87,7 +87,7 @@ Rectangle {
         Rectangle { z: -1; anchors.fill: parent; anchors.margins: -1; anchors.topMargin: 0; anchors.bottomMargin: -2; radius: 5; color: Theme.tabShadow }
     }
     HoverHandler { id: hover; enabled: pad.available }
-    FlTip { visible: hover.hovered; text: "Shifts the color of the whole scan evenly. Left/right: cooler/warmer. Up/down: magenta/green. Double-click to reset." }
+    FlTip { visible: hover.hovered; text: "Shifts the color of the whole scan evenly. Double-click to reset." }
     MouseArea {
         anchors.fill: parent
         enabled: pad.available

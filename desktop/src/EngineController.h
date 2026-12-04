@@ -49,7 +49,7 @@ class EngineController : public QObject {
     // Camera / capture details of the open photo (camera, lens, iso, shutter, aperture,
     // focal, width, height, inputKind, developerProfile); empty until decoded.
     Q_PROPERTY(QVariantMap imageInfo READ imageInfo NOTIFY imageInfoChanged)
-    // "Film sees: Shooting light": {available, temp, tint, kelvin} for this photo and film.
+    // Scene light "Keep": {available, temp, tint, kelvin} for this photo and film.
     Q_PROPERTY(QVariantMap shootingLight READ shootingLight NOTIFY shootingLightChanged)
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)
@@ -165,7 +165,7 @@ public:
     // One history step; keeps the user's own Film exposure trim (see DevelopLooks.h).
     Q_INVOKABLE void applyDevelopLook(const QString& id);
     // Sets Temperature / Tint so the film sees neutral light (0, 0) or the shooting light.
-    Q_INVOKABLE void setFilmSees(const QString& light);   // "neutral" | "shooting"
+    Q_INVOKABLE void setSceneLight(const QString& choice);   // "neutralize" | "keep"
     QVariantList developLooksModel() const;
     QString developLook() const;
     bool hasLegacyEdits() const;

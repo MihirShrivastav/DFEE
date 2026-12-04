@@ -128,9 +128,9 @@ Column {
         onActivated: (i) => sec.zoneIndex = i
     }
     Repeater {
-        model: [ { key: "hue", label: "Hue", tip: "Shifts this color's hue." },
-                 { key: "chroma", label: "Intensity", tip: "This color's saturation. Right more, left less." },
-                 { key: "depth", label: "Depth", tip: "How dark this color is. Right deeper, left lighter." } ]
+        model: [ { key: "hue", label: "Hue", tip: "Shifts the hue of this color." },
+                 { key: "chroma", label: "Intensity", tip: "Sets the saturation of this color." },
+                 { key: "depth", label: "Depth", tip: "Makes this color deeper or lighter." } ]
         delegate: FlSliderRow {
             required property var modelData
             width: parent.width
@@ -171,7 +171,7 @@ Column {
     FlFilmSlider {
         controlKey: "cg_crossbalance"; label: "Split toning"
         from: -100; to: 100; bipolar: true; available: !sec.mono
-        tip: "Split tone. Right: teal shadows, warm highlights. Left: the reverse."
+        tip: "Adds teal shadows and warm highlights, or the reverse."
     }
     Row {
         width: parent.width

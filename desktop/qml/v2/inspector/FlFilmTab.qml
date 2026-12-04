@@ -107,7 +107,7 @@ Column {
         from: 0; to: 200; neutral: 100
         suffix: "%"
         available: top.hasFilm
-        tip: "How strongly the film's look is applied. 100% is the film as designed."
+        tip: "Sets how strongly the film's look is applied. 100% is the film as designed."
     }
     FlGroupLabel { text: "Exposure" }
     FlFilmSlider {
@@ -116,7 +116,7 @@ Column {
         from: -3; to: 3; stepSize: 0.05; decimals: 2; bipolar: true
         suffix: " EV"
         fromLabel: "Darker"; toLabel: "Brighter"
-        tip: "Light reaching the film, in stops. Right more, left less."
+        tip: "Sets how much light reaches the film, in stops."
     }
     Item {
         width: parent.width
@@ -134,7 +134,7 @@ Column {
             HoverHandler { id: sceneHover }
             FlTip {
                 visible: sceneHover.hovered
-                text: "Starting exposure. As shot: the camera's. Auto balanced: picked for this film and scene."
+                text: "Chooses the starting exposure. As shot uses the camera's exposure; Auto balanced picks one suited to this film and scene."
             }
         }
         FlButton {
@@ -185,39 +185,53 @@ Column {
         }
     }
     FlGroupLabel { text: "White balance" }
-    // Film sees: a shortcut that sets Temperature and Tint. Neutral light is 0 / 0 (the
-    // camera's white balance); Shooting light makes the film see the recorded light as a film
-    // balanced for its design light would (tungsten on daylight film goes warm). Neither is
-    // lit once the sliders are moved by hand.
-    FlSegmented {
-        objectName: "filmSeesSegmented"
+    // Scene light: a shortcut that sets Temperature and Tint. Neutralize is 0 / 0 (the
+    // camera's white balance); Keep makes the film see the recorded light against its design
+    // light (tungsten on daylight film goes warm). Neither is lit once the sliders are moved.
+    Item {
+        id: sceneLight
         readonly property var light: engine.shootingLight
         readonly property real temp: Number(engine.filmControls.temp)
         readonly property real tint: Number(engine.filmControls.tint)
         width: parent.width
-        stretch: true
+        height: Theme.segmentBarHeight
         visible: light.available === true
-        model: ["Neutral light", "Shooting light"]
-        currentIndex: temp === 0 && tint === 0 ? 0
-            : (light.available === true && temp === light.temp && tint === light.tint ? 1 : -1)
-        onActivated: (i) => engine.setFilmSees(i === 1 ? "shooting" : "neutral")
-        HoverHandler { id: filmSeesHover }
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Scene light"
+            color: Theme.textSecondary
+            font.pixelSize: Theme.fontLabel
+        }
+        FlSegmented {
+            objectName: "sceneLightSegmented"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width * 0.6
+            stretch: true
+            model: ["Neutralize", "Keep"]
+            currentIndex: sceneLight.temp === 0 && sceneLight.tint === 0 ? 0
+                : (sceneLight.light.available === true && sceneLight.temp === sceneLight.light.temp
+                   && sceneLight.tint === sceneLight.light.tint ? 1 : -1)
+            onActivated: (i) => engine.setSceneLight(i === 1 ? "keep" : "neutralize")
+        }
+        HoverHandler { id: sceneLightHover }
         FlTip {
-            visible: filmSeesHover.hovered
-            text: "Neutral light: no color cast. Shooting light: the film sees the photo's "
-                + parent.light.kelvin + " K light, so tungsten looks warm on daylight film."
+            visible: sceneLightHover.hovered
+            text: "Keep the color of the light the photo was taken in, such as the warmth of indoor bulbs, or neutralize it so colors look as they would in daylight."
         }
     }
     FlFilmSlider {
         controlKey: "temp"; label: "Temperature"
         from: -100; to: 100; bipolar: true
         fromLabel: "Cool"; toLabel: "Warm"
-        tip: "Color of the light reaching the film. Left cooler, right warmer."
+        tip: "Sets the color of the light reaching the film, from cooler to warmer."
     }
     FlFilmSlider {
         controlKey: "tint"; label: "Tint"
         from: -100; to: 100; bipolar: true
         fromLabel: "Green"; toLabel: "Magenta"
-        tip: "Left greener, right more magenta."
+        tip: "Corrects a green or magenta cast in the light reaching the film."
     }
 }

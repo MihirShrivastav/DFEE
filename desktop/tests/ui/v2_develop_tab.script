@@ -10,18 +10,18 @@ expect:filmTab.visible=true
 expect:filmCard.visible=true
 expect:ctl_film_exposure_ev.visible=true
 expect:ctl_temp.visible=true
-# Film sees: one step that sets Temperature and Tint; the row lights the matching choice.
-expect:filmSeesSegmented.visible=true
-expect:filmSeesSegmented.currentIndex=0
-call:setFilmSees=shooting
-expect:engine.history.0.label=Film sees: shooting light
-expect:filmSeesSegmented.currentIndex=1
+# Scene light: one step that sets Temperature and Tint; the row lights the matching choice.
+expect:sceneLightSegmented.visible=true
+expect:sceneLightSegmented.currentIndex=0
+call:setSceneLight=keep
+expect:engine.history.0.label=Scene light: keep
+expect:sceneLightSegmented.currentIndex=1
 control:temp=7
-expect:filmSeesSegmented.currentIndex=-1
-call:setFilmSees=neutral
+expect:sceneLightSegmented.currentIndex=-1
+call:setSceneLight=neutralize
 expect:engine.filmControls.temp=0
 expect:engine.filmControls.tint=0
-expect:filmSeesSegmented.currentIndex=0
+expect:sceneLightSegmented.currentIndex=0
 expect:slider_temp.height=30
 shot:${TEMP}/film_tab.png
 click:inspectorTab_develop@0.5,0.5

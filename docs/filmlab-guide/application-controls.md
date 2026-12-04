@@ -18,7 +18,7 @@ direction.
 
 | Place | Controls |
 | --- | --- |
-| Film | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Film sees** (RAW only: Neutral light sets Temperature and Tint to 0; Shooting light sets them so the film sees the recorded light against the stock's design light, e.g. tungsten on daylight film goes warm), **Temperature**, **Tint**. |
+| Film | Film card and stock picker, Strength, **Exposure** (`film_exposure_ev`), scene placement (As shot / Auto balanced), Compare, **Scene light** (RAW only: Neutralize sets Temperature and Tint to 0; Keep sets them so the film sees the recorded light against the stock's design light, e.g. tungsten on daylight film goes warm), **Temperature**, **Tint**. |
 | Develop | Looks and Auto scan; Tone: Punch, Highlights, Shadows, Fade (its base colour row appears once Fade is above 0); Color: Color, Color character (`scan_palette`), Crossover, Scan color (a 2D pad; `scan_balance_*`). Needs a film; colour controls rest on B&W stocks. |
 | Texture | Grain loupe, grain Model, Match film speed, Amount, Size, Character; Halation Strength, **Reach**, Color intensity, Color; **Glow**. |
 | Print | Print stock picker (None by default), Strength, Contrast, Paper black, C/M/Y colour head. |
@@ -58,9 +58,9 @@ by hand never turns a Look into "Custom". One undo step reverses a Look.
   values are hand-authored, not measured.
 
 Auto scan neutralizes a cast in the scan but keeps the chosen Temperature / Tint and
-the shooting light (Film sees), so a deliberate white balance is not undone.
+the kept scene light, so a deliberate white balance is not undone.
 The engine's `light_character` field remains for older callers; the app no longer
-sets it (Film sees replaced it on 2026-12-04).
+sets it (Scene light replaced it on 2026-12-04).
 
 See the [pipeline page](emulation-pipeline.md#develop--scan-stage).
 

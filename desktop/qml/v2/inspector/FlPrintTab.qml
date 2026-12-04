@@ -36,7 +36,7 @@ Column {
         HoverHandler { id: cardHover }
         FlTip {
             visible: cardHover.hovered && !printPicker.visible
-            text: "Prints the negative onto a print film. None shows the negative's scan."
+            text: "Prints the negative onto a print film. None shows the scanned negative."
         }
         MouseArea {
             anchors.fill: parent
@@ -78,25 +78,25 @@ Column {
     FlFilmSlider {
         controlKey: "print_strength"; label: "Strength"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 1.0; available: sec.active
-        tip: "How much of the print is applied."
+        tip: "Sets how much of the print's look is applied."
     }
     FlFilmSlider {
         controlKey: "print_contrast"; label: "Contrast"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Soft"; toLabel: "Hard"
-        tip: "Print contrast. Right harder, left softer."
+        tip: "Sets the contrast of the print."
     }
     FlFilmSlider {
         controlKey: "print_black_point"; label: "Paper black"
         from: -100; to: 100; bipolar: true; available: sec.active
         fromLabel: "Deep"; toLabel: "Lifted"
-        tip: "Print blacks. Right lighter, left deeper."
+        tip: "Makes the print's blacks lighter or deeper."
     }
     FlGroupLabel { text: "Color head" }
     Repeater {
-        model: [{ key: "print_c", label: "Cyan", tip: "Right adds cyan, left adds red." },
-                { key: "print_m", label: "Magenta", tip: "Right adds magenta, left adds green." },
-                { key: "print_y", label: "Yellow", tip: "Right adds yellow, left adds blue." }]
+        model: [{ key: "print_c", label: "Cyan", tip: "Adds cyan or red, like a darkroom printer light." },
+                { key: "print_m", label: "Magenta", tip: "Adds magenta or green, like a darkroom printer light." },
+                { key: "print_y", label: "Yellow", tip: "Adds yellow or blue, like a darkroom printer light." }]
         delegate: FlFilmSlider {
             width: parent.width
             controlKey: modelData.key; label: modelData.label

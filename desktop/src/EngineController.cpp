@@ -343,10 +343,10 @@ QVariantMap EngineController::shootingLight() const
     return out;
 }
 
-void EngineController::setFilmSees(const QString& light)
+void EngineController::setSceneLight(const QString& choice)
 {
-    if (light != QLatin1String("neutral") && light != QLatin1String("shooting")) return;
-    const bool shootingLight = light == QLatin1String("shooting");
+    if (choice != QLatin1String("neutralize") && choice != QLatin1String("keep")) return;
+    const bool shootingLight = choice == QLatin1String("keep");
     double temp = 0.0, tint = 0.0;
     if (shootingLight) {
         const QVariantMap known = this->shootingLight();
@@ -358,8 +358,8 @@ void EngineController::setFilmSees(const QString& light)
     filmControls_.insert("temp", temp);
     filmControls_.insert("tint", tint);
     emit filmControlsChanged();
-    recordHistory(shootingLight ? QStringLiteral("Film sees: shooting light")
-                                : QStringLiteral("Film sees: neutral light"), QStringLiteral("film_sees"));
+    recordHistory(shootingLight ? QStringLiteral("Scene light: keep")
+                                : QStringLiteral("Scene light: neutralize"), QStringLiteral("scene_light"));
     scheduleRender();
 }
 
