@@ -1,13 +1,12 @@
 import QtQuick
 import DFEE
 
-// Grain & light: grain (matched to film speed, or by hand), halation and bloom.
-FlInspectorSection {
+// Texture tab: a live grain loupe at the top, the grain (matched to film speed, or by
+// hand), halation and bloom. Reach is the UI name for halation_threshold, Glow for bloom.
+Column {
     id: sec
-    title: "Grain & light"
-    group: "grain_light"
     readonly property bool autoGrain: engine.filmControls.grain_auto === true
-    summary: autoGrain ? "Auto grain" : ""
+    spacing: 14
 
     FlButton {
         objectName: "grainDetailButton"
@@ -21,7 +20,7 @@ FlInspectorSection {
         objectName: "grainDetailView"
         width: parent.width
         height: visible ? 160 : 0
-        visible: false
+        visible: true
         clip: true
         interactive: visible
         contentWidth: detailImage.width
@@ -78,26 +77,29 @@ FlInspectorSection {
     }
     FlSwitch {
         objectName: "grainAutoSwitch"
-        label: engine.grainResolving ? "Resolving stock grain…" : "Match grain to film speed"
+        label: engine.grainResolving ? "Resolving stock grain…" : "Match film speed"
         checked: sec.autoGrain
         enabled: !engine.grainResolving
         onToggled: engine.setAutoGrain(!checked)
-        tip: "Automatically matches grain to the film speed (ISO) and stock. Turn off to seed and edit Strength, Size and Roughness manually."
+        tip: "Automatically matches grain to the film speed (ISO) and stock. Turn off to seed and edit Amount, Size and Character by hand."
     }
     FlFilmSlider {
-        controlKey: "grain_strength"; label: "Strength"
+        controlKey: "grain_strength"; label: "Amount"
+        fromLabel: "Clean"; toLabel: "Gritty"
         from: 0; to: 2; stepSize: 0.05; decimals: 2
         available: !sec.autoGrain; autoValue: sec.autoGrain
         tip: "How visible the grain is — the apparent film speed."
     }
     FlFilmSlider {
         controlKey: "grain_size"; label: "Size"
+        fromLabel: "Fine"; toLabel: "Coarse"
         from: 0.1; to: 2; stepSize: 0.05; decimals: 2; neutral: 0.6
         available: !sec.autoGrain; autoValue: sec.autoGrain
         tip: "Particle size — larger reads as a coarser, higher-ISO stock."
     }
     FlFilmSlider {
-        controlKey: "grain_roughness"; label: "Roughness"
+        controlKey: "grain_roughness"; label: "Character"
+        fromLabel: "Smooth"; toLabel: "Rough"
         from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5
         available: !sec.autoGrain; autoValue: sec.autoGrain
         tip: "Irregularity of the grain clumping — higher is grittier and more organic, lower is finer and more even."
@@ -108,24 +110,31 @@ FlInspectorSection {
         from: 0; to: 200; neutral: 100
         tip: "Strength of the warm red-orange glow that bleeds around bright edges against dark backgrounds."
     }
-    FlFilmSlider {
-        controlKey: "halation_threshold"; label: "Threshold"
+    FlSliderRow {                    // Reach = 100 - halation_threshold: right reaches further
+        objectName: "ctl_halation_threshold"
+        slider.objectName: "slider_halation_threshold"
+        label: "Reach"
         from: 0; to: 100; neutral: 50
-        tip: "How bright an area must be before it starts to halate — higher restricts the glow to the brightest highlights."
+        value: 100 - Number(engine.filmControls.halation_threshold)
+        trackPalette: Theme.colorTrackPalette("halation_threshold")
+        fromLabel: "Only the brightest"; toLabel: "More highlights"
+        tip: "How far into the highlights the glow reaches: left keeps it to the brightest lights, right lets more of the bright tones halate."
+        onMoved: (v) => engine.setFilmControl("halation_threshold", 100 - v)
     }
     FlFilmSlider {
-        controlKey: "halation_saturation"; label: "Saturation"
+        controlKey: "halation_saturation"; label: "Color intensity"
         from: 0; to: 200; neutral: 100
         tip: "Color intensity of the halation only. 100 preserves the film stock's color."
     }
     FlFilmSlider {
         controlKey: "halation_color"; label: "Color"
         from: -100; to: 100; neutral: 0
+        fromLabel: "Red"; toLabel: "Amber"
         tip: "Shift the halo toward red on the left or amber on the right. Zero preserves the stock color."
     }
     FlGroupLabel { text: "Bloom" }
     FlFilmSlider {
-        controlKey: "bloom"; label: "Amount"
+        controlKey: "bloom"; label: "Glow"
         from: 0; to: 100
         tip: "Soft optical glow spreading from the highlights, like light diffusing in the lens."
     }

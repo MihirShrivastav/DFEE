@@ -69,9 +69,9 @@ Rectangle {
                 width: parent.width - 32
                 height: [developPage, texturePage, printPage, tunePage][tabs.currentIndex].height
                 FlDevelopTab { id: developPage; objectName: "developTab"; width: parent.width; visible: tabs.currentIndex === 0 }
-                Column { id: texturePage; objectName: "textureTab"; width: parent.width; visible: tabs.currentIndex === 1 }
-                Column { id: printPage; objectName: "printTab"; width: parent.width; visible: tabs.currentIndex === 2 }
-                Column { id: tunePage; objectName: "tuneTab"; width: parent.width; visible: tabs.currentIndex === 3 }
+                FlTextureTab { id: texturePage; objectName: "textureTab"; width: parent.width; visible: tabs.currentIndex === 1 }
+                FlPrintTab { id: printPage; objectName: "printTab"; width: parent.width; visible: tabs.currentIndex === 2 }
+                FlTuneTab { id: tunePage; objectName: "tuneTab"; width: parent.width; visible: tabs.currentIndex === 3 }
             }
         }
     }
