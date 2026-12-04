@@ -32,6 +32,8 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; The bundled VC++ runtime is app-local and relies on the Universal CRT in Windows 10+.
+MinVersion=10.0
 
 [InstallDelete]
 ; The install directory contains only staged runtime files. Clear it during an
@@ -44,8 +46,12 @@ Type: filesandordirs; Name: "{app}\*"
 Source: "..\out\dist\FilmLab\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "README-install.txt"; DestDir: "{app}"; Flags: isreadme
 
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 Name: "{group}\{#AppName} — Lightroom setup"; Filename: "{app}\README-install.txt"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
