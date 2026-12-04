@@ -296,11 +296,30 @@ float lut_at(const std::vector<float>& lut, float u) {
 
 PrintLuts build_luts(const PrintDensityTables& t, const NegativeInversion& inv) {
     PrintLuts l;
-    l.tone_max = std::max(film_tone_forward(inv, 12.0F), 1e-3F);
+    // Sample the film stage once on a fine stop grid and keep its running maximum: the first
+    // grid point whose maximum reaches a tone is the lowest exposure that produces it (the
+    // same answer as stops_for_tone), and one sweep fills the whole table.
+    constexpr int kGrid = 8192;
+    constexpr float kLo = -16.0F, kHi = 12.0F;
+    const float dx = (kHi - kLo) / static_cast<float>(kGrid - 1);
+    std::vector<float> envelope(kGrid);
+    float running = 0.0F;
+    for (int j = 0; j < kGrid; ++j) {
+        running = std::max(running, film_tone_forward(inv, kLo + dx * static_cast<float>(j)));
+        envelope[static_cast<std::size_t>(j)] = running;
+    }
+    l.tone_max = std::max(running, 1e-3F);
     l.stops_of_tone.resize(PrintLuts::kN);
+    std::size_t j = 0;
     for (int i = 0; i < PrintLuts::kN; ++i) {
         const float tone = l.tone_max * static_cast<float>(i) / static_cast<float>(PrintLuts::kN - 1);
-        l.stops_of_tone[static_cast<std::size_t>(i)] = stops_for_tone(inv, tone);
+        while (j + 1 < envelope.size() && envelope[j] < tone) ++j;
+        float stops = kLo + dx * static_cast<float>(j);
+        if (j > 0 && envelope[j] > envelope[j - 1] && envelope[j] >= tone) {
+            const float f = (tone - envelope[j - 1]) / (envelope[j] - envelope[j - 1]);
+            stops -= dx * (1.0F - std::clamp(f, 0.0F, 1.0F));
+        }
+        l.stops_of_tone[static_cast<std::size_t>(i)] = stops;
     }
     l.log_h_lo = t.log_h.front();
     l.log_h_hi = t.log_h.back();

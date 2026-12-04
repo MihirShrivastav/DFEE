@@ -1,4 +1,5 @@
 #include "dfee/analyzer.hpp"
+#include <chrono>
 #include <cstring>
 #include "dfee/bias.hpp"
 #include "dfee/bridge_utils.hpp"
@@ -5113,6 +5114,35 @@ void test_print_inversion_follows_render_plan() {
     }
 }
 
+// The print rebuilds its inversion table on every render (twice with Auto timing), so the
+// build must stay cheap: a tiny frame is almost all table build.
+void test_print_lut_build_budget() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto print_2383 = dfee::load_print_stock_profile(repo_root / "profiles" / "print_stocks" / "kodak_2383.yaml");
+    const auto v250d = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "vision3_250d.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.scene_analysis_v2 = true;
+    auto plan = dfee::RenderPlanSolver{}.solve(input, v250d, controls, &print_2383);
+    plan.film_response.tone_response_strength = 0.44F;   // developed TIFF at 80
+    dfee::sync_print_inversion(plan);
+    dfee::Image tiny(2, 2, 3);
+    tiny.pixels.assign(12, 0.18F);
+    const dfee::FilmRenderer renderer;
+    double best_ms = 1e9;
+    for (int run = 0; run < 5; ++run) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto out = renderer.apply_print_finish(tiny, *plan.print_finish);
+        const auto t1 = std::chrono::steady_clock::now();
+        check(std::isfinite(out.pixels[0]), "the tiny print is finite");
+        best_ms = std::min(best_ms, std::chrono::duration<double, std::milli>(t1 - t0).count());
+    }
+    check(best_ms < 8.0, "the print's lookup tables build in under 8 ms (took " + std::to_string(best_ms) + " ms)");
+}
+
 void test_print_summary_pipeline() {
     // Auto timing is off by default: RAW placement has already exposed the frame, and
     // grey-world timing pulled scene colour (a green garden went magenta).
@@ -5282,6 +5312,7 @@ int main() {
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();
+        test_print_lut_build_budget();
         test_print_summary_pipeline();
         test_paper_finish_matches_editorial_matte();
         test_paper_finish_keeps_black();

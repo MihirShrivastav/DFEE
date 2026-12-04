@@ -1886,7 +1886,8 @@ QVariantMap EngineController::captureRecipe() const
 void EngineController::applyRecipe(const QVariantMap& recipe, const QString& label)
 {
     const QString newStock = recipe.value("stock").toString();
-    const QVariantMap controls = recipe.value("controls").toMap();
+    QVariantMap controls = recipe.value("controls").toMap();
+    migrateStoredPrint(controls);   // a preset saved with Editorial Matte: its stock file has moved
     const QString characterKey = QStringLiteral("film_character");
     if (unsupportedCharacter(filmControls_.value(characterKey)) && controls.contains(characterKey) &&
         controls.value(characterKey) != filmControls_.value(characterKey)) {
