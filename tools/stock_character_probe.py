@@ -104,7 +104,15 @@ def main() -> None:
                         help="Stock IDs to compare against the no-film control")
     parser.add_argument("--profile-root", type=Path, default=ROOT,
                         help="Profile root for an isolated research candidate")
+    parser.add_argument("--print-stock", default="none",
+                        help="Print every film stock through this print stock (the no-film control is never printed)")
+    parser.add_argument("--print-auto-off", action="store_true", help="Turn print auto timing off")
     args = parser.parse_args()
+    if args.print_stock != "none" and not (
+        re.fullmatch(r"[a-zA-Z0-9_-]+", args.print_stock) and
+        (args.profile_root.resolve() / "profiles/print_stocks" / (args.print_stock + ".yaml")).is_file()
+    ):
+        parser.error("print stock must be an existing print profile ID")
     profile_root = args.profile_root.resolve()
     if len(set(args.stocks)) != len(args.stocks) or any(
         not re.fullmatch(r"[a-zA-Z0-9_-]+", stock) or
@@ -120,8 +128,10 @@ def main() -> None:
     images = {}
     for stock in ["none", *args.stocks]:
         destination = output / (stock + ".jpg")
-        subprocess.run([str(ASSAY), "--character-probe-preview", str(profile_root), str(chart_path), str(destination), stock],
-                       cwd=ROOT, check=True)
+        command = [str(ASSAY), "--character-probe-preview", str(profile_root), str(chart_path), str(destination), stock]
+        if args.print_stock != "none":
+            command += [args.print_stock, "noauto" if args.print_auto_off else "auto"]
+        subprocess.run(command, cwd=ROOT, check=True)
         image = cv2.imread(str(destination), cv2.IMREAD_COLOR)
         if image is None:
             raise RuntimeError(f"missing final preview for {stock}")
@@ -156,7 +166,9 @@ def main() -> None:
               "configuration": {"scene_analysis_version": 2, "pipeline": "filmic_v4", "grain": "off", "halation": "off", "bloom": 0,
                                 "adaptive": False, "exposure_placement": "as_shot", "film_exposure_ev": 0,
                                 "rendered_input": 80, "patch_order": "reverse" if args.reverse else "forward",
-                                "stocks": list(images), "profile_sha256": profile_hashes, "hue_epsilon": 0.01},
+                                "stocks": list(images), "profile_sha256": profile_hashes, "hue_epsilon": 0.01,
+                                "print_stock": args.print_stock,
+                                "print_auto_timing": None if args.print_stock == "none" else not args.print_auto_off},
               "patches": results}
     (output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Measured {sum(p['valid'] for p in patches)}/{len(patches)} valid chart patches: {output / 'report.json'}")

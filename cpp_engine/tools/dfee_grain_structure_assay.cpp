@@ -296,7 +296,8 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 struct Probe { const char* name; float strength, size, roughness; };
 
 void character_probe_preview(const fs::path& root, const fs::path& input,
-                             const fs::path& output, const std::string& stock) {
+                             const fs::path& output, const std::string& stock,
+                             const std::string& print_stock = "none", bool print_auto_timing = true) {
     require(fs::is_regular_file(input), "probe input must exist");
     require(!fs::exists(output), "probe output must be new");
     dfee::EngineSession session(root);
@@ -309,6 +310,8 @@ void character_probe_preview(const fs::path& root, const fs::path& input,
     request.grain_strength = 0;
     request.halation_strength = 0;
     request.bloom = 0;
+    request.print_stock = print_stock;
+    request.print_auto_timing = print_auto_timing;
     const auto response = session.render_preview(request);
     require(response.ok, ("character probe preview: " + response.error.detail).c_str());
     std::ofstream stream(output, std::ios::binary);
@@ -1337,8 +1340,10 @@ int main(int argc, char** argv) {
                 std::cout << " cam_xyz00=" << c.cam_xyz[0][0] << '\n';
             }
         }
-        else if (argc == 6 && std::string(argv[1]) == "--character-probe-preview")
-            character_probe_preview(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5]);
+        else if ((argc == 6 || argc == 7 || argc == 8) && std::string(argv[1]) == "--character-probe-preview")
+            // Optional: print stock id, then "auto" (default) or "noauto" for print timing.
+            character_probe_preview(fs::absolute(argv[2]), fs::absolute(argv[3]), fs::absolute(argv[4]), argv[5],
+                                    argc >= 7 ? argv[6] : "none", argc < 8 || std::string(argv[7]) != "noauto");
         else if (argc == 3 && std::string(argv[1]) == "--color-boundary-audit") color_boundary_audit(fs::absolute(argv[2]));
         else if (argc == 3 && std::string(argv[1]) == "--exposure-path-audit") exposure_path_audit(fs::absolute(argv[2]));
         else if (argc == 4 && std::string(argv[1]) == "--decode-comparison")
