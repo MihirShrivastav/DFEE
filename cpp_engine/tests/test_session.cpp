@@ -779,6 +779,95 @@ void test_color_mixer_like_lightroom() {
     std::filesystem::remove(file);
 }
 
+dfee::NativePreviewRenderRequest develop_scan_request(const std::filesystem::path& file) {
+    auto request = grain_free(base_request(file, "portra_400"));
+    request.scene_analysis_version = 2;
+    request.halation = "Off";
+    return request;
+}
+
+void set_develop_scan_look(dfee::NativePreviewRenderRequest& r) {
+    r.scan_auto = true;
+    r.scan_punch = 40.0F;
+    r.scan_fade = 30.0F;
+    r.scan_color = 30.0F;
+    r.scan_palette = -50.0F;
+    r.scan_balance_warmth = 20.0F;
+}
+
+void test_develop_scan_session_identity_and_effect() {
+    const auto file = write_scene("develop_scan_identity", 0, 240, 160);
+    dfee::EngineSession session(kRepoRoot);
+    const auto plain_request = develop_scan_request(file);
+    auto neutral_request = plain_request;
+    neutral_request.scan_auto = false;
+    neutral_request.scan_punch = neutral_request.scan_highlights = neutral_request.scan_shadows = 0.0F;
+    neutral_request.scan_fade = neutral_request.scan_color = neutral_request.scan_palette = 0.0F;
+    neutral_request.scan_balance_warmth = neutral_request.scan_balance_tint = 0.0F;
+    neutral_request.scan_fade_color = "stock";
+    const auto plain = session.render_preview(plain_request);
+    const auto neutral = session.render_preview(neutral_request);
+    expect(plain.ok && neutral.ok, "develop scan identity renders");
+    expect(plain.jpeg_bytes == neutral.jpeg_bytes, "neutral Develop & Scan is an exact bypass");
+    auto punchy = plain_request;
+    punchy.scan_punch = 60.0F;
+    const auto punched = session.render_preview(punchy);
+    expect(punched.ok, "punch renders: " + punched.error.detail);
+    const auto diff = compare_images(decode_jpeg(plain.jpeg_bytes), decode_jpeg(punched.jpeg_bytes));
+    std::cout << "  develop scan punch 60: mean " << diff.mean_abs << ", max " << diff.max_abs << '\n';
+    expect(diff.mean_abs > 1.0, "scan_punch must change the render");
+    std::filesystem::remove(file);
+    std::cout << "test_develop_scan_session_identity_and_effect passed\n";
+}
+
+void test_develop_scan_preview_export_parity() {
+    const auto file = write_scene("develop_scan_parity", 0, 128, 96);
+    const auto output = kFixtureDir / "session_test_develop_scan_output.png";
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    set_develop_scan_look(look);
+    auto proxy_req = proxy_request(look);
+    proxy_req.max_edge = 128;
+    const auto proxy = session.render_look_proxy(proxy_req);
+    expect(proxy.ok, "develop scan proxy: " + proxy.error.detail);
+    dfee::NativeExportRequest export_request;
+    static_cast<dfee::NativePreviewRenderRequest&>(export_request) = look;
+    export_request.export_format = "png16";
+    export_request.output_path = output;
+    const auto exported = session.export_image(export_request);
+    expect(exported.ok, "develop scan export: " + exported.error.detail);
+    cv::Mat exported8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+    const auto diff = compare_images(proxy_to_bgr(proxy), exported8);
+    std::cout << "  develop scan preview/export: mean " << diff.mean_abs << ", max " << diff.max_abs << '\n';
+    expect(diff.mean_abs < 1.0 && diff.max_abs <= 8, "Develop & Scan preview/export agreement");
+    std::error_code ignored;
+    std::filesystem::remove(output, ignored);
+    std::filesystem::remove(file);
+    std::cout << "test_develop_scan_preview_export_parity passed\n";
+}
+
+void test_develop_scan_crop_uses_full_frame() {
+    const auto file = write_scene("develop_scan_crop", 0, 480, 320);
+    dfee::EngineSession session(kRepoRoot);
+    auto full = develop_scan_request(file);
+    set_develop_scan_look(full);
+    auto cropped = full;
+    cropped.crop_x = 0.0F; cropped.crop_y = 0.0F; cropped.crop_w = 0.5F; cropped.crop_h = 1.0F;
+    const auto a = session.render_preview(full);
+    const auto b = session.render_preview(cropped);
+    expect(a.ok && b.ok, "develop scan crop renders");
+    const cv::Mat whole = decode_jpeg(a.jpeg_bytes);
+    const cv::Mat left = whole(cv::Rect(0, 0, whole.cols / 2, whole.rows)).clone();
+    cv::Mat part;
+    cv::resize(decode_jpeg(b.jpeg_bytes), part, left.size(), 0, 0, cv::INTER_AREA);
+    const auto diff = compare_images(left, part);
+    std::cout << "  develop scan crop vs full frame: mean " << diff.mean_abs << ", max " << diff.max_abs << '\n';
+    expect(diff.mean_abs < 1.0, "a crop keeps the full-frame Auto scan baseline");
+    std::filesystem::remove(file);
+    std::cout << "test_develop_scan_crop_uses_full_frame passed\n";
+}
+
 void test_analysis_v2_exposure_and_export() {
     const auto original = kFixtureDir / "session_test_analysis_v2.tif";
     const auto doubled = kFixtureDir / "session_test_analysis_v2_doubled.tif";
@@ -1094,6 +1183,9 @@ int main(int argc, char** argv) {
             std::cout << "Analysis v2 session tests passed\n";
             return 0;
         }
+        test_develop_scan_session_identity_and_effect();
+        test_develop_scan_preview_export_parity();
+        test_develop_scan_crop_uses_full_frame();
         test_light_character_tiff_is_noop();
         test_analysis_v2_exposure_and_export();
         test_halation_desktop_control_path();

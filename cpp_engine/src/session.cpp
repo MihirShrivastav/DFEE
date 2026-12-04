@@ -1,3 +1,4 @@
+#include "dfee/develop_scan.hpp"
 #include "dfee/session.hpp"
 #include "dfee/tone_controls.hpp"
 #include "dfee/color_grading.hpp"
@@ -3065,6 +3066,10 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 ? renderer.apply_filmic_halation_bloom(rendered, halation_source, zone_masks, spatial_masks, effects)
                 : renderer.apply_halation_bloom(rendered, zone_masks, spatial_masks, render_plan.material_effects);
         }
+        // Auto scan measures the whole, grain-free film frame (crop and geometry come later),
+        // so preview, proxy and export agree.
+        const bool develop_scan = !develop_scan_is_identity(render_plan.develop_scan);
+        const ScanBaseline scan_base = develop_scan ? estimate_scan_baseline(rendered, render_plan.develop_scan) : ScanBaseline{};
         if (options.include_grain) {
             ScopedStageTimer substage(engine, p + "_film_stage_grain");
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
@@ -3093,6 +3098,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 ? renderer.apply_filmic_grain(rendered, spatial_masks, render_plan.material_effects)
                 : renderer.apply_film_grain(rendered, spatial_masks, render_plan.material_effects);
         }
+        if (develop_scan) {
+            ScopedStageTimer substage(engine, p + "_film_stage_develop_scan");
+            rendered = apply_develop_scan(rendered, render_plan.develop_scan, scan_base, &zone_masks.exposure_ev);
+        }
+        if (options.dump_stages && develop_scan) dump_stage(rendered, "34a_develop_scan");
         if (render_plan.print_finish.has_value()) {
             ScopedStageTimer substage(engine, p + "_film_stage_print_finish");
             rendered = renderer.apply_print_finish(rendered, *render_plan.print_finish);
@@ -3871,8 +3881,14 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                                 working_spatial_masks,
                                 render_plan->material_effects);
                     }
+                    const bool develop_scan = request.stock != "none" && !develop_scan_is_identity(render_plan->develop_scan);
+                    const ScanBaseline scan_base = develop_scan
+                        ? estimate_scan_baseline(rendered, render_plan->develop_scan) : ScanBaseline{};
                     if (render_plan->film_response.exposure_referenced_zones)
                         grading_exposure = std::move(working_zone_masks.exposure_ev);
+                    LuminanceImage scan_exposure;   // Palette's exposure proxy when grading has none
+                    if (develop_scan && render_plan->develop_scan.palette != 0.0F && grading_exposure.empty())
+                        scan_exposure = std::move(working_zone_masks.exposure_ev);
                     working_zone_masks = ZoneMasks();
                     trace_mem(project_root_, "after_acutance+halation");
                     if (request.stock != "none") {
@@ -3883,6 +3899,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     }
                     working_spatial_masks = SpatialMasks();
                     trace_mem(project_root_, "after_grain");
+                    if (develop_scan) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_develop_scan");
+                        rendered = apply_develop_scan(rendered, render_plan->develop_scan, scan_base,
+                            grading_exposure.empty() ? &scan_exposure : &grading_exposure);
+                    }
                     if (request.stock != "none" && render_plan->print_finish.has_value()) {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_print_finish");
                         rendered = renderer.apply_print_finish(rendered, *render_plan->print_finish);
