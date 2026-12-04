@@ -1,4 +1,5 @@
 #include "dfee/analyzer.hpp"
+#include <cstring>
 #include "dfee/bias.hpp"
 #include "dfee/bridge_utils.hpp"
 #include "dfee/characteristic_curve.hpp"
@@ -4824,6 +4825,9 @@ void test_print_2383_density_tables() {
 }
 
 // ---- Density print model (print_density_v1) ----
+#ifndef PRINT_V2_RAMP_HASH
+#define PRINT_V2_RAMP_HASH 18250116235066877716ULL  // captured from print_v2 before the density stage was added
+#endif
 namespace print_test {
 dfee::PrintDensityTables tables_2383() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
@@ -4929,6 +4933,114 @@ void test_print_density_extremes() {
         check(print_test::luminance(out) >= print_test::luminance(black) - 1e-7F, "black stays the darkest print output");
     }
     check(print_test::luminance(black) < 0.01F, "a black frame prints near the print's D-max");
+}
+
+namespace print_test {
+dfee::Image ramp_image(int w, int h) {
+    dfee::Image img(w, h, 3);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const std::size_t b = (static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 3U;
+            const float v = std::pow(static_cast<float>(x + 1) / static_cast<float>(w), 2.2F);
+            img.pixels[b + 0] = v * (0.7F + 0.3F * static_cast<float>(y) / static_cast<float>(h));
+            img.pixels[b + 1] = v;
+            img.pixels[b + 2] = v * (1.0F - 0.3F * static_cast<float>(y) / static_cast<float>(h));
+        }
+    }
+    return img;
+}
+std::uint64_t image_hash(const dfee::Image& img) {
+    std::uint64_t hash = 1469598103934665603ULL;
+    for (const float v : img.pixels) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof(bits));
+        hash = (hash ^ bits) * 1099511628211ULL;
+    }
+    return hash;
+}
+dfee::PrintFinishPlan print_v2_plan() {
+    dfee::PrintFinishPlan plan;
+    plan.use_print_v2 = true;
+    plan.strength = 0.8F;
+    plan.print_c = 10.0F;
+    plan.print_contrast = 20.0F;
+    plan.characteristic_curve = dfee::CharacteristicCurve{1.05F, 6.4F, 1.9F, 0.86F, 1.75F, 0.96F, 0.01F, 0.985F};
+    plan.chroma_scale = 1.03F;
+    plan.highlight_bias_lab = {0.0F, 0.2F, 0.9F};
+    return plan;
+}
+dfee::PrintFinishPlan density_plan(bool auto_timing) {
+    dfee::PrintFinishPlan plan;
+    plan.use_print_density = true;
+    plan.density_tables = tables_2383();
+    plan.negative = negative_250d_like(1.0F);
+    plan.auto_timing = auto_timing;
+    return plan;
+}
+// A frame rendered through the 250D-like film curve, exposure shifted by ev stops.
+dfee::Image film_frame(float ev) {
+    const auto inv = negative_250d_like(1.0F);
+    dfee::Image img(32, 32, 3);
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const std::size_t b = (static_cast<std::size_t>(y) * 32U + static_cast<std::size_t>(x)) * 3U;
+            const float stops = -3.0F + 6.0F * static_cast<float>(x) / 31.0F + ev;
+            const float l = film_output_luma(inv, stops);
+            img.pixels[b + 0] = l * 1.05F;
+            img.pixels[b + 1] = l;
+            img.pixels[b + 2] = l * 0.92F;
+        }
+    }
+    return img;
+}
+}  // namespace print_test
+
+void test_print_v2_unchanged() {
+    const dfee::FilmRenderer renderer;
+    const auto out = renderer.apply_print_finish(print_test::ramp_image(16, 16), print_test::print_v2_plan());
+    const auto hash = print_test::image_hash(out);
+    std::cout << "print_v2 ramp hash " << hash << "\n";
+    check(hash == PRINT_V2_RAMP_HASH, "print_v2 output is unchanged");
+}
+
+void test_print_density_identity_at_zero_strength() {
+    const dfee::FilmRenderer renderer;
+    auto plan = print_test::density_plan(true);
+    plan.strength = 0.0F;
+    const auto in = print_test::ramp_image(16, 16);
+    const auto out = renderer.apply_print_finish(in, plan);
+    check(out.pixels == in.pixels, "print strength 0 is exact identity");
+}
+
+void test_print_density_dispatch() {
+    const dfee::FilmRenderer renderer;
+    const auto in = print_test::ramp_image(16, 16);
+    const auto density = renderer.apply_print_finish(in, print_test::density_plan(false));
+    const auto v2 = renderer.apply_print_finish(in, print_test::print_v2_plan());
+    check(density.pixels != v2.pixels && density.pixels != in.pixels, "a density plan uses the density print stage");
+    const auto plan = print_test::density_plan(false);
+    for (const std::size_t px : {std::size_t{0}, std::size_t{100}, std::size_t{255}}) {
+        const auto expected = dfee::print_pixel(*plan.density_tables, plan.negative, dfee::PrintSettings{},
+                                                in.pixels[px * 3], in.pixels[px * 3 + 1], in.pixels[px * 3 + 2]);
+        for (std::size_t c = 0; c < 3; ++c) {
+            check(std::abs(density.pixels[px * 3 + c] - expected[c]) < 2e-3F * std::max(1.0F, expected[c]),
+                  "the density print stage matches print_pixel");
+        }
+    }
+}
+
+void test_print_auto_timing_exposure_invariance() {
+    const dfee::FilmRenderer renderer;
+    const auto mid = [](const dfee::Image& img) {   // centre column pixel = scene mid-grey at ev 0
+        const std::size_t b = (16U * 32U + 16U) * 3U;
+        return 0.2126F * img.pixels[b] + 0.7152F * img.pixels[b + 1] + 0.0722F * img.pixels[b + 2];
+    };
+    const float auto0 = mid(renderer.apply_print_finish(print_test::film_frame(0.0F), print_test::density_plan(true)));
+    const float auto1 = mid(renderer.apply_print_finish(print_test::film_frame(1.0F), print_test::density_plan(true)));
+    const float off0 = mid(renderer.apply_print_finish(print_test::film_frame(0.0F), print_test::density_plan(false)));
+    const float off1 = mid(renderer.apply_print_finish(print_test::film_frame(1.0F), print_test::density_plan(false)));
+    check(std::abs(auto1 / auto0 - 1.0F) < 0.15F, "auto timing prints two exposures alike");
+    check(off1 / off0 > 1.40F, "without auto timing an overexposed negative prints brighter");
 }
 
 int main() {
@@ -5044,6 +5156,10 @@ int main() {
         test_print_points_scale();
         test_print_projection_grey();
         test_print_density_extremes();
+        test_print_v2_unchanged();
+        test_print_density_identity_at_zero_strength();
+        test_print_density_dispatch();
+        test_print_auto_timing_exposure_invariance();
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif

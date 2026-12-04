@@ -1,4 +1,5 @@
 #include "dfee/renderer.hpp"
+#include "dfee/print_density.hpp"
 #include "dfee/characteristic_curve.hpp"
 #include "dfee/color_spaces.hpp"
 #include "dfee/emulation_analysis.hpp"
@@ -2931,6 +2932,21 @@ Image FilmRenderer::apply_print_finish(
     const float strength = print_finish.strength;
     if (strength <= 0.0F) {
         return rgb_linear;
+    }
+
+    if (print_finish.use_print_density && print_finish.density_tables.has_value()) {
+        // Density print model: recover the negative, time it, print it, project it.
+        PrintSettings settings;
+        settings.density_points = print_finish.density_points;
+        settings.light_c = print_finish.light_c;
+        settings.light_m = print_finish.light_m;
+        settings.light_y = print_finish.light_y;
+        settings.contrast = print_finish.print_contrast;
+        settings.paper_black = print_finish.print_black_point;
+        if (print_finish.auto_timing) {
+            settings.auto_log_h = auto_timing_log_h(*print_finish.density_tables, print_finish.negative, rgb_linear);
+        }
+        return apply_print_density(rgb_linear, *print_finish.density_tables, print_finish.negative, settings, strength);
     }
 
     if (print_finish.use_print_v2) {

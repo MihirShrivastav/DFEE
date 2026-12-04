@@ -1,5 +1,7 @@
 #include "dfee/print_density.hpp"
 
+#include "dfee/parallel.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -227,6 +229,136 @@ std::array<float, 3> project_print(const PrintDensityTables& t, const std::array
 std::array<float, 3> print_pixel(const PrintDensityTables& t, const NegativeInversion& inv, const PrintSettings& s,
                                  float r, float g, float b) {
     return project_print(t, print_status_a(t, s, negative_density(inv, r, g, b)));
+}
+
+
+namespace {
+
+// Per-render lookup tables: inverse film tone and the three analytical dye curves.
+struct PrintLuts {
+    static constexpr int kN = 4096;
+    float tone_max = 1.0F;
+    std::vector<float> stops_of_tone;                 // index: tone / tone_max
+    float log_h_lo = 0.0F, log_h_hi = 1.0F;
+    std::array<std::vector<float>, 3> dye;            // index: (log_h - lo) / (hi - lo)
+};
+
+float lut_at(const std::vector<float>& lut, float u) {
+    const float f = std::clamp(u, 0.0F, 1.0F) * static_cast<float>(lut.size() - 1U);
+    const std::size_t i = std::min(static_cast<std::size_t>(f), lut.size() - 2U);
+    const float t = f - static_cast<float>(i);
+    return lut[i] + (lut[i + 1] - lut[i]) * t;
+}
+
+PrintLuts build_luts(const PrintDensityTables& t, const NegativeInversion& inv) {
+    PrintLuts l;
+    const float k = std::clamp(inv.tone_strength, 0.0F, 1.0F);
+    const auto forward = [&](float stops) {
+        const float luma_in = std::max(inv.scene_midtone_anchor, 1e-6F) * std::exp2(stops - inv.scene_exposure_shift);
+        const float in_tone = std::pow(luma_in, 1.0F / 2.2F);
+        return in_tone + k * (curve_eval(inv.curve, stops) - in_tone);
+    };
+    l.tone_max = std::max(forward(12.0F), 1e-3F);
+    l.stops_of_tone.resize(PrintLuts::kN);
+    for (int i = 0; i < PrintLuts::kN; ++i) {
+        const float tone = l.tone_max * static_cast<float>(i) / static_cast<float>(PrintLuts::kN - 1);
+        l.stops_of_tone[static_cast<std::size_t>(i)] = bisect_increasing(forward, tone, -16.0F, 12.0F);
+    }
+    l.log_h_lo = t.log_h.front();
+    l.log_h_hi = t.log_h.back();
+    for (std::size_t c = 0; c < 3; ++c) {
+        const auto m = monotone_tangents(t.log_h, t.analytical[c]);
+        l.dye[c].resize(PrintLuts::kN);
+        for (int i = 0; i < PrintLuts::kN; ++i) {
+            const float e = l.log_h_lo + (l.log_h_hi - l.log_h_lo) * static_cast<float>(i) / static_cast<float>(PrintLuts::kN - 1);
+            l.dye[c][static_cast<std::size_t>(i)] = hermite(t.log_h, t.analytical[c], m, e);
+        }
+    }
+    return l;
+}
+
+std::array<float, 3> lut_negative_density(const PrintLuts& l, const NegativeInversion& inv, float r, float g, float b) {
+    const float rr = std::max(r, 0.0F), gg = std::max(g, 0.0F), bb = std::max(b, 0.0F);
+    const float y = 0.2126F * rr + 0.7152F * gg + 0.0722F * bb;
+    const float tone = std::pow(y, 1.0F / 2.2F);
+    const float stops_y = tone >= l.tone_max ? 12.0F : lut_at(l.stops_of_tone, tone / l.tone_max);
+    const float v[3] = {rr, gg, bb};
+    std::array<float, 3> out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        float stops = stops_y;
+        if (y > 1e-9F) stops += std::log2(std::max(v[c], 1e-6F * y) / y);
+        out[c] = inv.gamma_negative * kLog10Of2 * std::clamp(stops, -20.0F, 16.0F);
+    }
+    return out;
+}
+
+std::array<float, 3> lut_print_rgb(const PrintLuts& l, const PrintDensityTables& t, const PrintSettings& s,
+                                   const std::array<float, 3>& negative) {
+    const auto log_h = print_log_h(t, s, negative);
+    const float slope = 1.0F + kContrastRange * std::clamp(s.contrast / 100.0F, -1.0F, 1.0F);
+    std::array<float, 3> dye{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        const float e = t.base_log_h[c] + (log_h[c] - t.base_log_h[c]) * slope;
+        dye[c] = lut_at(l.dye[c], (e - l.log_h_lo) / (l.log_h_hi - l.log_h_lo));
+    }
+    std::array<float, 3> status_a{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        const float integral = t.crosstalk[c * 3 + 0] * dye[0] + t.crosstalk[c * 3 + 1] * dye[1] + t.crosstalk[c * 3 + 2] * dye[2];
+        status_a[c] = paper_black_shape(integral, t.density[c].back(), s.paper_black);
+    }
+    return project_print(t, status_a);
+}
+
+}  // namespace
+
+std::array<float, 3> auto_timing_log_h(const PrintDensityTables& t, const NegativeInversion& inv, const Image& img) {
+    if (img.channels != 3 || img.width <= 0 || img.height <= 0) return {0.0F, 0.0F, 0.0F};
+    const PrintLuts l = build_luts(t, inv);
+    const int stride = std::max(1, std::max(img.width, img.height) / 256);
+    const float cx = 0.5F * static_cast<float>(img.width - 1);
+    const float cy = 0.5F * static_cast<float>(img.height - 1);
+    const float sigma = 0.35F * static_cast<float>(std::min(img.width, img.height));
+    double sum[3] = {0.0, 0.0, 0.0};
+    double weight_sum = 0.0;
+    for (int y = 0; y < img.height; y += stride) {
+        for (int x = 0; x < img.width; x += stride) {
+            const std::size_t b = (static_cast<std::size_t>(y) * static_cast<std::size_t>(img.width) + static_cast<std::size_t>(x)) * 3U;
+            const auto d = lut_negative_density(l, inv, img.pixels[b], img.pixels[b + 1], img.pixels[b + 2]);
+            const float dx = static_cast<float>(x) - cx;
+            const float dy = static_cast<float>(y) - cy;
+            const float spread = std::max({d[0], d[1], d[2]}) - std::min({d[0], d[1], d[2]});
+            const double w = std::exp(-(dx * dx + dy * dy) / (2.0F * sigma * sigma)) / (1.0F + 4.0F * spread);
+            for (int c = 0; c < 3; ++c) sum[c] += w * d[static_cast<std::size_t>(c)];
+            weight_sum += w;
+        }
+    }
+    if (weight_sum <= 0.0) return {0.0F, 0.0F, 0.0F};
+    // log_h = base - D + auto: printing the mean density at base needs auto = mean.
+    return {static_cast<float>(sum[0] / weight_sum), static_cast<float>(sum[1] / weight_sum),
+            static_cast<float>(sum[2] / weight_sum)};
+}
+
+Image apply_print_density(const Image& in, const PrintDensityTables& t, const NegativeInversion& inv,
+                          const PrintSettings& s, float strength) {
+    if (in.channels != 3) throw std::invalid_argument("apply_print_density expects a 3-channel RGB image");
+    const float k = std::clamp(strength, 0.0F, 1.0F);
+    if (k <= 0.0F) return in;
+    const PrintLuts l = build_luts(t, inv);
+    Image out(in.width, in.height, 3);
+    parallel_for_index(static_cast<std::ptrdiff_t>(in.pixel_count()), [&](std::ptrdiff_t pidx) {
+        const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
+        const auto printed = lut_print_rgb(l, t, s, lut_negative_density(l, inv, in.pixels[b], in.pixels[b + 1], in.pixels[b + 2]));
+        for (std::size_t c = 0; c < 3; ++c) {
+            if (k >= 1.0F) {
+                out.pixels[b + c] = printed[c];
+            } else {
+                const float a = std::pow(std::max(in.pixels[b + c], 0.0F), 1.0F / 2.2F);
+                const float p = std::pow(printed[c], 1.0F / 2.2F);
+                out.pixels[b + c] = std::pow(std::max(0.0F, a + k * (p - a)), 2.2F);
+            }
+        }
+    });
+    return out;
 }
 
 }  // namespace dfee

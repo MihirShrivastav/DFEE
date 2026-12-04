@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dfee/develop_scan.hpp"
+#include "dfee/print_density.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -272,6 +273,16 @@ struct PrintFinishPlan {
     float chroma_scale = 1.0F;
     float shadow_chroma_scale = 1.0F;
     float highlight_chroma_scale = 1.0F;
+
+    // Density print model (print_pipeline: print_density_v1). Checked before use_print_v2.
+    bool use_print_density = false;
+    std::optional<PrintDensityTables> density_tables;
+    NegativeInversion negative;     // the camera stock's tone, for recovering exposure
+    bool auto_timing = true;
+    float density_points = 0.0F;    // printer points
+    float light_c = 0.0F;
+    float light_m = 0.0F;
+    float light_y = 0.0F;
 };
 
 struct RenderPlan {

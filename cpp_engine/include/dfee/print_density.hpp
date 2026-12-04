@@ -70,6 +70,16 @@ struct PrintSettings {
                                                   const std::array<float, 3>& negative);
 // Status A density -> display linear RGB.
 [[nodiscard]] std::array<float, 3> project_print(const PrintDensityTables& tables, const std::array<float, 3>& status_a);
+// Auto timing (integrate to grey): the print exposure offset per layer that makes the
+// frame's weighted mean negative density print at LAD. Weights favour the centre
+// (Gaussian, sigma 0.35 of the short side) and damp strongly coloured areas
+// (1 / (1 + 4 * density spread)) so one dominant colour does not swing the balance.
+[[nodiscard]] std::array<float, 3> auto_timing_log_h(const PrintDensityTables& tables, const NegativeInversion& inversion,
+                                                     const Image& film_output);
+// The print stage over an image. strength blends input and print in perceptual tone;
+// 0 returns the input unchanged.
+[[nodiscard]] Image apply_print_density(const Image& film_output, const PrintDensityTables& tables,
+                                        const NegativeInversion& inversion, const PrintSettings& settings, float strength);
 // The whole chain for one film-output pixel.
 [[nodiscard]] std::array<float, 3> print_pixel(const PrintDensityTables& tables, const NegativeInversion& inversion,
                                                const PrintSettings& settings, float r, float g, float b);
