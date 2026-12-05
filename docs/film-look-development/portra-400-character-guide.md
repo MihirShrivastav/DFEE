@@ -243,6 +243,58 @@ Probe reports are in `test-outputs/p400-baseline-20261206/` and
 re-recorded; that waits for approval of the look. `dfee_session_tests` already
 fails before the golden check, on the pre-existing halo check.
 
+## Airy Skies Revision (2026-12-06)
+
+A bracket and lighting-set review on new RAWs (12 frames, including darker skin,
+shade, overcast and golden hour) found pale skies still turning cream or peach.
+The blue pixels were tracked through the stage dumps. In the bright zone, three
+chroma reducers stacked: `cyan_blue_highlight_compression`,
+`highlight_desaturation` and `chroma_coupling.hi_compression`. They sat on top of
+the warm `highlight_bias_lab` and the crossover highlight cast. Together they
+removed about two thirds of a pale sky's blue.
+
+| Setting | Was | Now |
+|---|---|---|
+| `hue_saturation_response.cyan_blue_highlight_compression` | 0.38 | 0.0 |
+| `hue_saturation_response.highlight_desaturation` | 0.46 | 0.40 |
+| `chroma_coupling.hi_compression` | 0.44 | 0.30 |
+| `color_response.highlight_bias_lab` | [0.1, 0.45, 0.85] | [0.1, 0.30, 0.55] |
+| `crossover.highlight_cast_a / _b` | 0.03 / 0.07 | 0.02 / 0.04 |
+
+The authored blue and cyan highlight hold now does the shaping alone.
+
+Probe at +1 EV, as chroma ratio against no film:
+
+| | Blue | Cyan |
+|---|---|---|
+| Was | 0.73 | 0.72 |
+| Now | 0.96 | 0.92 |
+
+- Every other family is within 0.04 of before.
+- Whites at +1 EV stay warm, at b +0.010 (was +0.016).
+
+On seven sky RAWs, with Auto scan on:
+
+| | Mean pale-sky a/b | Warm pixels in pale sky |
+|---|---|---|
+| Was | +0.004 / +0.007 | 92% |
+| Now | −0.000 / −0.004 | 54% |
+
+Sheets: `test-outputs/p400-sky-20261206/`.
+
+Two effects that remain are engine-wide, not Portra 400 settings:
+
+- **Auto scan warms blue-dominated scenes and cools golden-hour scenes.** Its
+  grey-world balance counts pale sky and warm light as neutral. With Auto scan
+  off, the pale sky keeps b −0.008. Golden-hour skin keeps b +0.052 instead of
+  +0.043. Every Portra shows the same shift.
+- **Bright scenes render darker on the film path.** The Corvette frame is
+  darker on every stock: neutrals by −0.04 in the mids and −0.08 in the
+  highlights. Portra 160, 400, 800 and Gold are within 0.01 of each other there,
+  so this is placement and shoulder, not stock colour.
+
+Both are in the engine design note on separating the negative from the scan.
+
 ## Not Established
 
 - Photographic review on RAWs is pending.

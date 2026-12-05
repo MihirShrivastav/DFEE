@@ -4508,6 +4508,15 @@ static void test_v2_stock_authored_character() {
     // Print Grain Index 37 (E-4050), between Portra 160's 29 and Portra 800's 45.
     check(number("portra_400", "crossover.highlight_cast_a") <= number("portra_160", "crossover.highlight_cast_a"),
           "Portra 400 whites no pinker than Portra 160's");
+    // Portra 400's airy skies (2026-12-06 lighting-set review): pale and bright blues keep
+    // their colour instead of turning cream, so the highlight-zone chroma reducers and the
+    // warm highlight cast sit below the other Portras'.
+    for (const char* key : {"hue_saturation_response.cyan_blue_highlight_compression",
+                            "chroma_coupling.hi_compression", "crossover.highlight_cast_b"}) {
+        check(number("portra_400", key) < number("portra_160", key) &&
+                  number("portra_400", key) < number("portra_800", key),
+              std::string("Portra 400 skies keep their blue: ") + key + " below Portra 160's and 800's");
+    }
     check(grain_model("portra_400") == "correlated", "Portra 400 uses the correlated grain model");
     check(number("portra_400", "grain.target_pgi_35mm_4x6") == 37.0, "Portra 400 Print Grain Index 37");
     check(number("portra_160", "grain.strength") < number("portra_400", "grain.strength") &&

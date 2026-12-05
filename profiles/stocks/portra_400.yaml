@@ -37,17 +37,19 @@ color_response:
   - 0.80
   highlight_bias_lab:
   - 0.1
-  - 0.45
-  - 0.85
+  - 0.30
+  - 0.55
   blue_cast_suppression: 0.38
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.14
   red_orange_midtone_compression: 0.22
   yellow_green_muting: 0.18
-  cyan_blue_highlight_compression: 0.38
+  cyan_blue_highlight_compression: 0.0
+  # Airy skies (2026-12-06): no separate cyan-blue highlight compression; the authored
+  # blue/cyan highlight hold already shapes bright blues, and stacking the two halved them.
   neon_compression: 0.74
-  highlight_desaturation: 0.46
+  highlight_desaturation: 0.40
 grain:
   # Kodak E-4050: Print Grain Index 37 at 4x6 (35 mm), between Portra 160 (29) and 800 (45).
   default_model: correlated
@@ -90,7 +92,7 @@ halation:
 chroma_coupling:
   hi_rolloff_start: 0.72
   hi_rolloff_rate: 1.35
-  hi_compression: 0.44
+  hi_compression: 0.30
   sh_rolloff_start: 0.14
   sh_compression: 0.36
   hi_hue_conv_rad: 0.3
@@ -123,11 +125,12 @@ crossover:
   # a step up from 160 but still restrained. The highlight cast was 0.14/0.21 from the
   # pre-V2 scale and turned bright skies peach. V2 (2026-12-06): clean, faintly creamy
   # whites (Lomography 35 mm highlights are near neutral, a ~0) and shadows that drift
-  # cyan-green rather than blue when underexposed.
+  # cyan-green rather than blue when underexposed. Highlight cast 0.03/0.07 -> 0.02/0.04
+  # (2026-12-06 lighting-set review): pale skies were still turning cream.
   shadow_cast_a: -0.04
   shadow_cast_b: -0.08
-  highlight_cast_a: 0.03
-  highlight_cast_b: 0.07
+  highlight_cast_a: 0.02
+  highlight_cast_b: 0.04
   exposure_sensitivity: 0.38
 authored_character:
   # Portra 400: natural warm skin with creamy highlights, slightly sage greens,
