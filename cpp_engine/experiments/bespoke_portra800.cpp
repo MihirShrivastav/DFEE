@@ -250,6 +250,12 @@ int main(int argc, char** argv) {
     req.adaptive = true;
     req.grain = "Auto";
     req.halation = "Auto";
+    // DFEE_EFFECTS_OFF=grain,halation turns those stock effects off for matched on/off measurement.
+    if (const char* off = std::getenv("DFEE_EFFECTS_OFF")) {
+        const std::string o = off;
+        if (o.find("grain") != std::string::npos) req.grain = "Off";
+        if (o.find("halation") != std::string::npos) req.halation = "Off";
+    }
     req.film_contrast = film_contrast;
     req.shadow_lift = shadow_lift;
     req.highlight_rolloff = env_f("DFEE_HL_ROLLOFF", 100.0F);  // 0..200, 100 = stock default

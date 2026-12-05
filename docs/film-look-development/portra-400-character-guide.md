@@ -132,7 +132,7 @@ The baseline probe of the earlier profile found three problems:
 | `characteristic_curve.toe_hardness` | 0.60 | 0.66 | −4 EV was the most lifted of the anchors |
 | `authored_character` | see below | see below | Unmuted yellow and cyan; airy, cyan-leaning blues |
 | `grain` | strength 0.26, size 0.35, model unset, PGI 34 | `default_model: correlated`, strength 0.17, size 0.40, PGI 37 | Kodak's PGI; the old strength exceeded Portra 800's |
-| `halation.strength` | 0.10 | 0.08 | Antihalation layer; between Portra 160 and the old value |
+| `halation` | specular, strength 0.10 | scene-referred, strength 0.28 | Red-orange fringe on point lights; see Halation below |
 
 The authored character is stored with the usual damping already applied (see
 [V2 stock colour profiles](v2-stock-color-profiles.md#per-stock-decisions)):
@@ -148,9 +148,58 @@ The authored character is stored with the usual damping already applied (see
 | Magenta | S −5% | S −3% |
 | Highlight zone | blue S +24%, cyan S +13% | blue S +32%, cyan S +16% |
 
-**Halation.** The V2 scene-referred halation (`scene_response`) is calibrated
-only for Portra 800 and CineStill 800T. No source establishes a Portra 400
-kernel, so Portra 400 keeps the specular model at a restrained strength.
+**Halation (revised 2026-12-06).** The first V2 pass kept the specular model
+at 0.08. On three night RAWs (neon sign, fairground, lanterns) that glow was
+almost invisible and nearly neutral in colour (red bias +0.1). Real halation is
+red-orange, because light reflected from the base re-exposes the red layer
+first. Portra 400 has a conventional antihalation layer like Portra 800's, and
+reviews describe only faint glow around point lights. It now uses the
+scene-referred model at about half of Portra 800's return:
+
+| Setting | Portra 400 | Portra 800 |
+|---|---|---|
+| `strength` | 0.28 | 0.55 |
+| `threshold` | 0.80 | 0.75 |
+| `exposure_gain` | 1.3 | 1.5 |
+| `radius_inner` / `radius_outer` | 6 / 24 | 8 / 28 |
+| core / fringe weight, colours | as Portra 800 | |
+
+Halation on minus off, preview JPEG codes:
+
+| Frame | Old 0.08 (mean / p99.5 / red bias) | Now | Portra 800 |
+|---|---|---|---|
+| Neon | 1.22 / 23 / +1.1 | 2.04 / 30 / +4.0 | 3.83 / 50 / +7.9 |
+| Fairground | 1.53 / 13 / +0.1 | 1.84 / 17 / +2.9 | 3.15 / 32 / +4.9 |
+| Lanterns | 1.15 / 10 / +0.1 | 1.17 / 14 / +0.9 | 1.67 / 26 / +2.1 |
+| Lighthouse (day) | — | 0.82 / 4 / +0.1 | — |
+
+In daylight the only local change is a faint fringe on the sunlit tower's
+shadowed edge, under 6 codes and invisible at 3× zoom. Sheets:
+`test-outputs/p400-halation-cand-20261206/crops_{neon,fair,lanterns}.jpg`.
+
+**Grain measurement (2026-12-06).** A flat grey ramp (−4 to +3 EV, 3072×2048)
+was exported at full resolution with grain on and off. Display luma residual,
+in 8-bit codes:
+
+| EV | −4 | −3 | −2 | −1 | 0 | +1 | +2 |
+|---|---|---|---|---|---|---|---|
+| Portra 160 (PGI 29) | 0.07 | 0.20 | 0.43 | 0.89 | 1.55 | 1.98 | 0.70 |
+| **Portra 400 (PGI 37)** | 0.10 | 0.32 | 0.69 | 1.43 | 2.50 | 3.21 | 1.12 |
+| Portra 800 (PGI 45) | 0.05 | 0.35 | 0.94 | 2.10 | 3.86 | 4.87 | 1.21 |
+| Gold 200 (PGI 44) | 0.09 | 0.40 | 0.98 | 2.14 | 3.87 | 4.90 | 1.31 |
+| UltraMax 400 (PGI 46) | 0.01 | 0.26 | 0.91 | 2.33 | 4.48 | 5.57 | 0.86 |
+
+- Strength across stocks follows Kodak's index: each 8 PGI points multiplies
+  amplitude by about 1.6, and Portra 400 sits midway between 160 and 800.
+- The tonal shape is the renderer's, for every stock. Grain is added in the
+  output image's density, so its display amplitude follows display brightness.
+  It peaks at +1 EV (skies) and nearly vanishes below −2 EV. A scanned negative
+  behaves the other way: thin, underexposed shadows show the most grain and
+  overexposure smooths it. Grain size (autocorrelation half-width 0.55 px at
+  the 2048 reference) does not change with exposure, so
+  `underexposure_coarsening` only adds a little amplitude.
+- This is an engine-wide model question, not a Portra 400 setting. It is open
+  for review. Report: `test-outputs/p400-grain-baseline-20261206/grain.json`.
 
 ## Measured Result
 
@@ -203,4 +252,5 @@ fails before the golden check, on the pre-existing halo check.
   Portra 160 and 800 targets. It has not yet been compared on 100% crops.
 - Scanner differences (Frontier cooler, Noritsu warmer) are not modelled. The
   profile aims for the neutral middle.
-- No Portra-specific halation kernel exists in the available sources.
+- No Portra-specific halation kernel exists in the available sources; the
+  halation is scaled from Portra 800 and judged on three night frames.

@@ -4513,6 +4513,12 @@ static void test_v2_stock_authored_character() {
     check(number("portra_160", "grain.strength") < number("portra_400", "grain.strength") &&
               number("portra_400", "grain.strength") < number("portra_800", "grain.strength"),
           "Portra 400 grain between Portra 160's and Portra 800's");
+    // Portra 400 halation: the scene-referred red fringe around point lights, weaker and
+    // later-onset than Portra 800's (same antihalation design, slower emulsion).
+    check(number("portra_400", "halation.scene_response") == 1.0, "Portra 400 uses scene-referred halation");
+    check(number("portra_400", "halation.strength") < number("portra_800", "halation.strength") &&
+              number("portra_400", "halation.threshold") > number("portra_800", "halation.threshold"),
+          "Portra 400 halation weaker and later than Portra 800's");
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "ektar_100", "ultramax_400"}) {
         check(number("vision3_250d", "halation.strength") < number(id, "halation.strength"),
               std::string("Vision3 250D (rem-jet) halation below ") + id);

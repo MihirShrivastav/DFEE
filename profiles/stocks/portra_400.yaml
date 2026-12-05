@@ -67,18 +67,26 @@ grain:
   underexposure_coarsening: 0.22
   overexposure_smoothing: 0.30
 halation:
+  # Conventional antihalation layer: a faint red-orange fringe around strong point
+  # lights only, about half of Portra 800's V2 return (portra-400-character-guide.md).
   trigger: specular_only
-  strength: 0.08
+  strength: 0.28
+  threshold: 0.80
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.3
+  core_weight: 0.70
+  fringe_weight: 1.40
   radius_inner: 6
   radius_outer: 24
   warm_core:
   - 1.0
-  - 0.6
-  - 0.3
+  - 0.18
+  - 0.03
   red_fringe:
   - 1.0
-  - 0.2
-  - 0.05
+  - 0.03
+  - 0.0
 chroma_coupling:
   hi_rolloff_start: 0.72
   hi_rolloff_rate: 1.35
