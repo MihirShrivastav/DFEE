@@ -4918,6 +4918,28 @@ void test_print_projection_grey() {
     }
 }
 
+// 2383 is built for a dark cinema (system contrast ~1.5); a desktop is viewed dim/lit
+// (~1.1-1.25). The projection eases contrast on both sides of mid-grey for that, keeping
+// mid-grey, the clear base white and the print's D-max black where they were.
+void test_print_projection_dim_surround() {
+    const auto t = print_test::tables_2383();
+    const float p = std::log(0.18F) / std::log(0.1F);
+    const auto dark = [&](float above_lad) {   // the plain dark-surround power, neutral
+        return 0.18F * std::pow(10.0F, -above_lad * p);
+    };
+    const auto shown = [&](float above_lad) {
+        return print_test::luminance(dfee::project_print(t, {t.lad[0] + above_lad, t.lad[1] + above_lad, t.lad[2] + above_lad}));
+    };
+    check(shown(-0.5F) < 0.95F * dark(-0.5F), "upper mids ease toward the base white too (got " +
+          std::to_string(shown(-0.5F)) + ", dark " + std::to_string(dark(-0.5F)) + ")");
+    const float base = t.density[1].front() - t.lad[1];
+    check(std::abs(shown(base) - dark(base)) < 0.02F * dark(base), "the clear base stays white");
+    check(shown(0.6F) > 1.2F * dark(0.6F), "lower mids open up for a dim viewing room (got " +
+          std::to_string(shown(0.6F)) + ", dark " + std::to_string(dark(0.6F)) + ")");
+    const float d_max = t.density[1].back() - t.lad[1];
+    check(std::abs(shown(d_max) - dark(d_max)) < 0.05F * dark(d_max), "the print's D-max black stays where it was");
+}
+
 void test_print_density_extremes() {
     const auto t = print_test::tables_2383();
     const auto inv = print_test::negative_250d_like(1.0F);
@@ -5305,6 +5327,7 @@ int main() {
         test_print_mid_grey_hits_lad();
         test_print_points_scale();
         test_print_projection_grey();
+        test_print_projection_dim_surround();
         test_print_density_extremes();
         test_print_v2_unchanged();
         test_print_density_identity_at_zero_strength();

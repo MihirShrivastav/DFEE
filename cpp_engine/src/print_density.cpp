@@ -260,12 +260,39 @@ std::array<float, 3> project_print(const PrintDensityTables& t, const std::array
     // clear base -> about 1, D-max -> near 0. Smooth and monotone; no clip, no floor.
     const float p = std::log(kDisplayMidGrey) / std::log(std::pow(10.0F, -kLadVisualDensity));
     std::array<float, 3> out{};
+    std::array<float, 3> black{};
+    std::array<float, 3> white{};
     for (std::size_t c = 0; c < 3; ++c) {
         const float d_min = t.density[c].front();
         const float lad_t = std::pow(10.0F, -(t.lad[c] - d_min));
         const float scale = kDisplayMidGrey / std::pow(lad_t, p);
         const float transmittance = std::pow(10.0F, -std::max(status_a[c] - d_min, 0.0F));
         out[c] = scale * std::pow(transmittance, p);
+        black[c] = scale * std::pow(std::pow(10.0F, -(t.density[c].back() - d_min)), p);
+        white[c] = scale;   // the clear base
+    }
+    // Viewing surround. The print is made for a dark cinema (system contrast about 1.5); a
+    // desktop is viewed in a lit room (about 1.1), where the same print reads crushed and hot.
+    // Ease the contrast in log luminance by 1.1/1.5 on both sides of mid-grey, toward fixed
+    // ends: the print's own D-max black and its clear-base white. Blended in over the first
+    // stop each side so there is no kink at grey; black and white do not move, so nothing is
+    // lifted to a haze and whites stay white.
+    constexpr float kSurroundContrast = 1.1F / 1.5F;
+    const auto luma = [](const std::array<float, 3>& v) { return 0.2126F * v[0] + 0.7152F * v[1] + 0.0722F * v[2]; };
+    const float y = luma(out);
+    const float y_black = luma(black);
+    const float y_white = luma(white);
+    // Beyond D-max or the clear base (unreachable for a real print) the projection is left as it was.
+    if (y > y_black && y < y_white && y_black > 0.0F && y_black < kDisplayMidGrey && y_white > kDisplayMidGrey) {
+        const float x = std::log(y / kDisplayMidGrey);
+        const float x_end = std::log((x < 0.0F ? y_black : y_white) / kDisplayMidGrey);
+        const float u = std::clamp(x / x_end, 0.0F, 1.0F);
+        const float s = kSurroundContrast;
+        const float eased = x_end * (s * u + (1.0F - s) * u * u);   // slope s at grey, the end fixed
+        const float b = std::clamp(std::abs(x) / std::log(2.0F), 0.0F, 1.0F);
+        const float w = b * b * (3.0F - 2.0F * b);
+        const float gain = std::exp(w * (eased - x));
+        for (auto& v : out) v *= gain;
     }
     return out;
 }

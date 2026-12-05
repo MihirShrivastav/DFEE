@@ -41,13 +41,18 @@ For each pixel, after the film stage and the scan:
    - Paper black softens only the densest half of the range.
 4. **Projection.** Transmission is mapped to display so that LAD lands on 0.18 and the film
    base lands on white.
+5. **Viewing surround.** A print is made for a dark cinema, where end-to-end contrast of
+   about 1.5 looks right; a desktop in a lit room wants about 1.1 (Poynton; Bartleson and
+   Breneman). The projection eases contrast in log luminance by 1.1/1.5 on both sides of
+   mid-grey, toward fixed ends at D-max black and clear-base white, blended in over the first
+   stop. Black and white do not move, so there is no haze lift.
 
 **Auto timing** is an integrate-to-grey analyser:
 - It takes the centre-weighted mean negative density, damping saturated areas, and times
   that to LAD.
 - It is off by default (see Timing).
 
-## Measurements (probe chart, Vision3 250D, developed-TIFF path at 80, neutral lights)
+## Measurements before the viewing surround (probe chart, Vision3 250D, developed-TIFF path at 80, neutral lights)
 
 Display luminance of the neutral ramp:
 
@@ -80,6 +85,21 @@ Reports:
 - `test-outputs/print-2383-probe-20261205-plain/`
 - `test-outputs/print-2383-probe-20261205-fix-auto/`
 - `test-outputs/print-2383-probe-20261205-fix-noauto/`
+
+## Viewing surround (added 2026-12-05 after user review)
+
+On a portrait the print read too contrasty and crushed: the dark-cinema projection shown on a
+desktop. With the surround compensation (probe, Auto off, neutral lights):
+
+| | −2 EV Y | +1 EV Y | +2 EV Y | slope −2..0 | slope 0..+1 | slope +1..+2 |
+|---|---|---|---|---|---|---|
+| 250D alone | 0.0535 | 0.3309 | 0.5980 | 0.90 | 0.82 | 0.85 |
+| 2383 before | 0.0191 | 0.4698 | 0.7197 | 1.77 | 1.08 | 0.62 |
+| 2383 now | 0.0269 | 0.4191 | 0.6692 | 1.51 | 0.94 | 0.68 |
+
+The print stays denser and richer than the scan, as a print should. Sheets:
+`test-outputs/print-2383-raws-20261205-surround2/sheet_{van,garden,building}.jpg`;
+probe: `test-outputs/print-2383-probe-20261205-surround2/`.
 
 ## Bug found during tuning
 
