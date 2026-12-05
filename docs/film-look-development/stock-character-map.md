@@ -88,7 +88,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `gold_200` | ? | Warm yellow/gold hypothesis | ? | Superia for consumer color; Portra for warm color response |
 | `kodachrome_64` | Dense, contrasty slide target | Rich reds and deep color target; exposure response still under review | Fine-grain target; correlated comparison pending | Reviewed anchor; not a universal slide template |
 | `portra_160` | Soft | Natural warm-skin hypothesis | Fine-grain intent | Astia for gentle portrait appearance, not slide behavior |
-| `portra_400` | ? | Warm, restrained highlights hypothesis | ? | Pro 400H for soft portrait palette; own color trajectories |
+| `portra_400` | Low contrast, long open toe | Creamy skin, clean whites, airy cyan-leaning blues; see [guide](portra-400-character-guide.md) | PGI 37 (Kodak E-4050) | Portra 160 and 800 gallery anchors; Pro 400H for soft portrait palette |
 | `portra_800` | ? | Warm portrait / low-light hypothesis | More visible grain intent | Gold for warmth; 500T for low-light controls, not tungsten balance |
 | `pro_400h` | Airy hypothesis | Pastel, mint-green hypothesis | ? | Portra 400 for portrait context; independent green response |
 | `provia_100f` | Slide; ? curve | Neutral color hypothesis | ? | Ektachrome for clean slide; independent curve |

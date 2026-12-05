@@ -116,7 +116,7 @@ Stored values (H hue, S saturation, D depth in EV):
 | Stock | Red | Orange | Yellow | Green | Cyan | Blue | Magenta | Per-tone |
 |---|---|---|---|---|---|---|---|---|
 | Portra 160 | H -6°, S +14%, D -0.03 | H -4.5°, S +6%, D +0.04 | S -3% | S -5% | H -4.5°, D +0.05 | H -9°, D +0.05 | – | highlight blue S +24%, cyan S +13% |
-| Portra 400 | H -6°, S +16%, D -0.04 | H -4.5°, S +5%, D +0.03 | S -8% | H -3°, S -16%, D -0.04 | H +4.5°, S -5% | S +8%, D -0.04 | S -5% | highlight blue S +24%, cyan S +13% |
+| Portra 400 (updated 2026-12-06) | H -6°, S +16%, D -0.04 | H -4.5°, S +5%, D +0.03 | – | H -3°, S -16%, D -0.04 | – | H -3°, S +13%, D -0.01 | S -3% | highlight blue S +32%, cyan S +16% |
 | Portra 800 | H -6°, S +13%, D -0.05 | H -4.5°, S +3% | S +5%, D -0.03 | S -3%, D -0.04 | S +5%, D -0.03 | S +13%, D -0.07 | S +3% | highlight blue S +24%, cyan S +13% |
 | Gold 200 | H -4.5°, D -0.03 | H -3°, S +8% | H -6°, S +10%, D +0.04 | H -6°, S -10% | S -5% | S -6%, D +0.03 | S -3% | highlight blue S +16%, cyan S +8% |
 | Superia 400 | H -4.5°, D +0.04 | H -4.5°, S -5%, D +0.03 | H +4.5°, S -3% | H +7.5°, D -0.05 | D -0.03 | H +6°, S +5% | H -4.5°, S +13%, D +0.03 | – |
@@ -127,14 +127,18 @@ Stored values (H hue, S saturation, D depth in EV):
 
 UltraMax 400 and Vision3 250D were added later the same day, with their own
 research: see the [UltraMax 400](ultramax-400-character-guide.md) and
-[Vision3 250D](vision3-250d-character-guide.md) guides.
+[Vision3 250D](vision3-250d-character-guide.md) guides. Portra 400 was
+re-researched and retuned on 2026-12-06: see the
+[Portra 400 guide](portra-400-character-guide.md). Its row above and its line
+below are current; the measurements further down are from 2026-12-04.
 
 Per-stock intent (also in each YAML):
 
 - **Portra 160:** the quietest Portra. Reds are gentle but distinct and skin is
   luminous. Skies are pale and lean cyan; greens and yellows stay natural.
-- **Portra 400:** natural warm skin and creamy highlights; sage greens and quiet
-  yellows; reds with body; blues that stay blue as they brighten.
+- **Portra 400:** natural, creamy skin and clean whites; slightly sage greens and
+  sunny yellows; reds with body; airy, slightly cyan blues that stay blue as they
+  brighten.
 - **Portra 800:** the richest Portra. Substantial reds, deep cool greens and dense
   blues sit beside natural skin.
 - **Gold 200:** golden, luminous yellows and rich oranges lead. Greens lean warm,
