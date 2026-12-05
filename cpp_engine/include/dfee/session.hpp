@@ -48,7 +48,7 @@ public:
     [[nodiscard]] CudaStatus cuda_status() const noexcept;
 
     // Returns true when the given effect_pipeline_version is accepted by this
-    // native engine build (parity_v1, filmic_v2, filmic_v3, filmic_v4). Empty
+    // native engine build (parity_v1, filmic_v2, filmic_v3, filmic_v4, filmic_v5). Empty
     // resolves to the default (parity_v1).
     [[nodiscard]] static bool is_effect_pipeline_supported(const std::string& version);
 

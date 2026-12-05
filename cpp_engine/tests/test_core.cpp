@@ -4594,6 +4594,40 @@ static void test_pipeline_gate() {
     std::printf("test_pipeline_gate passed\n");
 }
 
+// Negative-scan phase 2, Task 1: filmic_v5 is a characteristic-curve pipeline.
+static void test_filmic_v5_is_accepted() {
+    check(!dfee::validate_effect_pipeline_version("filmic_v5").has_value(), "filmic_v5 is accepted");
+    check(dfee::EngineSession::is_effect_pipeline_supported("filmic_v5"), "filmic_v5 is supported");
+    check(dfee::is_characteristic_curve_pipeline("filmic_v5"), "filmic_v5 uses the characteristic curve");
+    check(dfee::is_subtractive_effect_pipeline("filmic_v5"), "filmic_v5 runs the subtractive stages");
+#if DFEE_HAS_OPENCV
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto fixture = repo_root / "raw_files" / "native_core_test_filmic_v5.tif";
+    cv::Mat ramp(48, 96, CV_16UC3);
+    for (int y = 0; y < ramp.rows; ++y)
+        for (int x = 0; x < ramp.cols; ++x) {
+            const auto v = static_cast<std::uint16_t>(65535.0 * x / (ramp.cols - 1));
+            ramp.at<cv::Vec3w>(y, x) = cv::Vec3w(static_cast<std::uint16_t>(v / 2), v, static_cast<std::uint16_t>(v * 0.8));
+        }
+    check(cv::imwrite(fixture.string(), ramp), "write filmic_v5 fixture");
+    struct Cleanup { std::filesystem::path p; ~Cleanup() { std::filesystem::remove(p); } } cleanup{fixture};
+    dfee::EngineSession session(repo_root);
+    const auto render = [&](const char* version) {
+        dfee::NativePreviewRenderRequest r;
+        r.filename = fixture.string();
+        r.stock = "portra_400";
+        r.effect_pipeline_version = version;
+        r.grain = "Off";
+        r.halation = "Off";
+        const auto out = session.render_preview(r);
+        check(out.ok, std::string("render ") + version + ": " + out.error.detail);
+        return out.jpeg_bytes;
+    };
+    check(render("filmic_v4") == render("filmic_v5"), "filmic_v5 renders exactly like filmic_v4 at film EV 0");
+#endif
+    std::printf("test_filmic_v5_is_accepted passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5328,6 +5362,7 @@ int main() {
         test_color_character_synthetic_zone_hue_fixture();
         test_characteristic_curve();
         test_pipeline_gate();
+        test_filmic_v5_is_accepted();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

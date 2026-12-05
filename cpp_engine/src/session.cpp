@@ -60,6 +60,9 @@ constexpr const char* kDefaultEffectPipelineVersion = "parity_v1";
 constexpr const char* kFilmicEffectPipelineVersion = "filmic_v2";
 constexpr const char* kSubtractiveEffectPipelineVersion = "filmic_v3";
 constexpr const char* kCharacteristicEffectPipelineVersion = "filmic_v4";
+// filmic_v4 plus the negative stage: exposure latitude with scan re-centring
+// (2026-12-06-negative-scan-separation-design.md).
+constexpr const char* kNegativeScanEffectPipelineVersion = "filmic_v5";
 
 #if DFEE_HAS_OPENCV
 Image apply_authored_stock_character(const Image& input, const LuminanceImage& exposure,
@@ -99,28 +102,35 @@ NativeEngineMetadata build_engine_metadata() {
 [[nodiscard]] bool is_filmic_effect_pipeline(const std::string& value) {
     const std::string normalized = normalized_effect_pipeline_version(value);
     return normalized == kFilmicEffectPipelineVersion || normalized == kSubtractiveEffectPipelineVersion ||
-           normalized == kCharacteristicEffectPipelineVersion;
+           normalized == kCharacteristicEffectPipelineVersion || normalized == kNegativeScanEffectPipelineVersion;
 }
 
 [[nodiscard]] bool is_subtractive_effect_pipeline_impl(const std::string& value) {
     const std::string n = normalized_effect_pipeline_version(value);
-    return n == kSubtractiveEffectPipelineVersion || n == kCharacteristicEffectPipelineVersion;
+    return n == kSubtractiveEffectPipelineVersion || n == kCharacteristicEffectPipelineVersion ||
+           n == kNegativeScanEffectPipelineVersion;
 }
 
 [[nodiscard]] bool is_characteristic_curve_pipeline_impl(const std::string& value) {
-    return normalized_effect_pipeline_version(value) == kCharacteristicEffectPipelineVersion;
+    const std::string n = normalized_effect_pipeline_version(value);
+    return n == kCharacteristicEffectPipelineVersion || n == kNegativeScanEffectPipelineVersion;
+}
+
+[[nodiscard]] bool is_negative_scan_pipeline_impl(const std::string& value) {
+    return normalized_effect_pipeline_version(value) == kNegativeScanEffectPipelineVersion;
 }
 
 [[nodiscard]] std::optional<NativeError> validate_effect_pipeline_version_impl(const std::string& value) {
     const std::string normalized = normalized_effect_pipeline_version(value);
     if (normalized == kDefaultEffectPipelineVersion || normalized == kFilmicEffectPipelineVersion ||
-        normalized == kSubtractiveEffectPipelineVersion || normalized == kCharacteristicEffectPipelineVersion) {
+        normalized == kSubtractiveEffectPipelineVersion || normalized == kCharacteristicEffectPipelineVersion ||
+        normalized == kNegativeScanEffectPipelineVersion) {
         return std::nullopt;
     }
     return NativeError{
         .code = "UNSUPPORTED_EFFECT_PIPELINE_VERSION",
         .user_message = "The requested effect pipeline version is not supported by this native engine build.",
-        .detail = "Supported effect_pipeline_version values: parity_v1, filmic_v2, filmic_v3, filmic_v4. Requested: " + normalized,
+        .detail = "Supported effect_pipeline_version values: parity_v1, filmic_v2, filmic_v3, filmic_v4, filmic_v5. Requested: " + normalized,
     };
 }
 
@@ -1038,6 +1048,7 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.adaptive = request.adaptive;
     controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
     controls.characteristic_pipeline = is_characteristic_curve_pipeline_impl(request.effect_pipeline_version);
+    controls.negative_stage = is_negative_scan_pipeline_impl(request.effect_pipeline_version);
     controls.film_exposure_ev = request.film_exposure_ev;
     controls.halation_strength = request.halation_strength;
     controls.halation_threshold = request.halation_threshold;
@@ -2924,6 +2935,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.adaptive = request.adaptive;
         controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
         controls.characteristic_pipeline = is_characteristic_curve_pipeline_impl(request.effect_pipeline_version);
+        controls.negative_stage = is_negative_scan_pipeline_impl(request.effect_pipeline_version);
         if (request.scene_analysis_version != 1 && request.scene_analysis_version != 2)
             throw std::invalid_argument("Unsupported scene_analysis_version (expected 1 or 2)");
         controls.scene_analysis_v2 = request.scene_analysis_version == 2 && controls.characteristic_pipeline;
