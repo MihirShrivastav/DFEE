@@ -64,9 +64,17 @@ struct ScanTone {
 // Auto scan: like a lab operator setting each frame. Measured on the film output before
 // grain (grain would make the percentiles depend on resolution). Levels move 35% of the way
 // to the frame's darkest and brightest tones (P0.1/P99.9 of OKLab L, each capped at 0.15);
-// the grey balance is the mean a,b of mid-tone neutrals minus the Light character cast,
-// capped at 0.02, and needs at least 0.5% neutral pixels. Identity when auto_scan is off.
-[[nodiscard]] ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p);
+// the grey balance is a robust mean a,b of mid-tone neutrals (pale sky excluded, the least
+// coloured 40% kept, 10% trimmed each side) minus the Light character cast, capped at 0.012,
+// and needs at least 0.5% neutral pixels. scene_balance, from estimate_scan_balance, replaces
+// the balance measured on the film. Identity when auto_scan is off.
+[[nodiscard]] ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p,
+                                                  const std::optional<std::array<float, 2>>& scene_balance = std::nullopt);
+
+// Auto scan's grey balance measured on the film's input (the developed scene before the
+// stock acts), so it removes the source cast and leaves the stock's own neutral cast.
+// Pass the result to estimate_scan_baseline. {0,0} when auto_scan is off or monochrome.
+[[nodiscard]] std::array<float, 2> estimate_scan_balance(const Image& scene_rgb_linear, const DevelopScanParams& p);
 
 // Applies the stage to linear sRGB. Values above 1 and below 0 pass through unclamped.
 // exposure_proxy is the film's exposure map (needed only for Palette).

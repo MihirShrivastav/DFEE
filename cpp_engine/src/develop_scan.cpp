@@ -109,7 +109,57 @@ std::array<double, 12> palette_hue_shifts(float palette) { return scaled(kPalett
 std::array<double, 12> palette_chroma_gains(float palette) { return scaled(kPaletteChroma, palette, 1.0); }
 std::array<double, 12> palette_lightness_ev(float palette) { return scaled(kPaletteLightnessEv, palette, 0.0); }
 
-ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p) {
+namespace {
+// Auto scan's grey balance (2026-12-06-negative-scan-separation-design.md, section 4).
+// Grey world over mid-tone near-neutrals, made robust the way camera AWB filters grey
+// regions: pale sky is excluded (it is blue, not a cast), only the least coloured 40% of
+// the candidates count, and the mean is trimmed 10% each side. Capped at 0.012 OKLab,
+// about 1.5x the largest camera white-balance error in the 2026-12-06 review set.
+constexpr float kBalanceCap = 0.012F;
+
+float trimmed_mean(std::vector<float>& v) {
+    std::sort(v.begin(), v.end());
+    const std::size_t cut = v.size() / 10;
+    double sum = 0.0;
+    for (std::size_t i = cut; i < v.size() - cut; ++i) sum += v[i];
+    return static_cast<float>(sum / static_cast<double>(v.size() - 2 * cut));
+}
+
+std::array<float, 2> grey_balance(const Image& rgb_linear, const DevelopScanParams& p) {
+    const std::size_t n = rgb_linear.pixel_count();
+    if (!p.auto_scan || p.monochrome || n == 0) return {0.0F, 0.0F};
+    std::vector<std::array<float, 3>> candidates;   // a, b, chroma
+    for (std::size_t i = 0; i < n; ++i) {
+        const float* px = &rgb_linear.pixels[i * 3U];
+        const auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
+        if (!(L >= 0.35F && L <= 0.75F)) continue;
+        const float c = std::hypot(a, b);
+        if (c >= 0.03F) continue;
+        const float hue = std::atan2(b, a) * 57.29578F;   // -180..180
+        const bool sky = b < -0.005F && hue < -80.0F && hue > -160.0F;   // 200..280 degrees
+        if (!sky) candidates.push_back({a, b, c});
+    }
+    if (candidates.empty() || static_cast<double>(candidates.size()) < 0.005 * static_cast<double>(n)) return {0.0F, 0.0F};
+    std::vector<float> chroma;
+    chroma.reserve(candidates.size());
+    for (const auto& c : candidates) chroma.push_back(c[2]);
+    const std::size_t k = (chroma.size() * 2) / 5;
+    std::nth_element(chroma.begin(), chroma.begin() + static_cast<std::ptrdiff_t>(k), chroma.end());
+    const float gate = std::max(chroma[k], 0.008F);
+    std::vector<float> as, bs;
+    for (const auto& c : candidates)
+        if (c[2] <= gate) { as.push_back(c[0]); bs.push_back(c[1]); }
+    return {std::clamp(trimmed_mean(as) - p.light_cast_ab[0], -kBalanceCap, kBalanceCap),
+            std::clamp(trimmed_mean(bs) - p.light_cast_ab[1], -kBalanceCap, kBalanceCap)};
+}
+}  // namespace
+
+std::array<float, 2> estimate_scan_balance(const Image& scene_rgb_linear, const DevelopScanParams& p) {
+    return grey_balance(scene_rgb_linear, p);
+}
+
+ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopScanParams& p,
+                                    const std::optional<std::array<float, 2>>& scene_balance) {
     ScanBaseline out;
     const std::size_t n = film_rgb_linear.pixel_count();
     if (!p.auto_scan || n == 0) return out;
@@ -117,18 +167,11 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
     constexpr float kMaxL = 1.5F;
     constexpr float kStrength = 0.35F;   // designer's call: keep each stock's toe and latitude
     std::vector<std::uint32_t> histogram(kBins, 0);
-    double sum_a = 0.0, sum_b = 0.0;
-    std::size_t neutrals = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const float* px = &film_rgb_linear.pixels[i * 3U];
-        const auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
+        const float L = to_oklab(px[0], px[1], px[2])[0];
         const float clamped = std::isfinite(L) ? std::clamp(L, 0.0F, kMaxL) : 0.0F;
         ++histogram[static_cast<std::size_t>(std::min(kBins - 1, static_cast<int>(clamped / kMaxL * kBins)))];
-        if (L >= 0.35F && L <= 0.75F && std::hypot(a, b) < 0.03F) {
-            sum_a += a;
-            sum_b += b;
-            ++neutrals;
-        }
     }
     const auto percentile = [&](double q) {
         const double target = q * static_cast<double>(n);
@@ -141,12 +184,9 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
     };
     out.black_l = kStrength * std::clamp(percentile(0.001), 0.0F, 0.15F);
     out.white_l = 1.0F - kStrength * std::clamp(1.0F - percentile(0.999), 0.0F, 0.15F);
-    if (!p.monochrome && neutrals > 0 && static_cast<double>(neutrals) >= 0.005 * static_cast<double>(n)) {
-        const float mean_a = static_cast<float>(sum_a / static_cast<double>(neutrals));
-        const float mean_b = static_cast<float>(sum_b / static_cast<double>(neutrals));
-        out.balance_a = std::clamp(mean_a - p.light_cast_ab[0], -0.02F, 0.02F);
-        out.balance_b = std::clamp(mean_b - p.light_cast_ab[1], -0.02F, 0.02F);
-    }
+    const auto balance = (scene_balance && !p.monochrome) ? *scene_balance : grey_balance(film_rgb_linear, p);
+    out.balance_a = balance[0];
+    out.balance_b = balance[1];
     return out;
 }
 

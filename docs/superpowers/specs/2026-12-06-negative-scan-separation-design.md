@@ -232,6 +232,29 @@ These changes are independent of 1–3 and can ship first:
   - a pale-sky frame's sky keeps b < 0 with Auto scan on;
   - a warm-light frame keeps at least 90% of its skin b.
 
+### Phase 1 result (implemented 2026-12-06)
+
+- **Built as section 4, plus one change found while measuring.** The grey balance is now
+  measured on the developed scene, before the stock acts (`estimate_scan_balance`), not
+  on the film output.
+  - Measured on the output, Auto scan treated each stock's intended neutral cast (for
+    example Portra's warm whites) as an error and removed up to 0.02 of it.
+  - Measured on the scene, it removes only the source cast.
+  - Levels are still measured on the film output.
+- **Kayak pale sky:** reached; 0.002 b from Auto-off, inside the 0.003 target.
+- **Seven sky frames:**
+  - pale-sky output a/b went from −0.0004 / −0.0038 to −0.0044 / −0.0106 (Auto off:
+    −0.0064 / −0.0083);
+  - pale-sky pixels rendered warm: 54% → 18%.
+- **Golden-hour portrait:** skin b went from 0.0424 to 0.0461, which is 91% of
+  Auto-off's 0.0508. Highlight b went from 0.0175 to 0.0212.
+- **Goldens:** `ramp__portra_400` drifts max 46, mean 6.4. Before this change it drifted
+  max 40, mean 5.8 from the Portra 400 V2 profile. The audit stops at the first drift.
+  Nothing is rebaselined.
+- **`light_cast_ab` on the golden-hour frame:** near zero because the camera recorded a
+  near-daylight white balance. The warmth is in the scene, so Auto scan still takes about
+  9% of it. That is accepted as scanner-like.
+
 ## Phases (each gets its own plan)
 
 1. **Auto scan balance (section 4).**

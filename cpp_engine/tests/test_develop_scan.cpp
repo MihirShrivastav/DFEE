@@ -355,8 +355,42 @@ void test_baseline_balance() {
 void test_baseline_balance_clamped() {
     const auto img = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.5F, 0.0F, 0.025F}; });
     const auto b = dfee::estimate_scan_baseline(img, auto_on());
-    check(std::abs(b.balance_b - 0.02F) < 1e-6F, "grey balance is capped at 0.02");
+    check(std::abs(b.balance_b - 0.012F) < 1e-6F, "grey balance is capped at 0.012");
     std::cout << "test_baseline_balance_clamped passed\n";
+}
+
+// Negative-scan design phase 1 (2026-12-06-negative-scan-separation-design.md, section 4).
+void test_balance_ignores_pale_sky() {
+    // Half true grey, half pale blue sky that is under the old 0.03 neutral chroma limit.
+    const auto img = lab_image(32, 32, [](int x, int) {
+        return x < 16 ? std::array<float, 3>{0.55F, 0.0F, 0.0F} : std::array<float, 3>{0.62F, -0.008F, -0.025F};
+    });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(std::abs(b.balance_a) < 0.002F && std::abs(b.balance_b) < 0.002F,
+          "pale sky is not mistaken for a cast (" + std::to_string(b.balance_a) + ", " + std::to_string(b.balance_b) + ")");
+    std::cout << "test_balance_ignores_pale_sky passed\n";
+}
+
+void test_balance_robust_to_tinted_neutrals() {
+    // Most neutrals carry a small cast; a fifth are warm-tinted surfaces still under 0.03.
+    const auto img = lab_image(40, 40, [](int x, int) {
+        return x < 32 ? std::array<float, 3>{0.55F, 0.006F, 0.0F} : std::array<float, 3>{0.55F, 0.025F, 0.010F};
+    });
+    const auto b = dfee::estimate_scan_baseline(img, auto_on());
+    check(std::abs(b.balance_a - 0.006F) < 0.001F && std::abs(b.balance_b) < 0.001F,
+          "tinted surfaces do not drag the balance (" + std::to_string(b.balance_a) + ", " + std::to_string(b.balance_b) + ")");
+    std::cout << "test_balance_robust_to_tinted_neutrals passed\n";
+}
+
+void test_balance_measured_on_scene_keeps_stock_cast() {
+    // The scene carries a camera cast; the film adds the stock's own warm neutral on top.
+    const auto scene = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.55F, 0.008F, 0.0F}; });
+    const auto film = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.57F, 0.008F, 0.010F}; });
+    const auto measured = dfee::estimate_scan_balance(scene, auto_on());
+    const auto b = dfee::estimate_scan_baseline(film, auto_on(), measured);
+    check(std::abs(b.balance_a - 0.008F) < 0.001F, "the camera cast is removed");
+    check(std::abs(b.balance_b) < 0.001F, "the stock's own warm neutral survives Auto scan");
+    std::cout << "test_balance_measured_on_scene_keeps_stock_cast passed\n";
 }
 
 void test_baseline_balance_needs_neutrals() {
@@ -513,6 +547,9 @@ int main() {
         test_baseline_levels_partial();
         test_baseline_balance();
         test_baseline_balance_clamped();
+        test_balance_ignores_pale_sky();
+        test_balance_robust_to_tinted_neutrals();
+        test_balance_measured_on_scene_keeps_stock_cast();
         test_baseline_balance_needs_neutrals();
         test_baseline_flat_frame_safe();
         test_baseline_scale_stable();

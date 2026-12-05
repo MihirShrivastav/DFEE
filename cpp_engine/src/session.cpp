@@ -3019,6 +3019,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
             }
             if (options.dump_stages) dump_stage(rendered, "10_baseline");
         }
+        // Auto scan's grey balance is measured on the developed scene, before the stock acts,
+        // so it removes the source cast and keeps the stock's own neutral cast.
+        const auto scan_scene_balance = render_plan.develop_scan.auto_scan
+            ? std::optional<std::array<float, 2>>(estimate_scan_balance(rendered, render_plan.develop_scan))
+            : std::nullopt;
         if (render_plan.stock_type == "monochrome") {
             ScopedStageTimer substage(engine, p + "_film_stage_panchromatic");
             rendered = renderer.apply_panchromatic_conversion(rendered, render_plan.film_response);
@@ -3093,7 +3098,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         // Auto scan measures the whole, grain-free film frame (crop and geometry come later),
         // so preview, proxy and export agree.
         const bool develop_scan = !develop_scan_is_identity(render_plan.develop_scan);
-        const ScanBaseline scan_base = develop_scan ? estimate_scan_baseline(rendered, render_plan.develop_scan) : ScanBaseline{};
+        const ScanBaseline scan_base = develop_scan ? estimate_scan_baseline(rendered, render_plan.develop_scan, scan_scene_balance) : ScanBaseline{};
         if (options.scan_auto_out != nullptr && render_plan.develop_scan.auto_scan) {
             // Auto scan subtracts its measured cast; in slider units that is -balance / 0.03.
             *options.scan_auto_out = {
@@ -3851,6 +3856,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         rendered = renderer.apply_filmic_halation_bloom(
                             rendered, halation_source, working_zone_masks, working_spatial_masks, effects);
                     }
+                    // Auto scan's grey balance: measured on the developed scene (see the preview path).
+                    const auto scan_scene_balance = request.stock != "none" && render_plan->develop_scan.auto_scan
+                        ? std::optional<std::array<float, 2>>(estimate_scan_balance(rendered, render_plan->develop_scan))
+                        : std::nullopt;
                     if (request.stock != "none" && render_plan->stock_type == "monochrome") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_panchromatic");
                         rendered = renderer.apply_panchromatic_conversion(rendered, render_plan->film_response);
@@ -3936,7 +3945,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     }
                     const bool develop_scan = request.stock != "none" && !develop_scan_is_identity(render_plan->develop_scan);
                     const ScanBaseline scan_base = develop_scan
-                        ? estimate_scan_baseline(rendered, render_plan->develop_scan) : ScanBaseline{};
+                        ? estimate_scan_baseline(rendered, render_plan->develop_scan, scan_scene_balance) : ScanBaseline{};
                     if (render_plan->film_response.exposure_referenced_zones)
                         grading_exposure = std::move(working_zone_masks.exposure_ev);
                     LuminanceImage scan_exposure;   // Palette's exposure proxy when grading has none
