@@ -10,6 +10,9 @@ struct CharacteristicCurve {
     float shoulder_hardness = 1.0f;
     float d_min = 0.0f;             // rendered black floor (perceptual)
     float d_max = 1.0f;             // rendered white ceiling (perceptual)
+    // filmic_v5: start the shoulder no later than 0.03 below d_max, so a steep straight line
+    // cannot overshoot the ceiling and fall back (a filmic_v4 flaw kept there for byte parity).
+    bool monotone_shoulder = false;
 };
 // Perceptual tone in [0,1] for scene log-exposure `logE` (stops from mid-grey).
 float curve_eval(const CharacteristicCurve& c, float logE);
@@ -38,8 +41,9 @@ NegativeCurve negative_curve_from_latitude(float latitude_stops);
 float negative_logE(const NegativeCurve& n, float logE);
 // The negative's floor: toe_start - toe_span.
 float negative_floor(const NegativeCurve& n);
-// The scan brings the frame's mid-grey (negative value `ref`) back to 0. Denser negatives
-// (ref >= 0) shift down; thin ones (ref < 0) are stretched about the floor, so black stays
-// black while the mid-tones lift, as a lab prints a thin negative on a harder grade.
-float scan_recentre_logE(float neg, float ref, float floor);
+// The scan brings the frame's mid-grey (negative value `ref`) back to 0 by a shift, so
+// mid-tones and highlights land where they do at normal exposure. For a thin negative
+// (ref < 0) the region below `knee` (the toe) is stretched about the floor instead, so black
+// stays black: the shadows come out lifted but compressed, as on a real underexposed frame.
+float scan_recentre_logE(float neg, float ref, float floor, float knee);
 }

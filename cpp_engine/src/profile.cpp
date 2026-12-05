@@ -284,6 +284,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "characteristic_curve.toe_onset", "characteristic_curve.toe_hardness",
         "characteristic_curve.shoulder_onset", "characteristic_curve.shoulder_hardness",
         "characteristic_curve.d_min", "characteristic_curve.d_max",
+        "negative.toe_start", "negative.toe_span", "negative.shoulder_start", "negative.shoulder_span",
     };
     static const std::unordered_set<std::string> kArrayFields{
         "tone_response.channel_toe_mult", "tone_response.channel_shoulder_mult", "tone_response.channel_midtone_mult",

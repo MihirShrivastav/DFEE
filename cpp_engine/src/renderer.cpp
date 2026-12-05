@@ -1541,6 +1541,17 @@ Image FilmRenderer::apply_film_tone_response(
             return rgb_linear;
         }
 
+        // filmic_v5 negative stage: scene log exposure -> negative -> scan re-centring, then the
+        // stock curve above renders the re-centred value. The crossover is read at the
+        // negative's own exposure, so its colour follows the film exposure.
+        const bool negative_stage = response.use_negative_stage;
+        const NegativeCurve& neg_curve = response.negative_curve;
+        const float neg_floor = negative_floor(neg_curve);
+        const float neg_ref = negative_logE(neg_curve, response.recentre_ref_ev);
+        // The luminance gain cap (4 stops) also has to cover the stops the scan lifts a thin
+        // negative by, or the deepest shadows clip and break the tone order.
+        const float gain_cap = 16.0F * (negative_stage ? std::exp2(std::max(0.0F, -response.recentre_ref_ev)) : 1.0F);
+
         // Shadow Lift — a black-preserving toe on the FINAL perceptual tone. Unlike a
         // d_min floor lift (which shifts true black up uniformly and reads as a milky
         // fog), this maps 0 -> 0 and the knee -> knee while opening up the shadow mids
@@ -1572,7 +1583,9 @@ Image FilmRenderer::apply_film_tone_response(
             const float log_e = scene_logE(
                 luma, response.scene_midtone_anchor, response.scene_exposure_shift);
             const float input_tone = std::pow(luma, 1.0F / 2.2F);
-            const float stock_tone = lcurve(log_e);
+            const float neg_log_e = negative_stage ? negative_logE(neg_curve, log_e) : log_e;
+            const float display_log_e = negative_stage ? scan_recentre_logE(neg_log_e, neg_ref, neg_floor, neg_curve.toe_start) : log_e;
+            const float stock_tone = lcurve(display_log_e);
 
             // The characteristic curve is authored in perceptual tone. A developed
             // TIFF already has its own display curve, so its stock contribution must
@@ -1588,10 +1601,13 @@ Image FilmRenderer::apply_film_tone_response(
             output_tone = shadow_apply(output_tone);
             const float out_lin = std::pow(output_tone, 2.2F);
             if (luma > 1.0e-4F) {
-                const float sgain = std::min(out_lin / luma, 16.0F);   // chroma-preserving luminance scale
+                // filmic_v5: near black the cap may rise to meet the branch below (out_lin at
+                // luma 1e-4), so a ramp never steps down at that join.
+                const float cap = negative_stage ? std::max(gain_cap, out_lin / 1.0e-4F) : gain_cap;
+                const float sgain = std::min(out_lin / luma, cap);   // chroma-preserving luminance scale
                 std::array<float, 3> xo{1.0F, 1.0F, 1.0F};
                 if (do_crossover) {
-                    const auto ratio = ratio_at(log_e);
+                    const auto ratio = ratio_at(neg_log_e);
                     for (std::size_t c = 0; c < 3; ++c) xo[c] = 1.0F + (ratio[c] - 1.0F) * effective_tone_k;
                 }
                 toned.pixels[b + 0] = std::max(0.0F, r * sgain * xo[0]);

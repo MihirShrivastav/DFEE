@@ -188,6 +188,11 @@ struct FilmResponsePlan {
     float scene_midtone_anchor = 0.18F;
     float scene_exposure_shift = 0.0F;
     std::array<float, 3> curve_gamma_mult{1.0F, 1.0F, 1.0F}; // per-dye-layer gamma; absorbs crossover
+    // Negative stage (filmic_v5): scene log exposure -> negative -> scan re-centring -> the
+    // curve above. recentre_ref_ev is the film exposure the scan undoes (0 with Auto scan off).
+    bool use_negative_stage = false;
+    NegativeCurve negative_curve;
+    float recentre_ref_ev = 0.0F;
     // Light character: OKLab {a, b} cast applied before the film (developed RAW only).
     std::array<float, 2> light_cast_ab{0.0F, 0.0F};
     // Shadow Lift for the characteristic-curve (filmic_v4) path, normalized to

@@ -34,6 +34,8 @@ float curve_eval(const CharacteristicCurve& c, float logE) {
     const float toe_limit = std::max(
         0.05f, (kMidOut - d_min - toe_foot) / std::max(s, 1.0e-4f));
     const float toe_onset = std::clamp(c.toe_onset, 0.05f, toe_limit);
+    const float shoulder_onset = c.monotone_shoulder
+        ? std::min(c.shoulder_onset, (d_max - 0.03f - kMidOut) / std::max(s, 1.0e-4f)) : c.shoulder_onset;
     float y;
     if (logE < -toe_onset) {
         // C1 exponential toe: matches value & slope s at the join, asymptotes to d_min.
@@ -41,12 +43,13 @@ float curve_eval(const CharacteristicCurve& c, float logE) {
         const float foot = std::max(y0 - d_min, 1e-4f);
         const float k = (s / foot) * std::max(c.toe_hardness, 0.05f);
         y = d_min + foot * std::exp(k * (logE + toe_onset));
-    } else if (logE > c.shoulder_onset) {
+    } else if (logE > shoulder_onset) {
         // C1 exponential shoulder: asymptotes to d_max.
-        const float y1 = kMidOut + s * c.shoulder_onset;
+        const float onset = shoulder_onset;
+        const float y1 = kMidOut + s * onset;
         const float head = std::max(d_max - y1, 1e-4f);
         const float k = (s / head) * std::max(c.shoulder_hardness, 0.05f);
-        y = d_max - head * std::exp(-k * (logE - c.shoulder_onset));
+        y = d_max - head * std::exp(-k * (logE - onset));
     } else {
         y = lin;
     }
@@ -97,10 +100,11 @@ float negative_logE(const NegativeCurve& n, float logE) {
     return logE;
 }
 
-float scan_recentre_logE(float neg, float ref, float floor) {
-    if (ref >= 0.0f) return neg - ref;
-    const float range = std::max(ref - floor, 1e-3f);
-    return floor + (neg - floor) * (-floor / range);
+float scan_recentre_logE(float neg, float ref, float floor, float knee) {
+    const float k = std::min(knee, ref);   // mid-grey always takes the plain shift
+    if (ref >= 0.0f || neg >= k) return neg - ref;
+    const float slope = (k - ref - floor) / std::max(k - floor, 1e-3f);
+    return floor + (neg - floor) * slope;
 }
 }
 

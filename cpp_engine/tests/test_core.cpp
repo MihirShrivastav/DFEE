@@ -4623,7 +4623,18 @@ static void test_filmic_v5_is_accepted() {
         check(out.ok, std::string("render ") + version + ": " + out.error.detail);
         return out.jpeg_bytes;
     };
-    check(render("filmic_v4") == render("filmic_v5"), "filmic_v5 renders exactly like filmic_v4 at film EV 0");
+    // At film EV 0 the negative is a straight line except deep in its toe, which the stock
+    // curve already renders near black: filmic_v5 stays within a few code values of v4.
+    const auto decode = [](const std::vector<std::uint8_t>& bytes) { return cv::imdecode(bytes, cv::IMREAD_COLOR); };
+    const cv::Mat v4 = decode(render("filmic_v4"));
+    const cv::Mat v5 = decode(render("filmic_v5"));
+    cv::Mat diff;
+    cv::absdiff(v4, v5, diff);
+    double max_diff = 0.0;
+    cv::minMaxLoc(diff.reshape(1), nullptr, &max_diff);
+    const double mean_diff = cv::mean(diff.reshape(1))[0];
+    std::printf("  filmic_v5 vs v4 at EV 0: max %.0f, mean %.3f code values\n", max_diff, mean_diff);
+    check(max_diff <= 6.0 && mean_diff <= 0.5, "filmic_v5 renders like filmic_v4 at film EV 0");
 #endif
     std::printf("test_filmic_v5_is_accepted passed\n");
 }
@@ -4648,15 +4659,135 @@ static void test_negative_curve_and_recentre() {
     const float deep = dfee::negative_logE(n, -16.0F);
     check(deep > floor && deep - floor < 0.01F, "deep shadows settle on the floor");
     check(dfee::negative_logE(n, 12.0F) <= 9.0F, "the shoulder holds highlights below its ceiling");
-    check(dfee::scan_recentre_logE(1.3F, 0.0F, floor) == 1.3F, "no re-centring at reference 0");
+    const float knee = n.toe_start;
+    check(dfee::scan_recentre_logE(1.3F, 0.0F, floor, knee) == 1.3F, "no re-centring at reference 0");
     for (float ref : {-2.0F, 2.0F}) {
-        const float mid = dfee::scan_recentre_logE(dfee::negative_logE(n, ref), dfee::negative_logE(n, ref), floor);
+        const float mid = dfee::scan_recentre_logE(dfee::negative_logE(n, ref), dfee::negative_logE(n, ref), floor, knee);
         check(std::abs(mid) < 1e-5F, "mid-grey returns to mid-grey");
     }
-    check(dfee::scan_recentre_logE(floor, -2.0F, floor) == floor, "black stays black when a thin negative is lifted");
-    check(std::abs(dfee::scan_recentre_logE(-3.0F, -1e-4F, floor) - dfee::scan_recentre_logE(-3.0F, 1e-4F, floor)) < 1e-3F,
+    check(dfee::scan_recentre_logE(3.0F, -2.0F, floor, knee) == 5.0F,
+          "a thin negative's highlights take the plain shift, as at normal exposure");
+    check(dfee::scan_recentre_logE(floor, -2.0F, floor, knee) == floor, "black stays black when a thin negative is lifted");
+    check(std::abs(dfee::scan_recentre_logE(knee - 1e-4F, -2.0F, floor, knee) - dfee::scan_recentre_logE(knee + 1e-4F, -2.0F, floor, knee)) < 1e-3F,
+          "the toe stretch joins the shift without a step");
+    check(std::abs(dfee::scan_recentre_logE(-5.0F, -1e-4F, floor, knee) - dfee::scan_recentre_logE(-5.0F, 1e-4F, floor, knee)) < 1e-3F,
           "re-centring is continuous at reference 0");
     std::printf("test_negative_curve_and_recentre passed\n");
+}
+
+// Negative-scan phase 2: filmic_v5's display curve never overshoots its white ceiling.
+static void test_monotone_shoulder() {
+    dfee::CharacteristicCurve c;   // Portra 800's curve: the straight line passes d_max before the shoulder
+    c.gamma = 1.20F; c.latitude_stops = 9.0F; c.toe_onset = 3.6F; c.toe_hardness = 0.7F;
+    c.shoulder_onset = 4.0F; c.shoulder_hardness = 0.55F; c.d_min = 0.05F; c.d_max = 0.98F;
+    float v4_peak = 0.0F;
+    for (float x = 0.0F; x <= 8.0F; x += 0.01F) v4_peak = std::max(v4_peak, dfee::curve_eval(c, x));
+    check(v4_peak > 0.98F, "the filmic_v4 curve overshoots d_max (the flaw being fixed)");
+    c.monotone_shoulder = true;
+    float prev = -1.0F;
+    for (float x = -16.0F; x <= 12.0F; x += 0.01F) {
+        const float y = dfee::curve_eval(c, x);
+        check(y >= prev - 1e-6F && y <= c.d_max + 1e-6F, "the shoulder rolls into d_max without overshoot");
+        prev = y;
+    }
+    check(std::abs(dfee::curve_eval(c, 0.0F) - 0.4586F) < 1e-4F, "mid-grey is unchanged");
+    std::printf("test_monotone_shoulder passed\n");
+}
+
+// Negative-scan phase 2, Task 3: film exposure latitude through the solver and renderer.
+// Film EV is applied before the film as a gain, so a pixel at film EV e is input * 2^e.
+static dfee::FilmResponsePlan negative_stage_plan(const char* stock_id, bool negative_stage, bool auto_scan, float ev) {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(stock_id) + ".yaml"));
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.negative_stage = negative_stage;
+    controls.scene_analysis_v2 = true;
+    controls.scan_auto = auto_scan;
+    controls.film_exposure_ev = ev;
+    auto plan = dfee::RenderPlanSolver().solve(input, stock, controls).film_response;
+    plan.tone_response_strength = 1.0F;
+    return plan;
+}
+
+// OKLab L of a neutral linear value after the film tone stage.
+static float film_tone_L(const dfee::FilmResponsePlan& plan, float scene_linear, float ev) {
+    dfee::Image px(1, 1, 3);
+    px.pixels[0] = px.pixels[1] = px.pixels[2] = scene_linear * std::exp2(ev);
+    const auto out = dfee::FilmRenderer().apply_film_tone_response(px, plan);
+    const float y = 0.2126F * out.pixels[0] + 0.7152F * out.pixels[1] + 0.0722F * out.pixels[2];
+    return std::cbrt(std::max(y, 0.0F));
+}
+
+static void test_negative_stage_latitude() {
+    const auto v5 = [](float ev) { return negative_stage_plan("portra_400", true, true, ev); };
+    check(v5(2.0F).use_negative_stage && !negative_stage_plan("portra_400", false, true, 2.0F).use_negative_stage,
+          "only filmic_v5 plans carry the negative stage");
+    check(v5(2.0F).recentre_ref_ev == 2.0F && v5(-5.0F).recentre_ref_ev == -3.0F,
+          "Auto scan re-centres by the film exposure, clamped to 3 stops");
+    const float slide = negative_stage_plan("velvia_50", true, true, -3.0F).recentre_ref_ev;
+    check(std::abs(slide - (-0.3F * 5.4F)) < 1e-5F, "a slide's short latitude limits how far the scan lifts it");
+    const float mid0 = film_tone_L(v5(0.0F), 0.18F, 0.0F);
+    for (float ev : {-2.0F, 2.0F})
+        check(std::abs(film_tone_L(v5(ev), 0.18F, ev) - mid0) < 0.03F,
+              "mid-grey stays put at film EV " + std::to_string(ev) + " (" + std::to_string(film_tone_L(v5(ev), 0.18F, ev)) +
+                  " vs " + std::to_string(mid0) + ")");
+    const float black0 = film_tone_L(v5(0.0F), 1e-4F, 0.0F);
+    check(film_tone_L(v5(-2.0F), 1e-4F, -2.0F) <= black0 + 0.02F, "underexposure keeps black black (no milk)");
+    check(film_tone_L(v5(2.0F), 1.44F, 2.0F) < 0.98F, "overexposure holds the scene's +3 EV highlight");
+    const auto v4 = negative_stage_plan("portra_400", false, true, 2.0F);
+    check(film_tone_L(v4, 0.18F, 2.0F) > film_tone_L(negative_stage_plan("portra_400", false, true, 0.0F), 0.18F, 0.0F) + 0.08F,
+          "filmic_v4 really does brighten with film exposure");
+    std::printf("test_negative_stage_latitude passed\n");
+}
+
+static void test_negative_stage_fixed_scan() {
+    const auto fixed = [](float ev) { return negative_stage_plan("portra_400", true, false, ev); };
+    check(fixed(2.0F).recentre_ref_ev == 0.0F, "Fixed scan does not re-centre");
+    check(film_tone_L(fixed(2.0F), 0.18F, 2.0F) > film_tone_L(fixed(0.0F), 0.18F, 0.0F) + 0.08F,
+          "with Auto scan off, exposure shows as brightness");
+    std::printf("test_negative_stage_fixed_scan passed\n");
+}
+
+static void test_negative_stage_ramps_monotonic() {
+    // The V2 stocks (catalog "upgraded"); older profiles are not held to this yet.
+    for (const char* stock : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
+                              "cinestill_800t", "superia_400", "kodachrome_64"})
+        for (float ev : {-3.0F, 3.0F})
+            for (float strength : {1.0F, 0.5F}) {
+                auto plan = negative_stage_plan(stock, true, true, ev);
+                plan.tone_response_strength = strength;
+                float prev = -1.0F;
+                for (float lg = -14.0F; lg <= 6.0F; lg += 0.05F) {
+                    const float L = film_tone_L(plan, 0.18F * std::exp2(lg), ev);
+                    // 0.002 L allows the crossover's per-channel limits, which wobble luminance
+                    // by about 0.001 at white on slide stocks; far below a visible step.
+                    check(L >= prev - 2e-3F, std::string("ramp never falls: ") + stock + " ev " + std::to_string(ev) +
+                                                 " strength " + std::to_string(strength) + " at " + std::to_string(lg) +
+                                                 " stops (" + std::to_string(prev) + " -> " + std::to_string(L) + ")");
+                    prev = L;
+                }
+            }
+    std::printf("test_negative_stage_ramps_monotonic passed\n");
+}
+
+static void test_negative_stage_tiff_no_double_brighten() {
+    // A developed TIFF blends the stock curve in at tone strength < 1. Re-centring must never
+    // make its exposure response stronger than filmic_v4's.
+    const auto move = [](bool negative_stage) {
+        const auto at = [&](float ev) {
+            auto plan = negative_stage_plan("portra_400", negative_stage, true, ev);
+            plan.tone_response_strength = 0.5F;
+            return film_tone_L(plan, 0.18F, ev);
+        };
+        return std::abs(at(2.0F) - at(0.0F));
+    };
+    check(move(true) <= move(false) + 1e-4F, "a TIFF brightens no more under filmic_v5 than filmic_v4 (" +
+          std::to_string(move(true)) + " vs " + std::to_string(move(false)) + ")");
+    std::printf("test_negative_stage_tiff_no_double_brighten passed\n");
 }
 
 static void test_curve_render() {
@@ -5395,6 +5526,11 @@ int main() {
         test_pipeline_gate();
         test_filmic_v5_is_accepted();
         test_negative_curve_and_recentre();
+        test_monotone_shoulder();
+        test_negative_stage_latitude();
+        test_negative_stage_fixed_scan();
+        test_negative_stage_ramps_monotonic();
+        test_negative_stage_tiff_no_double_brighten();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

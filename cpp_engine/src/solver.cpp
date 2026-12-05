@@ -816,6 +816,25 @@ RenderPlan RenderPlanSolver::solve(
         plan.film_response.characteristic_curve = apply_development_push(
             plan.film_response.characteristic_curve, push);
         plan.film_response.use_characteristic_curve = true;
+        if (controls.negative_stage) {
+            // filmic_v5 negative stage (2026-12-06-negative-scan-separation-design.md). Auto scan
+            // undoes the photographer's film exposure, as a lab prints a dense or thin negative
+            // back to normal; with Auto scan off the exposure shows as brightness (plan R1, R2).
+            NegativeCurve neg = negative_curve_from_latitude(authored.latitude_stops);
+            neg.toe_start = get_numeric(stock_profile.numeric_values, "negative.toe_start", neg.toe_start);
+            neg.toe_span = get_numeric(stock_profile.numeric_values, "negative.toe_span", neg.toe_span);
+            neg.shoulder_start = get_numeric(stock_profile.numeric_values, "negative.shoulder_start", neg.shoulder_start);
+            neg.shoulder_span = get_numeric(stock_profile.numeric_values, "negative.shoulder_span", neg.shoulder_span);
+            plan.film_response.use_negative_stage = true;
+            plan.film_response.characteristic_curve.monotone_shoulder = true;
+            plan.film_response.negative_curve = neg;
+            // A lab can only print a negative back so far: about -0.3 to +0.4 of the latitude
+            // (Portra's 10 stops: -3 to +4), within the +-3 stops the pre-film gain applies. A
+            // slide's short latitude leaves little room. This also bounds the shadow stretch at 2x.
+            const float lat = std::max(authored.latitude_stops, 1.0F);
+            const float lo = std::max(-3.0F, -0.3F * lat), hi = std::min(3.0F, 0.4F * lat);
+            plan.film_response.recentre_ref_ev = controls.scan_auto ? std::clamp(controls.film_exposure_ev, lo, hi) : 0.0F;
+        }
         // Shadow Lift drives a black-preserving toe in the renderer (not d_min).
         plan.film_response.shadow_lift_norm = shadow_lift_norm;
         // Fixed 18% mid-grey reference for curve placement. Do NOT use the scene's measured
