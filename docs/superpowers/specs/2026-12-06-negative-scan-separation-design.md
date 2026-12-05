@@ -255,6 +255,42 @@ These changes are independent of 1–3 and can ship first:
   near-daylight white balance. The warmth is in the scene, so Auto scan still takes about
   9% of it. That is accepted as scanner-like.
 
+### Phase 2 result (implemented 2026-12-06, behind `filmic_v5`)
+
+How it was built differs from sections 1–2 in three ways. Each is a ruling in
+`docs/superpowers/plans/2026-12-06-negative-scan-phase2.md`; findings came from the brackets.
+
+- **The scan applies only the change from normal exposure.**
+  - The stock curve already models the negative at normal exposure. Applying the
+    negative's toe on top of it lifted the blacks even at film EV 0.
+  - `scan_display_logE` adds the difference between the negative's compression at the
+    actual exposure and at normal exposure, shifted by the film exposure.
+  - Film EV 0 is therefore exactly `filmic_v4`, blacks included.
+- **The developed-input side of the blend is re-centred too.** RAWs render with tone strength
+  about 0.44. Without this, Auto scan undid only part of the exposure change.
+- **The re-centring range is set by latitude:** −0.3 to +0.4 of `latitude_stops`, within the
+  ±3 EV of the pre-film gain. A slide stock gets little room.
+- **Two `filmic_v4` flaws are fixed in `filmic_v5` only:**
+  - the shoulder overshooting `d_max` on five V2 stocks;
+  - a step near black at the luminance gain cap.
+
+Measured results:
+
+- **Normal exposure:** the probe found identical output to `filmic_v4` on all nine V2
+  stocks from EV −2 to +2. At EV −4 the largest change is ΔE 0.009.
+- **Brackets** (Portra 400, film EV −3 to +3, `test-outputs/negscan-p2-brackets2-20261206/`):
+  - Auto scan holds the median L within ±0.03 of EV 0 on 5 of 6 frames; warm skin is
+    +0.04 at +3.
+  - The darkest 1% stays within +0.02 of EV 0, except the lighthouse at −3 (+0.03).
+  - Overexposure renders softer and more pastel, with warm yellow-green highlights.
+  - The brightest 1% drops to about 0.83–0.89 from +1 EV.
+- **Open, for review:**
+  - Underexposure renders *more* saturated, because the colour stages still read the raw
+    exposure.
+  - Halation at +2 and +3 is strong.
+  - The Corvette's frame-wide darkening (R3) is unchanged at EV 0, because EV 0 is
+    identical to v4. It belongs to scene placement.
+
 ## Phases (each gets its own plan)
 
 1. **Auto scan balance (section 4).**
