@@ -77,4 +77,30 @@ float scene_logE(float linear_value, float midtone_anchor, float exposure_shift_
     const float a = std::max(midtone_anchor, 1e-6f);
     return std::log2(v / a) + exposure_shift_stops;
 }
+
+NegativeCurve negative_curve_from_latitude(float latitude_stops) {
+    const float l = std::max(latitude_stops, 1.0f);
+    return {.toe_start = -0.4f * l, .toe_span = 0.2f * l, .shoulder_start = 0.6f * l, .shoulder_span = 0.3f * l};
 }
+
+float negative_floor(const NegativeCurve& n) { return n.toe_start - n.toe_span; }
+
+float negative_logE(const NegativeCurve& n, float logE) {
+    if (logE < n.toe_start) {
+        const float span = std::max(n.toe_span, 1e-3f);
+        return n.toe_start - span + span * std::exp((logE - n.toe_start) / span);
+    }
+    if (logE > n.shoulder_start) {
+        const float span = std::max(n.shoulder_span, 1e-3f);
+        return n.shoulder_start + span - span * std::exp(-(logE - n.shoulder_start) / span);
+    }
+    return logE;
+}
+
+float scan_recentre_logE(float neg, float ref, float floor) {
+    if (ref >= 0.0f) return neg - ref;
+    const float range = std::max(ref - floor, 1e-3f);
+    return floor + (neg - floor) * (-floor / range);
+}
+}
+

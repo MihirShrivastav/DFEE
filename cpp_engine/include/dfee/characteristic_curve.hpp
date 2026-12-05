@@ -21,4 +21,25 @@ float scene_logE(float linear_value, float midtone_anchor, float exposure_shift_
 // [0.5, 2]. Exactly {1,1,1} when gamma_mult is {1,1,1}.
 std::array<float, 3> crossover_channel_ratio(const CharacteristicCurve& c,
                                              const std::array<float, 3>& gamma_mult, float logE);
+
+// ---- Negative stage (filmic_v5; 2026-12-06-negative-scan-separation-design.md) ----
+// The negative records scene log exposure (stops from mid-grey) on a long straight line;
+// only the deep shadows (toe) and extreme highlights (shoulder) are compressed. All values
+// are in stops from mid-grey.
+struct NegativeCurve {
+    float toe_start = -4.0F;      // where the toe begins
+    float toe_span = 2.0F;        // the toe settles on toe_start - toe_span (the base + fog floor)
+    float shoulder_start = 6.0F;  // where the shoulder begins
+    float shoulder_span = 3.0F;   // the shoulder levels off at shoulder_start + shoulder_span
+};
+// Defaults from a stock's latitude L: toe at -0.4L (span 0.2L), shoulder at +0.6L (span 0.3L).
+NegativeCurve negative_curve_from_latitude(float latitude_stops);
+// Identity across the straight line, C1 exponential toe and shoulder.
+float negative_logE(const NegativeCurve& n, float logE);
+// The negative's floor: toe_start - toe_span.
+float negative_floor(const NegativeCurve& n);
+// The scan brings the frame's mid-grey (negative value `ref`) back to 0. Denser negatives
+// (ref >= 0) shift down; thin ones (ref < 0) are stretched about the floor, so black stays
+// black while the mid-tones lift, as a lab prints a thin negative on a harder grade.
+float scan_recentre_logE(float neg, float ref, float floor);
 }

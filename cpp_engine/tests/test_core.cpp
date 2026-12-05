@@ -4628,6 +4628,37 @@ static void test_filmic_v5_is_accepted() {
     std::printf("test_filmic_v5_is_accepted passed\n");
 }
 
+// Negative-scan phase 2, Task 2: the negative curve and the scan's re-centring.
+static void test_negative_curve_and_recentre() {
+    const dfee::NegativeCurve n = dfee::negative_curve_from_latitude(10.0F);
+    check(n.toe_start == -4.0F && n.toe_span == 2.0F && n.shoulder_start == 6.0F && n.shoulder_span == 3.0F,
+          "latitude 10 gives the Portra-like negative");
+    const auto slide = dfee::negative_curve_from_latitude(5.0F);
+    check(slide.toe_start == -2.0F && slide.shoulder_start == 3.0F, "latitude 5 gives a short slide-like curve");
+    for (float x : {-3.0F, 0.0F, 5.0F})
+        check(std::abs(dfee::negative_logE(n, x) - x) < 1e-6F, "the straight line is identity");
+    const float floor = dfee::negative_floor(n);
+    check(floor == -6.0F, "the floor sits one toe span below the toe");
+    float prev = -1e9F;
+    for (float x = -16.0F; x <= 12.0F; x += 0.01F) {
+        const float y = dfee::negative_logE(n, x);
+        check(y > prev, "the negative curve rises strictly");
+        prev = y;
+    }
+    const float deep = dfee::negative_logE(n, -16.0F);
+    check(deep > floor && deep - floor < 0.01F, "deep shadows settle on the floor");
+    check(dfee::negative_logE(n, 12.0F) <= 9.0F, "the shoulder holds highlights below its ceiling");
+    check(dfee::scan_recentre_logE(1.3F, 0.0F, floor) == 1.3F, "no re-centring at reference 0");
+    for (float ref : {-2.0F, 2.0F}) {
+        const float mid = dfee::scan_recentre_logE(dfee::negative_logE(n, ref), dfee::negative_logE(n, ref), floor);
+        check(std::abs(mid) < 1e-5F, "mid-grey returns to mid-grey");
+    }
+    check(dfee::scan_recentre_logE(floor, -2.0F, floor) == floor, "black stays black when a thin negative is lifted");
+    check(std::abs(dfee::scan_recentre_logE(-3.0F, -1e-4F, floor) - dfee::scan_recentre_logE(-3.0F, 1e-4F, floor)) < 1e-3F,
+          "re-centring is continuous at reference 0");
+    std::printf("test_negative_curve_and_recentre passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5363,6 +5394,7 @@ int main() {
         test_characteristic_curve();
         test_pipeline_gate();
         test_filmic_v5_is_accepted();
+        test_negative_curve_and_recentre();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();
