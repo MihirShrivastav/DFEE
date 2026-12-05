@@ -295,6 +295,13 @@ dfee::MaterialEffectsPlan authored_grain(const fs::path& root) {
 
 struct Probe { const char* name; float strength, size, roughness; };
 
+// DFEE_PROBE_PIPELINE overrides the character probe's pipeline (default filmic_v4), so a
+// candidate pipeline can be measured with the same chart.
+std::string probe_pipeline() {
+    const char* v = std::getenv("DFEE_PROBE_PIPELINE");
+    return v != nullptr && *v != 0 ? std::string(v) : std::string("filmic_v4");
+}
+
 void character_probe_preview(const fs::path& root, const fs::path& input,
                              const fs::path& output, const std::string& stock,
                              const std::string& print_stock = "none", bool print_auto_timing = true) {
@@ -304,7 +311,7 @@ void character_probe_preview(const fs::path& root, const fs::path& input,
     dfee::NativePreviewRenderRequest request;
     request.filename = input.string();
     request.stock = stock;
-    request.effect_pipeline_version = "filmic_v4";
+    request.effect_pipeline_version = probe_pipeline();
     request.scene_analysis_version = 2;
     request.adaptive = false;
     request.grain_strength = 0;

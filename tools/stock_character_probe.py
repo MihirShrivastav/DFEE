@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import math
 import re
 import subprocess
@@ -163,7 +164,7 @@ def main() -> None:
               "provenance": {"git_head": revision, "worktree": "may contain uncommitted changes",
                              "assay_sha256": hashlib.sha256(ASSAY.read_bytes()).hexdigest(),
                              "chart_sha256": hashlib.sha256(chart_path.read_bytes()).hexdigest()},
-              "configuration": {"scene_analysis_version": 2, "pipeline": "filmic_v4", "grain": "off", "halation": "off", "bloom": 0,
+              "configuration": {"scene_analysis_version": 2, "pipeline": os.environ.get("DFEE_PROBE_PIPELINE", "filmic_v4"), "grain": "off", "halation": "off", "bloom": 0,
                                 "adaptive": False, "exposure_placement": "as_shot", "film_exposure_ev": 0,
                                 "rendered_input": 80, "patch_order": "reverse" if args.reverse else "forward",
                                 "stocks": list(images), "profile_sha256": profile_hashes, "hue_epsilon": 0.01,
