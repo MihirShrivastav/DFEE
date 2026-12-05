@@ -1546,8 +1546,8 @@ Image FilmRenderer::apply_film_tone_response(
         // negative's own exposure, so its colour follows the film exposure.
         const bool negative_stage = response.use_negative_stage;
         const NegativeCurve& neg_curve = response.negative_curve;
-        const float neg_floor = negative_floor(neg_curve);
-        const float neg_ref = negative_logE(neg_curve, response.recentre_ref_ev);
+        const float ref_ev = negative_stage ? response.recentre_ref_ev : 0.0F;
+        const float scan_gain = std::exp2(-ref_ev);   // the scan's exposure correction, linear
         // The luminance gain cap (4 stops) also has to cover the stops the scan lifts a thin
         // negative by, or the deepest shadows clip and break the tone order.
         const float gain_cap = 16.0F * (negative_stage ? std::exp2(std::max(0.0F, -response.recentre_ref_ev)) : 1.0F);
@@ -1582,9 +1582,9 @@ Image FilmRenderer::apply_film_tone_response(
             const float luma = std::max(0.0F, 0.2126F * r + 0.7152F * gc + 0.0722F * bc);
             const float log_e = scene_logE(
                 luma, response.scene_midtone_anchor, response.scene_exposure_shift);
-            const float input_tone = std::pow(luma, 1.0F / 2.2F);
-            const float neg_log_e = negative_stage ? negative_logE(neg_curve, log_e) : log_e;
-            const float display_log_e = negative_stage ? scan_recentre_logE(neg_log_e, neg_ref, neg_floor, neg_curve.toe_start) : log_e;
+            // The blended (developed-input) side takes the scan's exposure correction too.
+            const float input_tone = std::pow(luma * scan_gain, 1.0F / 2.2F);
+            const float display_log_e = negative_stage ? scan_display_logE(neg_curve, log_e, ref_ev) : log_e;
             const float stock_tone = lcurve(display_log_e);
 
             // The characteristic curve is authored in perceptual tone. A developed
@@ -1607,7 +1607,7 @@ Image FilmRenderer::apply_film_tone_response(
                 const float sgain = std::min(out_lin / luma, cap);   // chroma-preserving luminance scale
                 std::array<float, 3> xo{1.0F, 1.0F, 1.0F};
                 if (do_crossover) {
-                    const auto ratio = ratio_at(neg_log_e);
+                    const auto ratio = ratio_at(log_e);   // the negative's actual exposure
                     for (std::size_t c = 0; c < 3; ++c) xo[c] = 1.0F + (ratio[c] - 1.0F) * effective_tone_k;
                 }
                 toned.pixels[b + 0] = std::max(0.0F, r * sgain * xo[0]);

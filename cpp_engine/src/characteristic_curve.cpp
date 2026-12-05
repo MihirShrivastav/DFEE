@@ -100,11 +100,12 @@ float negative_logE(const NegativeCurve& n, float logE) {
     return logE;
 }
 
-float scan_recentre_logE(float neg, float ref, float floor, float knee) {
-    const float k = std::min(knee, ref);   // mid-grey always takes the plain shift
-    if (ref >= 0.0f || neg >= k) return neg - ref;
-    const float slope = (k - ref - floor) / std::max(k - floor, 1e-3f);
-    return floor + (neg - floor) * slope;
+float scan_display_logE(const NegativeCurve& n, float logE, float ref) {
+    if (ref == 0.0f) return logE;
+    const float normal = logE - ref;   // where this tone sits at normal exposure
+    // (neg(x) - x) is the negative's own compression; the stock curve already holds it at
+    // normal exposure, so only the change from normal to actual exposure is added.
+    return normal + (negative_logE(n, logE) - logE) - (negative_logE(n, normal) - normal);
 }
 }
 

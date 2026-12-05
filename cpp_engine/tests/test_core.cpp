@@ -4659,19 +4659,28 @@ static void test_negative_curve_and_recentre() {
     const float deep = dfee::negative_logE(n, -16.0F);
     check(deep > floor && deep - floor < 0.01F, "deep shadows settle on the floor");
     check(dfee::negative_logE(n, 12.0F) <= 9.0F, "the shoulder holds highlights below its ceiling");
-    const float knee = n.toe_start;
-    check(dfee::scan_recentre_logE(1.3F, 0.0F, floor, knee) == 1.3F, "no re-centring at reference 0");
-    for (float ref : {-2.0F, 2.0F}) {
-        const float mid = dfee::scan_recentre_logE(dfee::negative_logE(n, ref), dfee::negative_logE(n, ref), floor, knee);
-        check(std::abs(mid) < 1e-5F, "mid-grey returns to mid-grey");
+    // The scan's display exposure: a shift by the film exposure, plus how much more (or less)
+    // the negative's toe and shoulder compress at the actual exposure than at normal exposure.
+    for (float x = -16.0F; x <= 12.0F; x += 0.25F)
+        check(dfee::scan_display_logE(n, x, 0.0F) == x, "normal exposure is exactly the stock curve's own exposure");
+    for (float ref : {-2.0F, 2.0F})
+        check(std::abs(dfee::scan_display_logE(n, ref, ref)) < 1e-6F, "mid-grey returns to mid-grey");
+    check(dfee::scan_display_logE(n, 3.0F, -2.0F) == 5.0F,
+          "an underexposed frame's highlights take the plain shift, as at normal exposure");
+    for (float ref : {-3.0F, -1.0F, 1.0F, 3.0F}) {
+        float prev = -1e9F;
+        for (float x = -16.0F; x <= 12.0F; x += 0.01F) {
+            const float y = dfee::scan_display_logE(n, x, ref);
+            check(y > prev, "the scan keeps the tone order");
+            prev = y;
+        }
     }
-    check(dfee::scan_recentre_logE(3.0F, -2.0F, floor, knee) == 5.0F,
-          "a thin negative's highlights take the plain shift, as at normal exposure");
-    check(dfee::scan_recentre_logE(floor, -2.0F, floor, knee) == floor, "black stays black when a thin negative is lifted");
-    check(std::abs(dfee::scan_recentre_logE(knee - 1e-4F, -2.0F, floor, knee) - dfee::scan_recentre_logE(knee + 1e-4F, -2.0F, floor, knee)) < 1e-3F,
-          "the toe stretch joins the shift without a step");
-    check(std::abs(dfee::scan_recentre_logE(-5.0F, -1e-4F, floor, knee) - dfee::scan_recentre_logE(-5.0F, 1e-4F, floor, knee)) < 1e-3F,
-          "re-centring is continuous at reference 0");
+    const auto slope = [&](float x, float ref) {
+        return (dfee::scan_display_logE(n, x + 0.05F, ref) - dfee::scan_display_logE(n, x - 0.05F, ref)) / 0.1F;
+    };
+    check(slope(-5.0F, -2.0F) < 0.95F * slope(-3.0F, 0.0F), "underexposed shadows lose contrast on the toe");
+    check(slope(7.0F, 2.0F) < 0.95F * slope(5.0F, 0.0F), "overexposed highlights compress on the shoulder");
+    check(dfee::scan_display_logE(n, -16.0F, -3.0F) < -9.0F, "the deepest shadows still head to black");
     std::printf("test_negative_curve_and_recentre passed\n");
 }
 
@@ -4774,20 +4783,24 @@ static void test_negative_stage_ramps_monotonic() {
     std::printf("test_negative_stage_ramps_monotonic passed\n");
 }
 
-static void test_negative_stage_tiff_no_double_brighten() {
-    // A developed TIFF blends the stock curve in at tone strength < 1. Re-centring must never
-    // make its exposure response stronger than filmic_v4's.
-    const auto move = [](bool negative_stage) {
-        const auto at = [&](float ev) {
+static void test_negative_stage_blend_recentres() {
+    // Developed RAWs and TIFFs blend the stock curve in at tone strength < 1 (RAWs render at
+    // about 0.44). The scan must re-centre the blended image as a whole, and normal exposure
+    // must stay exactly filmic_v4, blacks included.
+    for (float strength : {0.44F, 0.5F}) {
+        const auto at = [&](bool negative_stage, float ev, float scene) {
             auto plan = negative_stage_plan("portra_400", negative_stage, true, ev);
-            plan.tone_response_strength = 0.5F;
-            return film_tone_L(plan, 0.18F, ev);
+            plan.tone_response_strength = strength;
+            return film_tone_L(plan, scene, ev);
         };
-        return std::abs(at(2.0F) - at(0.0F));
-    };
-    check(move(true) <= move(false) + 1e-4F, "a TIFF brightens no more under filmic_v5 than filmic_v4 (" +
-          std::to_string(move(true)) + " vs " + std::to_string(move(false)) + ")");
-    std::printf("test_negative_stage_tiff_no_double_brighten passed\n");
+        for (float ev : {-2.0F, 2.0F})
+            check(std::abs(at(true, ev, 0.18F) - at(true, 0.0F, 0.18F)) < 0.03F,
+                  "a blended render's mid-grey stays put at film EV " + std::to_string(ev) + " (" +
+                      std::to_string(at(true, ev, 0.18F)) + " vs " + std::to_string(at(true, 0.0F, 0.18F)) + ")");
+        for (float scene : {2e-4F, 0.003F, 0.18F, 2.0F})
+            check(at(true, 0.0F, scene) == at(false, 0.0F, scene), "normal exposure renders exactly as filmic_v4");
+    }
+    std::printf("test_negative_stage_blend_recentres passed\n");
 }
 
 static void test_curve_render() {
@@ -5530,7 +5543,7 @@ int main() {
         test_negative_stage_latitude();
         test_negative_stage_fixed_scan();
         test_negative_stage_ramps_monotonic();
-        test_negative_stage_tiff_no_double_brighten();
+        test_negative_stage_blend_recentres();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

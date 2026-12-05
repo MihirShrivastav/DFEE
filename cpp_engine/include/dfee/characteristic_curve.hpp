@@ -41,9 +41,10 @@ NegativeCurve negative_curve_from_latitude(float latitude_stops);
 float negative_logE(const NegativeCurve& n, float logE);
 // The negative's floor: toe_start - toe_span.
 float negative_floor(const NegativeCurve& n);
-// The scan brings the frame's mid-grey (negative value `ref`) back to 0 by a shift, so
-// mid-tones and highlights land where they do at normal exposure. For a thin negative
-// (ref < 0) the region below `knee` (the toe) is stretched about the floor instead, so black
-// stays black: the shadows come out lifted but compressed, as on a real underexposed frame.
-float scan_recentre_logE(float neg, float ref, float floor, float knee);
+// The exposure the stock curve sees after the scan undoes a film exposure of `ref` stops.
+// The stock curve already models the negative at normal exposure, so the scan applies only
+// the difference: a shift by -ref, plus how much more (or less) the negative's toe and
+// shoulder compress at the actual exposure than at normal exposure. Exactly logE at ref 0;
+// underexposed shadows lose contrast on the toe and overexposed highlights roll on the shoulder.
+float scan_display_logE(const NegativeCurve& n, float logE, float ref);
 }
