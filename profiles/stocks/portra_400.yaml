@@ -36,29 +36,31 @@ color_response:
   - 0.45
   - 0.80
   highlight_bias_lab:
-  - 0.10
-  - 0.70
-  - 1.10
+  - 0.1
+  - 0.45
+  - 0.85
   blue_cast_suppression: 0.38
   green_magenta_stabilization: 0.34
 hue_saturation_response:
   saturation_boost: 1.14
-  red_orange_midtone_compression: 0.24
-  yellow_green_muting: 0.30
-  cyan_blue_highlight_compression: 0.44
+  red_orange_midtone_compression: 0.22
+  yellow_green_muting: 0.18
+  cyan_blue_highlight_compression: 0.38
   neon_compression: 0.74
-  highlight_desaturation: 0.52
+  highlight_desaturation: 0.46
 grain:
-  size: 0.35
-  strength: 0.26
-  chroma_strength: 0.08
+  # Kodak E-4050: Print Grain Index 37 at 4x6 (35 mm), between Portra 160 (29) and 800 (45).
+  default_model: correlated
+  size: 0.40
+  strength: 0.17
+  chroma_strength: 0.07
   peak_zone: lower_mid_to_mid
   texture_masking: 0.8
   family: modern_color_negative_fine
-  target_pgi_35mm_4x6: 34
-  clumpiness: 0.34
+  target_pgi_35mm_4x6: 37
+  clumpiness: 0.36
   micro_grit: 0.18
-  layer_correlation: 0.84
+  layer_correlation: 0.80
   shadow_response: 0.60
   midtone_response: 0.92
   highlight_response: 0.24
@@ -66,7 +68,7 @@ grain:
   overexposure_smoothing: 0.30
 halation:
   trigger: specular_only
-  strength: 0.10
+  strength: 0.08
   radius_inner: 6
   radius_outer: 24
   warm_core:
@@ -104,35 +106,39 @@ density:
 compression:
   strength: 0.50
   threshold: 0.46
-  crosstalk: 0.26
+  crosstalk: 0.20
 hue_chroma_gain:
   green: 0.03
   blue: 0.02
 crossover:
   # Portra 400: gentle, natural crossover — warm highlights, faintly cool shadows,
   # a step up from 160 but still restrained. The highlight cast was 0.14/0.21 from the
-  # pre-V2 scale and turned bright skies peach; 0.06/0.09 stays warmer than 160/800
-  # and below Gold, so skies keep their blue (2026-12-04).
-  shadow_cast_a: -0.03
-  shadow_cast_b: -0.12
-  highlight_cast_a: 0.06
-  highlight_cast_b: 0.09
+  # pre-V2 scale and turned bright skies peach. V2 (2026-12-06): clean, faintly creamy
+  # whites (Lomography 35 mm highlights are near neutral, a ~0) and shadows that drift
+  # cyan-green rather than blue when underexposed.
+  shadow_cast_a: -0.04
+  shadow_cast_b: -0.08
+  highlight_cast_a: 0.03
+  highlight_cast_b: 0.07
   exposure_sensitivity: 0.38
 authored_character:
-  # Portra 400: natural warm skin with creamy highlights, muted sage greens and
-  # quiet yellows, reds with body, and blues that stay blue as they brighten.
+  # Portra 400: natural warm skin with creamy highlights, slightly sage greens,
+  # sunny yellows, reds with body, and airy, slightly cyan-leaning blues that stay
+  # blue as they brighten (portra-400-character-guide.md).
   # Authored starting point for review, not a measurement: see
   # docs/film-look-development/v2-stock-color-profiles.md.
-  default_edit_json: '{"version":2,"palette":{"red":{"hue":-6.0,"chroma":0.16,"depth":-0.039},"orange":{"hue":-4.5,"chroma":0.048,"depth":0.026},"yellow":{"chroma":-0.08},"green":{"hue":-3.0,"chroma":-0.16,"depth":-0.039},"cyan":{"hue":4.5,"chroma":-0.048},"blue":{"chroma":0.08,"depth":-0.039},"magenta":{"chroma":-0.048}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.24}},"cyan":{"highlight":{"chroma":0.128}}}}}'
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-6.0,"chroma":0.16,"depth":-0.039},"orange":{"hue":-4.5,"chroma":0.048,"depth":0.026},"green":{"hue":-3.0,"chroma":-0.16,"depth":-0.039},"blue":{"hue":-3.0,"chroma":0.128,"depth":-0.013},"magenta":{"chroma":-0.032}},"crossover":{"families":{"blue":{"highlight":{"chroma":0.32}},"cyan":{"highlight":{"chroma":0.16}}}}}'
 characteristic_curve:
   # Kodak Portra 400 (C-41 negative): low rendered contrast (neg-gamma x print ~1.0), very wide
   # latitude (~10 stops), gentle/long toe and shoulder — the forgiving, soft, creamy look.
   gamma: 1.15
   latitude_stops: 10.0
   toe_onset: 3.8
-  toe_hardness: 0.6
+  toe_hardness: 0.66
   shoulder_onset: 4.5
   shoulder_hardness: 0.55
   d_min: 0.05
   d_max: 0.98
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Curve crossover: E-4050's blue record is the steepest (Status M slopes about R 0.55,
+  # G 0.57, B 0.67); gentle cool shadows and warm highlights, less than Portra 160's.
+  channel_gamma_mult: [1.02, 1.0, 0.98]

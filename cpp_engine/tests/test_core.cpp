@@ -4476,6 +4476,9 @@ static void test_v2_stock_authored_character() {
             .numeric_values.at("crossover.highlight_cast_b");
     };
     check(cast_b("portra_400") < cast_b("gold_200"), "Portra 400 highlight cast below Gold's");
+    // Portra 400 V2 (portra-400-character-guide.md): unmuted yellows, cyan-leaning blues.
+    check(p400.zones[kMid].hue_chroma_gain[kYellow] >= 1.0, "Portra 400: yellows not muted");
+    check(p400.zones[kMid].hue_shift_degrees[kBlue] < 0.0, "Portra 400: blues lean cyan");
     // UltraMax 400 and Vision3 250D (ultramax-400-character-guide.md, vision3-250d-character-guide.md).
     const auto ultramax = character("ultramax_400");
     check(ultramax.zones[kMid].hue_chroma_gain[kRed] > 1.0, "UltraMax: strong reds");
@@ -4501,6 +4504,15 @@ static void test_v2_stock_authored_character() {
           "UltraMax and 250D use the correlated grain model");
     check(number("vision3_250d", "grain.strength") < number("portra_160", "grain.strength"),
           "Vision3 250D grain finer than Portra 160's");
+    // Portra 400: clean whites (highlight cast no pinker than Portra 160's) and Kodak's
+    // Print Grain Index 37 (E-4050), between Portra 160's 29 and Portra 800's 45.
+    check(number("portra_400", "crossover.highlight_cast_a") <= number("portra_160", "crossover.highlight_cast_a"),
+          "Portra 400 whites no pinker than Portra 160's");
+    check(grain_model("portra_400") == "correlated", "Portra 400 uses the correlated grain model");
+    check(number("portra_400", "grain.target_pgi_35mm_4x6") == 37.0, "Portra 400 Print Grain Index 37");
+    check(number("portra_160", "grain.strength") < number("portra_400", "grain.strength") &&
+              number("portra_400", "grain.strength") < number("portra_800", "grain.strength"),
+          "Portra 400 grain between Portra 160's and Portra 800's");
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "ektar_100", "ultramax_400"}) {
         check(number("vision3_250d", "halation.strength") < number(id, "halation.strength"),
               std::string("Vision3 250D (rem-jet) halation below ") + id);
@@ -4529,8 +4541,8 @@ static void test_v2_stock_crossover_direction() {
         c.d_max = v("characteristic_curve.d_max", 1.0f);
         return c;
     };
-    for (const char* id : {"portra_160", "portra_800", "gold_200", "superia_400", "cinestill_800t", "kodachrome_64",
-                           "ultramax_400"}) {
+    for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "cinestill_800t",
+                           "kodachrome_64", "ultramax_400"}) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
         const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
