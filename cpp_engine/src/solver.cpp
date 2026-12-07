@@ -24,6 +24,9 @@ namespace {
 // ratios are pixel fractions, so a small but visually-dominant blown channel (a red
 // car hood, a neon sign) should already bite — hence a high gain.
 constexpr float kClipGuardGain = 14.0F;
+// filmic_v5 grain: negative granularity (stops at mid-grey) per unit of display grain.strength,
+// for stocks without a calibrated grain.granularity.
+constexpr float kGranularityPerStrength = 0.05F;
 
 [[nodiscard]] float compute_scene_placement(
     const float luma_p95, const float luma_p98, const float large_highlight_area_ratio,
@@ -1071,6 +1074,14 @@ RenderPlan RenderPlanSolver::solve(
             throw std::invalid_argument("Unsupported grain model");
         correlated_grain = model == "correlated";
     }
+    // filmic_v5 generates one correlated grain in the negative. G comes from the stock's
+    // granularity, or is derived from its display-grain strength until calibrated.
+    const float stock_granularity = get_numeric(
+        stock_profile.numeric_values, "grain.granularity", kGranularityPerStrength * stock_grain_strength);
+    const bool grain_on_negative = controls.negative_stage && stock_granularity > 0.0F;
+    if (controls.negative_stage) {
+        correlated_grain = true;
+    }
     // Push/Pull acts on the resolved grain; the Custom values Auto reports stay unpushed so
     // switching Auto -> Custom keeps the image and push is never applied twice.
     plan.material_effects = {
@@ -1078,6 +1089,8 @@ RenderPlan RenderPlanSolver::solve(
         .grain_size = grain_size * push.grain_size_mult,
         .grain_roughness = grain_roughness,
         .grain_amount_mult = grain_amount_mult,
+        .grain_granularity = stock_granularity * grain_amount_mult * push.grain_strength_mult,
+        .grain_on_negative = grain_on_negative,
         .grain_correlated = correlated_grain,
         .grain_custom_strength = grain_custom_strength,
         .grain_custom_size = grain_size,

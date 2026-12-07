@@ -4989,6 +4989,20 @@ static void test_grain_relative_controls() {
     std::printf("test_grain_relative_controls passed\n");
 }
 
+static void test_grain_negative_plan() {
+    const auto v5 = grain_plan("portra_400", true).material_effects;
+    const auto v4 = grain_plan("portra_400", false).material_effects;
+    check(v5.grain_on_negative && !v4.grain_on_negative, "only v5 puts grain on the negative");
+    check(v5.grain_correlated, "v5 uses the correlated model");
+    check(v5.grain_granularity > 0.0F, "granularity resolved (derived until calibrated)");
+    const auto doubled = grain_plan("portra_400", true, [](auto& c) { c.grain_amount_rel = 200.0F; }).material_effects;
+    check(std::abs(doubled.grain_granularity - 2.0F * v5.grain_granularity) < 1e-6F, "Amount scales G linearly");
+    check(grain_plan("portra_400", true, [](auto& c) { c.grain_amount_rel = 0.0F; }).material_effects.grain_granularity == 0.0F,
+          "Amount 0 is no grain");
+    check(!v4.grain_correlated, "v4 keeps the stock's legacy model when grain_model is empty");
+    std::printf("test_grain_negative_plan passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5735,6 +5749,7 @@ int main() {
         test_negative_stage_thin_negative_floor();
         test_negative_stage_halation_follows_scan();
         test_grain_relative_controls();
+        test_grain_negative_plan();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

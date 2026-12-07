@@ -224,6 +224,10 @@ struct MaterialEffectsPlan {
     float grain_size = 0.0F;
     float grain_roughness = 0.0F;
     float grain_amount_mult = 1.0F; // resolved amount relative to the stock (1 = the film's own)
+    // filmic_v5: grain generated in negative density. G is the granularity in negative stops
+    // at normal mid-grey, after Amount and push.
+    float grain_granularity = 0.0F;
+    bool grain_on_negative = false;
     bool grain_correlated = false;
     // Inputs which reproduce this plan's Auto result when passed back through
     // the Custom grain controls. These differ from the final strength when a

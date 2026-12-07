@@ -259,7 +259,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "grain.size", "grain.strength", "grain.roughness", "grain.chroma_strength", "grain.texture_masking",
         "grain.target_pgi_35mm_4x6", "grain.clumpiness", "grain.micro_grit", "grain.layer_correlation",
         "grain.shadow_response", "grain.midtone_response", "grain.highlight_response",
-        "grain.underexposure_coarsening", "grain.overexposure_smoothing",
+        "grain.underexposure_coarsening", "grain.overexposure_smoothing", "grain.granularity",
         "halation.strength", "halation.threshold", "halation.radius_inner", "halation.radius_outer",
         "halation.core_weight", "halation.fringe_weight", "halation.bloom_strength",
         "halation.scene_response", "halation.exposure_gain", "halation.reference_v2",
@@ -293,7 +293,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "characteristic_curve.channel_gamma_mult",
     };
     static const std::unordered_set<std::string> kStringFields{
-        "stock_id", "stock_name", "stock_type", "grain.family", "grain.peak_zone", "grain.default_model", "halation.trigger",
+        "stock_id", "stock_name", "stock_type", "grain.family", "grain.peak_zone", "grain.default_model", "grain.granularity_source", "halation.trigger",
         "authored_character.default_edit_json",
     };
     static const std::unordered_set<std::string> kVariableArrayFields{
