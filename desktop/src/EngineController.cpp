@@ -1126,7 +1126,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     dfee::NativePreviewRenderRequest request;
     request.filename = currentFile_.toStdString();
     request.stock = (peekStock_.isEmpty() ? stockId_ : peekStock_).toStdString();
-    request.effect_pipeline_version = "filmic_v4"; // A/B eval: display-referred film tone (Portra 400 / Tri-X 400 / Kodachrome 64 have curve blocks)
+    request.effect_pipeline_version = "filmic_v5"; // negative/scan pipeline: grain on the negative, film spill bloom
     request.scene_analysis_version = 2;
     const QVariantMap character = controls.value(QStringLiteral("film_character")).toMap();
     if (character.value(QStringLiteral("version")).toInt() == 2)
