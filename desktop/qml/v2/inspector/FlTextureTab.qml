@@ -58,15 +58,6 @@ Column {
     }
 
     FlGroupLabel { text: "Grain" }
-    FlSegmented {
-        objectName: "grainModelSegmented"
-        width: parent.width
-        stretch: true
-        model: ["Stock", "Classic", "Correlated"]
-        currentIndex: engine.filmControls.grain_model === "classic" ? 1 :
-            engine.filmControls.grain_model === "correlated" ? 2 : 0
-        onActivated: (i) => engine.setFilmControl("grain_model", ["stock", "classic", "correlated"][i])
-    }
     FlSwitch {
         objectName: "grainAutoSwitch"
         label: engine.grainResolving ? "Resolving stock grain…" : "Match film speed"
@@ -75,26 +66,28 @@ Column {
         onToggled: engine.setAutoGrain(!checked)
         tip: "Sets the grain automatically from the film and the photo's ISO. Turn it off to set the grain yourself."
     }
+    // Relative to the film: 100 (Character 50) is this film's own grain. A value of -1 (an
+    // old edit, or Match film speed) shows the knob at the film's own value.
     FlFilmSlider {
-        controlKey: "grain_strength"; label: "Amount"
+        controlKey: "grain_amount_rel"; label: "Amount"
         fromLabel: "Clean"; toLabel: "Gritty"
-        from: 0; to: 2; stepSize: 0.05; decimals: 2
-        available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Sets how visible the grain is."
+        from: 0; to: 200; neutral: 100
+        available: !sec.autoGrain; autoValue: sec.autoGrain || engineValue < 0
+        tip: "Sets how strong the grain is. 100 is this film's own amount."
     }
     FlFilmSlider {
-        controlKey: "grain_size"; label: "Size"
+        controlKey: "grain_size_rel"; label: "Size"
         fromLabel: "Fine"; toLabel: "Coarse"
-        from: 0.1; to: 2; stepSize: 0.05; decimals: 2; neutral: 0.6
-        available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Sets the size of the grain. Larger grain looks coarser."
+        from: 0; to: 200; neutral: 100
+        available: !sec.autoGrain; autoValue: sec.autoGrain || engineValue < 0
+        tip: "Sets the size of the grain. 100 is this film's own size."
     }
     FlFilmSlider {
-        controlKey: "grain_roughness"; label: "Character"
+        controlKey: "grain_character"; label: "Character"
         fromLabel: "Smooth"; toLabel: "Rough"
-        from: 0; to: 1; stepSize: 0.05; decimals: 2; neutral: 0.5
-        available: !sec.autoGrain; autoValue: sec.autoGrain
-        tip: "Makes the grain rougher or finer."
+        from: 0; to: 100; neutral: 50
+        available: !sec.autoGrain; autoValue: sec.autoGrain || engineValue < 0
+        tip: "Makes the grain smoother or rougher. 50 is this film's own character."
     }
     FlGroupLabel { text: "Halation" }
     FlFilmSlider {

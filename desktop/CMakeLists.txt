@@ -39,6 +39,8 @@ qt_add_executable(DFEE
     src/ExportPrefs.h
     src/ScanControls.cpp
     src/ScanControls.h
+    src/GrainControls.cpp
+    src/GrainControls.h
     src/PrintControls.cpp
     src/PrintControls.h
     src/DevelopLooks.cpp
@@ -186,6 +188,15 @@ qt_add_executable(scan_controls_tests
 target_include_directories(scan_controls_tests PRIVATE src)
 target_link_libraries(scan_controls_tests PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME scan_controls_tests COMMAND scan_controls_tests)
+
+qt_add_executable(grain_controls_tests
+    tests/grain_controls_test.cpp
+    src/GrainControls.cpp
+    src/GrainControls.h
+)
+target_include_directories(grain_controls_tests PRIVATE src)
+target_link_libraries(grain_controls_tests PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME grain_controls_tests COMMAND grain_controls_tests)
 
 qt_add_executable(print_controls_tests
     tests/print_controls_test.cpp

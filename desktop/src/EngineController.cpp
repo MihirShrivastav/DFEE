@@ -1,5 +1,6 @@
 #include "EngineController.h"
 #include "ScanControls.h"
+#include "GrainControls.h"
 #include "PrintControls.h"
 #include "DevelopLooks.h"
 #include "LegacyControls.h"
@@ -158,6 +159,9 @@ QVariantMap EngineController::defaultFilmControls()
         {"grain_roughness", -1.0},
         {"grain_correlated", false},
         {"grain_model", "stock"},
+        {"grain_amount_rel", -1.0},   // relative grain (100 = the film); -1 follows the film
+        {"grain_size_rel", -1.0},
+        {"grain_character", -1.0},
         {"halation_strength", 100.0},
         {"halation_threshold", 50.0},
         {"halation_saturation", 100.0},
@@ -574,6 +578,14 @@ void EngineController::setFilmControl(const QString& key, const QVariant& value)
         scheduleRender();
         return;
     }
+    if (grainControlRanges().contains(key)) {
+        // Relative grain sliders; moving one retires an old edit's absolute grain values.
+        if (!setGrainRelative(filmControls_, key, value.toDouble())) return;
+        emit filmControlsChanged();
+        recordHistory(friendlyLabel(key) + QStringLiteral(" ") + fmtControlValue(filmControls_.value(key).toDouble()), key);
+        scheduleRender();
+        return;
+    }
     if (key == "grain_model") {
         const QString model = value.toString();
         if (model != "stock" && model != "classic" && model != "correlated") return;
@@ -740,7 +752,7 @@ const QHash<QString, QStringList>& controlGroups()
         return keys;
     }();
     static const QStringList grainLight = {"grain_auto", "grain_correlated", "grain_model", "grain_strength", "grain_size",
-        "grain_roughness", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom", "paper_finish"};
+        "grain_roughness", "grain_amount_rel", "grain_size_rel", "grain_character", "halation_strength", "halation_threshold", "halation_saturation", "halation_color", "bloom", "paper_finish"};
     static const QStringList print = {"print_stock", "print_strength", "print_c", "print_m",
         "print_y", "print_contrast", "print_black_point", "print_auto_timing", "print_density",
         "print_light_c", "print_light_m", "print_light_y"};
@@ -845,7 +857,7 @@ QVariantMap EngineController::editedGroups() const
         bool edited = false;
         for (const QString& key : it.value()) {
             if (autoGrain && (key == QLatin1String("grain_strength") || key == QLatin1String("grain_size") ||
-                              key == QLatin1String("grain_roughness")))
+                              key == QLatin1String("grain_roughness") || grainControlRanges().contains(key)))
                 continue;
             if (!sameControlValue(filmControls_.value(key), defaults.value(key))) {
                 edited = true;
@@ -925,28 +937,11 @@ void EngineController::setAutoGrain(bool enabled)
 {
     const bool isAuto = filmControls_.value("grain_auto").toBool();
     if (enabled == isAuto || grainResolving_) return;
-    if (enabled) {
-        filmControls_.insert("grain_auto", true);
-        filmControls_.insert("grain_strength", -1.0);
-        filmControls_.insert("grain_size", -1.0);
-        filmControls_.insert("grain_roughness", -1.0);
-        emit filmControlsChanged();
-        recordHistory(QStringLiteral("Grain: auto"), "grain_auto");
-        scheduleRender();
-        return;
-    }
-    if (currentFile_.isEmpty() || stockId_ == "none") {
-        status_ = "Select an image and film stock before customizing grain.";
-        emit statusChanged();
-        return;
-    }
-    grainRequestFile_ = currentFile_;
-    grainResolving_ = true;
-    emit grainResolvingChanged();
-    const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request]() {
-        worker->resolveAutoGrain(request);
-    }, Qt::QueuedConnection);
+    // Off starts the sliders at the film's own grain (100/100/50): no engine round-trip.
+    setGrainAuto(filmControls_, enabled);
+    emit filmControlsChanged();
+    recordHistory(enabled ? QStringLiteral("Grain: auto") : QStringLiteral("Grain: custom"), "grain_auto");
+    scheduleRender();
 }
 
 void EngineController::openFile(const QUrl& url)
@@ -1164,6 +1159,9 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.grain_strength = static_cast<float>(controls.value("grain_strength").toDouble());
     request.grain_size = static_cast<float>(controls.value("grain_size").toDouble());
     request.grain_roughness = static_cast<float>(controls.value("grain_roughness").toDouble());
+    request.grain_amount_rel = static_cast<float>(controls.value("grain_amount_rel", -1.0).toDouble());
+    request.grain_size_rel = static_cast<float>(controls.value("grain_size_rel", -1.0).toDouble());
+    request.grain_character = static_cast<float>(controls.value("grain_character", -1.0).toDouble());
     request.grain_correlated = controls.value("grain_correlated").toBool();
     request.grain_model = controls.value("grain_model").toString().toStdString();
     request.halation = "Auto";
@@ -1631,6 +1629,7 @@ QString EngineController::friendlyLabel(const QString& key)
         {"emulsion_color_density", "Color boost"}, {"highlight_color_hold", "Highlight saturation"},
         {"shadow_color_retention", "Shadow saturation"}, {"grain_strength", "Grain strength"},
         {"grain_size", "Grain size"}, {"grain_roughness", "Grain roughness"},
+        {"grain_amount_rel", "Grain amount"}, {"grain_size_rel", "Grain size"}, {"grain_character", "Grain character"},
         {"halation_strength", "Halation strength"}, {"halation_threshold", "Halation threshold"},
         {"halation_saturation", "Halation saturation"}, {"halation_color", "Halation color"},
         {"bloom", "Bloom"}, {"exposure", "Brightness"}, {"contrast", "Contrast"},
