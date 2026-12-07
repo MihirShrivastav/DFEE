@@ -2843,7 +2843,7 @@ Image EngineSession::run_neutral_pipeline(
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
         if (spill_on_negative(request)) {
             ScopedStageTimer spill(engine, p + "_film_stage_spill");
-            rendered = apply_film_spill(rendered, film_spill_params(request.bloom));
+            rendered = apply_film_spill(std::move(rendered), film_spill_params(request.bloom));
         }
         rendered = renderer.apply_pre_film_normalization(rendered, *source.zone_masks, render_plan.pre_film_normalization);
         // RAW baseline develop: give flat scene-linear RAW a camera-standard
@@ -3011,7 +3011,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         sync_print_inversion(render_plan);   // the print inverts the film stage as adjusted above
         if (spill_on_negative(request)) {
             ScopedStageTimer spill(engine, p + "_film_stage_spill");
-            rendered = apply_film_spill(rendered, film_spill_params(request.bloom));
+            rendered = apply_film_spill(std::move(rendered), film_spill_params(request.bloom));
         }
         if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(rendered, "00_prefilm");
     }
@@ -3868,10 +3868,6 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
                     sync_print_inversion(*render_plan);
                 }
-                if (spill_on_negative(request)) {
-                    ScopedStageTimer spill(response.engine, "export_image_render_stage_spill");
-                    fullres_prefilm = apply_film_spill(fullres_prefilm, film_spill_params(request.bloom));
-                }
                 append_export_trace(project_root_, "export_image:fullres_prefilm:done");
                 trace_mem(project_root_, "after_prefilm(decode-still-alive)");
                 export_analysis_cache_.reset();
@@ -3881,6 +3877,13 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 // (`decoded` must not be referenced after this point; a later export re-decodes.)
                 full_decode_cache_.reset();
                 trace_mem(project_root_, "after_decode_freed");
+                // After the decode is freed: the spill's own peak (the image, its scatter
+                // accumulator and one blur buffer) stays within the preflight's 3 full images.
+                if (spill_on_negative(request)) {
+                    ScopedStageTimer spill(response.engine, "export_image_render_stage_spill");
+                    fullres_prefilm = apply_film_spill(std::move(fullres_prefilm), film_spill_params(request.bloom));
+                    trace_mem(project_root_, "after_spill");
+                }
 
                 append_export_trace(project_root_, "export_image:fullres_renderer:start");
                 FilmRenderer renderer;

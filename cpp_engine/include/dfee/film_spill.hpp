@@ -21,8 +21,9 @@ struct FilmSpillParams {
 [[nodiscard]] FilmSpillParams film_spill_params(float glow);
 
 // frame_short_edge <= 0 means min(width, height) of rgb_linear. Non-RGB images and
-// weight <= 0 are returned unchanged.
-[[nodiscard]] Image apply_film_spill(const Image& rgb_linear, const FilmSpillParams& params,
+// weight <= 0 are returned unchanged. Takes the image by value and works in place: pass an
+// rvalue at full resolution to keep the peak at three images (input, scatter, one blur).
+[[nodiscard]] Image apply_film_spill(Image rgb_linear, const FilmSpillParams& params,
                                      int frame_short_edge = 0);
 
 }  // namespace dfee

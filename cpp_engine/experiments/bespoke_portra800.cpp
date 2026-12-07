@@ -297,7 +297,8 @@ int main(int argc, char** argv) {
     if (const char* eo = std::getenv("DFEE_EXPORT_OUT")) {
         dfee::NativeExportRequest ereq;
         static_cast<dfee::NativePreviewRenderRequest&>(ereq) = req;
-        ereq.export_format = "tiff";
+        const char* ef = std::getenv("DFEE_EXPORT_FORMAT");   // tiff (default), jpeg, png8, ...
+        ereq.export_format = ef && *ef ? ef : "tiff";
         ereq.output_path = std::filesystem::path(eo);
         const dfee::NativeExportResponse er = session.export_image(ereq);
         std::cout << "export ok=" << er.ok << " status=" << er.status

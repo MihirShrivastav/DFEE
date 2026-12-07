@@ -132,9 +132,11 @@ with bright sources on dark, 66 crops, median spill profiles).
   2997 of `session.cpp` for the preview, and the matching export site). That is the
   unclipped scene buffer the V2 halation scene emitter already reads, so there is a
   precedent. The spill spreads energy before the clip and the greying, and the neighbours
-  it lands on stay below the clip and keep the colour. The halation emitter and the zone
-  masks are built from the spilled buffer, because scatter happens in the emulsion before
-  light reaches the base (spektrafilm uses the same order). A linear, scale-invariant
+  it lands on stay below the clip and keep the colour. The halation scene emitter and the
+  Auto scan grey balance read the spilled buffer, because scatter happens in the emulsion
+  before light reaches the base (spektrafilm uses the same order). The zone masks come from
+  the earlier, unspilled scene analysis. That's harmless, because the spill conserves each
+  channel's total. (Corrected after the final review.) A linear, scale-invariant
   operation is unaffected by the exposure shift and the scan re-centring.
 - **Spill and halation stay separate.** Spill acts on all channels, keeping the light's
   own colour. Halation is the red-weighted reflection off the film base, at its own radius.
@@ -260,3 +262,22 @@ Plan: `docs/superpowers/plans/2026-12-07-film-bloom.md`.
 - `bloom-review5-20261207`, `bloom-review-sun-20261207`, `bloom-review-more-20261207`: the
   review sheets.
 - Superseded wiring runs (`bloom-wired`, `-wired2`, `-wired3`, `bloom-match`) were deleted.
+
+**Final review fixes (2026-12-07):**
+- **Export memory.** The export spill now runs after the full decode is freed. The stage
+  works in place: it takes the image by value, uses it as the light source when it holds
+  no negative or NaN pixels, and reuses the blur buffer for the final upsample. Its peak is
+  3 full images, which the preflight already allows for. Measured on the 45 MP NEF, JPEG
+  export: peak working set 2275 MB at Glow 0 and 2395 MB at Glow 100.
+- **Acceptance 11 is now a real check.** It rebuilds today's additive display Glow on the
+  energy canvas and asserts that the energy metric flags it. A mutation check (glow gain 0)
+  makes it fail.
+- **Proxy upsampling.**
+  - The new test `test_film_spill_no_proxy_rings` (24 MP lamp on black, Glow 100) asserts
+    the falloff never rises. Bicubic upsampling fails it (0.001 rise), so upsampling stays
+    bilinear.
+  - Bilinear slope kinks were checked visually on full-resolution JPEG exports (neon,
+    lanterns) with shadows boosted 4×. Only smooth, round 8-bit quantisation contours show.
+    Evidence: `test-outputs/bloom-crease3-20261207`.
+- **Harness.** `DFEE_EXPORT_FORMAT` (for example `jpeg`) avoids full-resolution TIFFs in
+  validation exports.

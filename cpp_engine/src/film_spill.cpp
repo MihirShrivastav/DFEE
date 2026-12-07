@@ -72,8 +72,12 @@ cv::Mat scatter(const cv::Mat& src, std::vector<Component> components) {
             cv::scaleAdd(blurred, wide[i].weight, acc, acc);
         }
     }
-    if (acc.size() != src.size()) cv::resize(acc, acc, src.size(), 0, 0, cv::INTER_LINEAR);
-    full += acc;
+    if (acc.size() != src.size()) {
+        cv::resize(acc, blurred, src.size(), 0, 0, cv::INTER_LINEAR);   // reuse the full-size buffer
+        full += blurred;
+    } else {
+        full += acc;
+    }
     return full;
 }
 
@@ -92,25 +96,39 @@ FilmSpillParams film_spill_params(const float glow) {
     };
 }
 
-Image apply_film_spill(const Image& rgb_linear, const FilmSpillParams& params, const int frame_short_edge) {
+Image apply_film_spill(Image rgb_linear, const FilmSpillParams& params, const int frame_short_edge) {
     if (rgb_linear.channels != 3 || rgb_linear.empty() || params.weight <= 0.0F) return rgb_linear;
     const int w = rgb_linear.width;
     const int h = rgb_linear.height;
     const float short_edge = static_cast<float>(frame_short_edge > 0 ? frame_short_edge : std::min(w, h));
     const float weight = std::clamp(params.weight, 0.0F, 0.45F);
     const float long_share = std::clamp(params.long_share, 0.0F, 1.0F);
-
-    // Light that scatters is non-negative and finite; NaN and negative values do not emit.
-    Image emit(w, h, 3);
     const std::size_t row_values = static_cast<std::size_t>(w) * 3U;
+
+    // Light that scatters is non-negative and finite; NaN and negative values do not emit. The
+    // image itself is the emitter unless it holds such values (then a sanitised copy is made), so
+    // the usual peak is three full images: this one, the scatter accumulator and one blur buffer.
+    std::vector<unsigned char> row_dirty(static_cast<std::size_t>(h), 0);
     parallel_for_rows(h, [&](const int y) {
         const std::size_t base = static_cast<std::size_t>(y) * row_values;
         for (std::size_t i = base; i < base + row_values; ++i) {
             const float v = rgb_linear.pixels[i];
-            emit.pixels[i] = std::isfinite(v) ? std::max(v, 0.0F) : 0.0F;
+            if (!std::isfinite(v) || v < 0.0F) { row_dirty[static_cast<std::size_t>(y)] = 1; return; }
         }
     });
-    const cv::Mat src(h, w, CV_32FC3, emit.pixels.data());
+    const bool clean = std::none_of(row_dirty.begin(), row_dirty.end(), [](unsigned char d) { return d != 0; });
+    Image emit;
+    if (!clean) {
+        emit = Image(w, h, 3);
+        parallel_for_rows(h, [&](const int y) {
+            const std::size_t base = static_cast<std::size_t>(y) * row_values;
+            for (std::size_t i = base; i < base + row_values; ++i) {
+                const float v = rgb_linear.pixels[i];
+                emit.pixels[i] = std::isfinite(v) ? std::max(v, 0.0F) : 0.0F;
+            }
+        });
+    }
+    const cv::Mat src(h, w, CV_32FC3, clean ? rgb_linear.pixels.data() : emit.pixels.data());
 
     // K = (1 - long_share) * Exp(short) + long_share * Exp(long), each exponential a Gaussian mixture.
     std::vector<Component> components;
@@ -129,21 +147,21 @@ Image apply_film_spill(const Image& rgb_linear, const FilmSpillParams& params, c
     std::array<float, 3> gain{1.0F, 1.0F, 1.0F};
     for (int c = 0; c < 3; ++c)
         if (sum_scattered[c] > 0.0) gain[c] = static_cast<float>(sum_src[c] / sum_scattered[c]);
+    emit = Image();
 
-    Image out(w, h, 3);
+    // Mix in place: E' = (1 - w) * E + w * (K * E).
     parallel_for_rows(h, [&](const int y) {
         const cv::Vec3f* row = scattered.ptr<cv::Vec3f>(y);
+        float* px = rgb_linear.pixels.data() + static_cast<std::size_t>(y) * row_values;
         for (int x = 0; x < w; ++x) {
             for (int c = 0; c < 3; ++c) {
-                const std::size_t idx = (static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
-                                         static_cast<std::size_t>(x)) * 3U + static_cast<std::size_t>(c);
-                const float v = rgb_linear.pixels[idx];
+                float& v = px[static_cast<std::size_t>(x) * 3U + static_cast<std::size_t>(c)];
                 const float own = std::isfinite(v) ? v : 0.0F;
-                out.pixels[idx] = (1.0F - weight) * own + weight * row[x][c] * gain[static_cast<std::size_t>(c)];
+                v = (1.0F - weight) * own + weight * row[x][c] * gain[static_cast<std::size_t>(c)];
             }
         }
     });
-    return out;
+    return rgb_linear;
 }
 
 }  // namespace dfee

@@ -42,6 +42,7 @@
 #include "dfee/film_spill.hpp"
 #include "dfee/color_spaces.hpp"
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 #endif
 
 namespace {
@@ -145,19 +146,30 @@ SpillShape spill_shape(const std::vector<double>& excess, const int near0, const
     return {std::fabs(b.slope) / std::fabs(a.slope), a.r2, b.r2};
 }
 
-void test_film_spill_energy() {
+dfee::Image spill_energy_canvas() {
     auto in = spill_canvas();
     spill_fill(in, 100, 100, 300, 250, 0.18F * 32, 0.18F * 20, 0.18F * 8);
     spill_fill(in, 900, 600, 930, 640, 0.18F * 4, 0.18F * 16, 0.18F * 64);
     spill_fill(in, 500, 300, 1400, 360, 0.18F, 0.18F, 0.18F);
+    return in;
+}
+
+// Largest per-channel |sum(out) - sum(in)| / sum(in): the energy metric (spec acceptance 1).
+double spill_energy_error(const dfee::Image& in, const dfee::Image& out) {
+    double worst = 0;
+    for (int c = 0; c < 3; ++c) {
+        double si = 0, so = 0;
+        for (std::size_t i = 0; i < in.pixel_count(); ++i) { si += in.pixels[i * 3 + c]; so += out.pixels[i * 3 + c]; }
+        worst = std::max(worst, std::fabs(so - si) / si);
+    }
+    return worst;
+}
+
+void test_film_spill_energy() {
+    const auto in = spill_energy_canvas();
     for (const float glow : {50.0F, 100.0F}) {
-        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(glow));
-        for (int c = 0; c < 3; ++c) {
-            double si = 0, so = 0;
-            for (std::size_t i = 0; i < in.pixel_count(); ++i) { si += in.pixels[i * 3 + c]; so += out.pixels[i * 3 + c]; }
-            check(std::fabs(so - si) / si <= 0.005, "film spill conserves mean exposure, glow " + std::to_string(glow) +
-                  " channel " + std::to_string(c) + ": " + std::to_string(so / si));
-        }
+        const double err = spill_energy_error(in, dfee::apply_film_spill(in, dfee::film_spill_params(glow)));
+        check(err <= 0.005, "film spill conserves mean exposure, glow " + std::to_string(glow) + ": " + std::to_string(err));
     }
 }
 
@@ -270,8 +282,21 @@ void test_film_spill_rejects_gaussian_glow() {
     for (int d = 0; d < 750; ++d) excess[static_cast<std::size_t>(d)] = 0.5 * std::erfc(d / (sigma * std::numbers::sqrt2));
     const auto shape = spill_shape(excess, 4 * s, l * 3 / 2, 3 * l);
     check(shape.ratio > 1.2, "shape metric rejects a Gaussian glow: ratio " + std::to_string(shape.ratio));
-    const double before = 1.0, glow_added = 0.2;   // additive: mean rises by what was added
-    check(std::fabs((before + glow_added) - before) / before > 0.005, "energy metric rejects an additive glow");
+    // Today's display Glow, rebuilt on the energy canvas: a thresholded highlight mask, blurred
+    // by a wide Gaussian (short/5) and added. The energy metric must flag it.
+    const auto in = spill_energy_canvas();
+    cv::Mat mask(in.height, in.width, CV_32FC3);
+    for (int y = 0; y < in.height; ++y)
+        for (int x = 0; x < in.width; ++x)
+            for (int c = 0; c < 3; ++c) mask.at<cv::Vec3f>(y, x)[c] = in.at(x, y, c) > 1.0F ? in.at(x, y, c) : 0.0F;
+    cv::Mat blurred;
+    cv::GaussianBlur(mask, blurred, cv::Size(0, 0), kSpillH / 5.0, kSpillH / 5.0, cv::BORDER_REFLECT);
+    auto glowed = in;
+    for (int y = 0; y < in.height; ++y)
+        for (int x = 0; x < in.width; ++x)
+            for (int c = 0; c < 3; ++c) glowed.at(x, y, c) += 0.3F * blurred.at<cv::Vec3f>(y, x)[c];
+    const double err = spill_energy_error(in, glowed);
+    check(err > 0.005, "energy metric rejects an additive display glow: " + std::to_string(err));
 }
 
 void test_film_spill_core_loss() {
@@ -328,6 +353,28 @@ void test_film_spill_scale_invariant() {
         check(std::fabs(sum_s / sum_b - 1.0) <= 0.10, "film spill is the same in frame units at 1/3 size, glow " +
               std::to_string(glow) + ": " + std::to_string(sum_s / sum_b));
     }
+}
+
+// Full-resolution frames run the wide components on deep proxies (about 1/120 at Glow 100 on
+// 24 MP). The upsampling must not ring: a lamp's falloff on black, through the log display, must
+// never rise. (Bilinear slope kinks were checked visually on full-res exports with shadows x4 and
+// do not show; a slope-jump threshold cannot separate them from the kernel's own curvature.)
+void test_film_spill_no_proxy_rings() {
+    constexpr int W = 6000, H = 4000;
+    auto in = spill_canvas(W, H);
+    const float v = 0.18F * 256;
+    spill_fill(in, 2980, 1980, 3020, 2020, v, v, v);
+    const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(100.0F));
+    std::vector<double> l;
+    for (int d = 0; d < 2000; ++d) {
+        const float e = spill_lum(out, 3020 + d, 2000);
+        if (e - kSpillBg < 0.02F * kSpillBg) break;
+        l.push_back(spill_log_display(e));
+    }
+    double rise = 0;
+    for (std::size_t d = 0; d + 1 < l.size(); ++d) rise = std::max(rise, l[d + 1] - l[d]);
+    check(l.size() > 200, "film spill lamp falloff reaches far enough to test: " + std::to_string(l.size()));
+    check(rise <= 1.0e-6, "film spill falloff never rises (no rings): " + std::to_string(rise));
 }
 
 void test_film_spill_finite() {
@@ -6192,6 +6239,7 @@ int main() {
         test_film_spill_core_loss();
         test_film_spill_small_and_mono();
         test_film_spill_scale_invariant();
+        test_film_spill_no_proxy_rings();
         test_film_spill_finite();
         test_zone_partition();
         test_tonal_analysis();
