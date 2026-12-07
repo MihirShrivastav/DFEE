@@ -120,7 +120,7 @@ Column {
     FlFilmSlider {
         controlKey: "bloom"; label: "Glow"
         from: 0; to: 100
-        tip: "Adds a soft glow around the highlights."
+        tip: "Spreads light from bright areas into their surroundings, as film does."
     }
     FlGroupLabel { text: "Paper finish" }
     FlSegmented {
