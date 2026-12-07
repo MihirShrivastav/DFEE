@@ -5666,6 +5666,74 @@ void test_halation_preserves_small_emitters_after_proxy_reduction() {
     }
 }
 
+// The export must halate the way the 2048 px preview does. A pushed dusk sky is noisy
+// at full resolution: single pixels cross the halation threshold that the preview,
+// which sees the same light averaged, never reaches. City lights a few pixels wide are
+// the same lights in both. The halo energy, seen at preview size, must not depend on
+// resolution (a night skyline exported at 32 MP grew red halos and a pink sky).
+void test_halation_matches_preview_at_export_resolution() {
+    constexpr int w = 4096;
+    constexpr int h = 2732;
+    dfee::Image full(w, h, 3);
+    cv::Mat noise(h, w, CV_32F);
+    cv::RNG rng(7);
+    rng.fill(noise, cv::RNG::NORMAL, 0.0, 1.0);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const bool light = (x % 48) < 3 && (y % 40) < 3 && y > h / 3;
+            const float sky = y < h / 3 ? std::max(0.0F, 0.42F * (1.0F + 0.35F * noise.at<float>(y, x))) : 0.03F;
+            const float value = light ? 1.2F : sky;
+            full.at(x, y, 0) = value;
+            full.at(x, y, 1) = 0.8F * value;
+            full.at(x, y, 2) = 0.5F * value;
+        }
+    }
+    const auto shrink = [](const dfee::Image& image, int tw, int th) {
+        const cv::Mat src(image.height, image.width, CV_32FC3, const_cast<float*>(image.pixels.data()));
+        cv::Mat dst;
+        cv::resize(src, dst, cv::Size(tw, th), 0, 0, cv::INTER_AREA);
+        dfee::Image out(tw, th, 3);
+        std::memcpy(out.pixels.data(), dst.ptr<float>(), out.pixels.size() * sizeof(float));
+        return out;
+    };
+    constexpr int pw = 2048;
+    constexpr int ph = 1366;
+    const dfee::Image preview = shrink(full, pw, ph);
+
+    dfee::MaterialEffectsPlan effects;   // Portra 800's halation block
+    effects.halation_strength = 0.55F;
+    effects.halation_threshold = 0.75F;
+    effects.halation_scene_response = true;
+    effects.halation_exposure_gain = 1.5F;
+    effects.halation_core_weight = 0.70F;
+    effects.halation_fringe_weight = 1.40F;
+    effects.halation_radius_inner = 8.0F;
+    effects.halation_radius_outer = 28.0F;
+    effects.halation_warm_core = {1.0F, 0.18F, 0.03F};
+    effects.halation_red_fringe = {1.0F, 0.03F, 0.0F};
+
+    const dfee::FilmRenderer renderer;
+    const auto render = [&](const dfee::Image& in) {
+        const auto source = renderer.build_filmic_halation_source(in, 0.0F, effects);
+        return renderer.apply_filmic_halation_bloom(in, source, make_flat_zone_masks(in), dfee::SpatialMasks{}, effects);
+    };
+    const dfee::Image export_seen = shrink(render(full), pw, ph);
+    const dfee::Image preview_out = render(preview);
+    double halo_export = 0.0;
+    double halo_preview = 0.0;
+    for (int y = 0; y < ph; ++y) {
+        for (int x = 0; x < pw; ++x) {
+            halo_export += export_seen.at(x, y, 0) - preview.at(x, y, 0);
+            halo_preview += preview_out.at(x, y, 0) - preview.at(x, y, 0);
+        }
+    }
+    const double ratio = halo_export / std::max(1e-9, halo_preview);
+    if (!(halo_preview > 1.0 && ratio > 0.8 && ratio < 1.25)) {
+        throw std::runtime_error("export halation must match the preview's: export/preview halo energy=" +
+            std::to_string(ratio) + " preview halo=" + std::to_string(halo_preview));
+    }
+}
+
 void test_halation_uses_precurve_exposure_source() {
     constexpr int w = 160;
     constexpr int h = 160;
@@ -6308,6 +6376,7 @@ int main() {
         test_filmic_grain_uniform_softlight();
         test_halation_threshold_and_strength();
         test_halation_preserves_small_emitters_after_proxy_reduction();
+        test_halation_matches_preview_at_export_resolution();
         test_halation_uses_precurve_exposure_source();
         test_color_compression_compresses_high_chroma_preserves_neutral();
         test_color_compression_leans_neighbours_preserves_neutral();

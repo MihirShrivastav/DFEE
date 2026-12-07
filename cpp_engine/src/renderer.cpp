@@ -2323,6 +2323,28 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
 
     const int full_w = rgb_exposure.width;
     const int full_h = rgb_exposure.height;
+    // Measure the emitter on the grid the 2048 px preview renders at. A larger export
+    // averages its light onto that grid first: thresholding single full-resolution pixels
+    // lets noise (a pushed dusk sky) and the dark rim of small lights cross a threshold
+    // the preview, seeing the same light averaged, never reaches.
+    constexpr int kHalationReferenceEdge = 2048;
+    const bool reduce = std::max(full_w, full_h) > kHalationReferenceEdge;
+    const float rscale = reduce
+        ? static_cast<float>(kHalationReferenceEdge) / static_cast<float>(std::max(full_w, full_h)) : 1.0F;
+    const int src_w = reduce ? std::max(1, static_cast<int>(std::lround(full_w * rscale))) : full_w;
+    const int src_h = reduce ? std::max(1, static_cast<int>(std::lround(full_h * rscale))) : full_h;
+    const auto to_reference = [&](const Image& image) {
+        const cv::Mat full(image.height, image.width, CV_32FC3, const_cast<float*>(image.pixels.data()));
+        Image reduced(src_w, src_h, 3);
+        cv::Mat out(src_h, src_w, CV_32FC3, reduced.pixels.data());
+        cv::resize(full, out, out.size(), 0, 0, cv::INTER_AREA);
+        return reduced;
+    };
+    const bool separate_emitter = &emitter != &rgb_exposure;
+    const Image reference_exposure = reduce ? to_reference(rgb_exposure) : Image();
+    const Image reference_emitter = reduce && separate_emitter ? to_reference(emitter) : Image();
+    const Image& exposure_in = reduce ? reference_exposure : rgb_exposure;
+    const Image& emitter_in = !reduce ? emitter : separate_emitter ? reference_emitter : reference_exposure;
     constexpr int kGlowProxyEdge = 1024;
     const int proxy_long = std::max(full_w, full_h);
     const float pscale = proxy_long > kGlowProxyEdge
@@ -2362,19 +2384,19 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
     // image, not in the emitter measurement: halation is created by excess exposure
     // before the final film density curve rolls highlights into a printable range.
     // Peak pooling preserves small practical lights without holding a full-size glow map.
-    for (int y = 0; y < full_h; ++y) {
+    for (int y = 0; y < src_h; ++y) {
         const int proxy_y = std::min(ph - 1, static_cast<int>(
-            (static_cast<float>(y) + 0.5F) * static_cast<float>(ph) / static_cast<float>(full_h)));
-        for (int x = 0; x < full_w; ++x) {
-            const float r = std::max(0.0F, rgb_exposure.at(x, y, 0) * exposure_scale);
-            const float g = std::max(0.0F, rgb_exposure.at(x, y, 1) * exposure_scale);
-            const float b = std::max(0.0F, rgb_exposure.at(x, y, 2) * exposure_scale);
+            (static_cast<float>(y) + 0.5F) * static_cast<float>(ph) / static_cast<float>(src_h)));
+        for (int x = 0; x < src_w; ++x) {
+            const float r = std::max(0.0F, exposure_in.at(x, y, 0) * exposure_scale);
+            const float g = std::max(0.0F, exposure_in.at(x, y, 1) * exposure_scale);
+            const float b = std::max(0.0F, exposure_in.at(x, y, 2) * exposure_scale);
             const float lum = 0.2126F * r + 0.7152F * g + 0.0722F * b;
             const float highlight = smoothstep01((lum - hal_thresh) / 0.20F);
             const float excess = std::max(0.0F, lum - (hal_thresh - 0.08F));
             const float source = clamp01(highlight * (0.35F + excess));
             const int proxy_x = std::min(pw - 1, static_cast<int>(
-                (static_cast<float>(x) + 0.5F) * static_cast<float>(pw) / static_cast<float>(full_w)));
+                (static_cast<float>(x) + 0.5F) * static_cast<float>(pw) / static_cast<float>(src_w)));
             const std::size_t pixel = static_cast<std::size_t>(proxy_y) * static_cast<std::size_t>(pw) +
                 static_cast<std::size_t>(proxy_x);
             if (luminance_candidate) ++proxy_counts[pixel];
@@ -2388,9 +2410,9 @@ FilmicHalationSource FilmRenderer::build_filmic_halation_source(
             }
             if (effects.halation_scene_response) {
                 if (effects.halation_strength > 0) {
-                    const float er = std::max(0.0F, emitter.at(x, y, 0) * exposure_scale);
-                    const float eg = std::max(0.0F, emitter.at(x, y, 1) * exposure_scale);
-                    const float eb = std::max(0.0F, emitter.at(x, y, 2) * exposure_scale);
+                    const float er = std::max(0.0F, emitter_in.at(x, y, 0) * exposure_scale);
+                    const float eg = std::max(0.0F, emitter_in.at(x, y, 1) * exposure_scale);
+                    const float eb = std::max(0.0F, emitter_in.at(x, y, 2) * exposure_scale);
                     const float luminance = .2126F * er + .7152F * eg + .0722F * eb;
                     // Red-rich practicals can expose the halo without a high photopic
                     // luminance. Do not treat a saturated blue sky as a white emitter.

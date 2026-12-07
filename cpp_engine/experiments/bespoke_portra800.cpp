@@ -315,6 +315,25 @@ int main(int argc, char** argv) {
     const bool analytic_grain = gm == "analytic";
     if (boolean_grain || analytic_grain) req.grain = "Off";
 
+    // DFEE_DETAIL_EDGE=2048: render the desktop's zoomed detail view (a look proxy of the
+    // cached decode) instead of the 1024 px preview, and write it as JPEG.
+    if (const int detail_edge = env_i("DFEE_DETAIL_EDGE", 0); detail_edge > 0) {
+        (void)session.render_preview(req);   // opens the photo and fills the decode cache
+        dfee::NativeLookProxyRequest detail;
+        detail.look = req;
+        detail.max_edge = detail_edge;
+        detail.include_grain = true;
+        detail.use_draft_source = true;
+        const auto rendered = session.render_look_proxy(detail);
+        if (!rendered.ok) { std::cerr << "detail render failed: " << rendered.error.code << "\n"; return 1; }
+        cv::Mat rgb(rendered.height, rendered.width, CV_8UC3, const_cast<std::uint8_t*>(rendered.rgb8.data()));
+        cv::Mat bgr;
+        cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
+        cv::imwrite(out_path, bgr, {cv::IMWRITE_JPEG_QUALITY, 92});
+        std::cout << "wrote detail " << rendered.width << "x" << rendered.height << " " << out_path << "\n";
+        return 0;
+    }
+
     const dfee::NativePreviewRenderResponse resp = session.render_preview(req);
     if (!resp.ok) {
         std::cerr << "render failed: " << resp.status << " — " << resp.error.code
