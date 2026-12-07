@@ -4745,7 +4745,7 @@ static void test_negative_stage_latitude() {
               "mid-grey stays put at film EV " + std::to_string(ev) + " (" + std::to_string(film_tone_L(v5(ev), 0.18F, ev)) +
                   " vs " + std::to_string(mid0) + ")");
     const float black0 = film_tone_L(v5(0.0F), 1e-4F, 0.0F);
-    check(film_tone_L(v5(-2.0F), 1e-4F, -2.0F) <= black0 + 0.02F, "underexposure keeps black black (no milk)");
+    check(film_tone_L(v5(-1.0F), 1e-4F, -1.0F) <= black0 + 0.01F, "a slight underexposure keeps black black (no milk)");
     check(film_tone_L(v5(2.0F), 1.44F, 2.0F) < 0.98F, "overexposure holds the scene's +3 EV highlight");
     const auto v4 = negative_stage_plan("portra_400", false, true, 2.0F);
     check(film_tone_L(v4, 0.18F, 2.0F) > film_tone_L(negative_stage_plan("portra_400", false, true, 0.0F), 0.18F, 0.0F) + 0.08F,
@@ -4870,6 +4870,36 @@ static void test_negative_stage_toe_drains_colour() {
                   "normal exposure colour renders exactly as filmic_v4 (strength " + s + ")");
     }
     std::printf("test_negative_stage_toe_drains_colour passed\n");
+}
+
+static void test_negative_stage_thin_negative_floor() {
+    // Printing a thin negative back up lifts its bare base with it: a heavy underexposure's
+    // blacks become a murky dark grey. Only the toe lifts; mids and highlights keep their
+    // contrast, so the frame is not fogged, and normal exposure keeps its print black (the
+    // stock's maximum density, not zero). Lifts are measured from that black.
+    for (float strength : {0.44F, 1.0F}) {
+        const auto L = [&](float ev, float scene) {
+            auto plan = negative_stage_plan("portra_400", true, true, ev);
+            plan.tone_response_strength = strength;
+            return film_tone_L(plan, scene, ev);
+        };
+        const auto s = " (strength " + std::to_string(strength) + ")";
+        const float black = 1e-6F;
+        const float b0 = L(0.0F, black), b1 = L(-1.0F, black), b2 = L(-2.0F, black), b3 = L(-3.0F, black);
+        check(b1 <= b0 + 0.01F, "-1 EV keeps the print's normal black" + s + ": " + std::to_string(b0) + ", " + std::to_string(b1) + ", " + std::to_string(b2) + ", " + std::to_string(b3));
+        check(b2 - b0 > 0.03F && b2 - b0 < 0.08F, "-2 EV lifts black to a very dark grey" + s + ": " + std::to_string(b2));
+        check(b3 - b0 > 0.08F && b3 - b0 < 0.14F, "-3 EV lifts black to a murky dark grey" + s + ": " + std::to_string(b3));
+        for (float scene : {0.18F, 0.72F})
+            check(std::abs(L(-3.0F, scene) - L(0.0F, scene)) < 0.03F,
+                  "-3 EV leaves the mids and highlights' tone alone (no fog)" + s + ": scene " + std::to_string(scene));
+        float prev = -1.0F;   // the lifted toe still rises in order
+        for (float scene = 1e-6F; scene < 4.0F; scene *= 1.25F) {
+            const float v = L(-3.0F, scene);
+            check(v >= prev - 1e-4F, "the lifted toe stays monotonic" + s);
+            prev = v;
+        }
+    }
+    std::printf("test_negative_stage_thin_negative_floor passed\n");
 }
 
 static void test_curve_render() {
@@ -5615,6 +5645,7 @@ int main() {
         test_negative_stage_blend_recentres();
         test_negative_stage_colour_follows_scan();
         test_negative_stage_toe_drains_colour();
+        test_negative_stage_thin_negative_floor();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

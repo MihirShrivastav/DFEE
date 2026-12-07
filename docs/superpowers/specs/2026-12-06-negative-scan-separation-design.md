@@ -285,9 +285,38 @@ Measured results:
   - Overexposure renders softer and more pastel, with warm yellow-green highlights.
   - The brightest 1% drops to about 0.83–0.89 from +1 EV.
 - **Open, for review:**
-  - Underexposure renders *more* saturated, because the colour stages still read the raw
-    exposure.
-  - Halation at +2 and +3 is strong.
+  - ~~Underexposure renders *more* saturated, because the colour stages still read the raw
+    exposure.~~ Resolved 2026-12-07, below.
+
+### Underexposure behaviour (2026-12-07, `filmic_v5` with Auto scan)
+
+Target, agreed with the user: a rescued underexposure keeps its punch down to about −1. Past
+that its shadows go muddy and its blacks lift into a murky dark grey. The mids and
+highlights keep their contrast, so the frame is not fogged. Normal exposure is unchanged.
+
+1. **Colour follows the printed placement.** `colour_stage_exposure_ev()` subtracts the scan
+   re-centring before the colour stages place pixels in zones. This covers the colour
+   response, the tonal cast, the authored character and the character edit. Before, a −3 EV
+   frame read as all shadow and gained about 18% colour. The scene exposure key (crossover
+   strength under misexposure) still reads the raw negative.
+2. **The toe drains colour (gamma-colour coupling).** Each channel's log ratio to luminance
+   is scaled by the negative's slope at the actual exposure over its slope at the printed
+   placement. The ratio is 1 at EV 0 and on the straight line. Overexposure gets slightly
+   richer shadows and paler highlights from the same rule.
+3. **The thin negative's floor.** The scan lifts the bare base along with the image.
+   - The amount, in OKLab L above the print's normal black, ramps with how far into the
+     stock's printable underexposure the scan reaches: none up to a third of it, then up to
+     0.11 at all of it.
+   - It fades out by L 0.40.
+   - Measured on Portra 400 (portrait, darkest 1%): L 0.08 / 0.08 / 0.11 / 0.15 at
+     0 / −1 / −2 / −3 EV.
+   - The floor depth is a taste call standing in for a typical lab scan's black point.
+
+Evidence: `test-outputs/negscan-under-example-20261207/`, `negscan-under-fix1-20261207/`,
+`negscan-under-ramp-20261207/`, `negscan-under-floor-20261207/`.
+
+Still open:
+- Halation at +2 and +3 is strong.
   - The Corvette's frame-wide darkening (R3) is unchanged at EV 0, because EV 0 is
     identical to v4. It belongs to scene placement.
 

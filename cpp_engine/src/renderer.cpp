@@ -1600,6 +1600,24 @@ Image FilmRenderer::apply_film_tone_response(
             return shadow_lut[static_cast<std::size_t>(idx)];
         };
 
+        // Thin-negative floor (filmic_v5, Auto scan): printing an underexposed negative back
+        // up lifts its bare base with it, so a heavy underexposure's blacks become a murky
+        // dark grey. The lift grows with how far into the stock's printable underexposure the
+        // scan reaches (none to a third of it, about OKLab L 0.11 at all of it) and fades out
+        // by the low shadows, so mids and highlights keep their contrast. Measured in OKLab L
+        // from the print's normal black (the stock's maximum density at this tone strength).
+        constexpr float kFloorMaxLift = 0.11F;
+        constexpr float kFloorKnee = 0.40F;   // OKLab L where the lift has faded out
+        float floor_lift = 0.0F;
+        float floor_black_L = 0.0F;
+        if (negative_stage && ref_ev < 0.0F) {
+            const float reach = std::max(0.75F * std::min(neg_curve.toe_start, -1.0F), -3.0F);
+            const float u = std::clamp(ref_ev / reach, 0.0F, 1.0F);
+            floor_lift = kFloorMaxLift * std::pow(std::clamp((u - 1.0F / 3.0F) * 1.5F, 0.0F, 1.0F), 1.2F);
+            const float black_tone = shadow_apply(std::max(0.0F, tone_k * lcurve(kLogELow)));
+            floor_black_L = std::min(std::cbrt(std::pow(black_tone, 2.2F)), 0.5F * kFloorKnee);
+        }
+
         parallel_for_index(static_cast<std::ptrdiff_t>(n), [&](std::ptrdiff_t pidx) {
             const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
             const float r = rgb_linear.pixels[b + 0];
@@ -1625,7 +1643,15 @@ Image FilmRenderer::apply_film_tone_response(
             float output_tone = std::max(
                 0.0F, input_tone + effective_tone_k * (stock_tone - input_tone));
             output_tone = shadow_apply(output_tone);
-            const float out_lin = std::pow(output_tone, 2.2F);
+            float out_lin = std::pow(output_tone, 2.2F);
+            if (floor_lift > 0.0F) {
+                const float lp = std::cbrt(out_lin);
+                if (lp < kFloorKnee) {
+                    const float t = std::clamp((lp - floor_black_L) / (kFloorKnee - floor_black_L), 0.0F, 1.0F);
+                    const float lifted = lp + floor_lift * (1.0F - t) * (1.0F - t);
+                    out_lin = lifted * lifted * lifted;
+                }
+            }
             if (luma > 1.0e-4F) {
                 // filmic_v5: near black the cap may rise to meet the branch below (out_lin at
                 // luma 1e-4), so a ramp never steps down at that join.
