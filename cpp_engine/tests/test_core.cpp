@@ -5000,6 +5000,13 @@ static void test_grain_negative_plan() {
     check(grain_plan("portra_400", true, [](auto& c) { c.grain_amount_rel = 0.0F; }).material_effects.grain_granularity == 0.0F,
           "Amount 0 is no grain");
     check(!v4.grain_correlated, "v4 keeps the stock's legacy model when grain_model is empty");
+    // Spec migration: an old absolute amount converts by ratio, clamped to 200 (2x the film).
+    const float g160 = grain_plan("portra_160", true).material_effects.grain_granularity;
+    const auto legacy_heavy = grain_plan("portra_160", true, [](auto& c) { c.grain_strength = 1.0F; }).material_effects;
+    check(std::abs(legacy_heavy.grain_granularity - 2.0F * g160) < 1e-6F,
+          "an old heavy grain edit is clamped to 2x the film on the negative (" +
+              std::to_string(legacy_heavy.grain_granularity / g160) + "x)");
+    check(legacy_heavy.grain_strength == 1.0F, "the legacy display strength itself is unchanged (v4)");
     std::printf("test_grain_negative_plan passed\n");
 }
 

@@ -1089,7 +1089,8 @@ RenderPlan RenderPlanSolver::solve(
         .grain_size = grain_size * push.grain_size_mult,
         .grain_roughness = grain_roughness,
         .grain_amount_mult = grain_amount_mult,
-        .grain_granularity = stock_granularity * grain_amount_mult * push.grain_strength_mult,
+        // Old absolute amounts convert by ratio, clamped to 2x the film (the Amount range).
+        .grain_granularity = stock_granularity * std::clamp(grain_amount_mult, 0.0F, 2.0F) * push.grain_strength_mult,
         .grain_on_negative = grain_on_negative,
         .grain_correlated = correlated_grain,
         .grain_custom_strength = grain_custom_strength,
