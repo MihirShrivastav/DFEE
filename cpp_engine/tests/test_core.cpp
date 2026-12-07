@@ -39,6 +39,8 @@
 
 #if DFEE_HAS_OPENCV
 #include "dfee/film_character.hpp"
+#include "dfee/film_spill.hpp"
+#include "dfee/color_spaces.hpp"
 #include <opencv2/imgcodecs.hpp>
 #endif
 
@@ -89,6 +91,227 @@ void test_oklab_roundtrip() {
     require_close(roundtrip.pixels[0], rgb.pixels[0], 1.0e-4F);
     require_close(roundtrip.pixels[1], rgb.pixels[1], 1.0e-4F);
     require_close(roundtrip.pixels[2], rgb.pixels[2], 1.0e-4F);
+}
+
+// ---- Film spill (bloom) stage tests: spec docs/superpowers/specs/2026-12-07-film-bloom-design.md ----
+// Synthetic float linear scenes, 1500x1000 (short edge 1000), background 0.02, mid-grey 0.18.
+// spill_log_display is a stand-in log film curve (+0.12 per stop) so the tests measure the
+// shape of the spill, not a stock.
+constexpr int kSpillW = 1500;
+constexpr int kSpillH = 1000;
+constexpr float kSpillBg = 0.02F;
+
+dfee::Image spill_canvas(const int w = kSpillW, const int h = kSpillH, const float bg = kSpillBg) {
+    dfee::Image img(w, h, 3);
+    std::fill(img.pixels.begin(), img.pixels.end(), bg);
+    return img;
+}
+
+void spill_fill(dfee::Image& img, const int x0, const int y0, const int x1, const int y1,
+                const float r, const float g, const float b) {
+    for (int y = std::max(0, y0); y < std::min(img.height, y1); ++y)
+        for (int x = std::max(0, x0); x < std::min(img.width, x1); ++x) {
+            img.at(x, y, 0) = r; img.at(x, y, 1) = g; img.at(x, y, 2) = b;
+        }
+}
+
+float spill_log_display(const float e) {
+    return std::clamp(0.5F + 0.12F * std::log2(std::max(e, 1.0e-6F) / 0.18F), 0.0F, 1.0F);
+}
+
+float spill_lum(const dfee::Image& img, const int x, const int y) {
+    return 0.2126F * img.at(x, y, 0) + 0.7152F * img.at(x, y, 1) + 0.0722F * img.at(x, y, 2);
+}
+
+// Least-squares slope and R^2 of ln(excess) over the row's distances [d0, d1] (px from edge_x).
+struct SpillFit { double slope; double r2; };
+SpillFit spill_log_fit(const std::vector<double>& excess, const int d0, const int d1) {
+    double n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (int d = d0; d <= d1; ++d) {
+        if (excess[static_cast<std::size_t>(d)] <= 0.0) continue;
+        const double x = d, y = std::log(excess[static_cast<std::size_t>(d)]);
+        n += 1; sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y;
+    }
+    const double cov = sxy - sx * sy / n, vx = sxx - sx * sx / n, vy = syy - sy * sy / n;
+    return {cov / vx, vy > 0 ? cov * cov / (vx * vy) : 1.0};
+}
+
+// Shape metric shared with the discriminator test: |slope_far| / |slope_near| of ln(excess).
+// An exponential tail gives <= 1 (flat or flattening); a Gaussian shoulder steepens (> 1.2).
+struct SpillShape { double ratio; double r2_near; double r2_far; };
+SpillShape spill_shape(const std::vector<double>& excess, const int near0, const int split, const int far1) {
+    const SpillFit a = spill_log_fit(excess, near0, split);
+    const SpillFit b = spill_log_fit(excess, split, far1);
+    return {std::fabs(b.slope) / std::fabs(a.slope), a.r2, b.r2};
+}
+
+void test_film_spill_energy() {
+    auto in = spill_canvas();
+    spill_fill(in, 100, 100, 300, 250, 0.18F * 32, 0.18F * 20, 0.18F * 8);
+    spill_fill(in, 900, 600, 930, 640, 0.18F * 4, 0.18F * 16, 0.18F * 64);
+    spill_fill(in, 500, 300, 1400, 360, 0.18F, 0.18F, 0.18F);
+    for (const float glow : {50.0F, 100.0F}) {
+        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(glow));
+        for (int c = 0; c < 3; ++c) {
+            double si = 0, so = 0;
+            for (std::size_t i = 0; i < in.pixel_count(); ++i) { si += in.pixels[i * 3 + c]; so += out.pixels[i * 3 + c]; }
+            check(std::fabs(so - si) / si <= 0.005, "film spill conserves mean exposure, glow " + std::to_string(glow) +
+                  " channel " + std::to_string(c) + ": " + std::to_string(so / si));
+        }
+    }
+}
+
+void test_film_spill_grows_with_exposure() {
+    const float bg_l = spill_log_display(kSpillBg);
+    int last = -1;
+    for (const int ev : {1, 3, 5}) {
+        auto in = spill_canvas();
+        const float v = 0.18F * static_cast<float>(1 << ev);
+        spill_fill(in, 0, 0, 750, kSpillH, v, v, v);
+        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(50.0F));
+        int d = 0;
+        while (750 + d < kSpillW && spill_log_display(spill_lum(out, 750 + d, 500)) > bg_l + 0.03F) ++d;
+        check(d > last, "film spill distance grows with exposure: EV " + std::to_string(ev) + " d=" + std::to_string(d) +
+              " prev=" + std::to_string(last));
+        last = d;
+    }
+}
+
+void test_film_spill_far_black() {
+    auto in = spill_canvas();
+    const float v = 0.18F * 32;
+    spill_fill(in, 740, 490, 760, 510, v, v, v);   // 2% of the short edge
+    const float bg_l = spill_log_display(kSpillBg);
+    for (const auto& [glow, limit] : {std::pair{50.0F, 0.01F}, std::pair{100.0F, 0.03F}}) {
+        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(glow));
+        const float dl = spill_log_display(spill_lum(out, 810, 500)) - bg_l;   // 5% of short edge from the edge
+        check(dl <= limit, "film spill keeps far black, glow " + std::to_string(glow) + " dL=" + std::to_string(dl));
+    }
+}
+
+void test_film_spill_keeps_hue() {
+    const std::array<std::array<float, 3>, 2> sources{{{0.18F * 8, 0.02F, 0.02F}, {0.02F, 0.02F, 0.18F * 8}}};
+    for (const auto& src : sources) {
+        auto in = spill_canvas();
+        spill_fill(in, 730, 480, 770, 520, src[0], src[1], src[2]);
+        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(50.0F));
+        std::array<float, 3> ex{};
+        for (int c = 0; c < 3; ++c) ex[c] = out.at(780, 500, c) - in.at(780, 500, c);
+        const int dom = src[0] > src[2] ? 0 : 2;
+        check(ex[dom] > ex[1] && ex[dom] > ex[2 - dom], "film spill excess keeps the source's dominant channel");
+        // Reference: the background plus a scaled copy of the source (a colour-faithful spill of the
+        // same strength). Comparing against the raw source would count OKLab's own hue bend when a
+        // saturated colour is mixed with grey (18 deg for this blue), which no spill could avoid.
+        const float k = ex[dom] / src[dom];
+        dfee::Image pair(2, 1, 3);
+        pair.pixels = {kSpillBg + k * src[0], kSpillBg + k * src[1], kSpillBg + k * src[2],
+                       kSpillBg + ex[0], kSpillBg + ex[1], kSpillBg + ex[2]};
+        const auto lab = dfee::rgb_to_oklab(pair);
+        const double h_src = std::atan2(lab.at(0, 0, 2), lab.at(0, 0, 1));
+        const double h_spill = std::atan2(lab.at(1, 0, 2), lab.at(1, 0, 1));
+        double dh = std::fabs(h_src - h_spill) * 180.0 / std::numbers::pi;
+        if (dh > 180.0) dh = 360.0 - dh;
+        check(dh <= 15.0, "film spill hue within 15 deg of the source: " + std::to_string(dh));
+    }
+}
+
+void test_film_spill_thin_bar() {
+    auto in = spill_canvas();
+    const float v = 0.18F * 16;
+    spill_fill(in, 0, 0, 747, kSpillH, v, v, v);
+    spill_fill(in, 752, 0, kSpillW, kSpillH, v, v, v);   // 5 px (0.5%) dark bar at 747..751
+    const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(50.0F));
+    const float centre = spill_log_display(spill_lum(out, 749, 500));
+    check(centre < 0.35F, "film spill thin bar centre stays dark: " + std::to_string(centre));
+    // Narrowing = the bar's dark core shrinks (display level within 0.10 of the background black);
+    // with the centre check above this separates edge creep from uniform greying.
+    const float core_l = spill_log_display(kSpillBg) + 0.10F;
+    int width_in = 0, width_out = 0;
+    for (int x = 730; x < 770; ++x) {
+        width_in += spill_log_display(spill_lum(in, x, 500)) < core_l;
+        width_out += spill_log_display(spill_lum(out, x, 500)) < core_l;
+    }
+    check(width_out < width_in, "film spill narrows a thin dark bar: " + std::to_string(width_out) + " vs " +
+          std::to_string(width_in));
+}
+
+void test_film_spill_exponential_shape() {
+    auto in = spill_canvas();
+    const float v = 0.18F * 32;
+    spill_fill(in, 0, 0, 750, kSpillH, v, v, v);
+    const auto p = dfee::film_spill_params(50.0F);
+    const auto out = dfee::apply_film_spill(in, p);
+    std::vector<double> excess(750);
+    for (int d = 0; d < 750; ++d) excess[static_cast<std::size_t>(d)] = spill_lum(out, 750 + d, 500) - kSpillBg;
+    const int s = static_cast<int>(std::lround(p.short_scale * kSpillH));
+    const int l = static_cast<int>(std::lround(p.long_scale * kSpillH));
+    const auto shape = spill_shape(excess, 4 * s, l * 3 / 2, 3 * l);
+    check(shape.ratio <= 1.2, "film spill tail is exponential, no Gaussian shoulder: ratio " + std::to_string(shape.ratio));
+    check(shape.r2_near >= 0.98 && shape.r2_far >= 0.98, "film spill log profile is two straight segments: " +
+          std::to_string(shape.r2_near) + ", " + std::to_string(shape.r2_far));
+    auto panel = spill_canvas();
+    spill_fill(panel, 450, 200, 1050, 800, v, v, v);
+    const auto panel_out = dfee::apply_film_spill(panel, p);
+    for (const auto& [x, y] : {std::pair{750, 500}, std::pair{501, 500}, std::pair{750, 251}}) {
+        const float rel = std::fabs(spill_lum(panel_out, x, y) - v) / v;
+        check(rel <= 0.005F, "film spill leaves a large panel's interior unchanged: " + std::to_string(rel));
+    }
+}
+
+void test_film_spill_rejects_gaussian_glow() {
+    // The suite must reject what it replaces. An additive display-space Gaussian glow fails the
+    // energy test by construction; its edge profile, at the scale being compared, fails the
+    // shape metric.
+    const auto p = dfee::film_spill_params(50.0F);
+    const int s = static_cast<int>(std::lround(p.short_scale * kSpillH));
+    const int l = static_cast<int>(std::lround(p.long_scale * kSpillH));
+    const double sigma = l;
+    std::vector<double> excess(750);
+    for (int d = 0; d < 750; ++d) excess[static_cast<std::size_t>(d)] = 0.5 * std::erfc(d / (sigma * std::numbers::sqrt2));
+    const auto shape = spill_shape(excess, 4 * s, l * 3 / 2, 3 * l);
+    check(shape.ratio > 1.2, "shape metric rejects a Gaussian glow: ratio " + std::to_string(shape.ratio));
+    const double before = 1.0, glow_added = 0.2;   // additive: mean rises by what was added
+    check(std::fabs((before + glow_added) - before) / before > 0.005, "energy metric rejects an additive glow");
+}
+
+void test_film_spill_core_loss() {
+    auto in = spill_canvas();
+    const float v = 0.18F * 64;
+    spill_fill(in, 749, 499, 752, 502, v, v, v);
+    const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(100.0F));
+    check(out.at(750, 500, 1) >= 0.55F * v, "film spill specular keeps >= 55% at max glow: " +
+          std::to_string(out.at(750, 500, 1) / v));
+}
+
+void test_film_spill_small_and_mono() {
+    for (const auto& [w, h] : {std::pair{8, 8}, std::pair{1, 300}, std::pair{2000, 3}}) {
+        auto in = spill_canvas(w, h);
+        spill_fill(in, 0, 0, std::max(1, w / 2), std::max(1, h / 2), 5.0F, 4.0F, 3.0F);
+        const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(100.0F));
+        check(out.width == w && out.height == h, "film spill keeps size on tiny frames");
+        double si = 0, so = 0;
+        for (std::size_t i = 0; i < in.value_count(); ++i) { si += in.pixels[i]; so += out.pixels[i]; }
+        check(std::fabs(so - si) / si <= 0.005, "film spill conserves energy on tiny frames " + std::to_string(w) + "x" +
+              std::to_string(h) + ": " + std::to_string(so / si));
+    }
+    dfee::Image mono(64, 64, 1);
+    std::fill(mono.pixels.begin(), mono.pixels.end(), 0.5F);
+    mono.pixels[100] = 9.0F;
+    check(dfee::apply_film_spill(mono, dfee::film_spill_params(100.0F)).pixels == mono.pixels,
+          "film spill returns non-RGB unchanged");
+    auto in = spill_canvas(64, 48);
+    spill_fill(in, 10, 10, 20, 20, 7.0F, 7.0F, 7.0F);
+    check(dfee::apply_film_spill(in, dfee::film_spill_params(0.0F)).pixels == in.pixels, "film spill glow 0 is identity");
+}
+
+void test_film_spill_finite() {
+    auto in = spill_canvas(200, 120);
+    spill_fill(in, 50, 50, 70, 70, 9.0F, 9.0F, 9.0F);
+    in.at(10, 10, 0) = -0.01F;
+    in.at(100, 60, 1) = std::numeric_limits<float>::quiet_NaN();
+    const auto out = dfee::apply_film_spill(in, dfee::film_spill_params(100.0F));
+    for (const float x : out.pixels) check(std::isfinite(x), "film spill output is finite");
+    check(out.at(10, 10, 0) >= -0.01F, "film spill does not amplify negatives");
 }
 
 void test_zone_partition() {
@@ -5919,6 +6142,16 @@ int main() {
 #endif
     try {
         test_oklab_roundtrip();
+        test_film_spill_energy();
+        test_film_spill_grows_with_exposure();
+        test_film_spill_far_black();
+        test_film_spill_keeps_hue();
+        test_film_spill_thin_bar();
+        test_film_spill_exponential_shape();
+        test_film_spill_rejects_gaussian_glow();
+        test_film_spill_core_loss();
+        test_film_spill_small_and_mono();
+        test_film_spill_finite();
         test_zone_partition();
         test_tonal_analysis();
         test_color_analysis();
