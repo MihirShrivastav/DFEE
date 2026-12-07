@@ -5209,6 +5209,33 @@ static void test_negative_grain_invariants() {
     std::printf("test_negative_grain_invariants passed\n");
 }
 
+static void test_negative_grain_origin() {
+    const dfee::FilmRenderer renderer;
+    const auto plan = negative_stage_plan("portra_400", true, true, -1.0F);
+    const auto fx = grain_plan("portra_400", true, [](auto& c) { c.film_exposure_ev = -1.0F; }).material_effects;
+    const auto field = renderer.prepare_filmic_grain_field(1024, 768, {dfee::GrainIdentityPolicy::Legacy, 9, 0}, fx);
+    dfee::Image full(1024, 768, 3);
+    for (int y = 0; y < 768; ++y)
+        for (int x = 0; x < 1024; ++x)
+            for (int c = 0; c < 3; ++c)
+                full.pixels[(static_cast<std::size_t>(y) * 1024 + x) * 3 + c] = 0.01F + 0.5F * static_cast<float>(x + y + 40 * c) / 1900.0F;
+    const auto full_out = renderer.apply_film_tone_response(full, plan, dfee::NegativeGrain{&field, 0, 0, &fx});
+    dfee::Image crop(256, 256, 3);
+    for (int y = 0; y < 256; ++y)
+        for (int x = 0; x < 256; ++x)
+            for (int c = 0; c < 3; ++c)
+                crop.pixels[(static_cast<std::size_t>(y) * 256 + x) * 3 + c] = full.pixels[(static_cast<std::size_t>(y + 200) * 1024 + x + 300) * 3 + c];
+    const auto crop_out = renderer.apply_film_tone_response(crop, plan, dfee::NegativeGrain{&field, 300, 200, &fx});
+    float worst = 0.0F;
+    for (int y = 0; y < 256; ++y)
+        for (int x = 0; x < 256; ++x)
+            for (int c = 0; c < 3; ++c)
+                worst = std::max(worst, std::abs(crop_out.pixels[(static_cast<std::size_t>(y) * 256 + x) * 3 + c] -
+                                                 full_out.pixels[(static_cast<std::size_t>(y + 200) * 1024 + x + 300) * 3 + c]));
+    check(worst < 1e-6F, "a region's grain lines up with the full frame (" + std::to_string(worst) + ")");
+    std::printf("test_negative_grain_origin passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5960,6 +5987,7 @@ int main() {
         test_negative_grain_tones();
         test_negative_grain_exposure();
         test_negative_grain_invariants();
+        test_negative_grain_origin();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

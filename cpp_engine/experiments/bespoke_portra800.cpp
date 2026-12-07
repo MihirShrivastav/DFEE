@@ -352,6 +352,9 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    // DFEE_PRINT_TIMINGS=1 prints the preview's stage timings (stage,ms).
+    if (env_i("DFEE_PRINT_TIMINGS", 0) != 0)
+        for (const auto& t : resp.engine.timings) std::cout << "timing," << t.stage << "," << t.milliseconds << "\n";
     std::ofstream out(out_path, std::ios::binary);
     if (!out) { std::cerr << "cannot open " << out_path << "\n"; return 1; }
     out.write(reinterpret_cast<const char*>(resp.jpeg_bytes.data()),

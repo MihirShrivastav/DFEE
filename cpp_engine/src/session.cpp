@@ -3055,9 +3055,36 @@ std::optional<Image> EngineSession::run_film_pipeline(
             ScopedStageTimer substage(engine, p + "_film_stage_panchromatic");
             rendered = renderer.apply_panchromatic_conversion(rendered, render_plan.film_response);
         }
+        // filmic_v5: grain is generated in the negative inside the tone stage, from the same
+        // full-frame field the display grain used, projected to the rendered size.
+        const bool grain_on_negative = options.include_grain &&
+            is_filmic_effect_pipeline(request.effect_pipeline_version) &&
+            render_plan.material_effects.grain_on_negative;
+        NegativeGrain negative_grain;
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+        GrainField negative_grain_view;
+        if (grain_on_negative && render_plan.material_effects.grain_granularity > 0.0F) {
+            if (!preview_cache_ || preview_cache_->source_width < rendered.width ||
+                preview_cache_->source_height < rendered.height)
+                throw std::runtime_error("grain preview source extent is missing or smaller than the view");
+            GrainField field;
+            {
+                ScopedStageTimer sampling(engine, p + "_grain_source_field");
+                field = renderer.prepare_filmic_grain_field(
+                    preview_cache_->source_width, preview_cache_->source_height,
+                    {GrainIdentityPolicy::Legacy, render_plan.material_effects.grain_seed, 0},
+                    render_plan.material_effects);
+            }
+            {
+                ScopedStageTimer sampling(engine, p + "_grain_area_projection");
+                negative_grain_view = renderer.project_filmic_grain_field(field, rendered.width, rendered.height);
+            }
+            negative_grain = {&negative_grain_view, 0, 0, &render_plan.material_effects};
+        }
+#endif
         {
             ScopedStageTimer substage(engine, p + "_film_stage_tone_response");
-            rendered = renderer.apply_film_tone_response(rendered, render_plan.film_response);
+            rendered = renderer.apply_film_tone_response(rendered, render_plan.film_response, negative_grain);
         }
         if (options.dump_stages) dump_stage(rendered, "20_tone");
         {
@@ -3134,7 +3161,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 .tint = -scan_base.balance_a / 0.03F * 100.0F,
             };
         }
-        if (options.include_grain) {
+        if (options.include_grain && !grain_on_negative) {
             ScopedStageTimer substage(engine, p + "_film_stage_grain");
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
             if (is_filmic_effect_pipeline(request.effect_pipeline_version) &&
@@ -3894,9 +3921,24 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_panchromatic");
                         rendered = renderer.apply_panchromatic_conversion(rendered, render_plan->film_response);
                     }
+                    // filmic_v5: grain in the negative, generated at the export size (origin 0).
+                    const bool export_grain_on_negative = request.stock != "none" &&
+                        is_filmic_effect_pipeline(request.effect_pipeline_version) &&
+                        render_plan->material_effects.grain_on_negative;
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_tone_response");
-                        rendered = renderer.apply_film_tone_response(rendered, render_plan->film_response);
+                        NegativeGrain negative_grain;
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+                        GrainField negative_grain_field;
+                        if (export_grain_on_negative && render_plan->material_effects.grain_granularity > 0.0F) {
+                            negative_grain_field = renderer.prepare_filmic_grain_field(
+                                rendered.width, rendered.height,
+                                {GrainIdentityPolicy::Legacy, render_plan->material_effects.grain_seed, 0},
+                                render_plan->material_effects);
+                            negative_grain = {&negative_grain_field, 0, 0, &render_plan->material_effects};
+                        }
+#endif
+                        rendered = renderer.apply_film_tone_response(rendered, render_plan->film_response, negative_grain);
                     }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_dye_contamination");
@@ -3983,7 +4025,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         scan_exposure = std::move(working_zone_masks.exposure_ev);
                     working_zone_masks = ZoneMasks();
                     trace_mem(project_root_, "after_acutance+halation");
-                    if (request.stock != "none") {
+                    if (request.stock != "none" && !export_grain_on_negative) {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_grain");
                         rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
                             ? renderer.apply_filmic_grain(rendered, working_spatial_masks, render_plan->material_effects)
