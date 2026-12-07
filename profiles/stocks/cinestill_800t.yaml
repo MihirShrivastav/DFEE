@@ -53,6 +53,8 @@ grain:
   # 2026-12-04: the user's tuned defaults (Amount 0.45, Size 0.75, Character 0.55).
   size: 0.75
   strength: 0.45
+  granularity: 0.22
+  granularity_source: "CineStill 800T (VISION3 500T base): granularity not published by CineStill. G fitted so the filmic_v5 EV 0 wedge peak matches the filmic_v4 correlated render (grain-baseline-v5-20261207)"
   roughness: 0.55
   default_model: correlated
   chroma_strength: 0.2

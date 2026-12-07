@@ -55,6 +55,8 @@ grain:
   default_model: correlated
   size: 0.40
   strength: 0.17
+  granularity: 0.079
+  granularity_source: "Kodak E-4050 Portra 400: Print Grain Index 37 (35 mm, 4x6). G fitted so the filmic_v5 EV 0 wedge peak matches the filmic_v4 correlated render (grain-baseline-v5-20261207)"
   chroma_strength: 0.07
   peak_zone: lower_mid_to_mid
   texture_masking: 0.8

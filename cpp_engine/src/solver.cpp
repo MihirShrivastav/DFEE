@@ -26,7 +26,7 @@ namespace {
 constexpr float kClipGuardGain = 14.0F;
 // filmic_v5 grain: negative granularity (stops at mid-grey) per unit of display grain.strength,
 // for stocks without a calibrated grain.granularity.
-constexpr float kGranularityPerStrength = 0.5F;
+constexpr float kGranularityPerStrength = 0.40F;
 
 [[nodiscard]] float compute_scene_placement(
     const float luma_p95, const float luma_p98, const float large_highlight_area_ratio,

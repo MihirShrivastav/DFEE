@@ -74,6 +74,8 @@ grain:
   default_model: correlated
   size: 0.30
   strength: 0.13
+  granularity: 0.047
+  granularity_source: "Kodak VISION3 250D is a cine stock: no Print Grain Index published; set just below Portra 160 to keep the datasheet ordering (peak -8% of the v4 render). G fitted so the filmic_v5 EV 0 wedge peak matches the filmic_v4 correlated render (grain-baseline-v5-20261207)"
   chroma_strength: 0.04
   peak_zone: lower_mid_to_mid
   texture_masking: 0.82

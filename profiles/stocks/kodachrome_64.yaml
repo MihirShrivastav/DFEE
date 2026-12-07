@@ -58,6 +58,8 @@ hue_saturation_response:
 grain:
   size: 0.25
   strength: 0.2
+  granularity: 0.027
+  granularity_source: "Kodachrome 64 (reversal): no Print Grain Index; not verified against a Kodak data sheet. G fitted so the filmic_v5 EV 0 wedge peak matches the filmic_v4 correlated render (grain-baseline-v5-20261207)"
   chroma_strength: 0.02
   peak_zone: lower_mid_to_mid
   texture_masking: 0.7

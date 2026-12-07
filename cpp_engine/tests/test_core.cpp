@@ -5236,6 +5236,22 @@ static void test_negative_grain_origin() {
     std::printf("test_negative_grain_origin passed\n");
 }
 
+static void test_grain_granularity_order() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
+                           "cinestill_800t", "superia_400", "kodachrome_64"}) {
+        const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
+        check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
+        const auto source = stock.string_values.find("grain.granularity_source");
+        check(source != stock.string_values.end() && !source->second.empty(), std::string(id) + " records its granularity source");
+    }
+    const auto g = [](const char* id) { return grain_plan(id, true).material_effects.grain_granularity; };
+    check(g("vision3_250d") < g("portra_160") && g("portra_160") < g("portra_400") && g("portra_400") < g("portra_800") &&
+              g("portra_800") < g("cinestill_800t"),
+          "granularity keeps the datasheet ordering");
+    std::printf("test_grain_granularity_order passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5988,6 +6004,7 @@ int main() {
         test_negative_grain_exposure();
         test_negative_grain_invariants();
         test_negative_grain_origin();
+        test_grain_granularity_order();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

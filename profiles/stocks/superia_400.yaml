@@ -52,6 +52,8 @@ hue_saturation_response:
 grain:
   size: 0.38
   strength: 0.28
+  granularity: 0.106
+  granularity_source: "Fujicolor Superia X-TRA 400: not verified against a Fujifilm data sheet. G fitted so the filmic_v5 EV 0 wedge peak matches the filmic_v4 correlated render (grain-baseline-v5-20261207)"
   chroma_strength: 0.12
   peak_zone: lower_mid_to_mid
   texture_masking: 0.75
