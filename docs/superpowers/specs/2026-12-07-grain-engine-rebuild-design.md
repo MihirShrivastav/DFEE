@@ -252,3 +252,53 @@ precedes promotion. The user has the final say on the look.
 - Old saved values migrate by ratio to the stock's old default.
 - The old grain is removed with the v5 default switch, not before, so v4 renders stay
   stable until then.
+
+## Result (2026-12-07, branch film-stage-completion)
+
+Built behind `filmic_v5` as designed; `filmic_v4` grain is untouched. Measured with
+`tools/grain_wedge.py` (Portra 400, Auto scan, export at full resolution, grain std in
+OKLab L) and the engine tests `test_negative_grain_*`.
+
+| Target | Measured | |
+|---|---|---|
+| Shadows have grain (L 0.20 ≥ 25%, L 0.30 ≥ 45% of peak) | 62% and 69% of peak (fit) | met |
+| No hard cut-off (band drop ≤ 40% of peak) | largest step ≈ 20% (a band near L 0.43, see below) | met |
+| Near black stays black | colour std 0.0001–0.0003 in the darkest band; mean shift < 0.005 (test) | met |
+| Underexposure (EV −2 shadows ≥ 1.5×, coarser) | ≈ 1.65×; correlation length longer (test) | met |
+| Overexposure (EV +2 mids/highs ≤ 0.8×) | ≈ 0.74× | met |
+| Viewing scale (fit ≥ 80%, thumbnail ≥ 40% of 1:1) | 85% and 46% | met |
+| Controls (Amount 100 exact, 200 → 2×, 0 off) | exact in the solver (test); G is linear in Amount | met |
+| Tone blend (strength 0.44 within 10% of 1.0) | within 10% (test) | met |
+| v4 untouched | v4 plans ignore negative grain (test); v4 display grain code unchanged | met |
+| Calibration (EV 0 peak within ±15% of today) | 9 V2 stocks within −7%…+0%; ordering kept | met |
+
+Calls made while building (all recorded in the execution ledger):
+
+- **σ_D shape.** The binomial shape sqrt(p(1 − p)) could not meet the underexposure target:
+  at the same output tone a thin negative has lower p, so it gave 0.75× at EV −2, and the
+  shadows reached only 21% of peak. Following "Coarser when thin" (thin areas are carried
+  by the larger, faster grains) and Selwyn's law (σ_D² ∝ grain area × density), σ_D is
+  now `G · (p + 0.10)^−0.75 · sqrt(1 − p)`, normalised to G at p_ref. This is a
+  density-weighted granularity, as the builder notes allowed. Its cost is that deep
+  shadows at EV 0 now carry clearly more grain than the old envelope.
+- **Display-range wedge.** The cut-off check covers bands up to display white; above white
+  the stock curve is flat and the grain ends there.
+- **Preview and export.** Preview grain on a flat crop reads 1.25× the downscaled export.
+  The existing v4 display grain measures 1.26× by the same method (an 8-bit preview plus
+  the projection), so v5 keeps today's agreement rather than meeting the 10% figure.
+- **Speed.** Preview tone plus grain on P1000486: v5 809 ms against v4 865 ms (median of
+  5), mostly the shared field generation.
+- **Provenance.** Each V2 stock has `grain.granularity` and a `granularity_source` note.
+  - Portra 400 and 800 cite Kodak data sheets.
+  - Vision3 250D, CineStill 800T, Superia 400 and Kodachrome 64 say "not published" or
+    "not verified" rather than quoting unchecked numbers.
+  - Every G is fitted to today's EV 0 look, as specified.
+- **Desktop.**
+  - Amount, Size and Character are relative to the film. "Match film speed" off starts
+    them at 100/100/50, and the model switch is gone.
+  - An old custom edit shows its knobs at the film's value until one is moved; that
+    retires its absolute values.
+- **Open.**
+  - A band near L 0.43 sits about 20% above its neighbours at every EV: the stock curve's
+    slope there, now visible because grain rides the curve.
+  - The old grain paths are removed at the `filmic_v5` default switch (Rollout §4).
