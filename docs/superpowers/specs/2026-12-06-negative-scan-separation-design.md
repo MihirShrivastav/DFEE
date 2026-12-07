@@ -317,8 +317,8 @@ Evidence: `test-outputs/negscan-under-example-20261207/`, `negscan-under-fix1-20
 
 Still open:
 - Halation at +2 and +3 is strong.
-  - The Corvette's frame-wide darkening (R3) is unchanged at EV 0, because EV 0 is
-    identical to v4. It belongs to scene placement.
+- The Corvette's frame-wide darkening (R3) is unchanged at EV 0, because EV 0 is
+  identical to v4. It belongs to scene placement.
 
 ## Phases (each gets its own plan)
 
