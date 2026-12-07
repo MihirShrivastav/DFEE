@@ -196,3 +196,67 @@ There are two levels.
 - The exact Glow-to-weight and Glow-to-spread curves, within the caps, tuned by eye on
   RAWs.
 - Where the stage lives (a renderer method next to the tone stage), and its plan fields.
+
+## Result (2026-12-07)
+
+Implemented on `film-stage-completion`:
+- `a5cdd47`: the stage;
+- `9535d73`: wiring;
+- `563105f`: tooltip.
+
+Plan: `docs/superpowers/plans/2026-12-07-film-bloom.md`.
+
+**Final constants** (`cpp_engine/src/film_spill.cpp`):
+- weight = 0.45·(81^g − 1)/80, with g = Glow/100. That is 0.015 at Glow 30, 0.045 at 50,
+  0.08 at 60, and the 0.45 cap at 100.
+- short scale = 0.15% of the short edge.
+- long scale = 0.8% of the short edge × (1 + 1.5g).
+- long share = 0.15.
+- Each exponential is a 3-Gaussian mixture, σ = λ·{0.5, 1.2, 2.5}, with weights
+  {0.068, 0.621, 0.311}. That fit is within ±13% over 0.5–8λ.
+- Components wider than σ 1.5 px run on a cascade of area-downsampled levels, accumulated
+  coarse to fine.
+- Each channel's total is renormalised, so the stage only moves light.
+
+**Measured:**
+- **Stage tests** (`test_film_spill_*`, 11 tests): all of acceptance 1–5 and 10–12 pass,
+  plus a scale-invariance test. The spill in frame units at ⅓ size is within 10% at Glow
+  25, 50 and 100.
+- **v4 regression:** filmic_v4 export is byte-identical, old harness against new (night
+  RAW, Glow 50).
+- **Speed:**
+  - Preview stage: about 31 ms median, 29–33 ms (about 1.3% of a 2.3 s preview), against
+    the 30 ms target.
+  - 20 MP export: no measurable cost (41.3 s at Glow 0, 42.6–43.6 s with spill).
+- **Preview against export, on the chart** (spill area beyond 0.3% of the width): 0.90 at
+  Glow 100. At Glow 25–50 the excess sits on a deep-shadow background (sRGB code about 11),
+  below what the 8-bit preview JPEG resolves, so the scale-invariance stage test covers
+  those levels.
+- **Tests overall:** ctest has only the 4 known pre-existing failures. Desktop ctest 8/8.
+- **User review** of 8 RAW frames at Glow 0/30/60/100 (preview JPEGs): accepted, including
+  the soft-focus character at 100.
+  - Night lights and backlit suns show film-like edge creep that keeps the source's colour.
+  - Ordinary daylight frames barely change below about 60, as the exposure-driven model
+    predicts.
+  - At 100 the mid-tones soften too, like a strong diffusion filter.
+
+**Rulings** (full text in the execution ledger):
+- The hue test compares against the background plus a scaled source, which excludes
+  OKLab's own hue bend.
+- Glow→weight is a perceptual curve. The linear one ate thin bars.
+- The short scale went from 0.2% to 0.15%.
+- Bar narrowing is measured as the dark core shrinking.
+- The discriminator Gaussian uses the long scale.
+- Proxies are cascaded, for export cost.
+- 31 ms preview is accepted against the 30 ms target.
+- Preview/export parity at low Glow is covered at stage level.
+
+**Evidence** (`test-outputs/`):
+- `bloom-probe-b-20261207`: the old bloom measured.
+- `bloom-lomo-20261207`: Lomography sheets and profiles.
+- `bloom-wired4-20261207`: v4 identity, timings, chart.
+- `bloom-match2-20261207`: preview/export area.
+- `bloom-frames2-20261207`: RAW candidates.
+- `bloom-review5-20261207`, `bloom-review-sun-20261207`, `bloom-review-more-20261207`: the
+  review sheets.
+- Superseded wiring runs (`bloom-wired`, `-wired2`, `-wired3`, `bloom-match`) were deleted.
