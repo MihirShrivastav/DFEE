@@ -4803,6 +4803,41 @@ static void test_negative_stage_blend_recentres() {
     std::printf("test_negative_stage_blend_recentres passed\n");
 }
 
+static void test_negative_stage_colour_follows_scan() {
+    // Auto scan prints an underexposed negative back to normal brightness, so the colour
+    // stages must read that printed placement. Reading the raw -3 EV instead treats the
+    // whole frame as shadow: highlight and blue compression switch off and colour goes vivid.
+    const float px[4][3] = {{0.55F, 0.30F, 0.20F}, {0.20F, 0.40F, 0.75F}, {0.15F, 0.30F, 0.10F}, {0.80F, 0.78F, 0.74F}};
+    dfee::Image rgb(4, 1, 3);
+    for (int i = 0; i < 4; ++i)
+        for (int c = 0; c < 3; ++c) rgb.pixels[i * 3 + c] = px[i][c];
+    const auto zones = dfee::ImageStateAnalyzer().generate_zone_masks(dfee::compute_luminance(rgb), 0.18F);
+    const auto chroma = [](const dfee::Image& img, int x) {
+        const auto lab = dfee::rgb_to_oklab(img);
+        return std::hypot(lab.at(x, 0, 1), lab.at(x, 0, 2));
+    };
+    const dfee::FilmRenderer renderer;
+    for (const char* stock : {"portra_400", "gold_200", "ultramax_400"}) {
+        const auto colour = [&](bool negative_stage, float ev) {
+            return renderer.apply_color_response_and_coupling(rgb, zones, negative_stage_plan(stock, negative_stage, true, ev));
+        };
+        // As far under as the scan can print back for this stock's latitude (-3 for Portra 400).
+        const float ev = negative_stage_plan(stock, true, true, -3.0F).recentre_ref_ev;
+        check(ev <= -2.0F, std::string(stock) + ": the scan prints back at least two stops");
+        const auto normal = colour(true, 0.0F), under = colour(true, ev);
+        for (int x = 0; x < 4; ++x)
+            check(std::abs(chroma(under, x) - chroma(normal, x)) < 0.002F,
+                  std::string(stock) + ": an Auto-scanned underexposed frame keeps normal colour, patch " + std::to_string(x) +
+                      " (" + std::to_string(chroma(under, x)) + " vs " + std::to_string(chroma(normal, x)) + ")");
+        // filmic_v4 has no scan stage: its colour still follows the raw exposure, unchanged.
+        const auto v4_normal = colour(false, 0.0F), v4_under = colour(false, -3.0F);
+        float v4_shift = 0.0F;
+        for (int x = 0; x < 4; ++x) v4_shift = std::max(v4_shift, std::abs(chroma(v4_under, x) - chroma(v4_normal, x)));
+        check(v4_shift > 0.002F, std::string(stock) + ": filmic_v4 colour still reads raw exposure");
+    }
+    std::printf("test_negative_stage_colour_follows_scan passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5544,6 +5579,7 @@ int main() {
         test_negative_stage_fixed_scan();
         test_negative_stage_ramps_monotonic();
         test_negative_stage_blend_recentres();
+        test_negative_stage_colour_follows_scan();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

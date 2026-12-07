@@ -1508,7 +1508,7 @@ ColorGradeParams make_color_grade_params(const NativePreviewRenderRequest& r, co
         .scene_exposure_key = fr.scene_exposure_key,
         .crossover_strength = std::clamp(r.crossover / 100.0F, 0.0F, 2.0F),
         .exposure_referenced = fr.exposure_referenced_zones,
-        .material_exposure_ev = fr.material_exposure_ev,
+        .material_exposure_ev = colour_stage_exposure_ev(fr),
     };
 }
 
@@ -3079,13 +3079,13 @@ std::optional<Image> EngineSession::run_film_pipeline(
 #if DFEE_HAS_OPENCV
         if (render_plan.stock_type != "monochrome" && render_plan.film_response.exposure_referenced_zones) {
             rendered = apply_authored_stock_character(rendered, zone_masks.exposure_ev, stock_profile,
-                render_plan.film_response.material_exposure_ev, render_plan.film_response.profile_strength);
+                colour_stage_exposure_ev(render_plan.film_response), render_plan.film_response.profile_strength);
         }
         if (!request.film_character_edit.empty() && render_plan.stock_type != "monochrome" &&
             render_plan.film_response.exposure_referenced_zones) {
             ScopedStageTimer substage(engine, p + "_film_stage_character_edit");
             rendered = apply_developed_character(rendered, zone_masks.exposure_ev,
-                character_profile_from_edit_json(request.film_character_edit), render_plan.film_response.material_exposure_ev);
+                character_profile_from_edit_json(request.film_character_edit), colour_stage_exposure_ev(render_plan.film_response));
         }
 #else
         if (!request.film_character_edit.empty())
@@ -3917,13 +3917,13 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (stock_profile.has_value() && render_plan->stock_type != "monochrome" &&
                         render_plan->film_response.exposure_referenced_zones) {
                         rendered = apply_authored_stock_character(rendered, working_zone_masks.exposure_ev, *stock_profile,
-                            render_plan->film_response.material_exposure_ev, render_plan->film_response.profile_strength);
+                            colour_stage_exposure_ev(render_plan->film_response), render_plan->film_response.profile_strength);
                     }
                     if (request.stock != "none" && !request.film_character_edit.empty() &&
                         render_plan->stock_type != "monochrome" && render_plan->film_response.exposure_referenced_zones) {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_character_edit");
                         rendered = apply_developed_character(rendered, working_zone_masks.exposure_ev,
-                            character_profile_from_edit_json(request.film_character_edit), render_plan->film_response.material_exposure_ev);
+                            character_profile_from_edit_json(request.film_character_edit), colour_stage_exposure_ev(render_plan->film_response));
                     }
 #else
                     if (request.stock != "none" && !request.film_character_edit.empty())

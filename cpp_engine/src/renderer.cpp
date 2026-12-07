@@ -964,7 +964,7 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
     const int mask_h = rgb_linear.height;
     std::optional<EmulationExposureV2> exposure;
     if (response.exposure_referenced_zones)
-        exposure.emplace(zone_masks.exposure_ev, mask_w, mask_h, response.material_exposure_ev);
+        exposure.emplace(zone_masks.exposure_ev, mask_w, mask_h, colour_stage_exposure_ev(response));
     const float source_protection = response.exposure_referenced_zones
         ? std::clamp(response.red_source_chroma_protection, 0.0F, 1.0F) : 0.0F;
     LuminanceImage source_chroma, source_reliability;

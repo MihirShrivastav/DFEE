@@ -202,6 +202,13 @@ struct FilmResponsePlan {
     bool preserve_film_exposure_headroom = false;
 };
 
+// Exposure the colour stages place each pixel at. Under filmic_v5 the scan prints the
+// negative back by recentre_ref_ev, so colour follows that printed placement; filmic_v4
+// reads the raw material exposure, unchanged.
+[[nodiscard]] inline float colour_stage_exposure_ev(const FilmResponsePlan& film) {
+    return film.material_exposure_ev - (film.use_negative_stage ? film.recentre_ref_ev : 0.0F);
+}
+
 struct MaterialEffectsPlan {
     float grain_strength = 0.0F;
     float grain_size = 0.0F;
