@@ -1474,6 +1474,13 @@ Image FilmRenderer::apply_panchromatic_conversion(
 Image FilmRenderer::apply_film_tone_response(
     const Image& rgb_linear,
     const FilmResponsePlan& response) const {
+    return apply_film_tone_response(rgb_linear, response, NegativeGrain{});
+}
+
+Image FilmRenderer::apply_film_tone_response(
+    const Image& rgb_linear,
+    const FilmResponsePlan& response,
+    const NegativeGrain& grain) const {
     if (rgb_linear.channels != 3) {
         throw std::invalid_argument("apply_film_tone_response expects a 3-channel RGB image");
     }
@@ -1622,6 +1629,82 @@ Image FilmRenderer::apply_film_tone_response(
             floor_black_L = std::min(std::cbrt(std::pow(black_tone, 2.2F)), 0.5F * kFloorKnee);
         }
 
+        // filmic_v5 grain in the negative. Each channel's display log exposure is perturbed
+        // by sigma_D(p) * noise, where p is the fraction of the negative's density range in
+        // use: binomial-like granularity, a little at base + fog, most mid-range, quieter on
+        // the shoulder. Thin areas mix towards the coarse field and grow their independent
+        // (colour) part. The stock curve then carries the grain to the output as a
+        // per-channel multiplier, so the tone blend does not dilute it.
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+        const bool do_grain = negative_stage && grain.field != nullptr && grain.effects != nullptr &&
+            grain.effects->grain_on_negative && grain.effects->grain_granularity > 0.0F;
+#else
+        const bool do_grain = false;
+#endif
+        constexpr float kGrainEps = 0.10F;            // base + fog floor of the density term
+        constexpr float kGrainSizeExponent = 0.75F;   // thin areas: larger, faster grains (Selwyn)
+        constexpr float kThinChroma = 1.5F;           // independent-part growth in thin areas
+        constexpr float kThinChromaMax = 2.5F;
+        std::vector<float> linear_lut;
+        float grain_g = 0.0F;
+        float grain_p_ref = 0.0F;
+        float grain_ref_term = 1.0F;
+        float grain_coarsening = 0.0F;
+        bool grain_mono = false;
+        if (do_grain) {
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+            const auto info = grain.field->info();
+            if (grain.origin_x < 0 || grain.origin_y < 0 ||
+                grain.origin_x + rgb_linear.width > info.full_width ||
+                grain.origin_y + rgb_linear.height > info.full_height)
+                throw std::invalid_argument("negative grain region is outside its field");
+#endif
+            linear_lut.resize(kL);
+            for (int i = 0; i < kL; ++i)
+                linear_lut[static_cast<std::size_t>(i)] = std::pow(std::max(luma_lut[static_cast<std::size_t>(i)], 0.0F), 2.2F);
+            grain_g = grain.effects->grain_granularity;
+            grain_p_ref = negative_fraction(neg_curve, 0.0F);
+            grain_ref_term = std::pow(grain_p_ref + kGrainEps, -kGrainSizeExponent) * std::sqrt(1.0F - grain_p_ref);
+            grain_coarsening = std::clamp(grain.effects->grain_underexposure_coarsening, 0.0F, 1.0F);
+            grain_mono = grain.effects->grain_chroma_strength <= 0.0F;
+        }
+        const auto linear_at = [&](float log_e) {
+            const float fx = std::clamp((log_e - kLogELow) / (kLogEHigh - kLogELow), 0.0F, 1.0F) * static_cast<float>(kL - 1);
+            const int i0 = static_cast<int>(fx);
+            const int i1 = std::min(i0 + 1, kL - 1);
+            const float f = fx - static_cast<float>(i0);
+            return linear_lut[static_cast<std::size_t>(i0)] * (1.0F - f) + linear_lut[static_cast<std::size_t>(i1)] * f;
+        };
+        const auto grain_mult = [&](std::size_t pixel, float log_e, float display_log_e) {
+            std::array<float, 3> mult{1.0F, 1.0F, 1.0F};
+#if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+            const int x = grain.origin_x + static_cast<int>(pixel % static_cast<std::size_t>(rgb_linear.width));
+            const int y = grain.origin_y + static_cast<int>(pixel / static_cast<std::size_t>(rgb_linear.width));
+            const float p = negative_fraction(neg_curve, log_e);
+            // Selwyn: sigma_D^2 ~ grain area x density. Thin areas are carried by the larger,
+            // faster grains, so density noise falls as the negative fills (power law in p);
+            // (1 - p) quiets it as the shoulder saturates.
+            const float sigma = grain_g * std::pow(p + kGrainEps, -kGrainSizeExponent) * std::sqrt(1.0F - p) / grain_ref_term;
+            const float thin = smoothstep01(std::clamp((grain_p_ref - p) / std::max(grain_p_ref, 1e-3F), 0.0F, 1.0F));
+            const float m = grain_coarsening * thin;
+            const auto fine = grain.field->sample(x, y);
+            const float coarse = m > 0.0F ? grain.field->sample_coarse(static_cast<float>(x), static_cast<float>(y)) : 0.0F;
+            const float shared = (fine[0] + fine[1] + fine[2]) / 3.0F;
+            const float indep_gain = std::min(1.0F + kThinChroma * thin, kThinChromaMax);
+            const float norm = 1.0F / std::sqrt((1.0F - m) * (1.0F - m) + m * m);
+            const float base = linear_at(display_log_e);
+            if (base <= 1.0e-8F) return mult;
+            for (std::size_t c = 0; c < 3; ++c) {
+                const float indep = grain_mono ? 0.0F : (fine[c] - shared) * indep_gain;
+                const float noise = ((shared + indep) * (1.0F - m) + coarse * m) * norm;
+                mult[c] = linear_at(display_log_e + sigma * noise) / base;
+            }
+#else
+            (void)pixel; (void)log_e; (void)display_log_e;
+#endif
+            return mult;
+        };
+
         parallel_for_index(static_cast<std::ptrdiff_t>(n), [&](std::ptrdiff_t pidx) {
             const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
             const float r = rgb_linear.pixels[b + 0];
@@ -1683,6 +1766,10 @@ Image FilmRenderer::apply_film_tone_response(
                 toned.pixels[b + 0] = out_lin;
                 toned.pixels[b + 1] = out_lin;
                 toned.pixels[b + 2] = out_lin;
+            }
+            if (do_grain) {
+                const auto mult = grain_mult(static_cast<std::size_t>(pidx), log_e, display_log_e);
+                for (std::size_t c = 0; c < 3; ++c) toned.pixels[b + c] *= mult[c];
             }
         });
         return toned;

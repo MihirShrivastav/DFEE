@@ -58,6 +58,18 @@ private:
 };
 #endif
 
+class GrainField;
+
+// filmic_v5: grain generated in negative density inside the tone stage. `field` covers the
+// full frame; (origin_x, origin_y) are the frame coordinates of the image's pixel (0, 0).
+// An empty NegativeGrain (no field) renders exactly like no grain.
+struct NegativeGrain {
+    const GrainField* field = nullptr;
+    int origin_x = 0;
+    int origin_y = 0;
+    const MaterialEffectsPlan* effects = nullptr;
+};
+
 // Phase 1 geometry (Geometry tab): a final spatial transform on the rendered image.
 // Composition order: flip -> 90-degree quadrant rotate -> straighten (fine angle,
 // auto-cropped to the largest inscribed axis-aligned rect so there are no black
@@ -133,6 +145,10 @@ public:
     [[nodiscard]] Image apply_film_tone_response(
         const Image& rgb_linear,
         const FilmResponsePlan& response) const;
+    [[nodiscard]] Image apply_film_tone_response(
+        const Image& rgb_linear,
+        const FilmResponsePlan& response,
+        const NegativeGrain& grain) const;
 
     [[nodiscard]] Image apply_dye_contamination(
         const Image& rgb_linear,

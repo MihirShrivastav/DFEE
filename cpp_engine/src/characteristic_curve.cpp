@@ -88,6 +88,12 @@ NegativeCurve negative_curve_from_latitude(float latitude_stops) {
 
 float negative_floor(const NegativeCurve& n) { return n.toe_start - n.toe_span; }
 
+float negative_fraction(const NegativeCurve& n, float logE) {
+    const float floor = negative_floor(n);
+    const float top = n.shoulder_start + n.shoulder_span;
+    return std::clamp((negative_logE(n, logE) - floor) / std::max(top - floor, 1e-3f), 0.0f, 1.0f);
+}
+
 float negative_logE(const NegativeCurve& n, float logE) {
     if (logE < n.toe_start) {
         const float span = std::max(n.toe_span, 1e-3f);

@@ -5061,6 +5061,154 @@ static void test_grain_coarse_plane() {
     std::printf("test_grain_coarse_plane passed\n");
 }
 
+// filmic_v5 negative grain on a flat 512x512 patch at scene value `scene` (before film EV).
+struct BandGrain {
+    float L = 0.0F;          // mean OKLab L with grain off
+    float l_std = 0.0F;      // OKLab L std of grain (on - off)
+    float mean_shift = 0.0F; // mean L change with grain on
+    float ab_std = 0.0F;     // std of the a/b grain magnitude
+    std::vector<float> row;  // L grain along row 256
+};
+
+static BandGrain band_grain(const char* stock_id, float ev, float scene, float tone_k, bool auto_scan) {
+    auto plan = negative_stage_plan(stock_id, true, auto_scan, ev);
+    plan.tone_response_strength = tone_k;
+    const auto fx = grain_plan(stock_id, true, [&](auto& c) {
+        c.scan_auto = auto_scan;
+        c.film_exposure_ev = ev;
+    }).material_effects;
+    const dfee::FilmRenderer renderer;
+    const auto field = renderer.prepare_filmic_grain_field(512, 512, {dfee::GrainIdentityPolicy::Legacy, 11, 0}, fx);
+    dfee::Image img(512, 512, 3);
+    std::fill(img.pixels.begin(), img.pixels.end(), scene * std::exp2(ev));
+    const auto off = dfee::rgb_to_oklab(renderer.apply_film_tone_response(img, plan));
+    const auto on = dfee::rgb_to_oklab(renderer.apply_film_tone_response(img, plan, dfee::NegativeGrain{&field, 0, 0, &fx}));
+    BandGrain out;
+    const std::size_t n = img.pixel_count();
+    double sl = 0, sl2 = 0, so = 0, sab = 0, sab2 = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double d = on.pixels[i * 3] - off.pixels[i * 3];
+        const double ab = std::hypot(on.pixels[i * 3 + 1] - off.pixels[i * 3 + 1], on.pixels[i * 3 + 2] - off.pixels[i * 3 + 2]);
+        sl += d; sl2 += d * d; so += off.pixels[i * 3]; sab += ab; sab2 += ab * ab;
+        if (i / 512 == 256) out.row.push_back(static_cast<float>(d));
+    }
+    out.L = static_cast<float>(so / n);
+    out.mean_shift = static_cast<float>(sl / n);
+    out.l_std = static_cast<float>(std::sqrt(std::max(0.0, sl2 / n - (sl / n) * (sl / n))));
+    out.ab_std = static_cast<float>(std::sqrt(std::max(0.0, sab2 / n - (sab / n) * (sab / n))));
+    return out;
+}
+
+// 15 bands from deep shadow to highlight (scene log exposure -9..+5 stops around mid-grey).
+static std::vector<BandGrain> grain_sweep(const char* stock_id, float ev, float tone_k, bool auto_scan) {
+    std::vector<BandGrain> bands;
+    for (int i = 0; i <= 14; ++i)
+        bands.push_back(band_grain(stock_id, ev, 0.18F * std::exp2(-9.0F + static_cast<float>(i)), tone_k, auto_scan));
+    return bands;
+}
+
+// Grain std at output tone L, linearly interpolated over the sweep (sorted by L).
+static float grain_at_L(const std::vector<BandGrain>& bands, float L) {
+    for (std::size_t i = 1; i < bands.size(); ++i)
+        if (bands[i - 1].L <= L && L <= bands[i].L) {
+            const float t = (L - bands[i - 1].L) / std::max(bands[i].L - bands[i - 1].L, 1e-6F);
+            return bands[i - 1].l_std + t * (bands[i].l_std - bands[i - 1].l_std);
+        }
+    return 0.0F;
+}
+
+static float mean_grain_in(const std::vector<BandGrain>& bands, float lo, float hi) {
+    float sum = 0.0F;
+    int k = 0;
+    for (float L = lo; L <= hi + 1e-6F; L += 0.05F) { sum += grain_at_L(bands, L); ++k; }
+    return sum / static_cast<float>(std::max(k, 1));
+}
+
+static std::string sweep_text(const std::vector<BandGrain>& bands) {
+    std::string t;
+    for (const auto& b : bands) t += " L" + std::to_string(b.L).substr(0, 4) + ":" + std::to_string(b.l_std).substr(0, 6);
+    return t;
+}
+
+constexpr float kRawToneK = 0.44F;   // the desktop RAW tone strength
+
+static void test_negative_grain_tones() {
+    const auto bands = grain_sweep("portra_400", 0.0F, kRawToneK, true);
+    float peak = 0.0F;
+    for (const auto& b : bands) if (b.L >= 0.3F && b.L <= 0.85F) peak = std::max(peak, b.l_std);
+    check(peak > 0.0F, "negative grain is visible");
+    check(grain_at_L(bands, 0.20F) >= 0.25F * peak && grain_at_L(bands, 0.30F) >= 0.45F * peak,
+          "shadows keep grain:" + sweep_text(bands));
+    for (std::size_t i = 1; i < bands.size() && bands[i].L <= 1.0F; ++i)   // display range (spec wedge: L 0.08-0.96)
+        check(bands[i - 1].l_std - bands[i].l_std <= 0.40F * peak && bands[i].l_std - bands[i - 1].l_std <= 0.40F * peak,
+              "no hard cut-off:" + sweep_text(bands));
+    const auto black = band_grain("portra_400", 0.0F, 1e-5F, kRawToneK, true);
+    check(std::abs(black.mean_shift) < 0.005F && black.ab_std <= 0.004F,
+          "near black stays black (shift " + std::to_string(black.mean_shift) + ", ab " + std::to_string(black.ab_std) + ")");
+    std::printf("test_negative_grain_tones passed\n");
+}
+
+static void test_negative_grain_exposure() {
+    const auto ev0 = grain_sweep("portra_400", 0.0F, kRawToneK, true);
+    const auto under = grain_sweep("portra_400", -2.0F, kRawToneK, true);
+    const auto over = grain_sweep("portra_400", 2.0F, kRawToneK, true);
+    const float sh0 = mean_grain_in(ev0, 0.2F, 0.4F), sh_under = mean_grain_in(under, 0.2F, 0.4F);
+    check(sh_under >= 1.5F * sh0, "underexposure: grainier shadows (" + std::to_string(sh_under) + " vs " + std::to_string(sh0) + ")" +
+          "\n  EV-2:" + sweep_text(under) + "\n  EV 0:" + sweep_text(ev0));
+    const auto closest = [](const std::vector<BandGrain>& bands, float L) {
+        return *std::min_element(bands.begin(), bands.end(), [L](const auto& a, const auto& b) {
+            return std::abs(a.L - L) < std::abs(b.L - L);
+        });
+    };
+    const float lc_under = correlation_length(closest(under, 0.3F).row), lc0 = correlation_length(closest(ev0, 0.3F).row);
+    check(lc_under > lc0, "underexposure: coarser (" + std::to_string(lc_under) + " vs " + std::to_string(lc0) + ")");
+    const float mh0 = mean_grain_in(ev0, 0.5F, 0.85F), mh_over = mean_grain_in(over, 0.5F, 0.85F);
+    check(mh_over <= 0.8F * mh0, "overexposure: finer (" + std::to_string(mh_over) + " vs " + std::to_string(mh0) + ")" +
+          "\n  EV+2:" + sweep_text(over));
+    for (const auto& [ev, auto_scan] : {std::pair{-3.0F, false}, std::pair{3.0F, true}, std::pair{-3.0F, true}})
+        for (const auto& b : grain_sweep("portra_400", ev, kRawToneK, auto_scan))
+            check(std::isfinite(b.l_std) && std::isfinite(b.mean_shift), "clamp extremes finite");
+    std::printf("test_negative_grain_exposure passed\n");
+}
+
+static void test_negative_grain_invariants() {
+    const float g44 = band_grain("portra_400", 0.0F, 0.18F, 0.44F, true).l_std;
+    const float g100 = band_grain("portra_400", 0.0F, 0.18F, 1.0F, true).l_std;
+    check(std::abs(g44 / g100 - 1.0F) < 0.10F,
+          "tone blend does not dilute grain (" + std::to_string(g44) + " vs " + std::to_string(g100) + ")");
+
+    const dfee::FilmRenderer renderer;
+    {   // A monochrome stock gets neutral grain.
+        const auto plan = negative_stage_plan("delta_400", true, true, 0.0F);
+        const auto fx = grain_plan("delta_400", true).material_effects;
+        const auto field = renderer.prepare_filmic_grain_field(128, 128, {dfee::GrainIdentityPolicy::Legacy, 3, 0}, fx);
+        dfee::Image img(128, 128, 3);
+        std::fill(img.pixels.begin(), img.pixels.end(), 0.18F);
+        const auto out = renderer.apply_film_tone_response(img, plan, dfee::NegativeGrain{&field, 0, 0, &fx});
+        bool neutral = true, varies = false;
+        for (std::size_t i = 0; i < img.pixel_count(); ++i) {
+            neutral = neutral && out.pixels[i * 3] == out.pixels[i * 3 + 1] && out.pixels[i * 3 + 1] == out.pixels[i * 3 + 2];
+            varies = varies || out.pixels[i * 3 + 1] != out.pixels[1];
+        }
+        check(neutral && varies, "monochrome grain is neutral");
+    }
+    {   // No field, or a filmic_v4 plan: unchanged.
+        const auto fx = grain_plan("portra_400", true).material_effects;
+        const auto field = renderer.prepare_filmic_grain_field(64, 64, {dfee::GrainIdentityPolicy::Legacy, 5, 0}, fx);
+        dfee::Image img(64, 64, 3);
+        for (std::size_t i = 0; i < img.pixels.size(); ++i) img.pixels[i] = 0.002F + 0.9F * static_cast<float>(i % 193) / 193.0F;
+        const auto v5 = negative_stage_plan("portra_400", true, true, -1.0F);
+        check(renderer.apply_film_tone_response(img, v5).pixels ==
+                  renderer.apply_film_tone_response(img, v5, dfee::NegativeGrain{}).pixels,
+              "no field = unchanged");
+        const auto v4 = negative_stage_plan("portra_400", false, true, -1.0F);
+        check(renderer.apply_film_tone_response(img, v4).pixels ==
+                  renderer.apply_film_tone_response(img, v4, dfee::NegativeGrain{&field, 0, 0, &fx}).pixels,
+              "v4 ignores negative grain");
+    }
+    std::printf("test_negative_grain_invariants passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5809,6 +5957,9 @@ int main() {
         test_grain_relative_controls();
         test_grain_negative_plan();
         test_grain_coarse_plane();
+        test_negative_grain_tones();
+        test_negative_grain_exposure();
+        test_negative_grain_invariants();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

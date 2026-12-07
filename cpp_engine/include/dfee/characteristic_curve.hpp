@@ -41,6 +41,9 @@ NegativeCurve negative_curve_from_latitude(float latitude_stops);
 float negative_logE(const NegativeCurve& n, float logE);
 // The negative's floor: toe_start - toe_span.
 float negative_floor(const NegativeCurve& n);
+// The fraction of the negative's density range in use at `logE`: 0 at base + fog, 1 where
+// the shoulder levels off (shoulder_start + shoulder_span).
+float negative_fraction(const NegativeCurve& n, float logE);
 // The exposure the stock curve sees after the scan undoes a film exposure of `ref` stops.
 // The stock curve already models the negative at normal exposure, so the scan applies only
 // the difference: a shift by -ref, plus how much more (or less) the negative's toe and
