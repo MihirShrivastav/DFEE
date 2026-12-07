@@ -4838,6 +4838,40 @@ static void test_negative_stage_colour_follows_scan() {
     std::printf("test_negative_stage_colour_follows_scan passed\n");
 }
 
+static void test_negative_stage_toe_drains_colour() {
+    // A colour difference is a log-exposure difference between the dye layers, and the
+    // negative scales it by its slope. In the toe the layers converge on the base, so a thin
+    // negative printed back up has muddy, desaturated shadows. A slight underexposure that
+    // stays on the straight line keeps its colour, and normal exposure stays filmic_v4.
+    const auto relative_chroma = [](bool negative_stage, float ev, float scene, float strength) {
+        auto plan = negative_stage_plan("portra_400", negative_stage, true, ev);
+        plan.tone_response_strength = strength;
+        plan.curve_gamma_mult = {1.0F, 1.0F, 1.0F};   // isolate the coupling from the stock's crossover
+        dfee::Image px(1, 1, 3);
+        const float k = scene * std::exp2(ev);
+        px.pixels[0] = 1.6F * k; px.pixels[1] = 0.85F * k; px.pixels[2] = 0.55F * k;   // warm, like skin
+        const auto lab = dfee::rgb_to_oklab(dfee::FilmRenderer().apply_film_tone_response(px, plan));
+        return std::hypot(lab.at(0, 0, 1), lab.at(0, 0, 2)) / std::max(lab.at(0, 0, 0), 1e-4F);
+    };
+    for (float strength : {1.0F, 0.44F}) {
+        const auto s = std::to_string(strength);
+        const float deep = 0.18F / 32.0F;   // five stops under mid-grey
+        const float deep_normal = relative_chroma(true, 0.0F, deep, strength);
+        const float deep_under = relative_chroma(true, -3.0F, deep, strength);
+        check(deep_under < 0.75F * deep_normal, "-3 EV drains colour from the shadows in the toe (strength " + s + ": " +
+                                                     std::to_string(deep_under) + " vs " + std::to_string(deep_normal) + ")");
+        const float low = 0.18F / 4.0F;     // two stops under mid-grey
+        check(std::abs(relative_chroma(true, -1.0F, low, strength) / relative_chroma(true, 0.0F, low, strength) - 1.0F) < 0.02F,
+              "a slight underexposure on the straight line keeps its colour (strength " + s + ")");
+        check(std::abs(relative_chroma(true, -3.0F, 0.18F, strength) / relative_chroma(true, 0.0F, 0.18F, strength) - 1.0F) < 0.03F,
+              "-3 EV keeps mid-grey's colour on the straight line (strength " + s + ": " + std::to_string(relative_chroma(true, -3.0F, 0.18F, strength)) + " vs " + std::to_string(relative_chroma(true, 0.0F, 0.18F, strength)) + ")");
+        for (float scene : {deep, low, 0.18F, 1.0F})
+            check(relative_chroma(true, 0.0F, scene, strength) == relative_chroma(false, 0.0F, scene, strength),
+                  "normal exposure colour renders exactly as filmic_v4 (strength " + s + ")");
+    }
+    std::printf("test_negative_stage_toe_drains_colour passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5580,6 +5614,7 @@ int main() {
         test_negative_stage_ramps_monotonic();
         test_negative_stage_blend_recentres();
         test_negative_stage_colour_follows_scan();
+        test_negative_stage_toe_drains_colour();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

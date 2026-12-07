@@ -1551,6 +1551,32 @@ Image FilmRenderer::apply_film_tone_response(
         // The luminance gain cap (4 stops) also has to cover the stops the scan lifts a thin
         // negative by, or the deepest shadows clip and break the tone order.
         const float gain_cap = 16.0F * (negative_stage ? std::exp2(std::max(0.0F, -response.recentre_ref_ev)) : 1.0F);
+        // Gamma-colour coupling: a colour difference is a log-exposure difference between the
+        // dye layers, and the negative scales it by its slope. The stock curve already holds the
+        // negative at normal exposure, so the scan applies the slope at the actual exposure
+        // relative to the slope at the printed placement: a thin negative's toe drains its
+        // shadows' colour, and EV 0 stays exactly filmic_v4.
+        const bool do_coupling = negative_stage && ref_ev != 0.0F;
+        std::vector<float> coupling_lut;
+        if (do_coupling) {
+            constexpr float kH = 0.05F;
+            const auto slope = [&](float x) {
+                return (negative_logE(neg_curve, x + kH) - negative_logE(neg_curve, x - kH)) / (2.0F * kH);
+            };
+            coupling_lut.resize(kL);
+            for (int i = 0; i < kL; ++i) {
+                const float x = kLogELow + (kLogEHigh - kLogELow) * static_cast<float>(i) / static_cast<float>(kL - 1);
+                coupling_lut[static_cast<std::size_t>(i)] =
+                    std::clamp(slope(x) / std::max(slope(x - ref_ev), 1.0e-4F), 0.0F, 2.0F);
+            }
+        }
+        const auto coupling_at = [&](float log_e) {
+            const float fx = std::clamp((log_e - kLogELow) / (kLogEHigh - kLogELow), 0.0F, 1.0F) * static_cast<float>(kL - 1);
+            const int i0 = static_cast<int>(fx);
+            const int i1 = std::min(i0 + 1, kL - 1);
+            const float f = fx - static_cast<float>(i0);
+            return coupling_lut[static_cast<std::size_t>(i0)] * (1.0F - f) + coupling_lut[static_cast<std::size_t>(i1)] * f;
+        };
 
         // Shadow Lift — a black-preserving toe on the FINAL perceptual tone. Unlike a
         // d_min floor lift (which shifts true black up uniformly and reads as a milky
@@ -1610,9 +1636,19 @@ Image FilmRenderer::apply_film_tone_response(
                     const auto ratio = ratio_at(log_e);   // the negative's actual exposure
                     for (std::size_t c = 0; c < 3; ++c) xo[c] = 1.0F + (ratio[c] - 1.0F) * effective_tone_k;
                 }
-                toned.pixels[b + 0] = std::max(0.0F, r * sgain * xo[0]);
-                toned.pixels[b + 1] = std::max(0.0F, gc * sgain * xo[1]);
-                toned.pixels[b + 2] = std::max(0.0F, bc * sgain * xo[2]);
+                std::array<float, 3> rgb{std::max(0.0F, r), std::max(0.0F, gc), std::max(0.0F, bc)};
+                if (do_coupling) {
+                    // Scale each channel's log ratio to luminance by the slope ratio, then
+                    // restore the luminance.
+                    const float s = coupling_at(log_e);
+                    std::array<float, 3> v{};
+                    for (std::size_t c = 0; c < 3; ++c) v[c] = std::pow(rgb[c] / luma, s);
+                    const float y = std::max(0.2126F * v[0] + 0.7152F * v[1] + 0.0722F * v[2], 1.0e-6F);
+                    for (std::size_t c = 0; c < 3; ++c) rgb[c] = luma * v[c] / y;
+                }
+                toned.pixels[b + 0] = std::max(0.0F, rgb[0] * sgain * xo[0]);
+                toned.pixels[b + 1] = std::max(0.0F, rgb[1] * sgain * xo[1]);
+                toned.pixels[b + 2] = std::max(0.0F, rgb[2] * sgain * xo[2]);
             } else {
                 toned.pixels[b + 0] = out_lin;
                 toned.pixels[b + 1] = out_lin;
