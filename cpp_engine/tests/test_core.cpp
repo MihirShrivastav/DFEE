@@ -4902,6 +4902,44 @@ static void test_negative_stage_thin_negative_floor() {
     std::printf("test_negative_stage_thin_negative_floor passed\n");
 }
 
+static void test_negative_stage_halation_follows_scan() {
+    // Halation is a fixed fraction of the light on the film, and the scan prints it back
+    // down with the image. Under filmic_v5 with Auto scan an overexposed mid-grey wall must
+    // not turn into a light source; a lamp emits as it does at normal exposure. filmic_v4
+    // (no scan stage) keeps thresholding the raw exposure.
+    dfee::MaterialEffectsPlan fx;
+    fx.halation_strength = 1.0F;
+    fx.halation_scene_response = true;
+    fx.halation_threshold = 0.58F;
+    fx.halation_exposure_gain = 1.0F;
+    fx.halation_reference_v2 = true;   // no local-contrast gate: a bright wall can emit
+    const auto glow = [&](bool negative_stage, float ev) {
+        const auto plan = negative_stage_plan("portra_400", negative_stage, true, ev);
+        dfee::Image rgb(8, 8, 3);   // a mid-grey wall with one lamp, exposed by the film EV
+        for (auto& v : rgb.pixels) v = 0.18F * std::exp2(ev);
+        for (int c = 0; c < 3; ++c) rgb.pixels[(4 * 8 + 4) * 3 + c] = 4.0F * std::exp2(ev);
+        const auto src = dfee::FilmRenderer().build_filmic_halation_source(rgb, -dfee::scan_recentre_ev(plan), fx);
+        return std::pair<float, float>{src.glow[0], src.glow[4 * 8 + 4]};
+    };
+    const auto [wall0, lamp0] = glow(true, 0.0F);
+    const auto [wall3, lamp3] = glow(true, 3.0F);
+    check(lamp0 > 0.0F && wall0 == 0.0F, "at normal exposure only the lamp emits a halo");
+    check(wall3 == 0.0F, "an overexposed, re-scanned mid-grey wall does not glow (" + std::to_string(wall3) + ")");
+    check(std::abs(lamp3 - lamp0) < 1e-4F, "the lamp's halo is printed down with the image");
+    // The early (V2) path adds the halo into the negative, which the scan then prints back
+    // down with the image: it goes in at the real exposure, 8x at +3 and 1/8 at -3.
+    dfee::FilmicHalationSource measured;
+    measured.glow = {0.0F, 0.5F};
+    const auto in_negative = [&](bool negative_stage, float ev) {
+        return dfee::exposed_halation_source(measured, negative_stage_plan("portra_400", negative_stage, true, ev)).glow[1];
+    };
+    check(std::abs(in_negative(true, 3.0F) - 4.0F) < 1e-5F && std::abs(in_negative(true, -3.0F) - 0.0625F) < 1e-6F,
+          "the early halo enters the negative at the real exposure");
+    check(in_negative(true, 0.0F) == 0.5F && in_negative(false, 3.0F) == 0.5F, "EV 0 and filmic_v4 are untouched");
+    check(glow(false, 3.0F).first > 0.0F, "filmic_v4 still thresholds the raw exposure (" + std::to_string(glow(false, 3.0F).first) + ", lamp " + std::to_string(glow(false, 3.0F).second) + ", v5 lamp " + std::to_string(lamp3) + ")");
+    std::printf("test_negative_stage_halation_follows_scan passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5646,6 +5684,7 @@ int main() {
         test_negative_stage_colour_follows_scan();
         test_negative_stage_toe_drains_colour();
         test_negative_stage_thin_negative_floor();
+        test_negative_stage_halation_follows_scan();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();

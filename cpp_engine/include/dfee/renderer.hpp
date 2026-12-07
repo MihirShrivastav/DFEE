@@ -6,6 +6,7 @@
 #include "dfee/profile.hpp"
 #include "dfee/solver.hpp"
 
+#include <cmath>
 #include <vector>
 #include <memory>
 
@@ -93,6 +94,18 @@ struct FilmicHalationSource {
             glow.size() == pixels && bloom_rgb.size() == pixels * 3U;
     }
 };
+
+// The early (V2) halation path adds the halo into the negative as exposure. Its source is
+// measured at the scan's printed placement, so the halo goes in at the real exposure (scaled
+// by the scan's re-centring), and the scan prints it back down with the image. Identity under
+// filmic_v4, with Auto scan off and at EV 0.
+[[nodiscard]] inline FilmicHalationSource exposed_halation_source(
+    FilmicHalationSource source, const FilmResponsePlan& film) {
+    const float gain = std::exp2(scan_recentre_ev(film));
+    if (gain != 1.0F)
+        for (float& g : source.glow) g *= gain;
+    return source;
+}
 
 // Applies the geometry transform. No-op (returns the input) when g.is_identity().
 [[nodiscard]] Image apply_geometry(const Image& rgb, const GeometryParams& g);

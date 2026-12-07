@@ -2995,13 +2995,17 @@ std::optional<Image> EngineSession::run_film_pipeline(
             ScopedStageTimer substage(engine, p + "_film_stage_pre_film_normalization");
             const bool scene_emitter = is_filmic_effect_pipeline(request.effect_pipeline_version) &&
                 render_plan.material_effects.halation_scene_response && render_plan.material_effects.halation_strength > 0;
+            // Halation is a fixed fraction of the light on the film; under filmic_v5 the scan
+            // prints it back down with the image, so every halation source subtracts the
+            // scan's re-centring (scan_recentre_ev is 0 under filmic_v4 and with Auto scan off).
             if (scene_emitter) {
                 ScopedStageTimer emitter_stage(engine, p + "_film_stage_scene_emitter");
                 auto emitter_effects = render_plan.material_effects;
                 emitter_effects.bloom_strength = 0;
                 halation_source = renderer.build_filmic_halation_source(rendered,
                     render_plan.pre_film_normalization.exposure_compensation_stops +
-                    render_plan.film_response.scene_exposure_shift, emitter_effects);
+                    render_plan.film_response.scene_exposure_shift -
+                    scan_recentre_ev(render_plan.film_response), emitter_effects);
             }
             rendered = renderer.apply_pre_film_normalization(rendered, zone_masks, render_plan.pre_film_normalization);
             // RAW baseline develop establishes the working baseline, but RAW has
@@ -3017,7 +3021,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 auto bloom_effects = render_plan.material_effects;
                 if (scene_emitter) bloom_effects.halation_strength = 0;
                 auto developed_source = renderer.build_filmic_halation_source(
-                    rendered, render_plan.film_response.scene_exposure_shift, bloom_effects);
+                    rendered, render_plan.film_response.scene_exposure_shift -
+                    scan_recentre_ev(render_plan.film_response), bloom_effects);
                 if (scene_emitter) halation_source.bloom_rgb = std::move(developed_source.bloom_rgb);
                 else halation_source = std::move(developed_source);
             }
@@ -3027,7 +3032,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
             if (research_early_halation) {
                 auto effects = render_plan.material_effects;
                 effects.bloom_strength = 0;
-                rendered = renderer.apply_filmic_halation_bloom(rendered, halation_source, zone_masks, spatial_masks, effects);
+                rendered = renderer.apply_filmic_halation_bloom(rendered,
+                    exposed_halation_source(halation_source, render_plan.film_response), zone_masks, spatial_masks, effects);
             }
             if (options.dump_stages) dump_stage(rendered, "10_baseline");
         }
@@ -3832,7 +3838,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         emitter_effects.bloom_strength = 0;
                         halation_source = renderer.build_filmic_halation_source(fullres_prefilm,
                             render_plan->pre_film_normalization.exposure_compensation_stops +
-                            render_plan->film_response.scene_exposure_shift, emitter_effects);
+                            render_plan->film_response.scene_exposure_shift -
+                            scan_recentre_ev(render_plan->film_response), emitter_effects);
                     }
                     {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_pre_film_normalization");
@@ -3855,7 +3862,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         auto bloom_effects = render_plan->material_effects;
                         if (scene_emitter) bloom_effects.halation_strength = 0;
                         auto developed_source = renderer.build_filmic_halation_source(
-                            rendered, render_plan->film_response.scene_exposure_shift, bloom_effects);
+                            rendered, render_plan->film_response.scene_exposure_shift -
+                            scan_recentre_ev(render_plan->film_response), bloom_effects);
                         if (scene_emitter) halation_source.bloom_rgb = std::move(developed_source.bloom_rgb);
                         else halation_source = std::move(developed_source);
                     }
@@ -3865,8 +3873,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (research_early_halation) {
                         auto effects = render_plan->material_effects;
                         effects.bloom_strength = 0;
-                        rendered = renderer.apply_filmic_halation_bloom(
-                            rendered, halation_source, working_zone_masks, working_spatial_masks, effects);
+                        rendered = renderer.apply_filmic_halation_bloom(rendered,
+                            exposed_halation_source(halation_source, render_plan->film_response),
+                            working_zone_masks, working_spatial_masks, effects);
                     }
                     // Auto scan's grey balance: measured on the developed scene (see the preview path).
                     const auto scan_scene_balance = request.stock != "none" && render_plan->develop_scan.auto_scan

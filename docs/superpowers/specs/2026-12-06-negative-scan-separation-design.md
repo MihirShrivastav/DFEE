@@ -315,8 +315,32 @@ highlights keep their contrast, so the frame is not fogged. Normal exposure is u
 Evidence: `test-outputs/negscan-under-example-20261207/`, `negscan-under-fix1-20261207/`,
 `negscan-under-ramp-20261207/`, `negscan-under-floor-20261207/`.
 
+### Halation under exposure (2026-12-07, `filmic_v5` with Auto scan)
+
+Halation is a fixed fraction of the light on the film, so overexposure should give modestly
+more frequent and wider halos, mostly because the shoulder flattens the highlights and not
+their halos. It should not give a glowing frame. Before, the source was thresholded at the
+raw exposure (×8 at +3, so mid-grey walls emitted), and the halo landed on the scan-corrected
+image unscaled.
+
+- `scan_recentre_ev()`: every halation source call subtracts the scan's re-centring, so the
+  threshold sees the printed placement. This covers the scene emitter and developed sources,
+  in preview and export.
+- Late path (the halo is added to the finished image): nothing more is needed.
+- Early V2 path (the halo is added into the negative as exposure):
+  `exposed_halation_source()` scales the glow back to the real exposure, and the scan
+  prints it down with the image. The halo also passes through the film's shoulder.
+- EV 0, `filmic_v4` and Fixed scan are unchanged.
+- Evidence: `test-outputs/halation-brackets-20261207/`.
+  - Corvette, Portra 400, late path: the v4 wheel rings at +1 to +3 are gone, leaving a
+    faint ring at +2/+3.
+  - Night frame, CineStill 800T, early path: the fringes hold at EV 0 strength. The crop's
+    warm figure still falls as the stall lights blow to white, which is the image content,
+    not the halo.
+- The session plumbing has no unit test, because `dfee_session_tests` fails before this
+  work. The helpers are tested, and the call sites are verified by the brackets.
+
 Still open:
-- Halation at +2 and +3 is strong.
 - The Corvette's frame-wide darkening (R3) is unchanged at EV 0, because EV 0 is
   identical to v4. It belongs to scene placement.
 

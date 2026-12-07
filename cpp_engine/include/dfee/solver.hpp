@@ -202,11 +202,16 @@ struct FilmResponsePlan {
     bool preserve_film_exposure_headroom = false;
 };
 
-// Exposure the colour stages place each pixel at. Under filmic_v5 the scan prints the
-// negative back by recentre_ref_ev, so colour follows that printed placement; filmic_v4
-// reads the raw material exposure, unchanged.
+// Stops the scan prints the negative back by (filmic_v5 with Auto scan; 0 otherwise). Stages
+// that read exposure after the scan (colour placement, the halation source) subtract it.
+[[nodiscard]] inline float scan_recentre_ev(const FilmResponsePlan& film) {
+    return film.use_negative_stage ? film.recentre_ref_ev : 0.0F;
+}
+
+// Exposure the colour stages place each pixel at: the printed placement under filmic_v5,
+// the raw material exposure under filmic_v4, unchanged.
 [[nodiscard]] inline float colour_stage_exposure_ev(const FilmResponsePlan& film) {
-    return film.material_exposure_ev - (film.use_negative_stage ? film.recentre_ref_ev : 0.0F);
+    return film.material_exposure_ev - scan_recentre_ev(film);
 }
 
 struct MaterialEffectsPlan {
