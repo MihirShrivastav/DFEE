@@ -46,6 +46,9 @@ class GrainField {
 public:
     [[nodiscard]] GrainFieldInfo info() const;
     [[nodiscard]] std::array<float, 3> sample(int source_x, int source_y) const;
+    // filmic_v5 coarse plane (quarter resolution, shared by the channels), bilinear at
+    // (x/4, y/4). Returns 0 when the field has no coarse plane.
+    [[nodiscard]] float sample_coarse(float source_x, float source_y) const;
     [[nodiscard]] bool shares_storage_with(const GrainField& other) const noexcept;
 
 private:

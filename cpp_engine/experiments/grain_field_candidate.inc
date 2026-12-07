@@ -29,6 +29,25 @@ std::array<float, 3> GrainField::sample(const int source_x, const int source_y) 
         read(data.noise_b, data.noise_b2)};
 }
 
+float GrainField::sample_coarse(const float source_x, const float source_y) const {
+    if (!data_ || data_->coarse.empty()) return 0.0F;
+    const cv::Mat& plane = data_->coarse;
+    // Texel i covers source pixels [4i, 4i + 4); its centre is at 4i + 1.5.
+    const float u = (source_x - 1.5F) * 0.25F;
+    const float v = (source_y - 1.5F) * 0.25F;
+    const float fu = std::floor(u), fv = std::floor(v);
+    const float tx = u - fu, ty = v - fv;
+    const auto index = [&](int i, int n) {
+        if (data_->coarse_wrap) return ((i % n) + n) % n;
+        return std::clamp(i, 0, n - 1);
+    };
+    const int x0 = index(static_cast<int>(fu), plane.cols), x1 = index(static_cast<int>(fu) + 1, plane.cols);
+    const int y0 = index(static_cast<int>(fv), plane.rows), y1 = index(static_cast<int>(fv) + 1, plane.rows);
+    const float* r0 = plane.ptr<float>(y0);
+    const float* r1 = plane.ptr<float>(y1);
+    return (1.0F - ty) * ((1.0F - tx) * r0[x0] + tx * r0[x1]) + ty * ((1.0F - tx) * r1[x0] + tx * r1[x1]);
+}
+
 Image FilmRenderer::apply_filmic_grain(
     const Image& rgb_linear,
     const SpatialMasks& spatial_masks,
@@ -105,6 +124,7 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         GrainFieldIdentity identity;
         std::shared_ptr<const GrainFieldData> field;
         bool correlated_research;
+        bool on_negative;
     };
     const char* research_env = std::getenv("DFEE_RESEARCH_CORRELATED_GRAIN");
     const bool correlated_research = effects.grain_correlated || (research_env && std::string(research_env) == "1");
@@ -121,7 +141,8 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         filmic_grain_noise_cache->identity.policy == identity.policy &&
         filmic_grain_noise_cache->identity.seed == identity.seed &&
         filmic_grain_noise_cache->identity.source_id == identity.source_id &&
-        filmic_grain_noise_cache->correlated_research == correlated_research) {
+        filmic_grain_noise_cache->correlated_research == correlated_research &&
+        filmic_grain_noise_cache->on_negative == effects.grain_on_negative) {
         GrainField field;
         field.data_ = filmic_grain_noise_cache->field;
         field.cache_hit_ = true;
@@ -250,6 +271,27 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
             assemble(noise_r2, noise_g2, noise_b2, mono2, ind_r2, ind_b2);
         }
 
+        // filmic_v5 coarse plane: drawn last so the fine planes keep their draws. Quarter
+        // resolution, a kernel at 3x the grain size, unit variance; periodic on the tiled path.
+        cv::Mat coarse;
+#if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT
+        if (effects.grain_on_negative) {
+            const int cw = (gen_w + 3) / 4, ch = (gen_h + 3) / 4;
+            const cv::Mat coarse_kernel = grain_correlated_research_kernel(effects.grain_size * 3.0F, scale_factor * 0.25F);
+            const int ckr = coarse_kernel.rows / 2;
+            coarse = make_standard_normal_mat(ch, cw, rng);
+            if (grain_tiled) {
+                cv::Mat padded;
+                cv::copyMakeBorder(coarse, padded, ckr, ckr, ckr, ckr, cv::BORDER_WRAP);
+                cv::filter2D(padded, padded, -1, coarse_kernel, cv::Point(-1, -1), 0.0, cv::BORDER_REFLECT101);
+                coarse = padded(cv::Rect(ckr, ckr, cw, ch)).clone();
+            } else {
+                cv::filter2D(coarse, coarse, -1, coarse_kernel, cv::Point(-1, -1), 0.0, cv::BORDER_REFLECT101);
+            }
+            normalize_zero_mean_unit_variance(coarse);
+        }
+#endif
+
         auto data = std::make_shared<GrainFieldData>();
         data->info = {w, h, identity, grain_seed, 0, grain_tiled, false};
         data->correlated = correlated_research;
@@ -262,14 +304,17 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         data->noise_r2 = noise_r2;
         data->noise_g2 = noise_g2;
         data->noise_b2 = noise_b2;
-        const std::array<const cv::Mat*, 6> planes{&noise_r, &noise_g, &noise_b, &noise_r2, &noise_g2, &noise_b2};
+        data->coarse = coarse;
+        data->coarse_wrap = grain_tiled;
+        const std::array<const cv::Mat*, 7> planes{&noise_r, &noise_g, &noise_b, &noise_r2, &noise_g2, &noise_b2, &coarse};
         for (std::size_t i = 0; i < planes.size(); ++i) {
             bool unique = !planes[i]->empty();
             for (std::size_t j = 0; j < i; ++j)
                 if (planes[i]->datastart == planes[j]->datastart) unique = false;
             if (unique) data->info.unique_storage_bytes += planes[i]->total() * planes[i]->elemSize();
         }
-        filmic_grain_noise_cache = CacheEntry{cache_key, identity, std::move(data), correlated_research};
+        filmic_grain_noise_cache = CacheEntry{cache_key, identity, std::move(data), correlated_research,
+            effects.grain_on_negative};
     }
     GrainField field;
     field.data_ = filmic_grain_noise_cache->field;
@@ -355,6 +400,53 @@ GrainField FilmRenderer::project_filmic_grain_field(
         cv::meanStdDev(*output[c], mean, deviation);
         data->noise_variance[c] = float(deviation[0]*deviation[0]);
         data->info.unique_storage_bytes += output[c]->total()*output[c]->elemSize();
+    }
+    if (!input.coarse.empty()) {
+        // Quarter-resolution view plane covering the same frame. The box integral keeps its
+        // natural variance (like the fine planes), so preview matches a downscaled export.
+        const int cvw = (view_width + 3) / 4, cvh = (view_height + 3) / 4;
+        const double csx = sx, csy = sy;
+        cv::Mat integral;
+        cv::integral(input.coarse, integral, CV_64F);
+        const cv::Mat& plane = input.coarse;
+        const bool wrap = input.coarse_wrap;
+        const auto primitive = [&](double x, double y) {
+            if (!wrap) {
+                x = std::clamp(x, 0.0, double(plane.cols));
+                y = std::clamp(y, 0.0, double(plane.rows));
+            }
+            const double periods_x = std::floor(x / plane.cols);
+            const double periods_y = std::floor(y / plane.rows);
+            x -= periods_x * plane.cols;
+            y -= periods_y * plane.rows;
+            const int ix = std::min(int(x), plane.cols - 1);
+            const int iy = std::min(int(y), plane.rows - 1);
+            const double fx = x - ix, fy = y - iy;
+            const auto at = [&](int row, int col) { return integral.at<double>(row, col); };
+            const double inner = (1-fy) * ((1-fx)*at(iy, ix) + fx*at(iy, ix+1)) + fy * ((1-fx)*at(iy+1, ix) + fx*at(iy+1, ix+1));
+            const double total = at(plane.rows, plane.cols);
+            const double row_strip = (1-fx)*at(plane.rows, ix) + fx*at(plane.rows, ix+1);
+            const double col_strip = (1-fy)*at(iy, plane.cols) + fy*at(iy+1, plane.cols);
+            return periods_x*periods_y*total + periods_y*row_strip + periods_x*col_strip + inner;
+        };
+        data->coarse.create(cvh, cvw, CV_32F);
+        parallel_for_rows(cvh, [&](int y) {
+            float* row = data->coarse.ptr<float>(y);
+            const double top = y*csy, bottom = (y+1)*csy;
+            for (int x = 0; x < cvw; ++x) {
+                const double left = x*csx, right = (x+1)*csx;
+                double area = (right-left) * (bottom-top);
+                if (!wrap) {
+                    const double cl = std::clamp(left, 0.0, double(plane.cols)), cr = std::clamp(right, 0.0, double(plane.cols));
+                    const double ct = std::clamp(top, 0.0, double(plane.rows)), cb = std::clamp(bottom, 0.0, double(plane.rows));
+                    area = std::max((cr-cl) * (cb-ct), 1e-12);
+                }
+                row[x] = float((primitive(right, bottom) - primitive(left, bottom) -
+                    primitive(right, top) + primitive(left, top)) / area);
+            }
+        });
+        data->coarse_wrap = false;
+        data->info.unique_storage_bytes += data->coarse.total() * data->coarse.elemSize();
     }
     cache = {source.data_, data};
     GrainField result;

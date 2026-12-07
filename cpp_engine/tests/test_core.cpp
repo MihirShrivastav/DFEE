@@ -5003,6 +5003,64 @@ static void test_grain_negative_plan() {
     std::printf("test_grain_negative_plan passed\n");
 }
 
+// Lag (in samples) at which the normalised autocorrelation of a sequence falls below 0.5.
+static float correlation_length(const std::vector<float>& v) {
+    const double n = static_cast<double>(v.size());
+    double mean = 0.0;
+    for (float x : v) mean += x;
+    mean /= n;
+    double var = 0.0;
+    for (float x : v) var += (x - mean) * (x - mean);
+    for (std::size_t lag = 1; lag < v.size() / 2; ++lag) {
+        double acc = 0.0;
+        for (std::size_t i = 0; i + lag < v.size(); ++i) acc += (v[i] - mean) * (v[i + lag] - mean);
+        const double r = (acc / static_cast<double>(v.size() - lag)) / (var / n);
+        if (r < 0.5) {
+            // Interpolate between lag-1 and lag for a sub-sample length.
+            double prev = 1.0;
+            if (lag > 1) {
+                double acc_prev = 0.0;
+                for (std::size_t i = 0; i + lag - 1 < v.size(); ++i) acc_prev += (v[i] - mean) * (v[i + lag - 1] - mean);
+                prev = (acc_prev / static_cast<double>(v.size() - lag + 1)) / (var / n);
+            }
+            return static_cast<float>(static_cast<double>(lag - 1) + (prev - 0.5) / std::max(prev - r, 1e-9));
+        }
+    }
+    return static_cast<float>(v.size() / 2);
+}
+
+static void test_grain_coarse_plane() {
+    auto fx = grain_plan("portra_400", true).material_effects;
+    const dfee::FilmRenderer renderer;
+    const auto field = renderer.prepare_filmic_grain_field(2048, 1365, {dfee::GrainIdentityPolicy::Legacy, 7, 0}, fx);
+    double sum = 0.0, sum2 = 0.0;
+    int count = 0;
+    for (int y = 0; y < 1360; y += 4)
+        for (int x = 0; x < 2048; x += 4) {
+            const float v = field.sample_coarse(static_cast<float>(x) + 1.5F, static_cast<float>(y) + 1.5F);
+            sum += v;
+            sum2 += static_cast<double>(v) * v;
+            ++count;
+        }
+    const double sd = std::sqrt(sum2 / count - (sum / count) * (sum / count));
+    check(std::abs(sd - 1.0) < 0.05, "coarse plane unit variance (" + std::to_string(sd) + ")");
+    std::vector<float> coarse_row, fine_row;
+    for (int x = 0; x < 512; ++x) {
+        coarse_row.push_back(field.sample_coarse(static_cast<float>(x), 600.0F));
+        fine_row.push_back(field.sample(x, 600)[1]);
+    }
+    const float lc = correlation_length(coarse_row), lf = correlation_length(fine_row);
+    check(lc > 2.5F * lf, "coarse clumps are larger (" + std::to_string(lc) + " vs " + std::to_string(lf) + ")");
+    const auto with_coarse = field.info().unique_storage_bytes;
+    fx.grain_on_negative = false;
+    const auto fine_only = renderer.prepare_filmic_grain_field(2048, 1365, {dfee::GrainIdentityPolicy::Legacy, 7, 0}, fx);
+    check(with_coarse <= fine_only.info().unique_storage_bytes * 17 / 16 + 64, "coarse plane costs at most 1/16");
+    check(fine_only.sample_coarse(10.0F, 10.0F) == 0.0F, "v4 fields have no coarse plane");
+    const auto view = renderer.project_filmic_grain_field(field, 1024, 683);
+    check(view.sample_coarse(100.0F, 100.0F) != 0.0F, "projection keeps the coarse plane");
+    std::printf("test_grain_coarse_plane passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5750,6 +5808,7 @@ int main() {
         test_negative_stage_halation_follows_scan();
         test_grain_relative_controls();
         test_grain_negative_plan();
+        test_grain_coarse_plane();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();
