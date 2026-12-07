@@ -49,6 +49,7 @@
 
 #if DFEE_HAS_OPENCV
 #include "dfee/film_character.hpp"
+#include "dfee/film_spill.hpp"
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #endif
@@ -118,6 +119,12 @@ NativeEngineMetadata build_engine_metadata() {
 
 [[nodiscard]] bool is_negative_scan_pipeline_impl(const std::string& value) {
     return normalized_effect_pipeline_version(value) == kNegativeScanEffectPipelineVersion;
+}
+
+// filmic_v5: the Glow slider drives the exposure-space film spill, applied to the pre-film
+// scene buffer (unclipped, before RAW baseline develop and pre-film normalisation).
+[[nodiscard]] bool spill_on_negative(const NativePreviewRenderRequest& request) {
+    return is_negative_scan_pipeline_impl(request.effect_pipeline_version) && request.bloom > 0.0F;
 }
 
 [[nodiscard]] std::optional<NativeError> validate_effect_pipeline_version_impl(const std::string& value) {
@@ -2834,6 +2841,10 @@ Image EngineSession::run_neutral_pipeline(
     {
         ScopedStageTimer stage(engine, p + "_neutral_pre_film");
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
+        if (spill_on_negative(request)) {
+            ScopedStageTimer spill(engine, p + "_film_stage_spill");
+            rendered = apply_film_spill(rendered, film_spill_params(request.bloom));
+        }
         rendered = renderer.apply_pre_film_normalization(rendered, *source.zone_masks, render_plan.pre_film_normalization);
         // RAW baseline develop: give flat scene-linear RAW a camera-standard
         // tone so a no-stock preview looks like a developed photo, not linear.
@@ -2851,9 +2862,11 @@ Image EngineSession::run_neutral_pipeline(
         rendered = renderer.apply_clarity(rendered, request.clarity);
         rendered = renderer.apply_texture(rendered, request.texture);
         rendered = renderer.apply_dehaze(rendered, request.dehaze);
-        rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
-            ? apply_post_bloom_filmic(rendered, request.bloom)
-            : apply_post_bloom(rendered, request.bloom);
+        if (!is_negative_scan_pipeline_impl(request.effect_pipeline_version)) {   // v5: film spill instead
+            rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
+                ? apply_post_bloom_filmic(rendered, request.bloom)
+                : apply_post_bloom(rendered, request.bloom);
+        }
         if (options.apply_geometry) {
             rendered = apply_geometry(rendered, make_geometry_params(request));
         }
@@ -2996,6 +3009,10 @@ std::optional<Image> EngineSession::run_film_pipeline(
         }
         rendered = apply_pre_film_preview_sliders(*source.rgb_linear, request, render_plan);
         sync_print_inversion(render_plan);   // the print inverts the film stage as adjusted above
+        if (spill_on_negative(request)) {
+            ScopedStageTimer spill(engine, p + "_film_stage_spill");
+            rendered = apply_film_spill(rendered, film_spill_params(request.bloom));
+        }
         if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(rendered, "00_prefilm");
     }
     {
@@ -3231,9 +3248,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
         }
         {
             ScopedStageTimer substage(engine, p + "_post_stage_bloom");
-            rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
-                ? apply_post_bloom_filmic(rendered, request.bloom)
-                : apply_post_bloom(rendered, request.bloom);
+            if (!is_negative_scan_pipeline_impl(request.effect_pipeline_version)) {   // v5: film spill instead
+                rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
+                    ? apply_post_bloom_filmic(rendered, request.bloom)
+                    : apply_post_bloom(rendered, request.bloom);
+            }
         }
     }
     if (options.apply_geometry) {
@@ -3849,6 +3868,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
                     sync_print_inversion(*render_plan);
                 }
+                if (spill_on_negative(request)) {
+                    ScopedStageTimer spill(response.engine, "export_image_render_stage_spill");
+                    fullres_prefilm = apply_film_spill(fullres_prefilm, film_spill_params(request.bloom));
+                }
                 append_export_trace(project_root_, "export_image:fullres_prefilm:done");
                 trace_mem(project_root_, "after_prefilm(decode-still-alive)");
                 export_analysis_cache_.reset();
@@ -4060,9 +4083,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     rendered = renderer.apply_clarity(rendered, request.clarity);
                     rendered = renderer.apply_texture(rendered, request.texture);
                     rendered = renderer.apply_dehaze(rendered, request.dehaze);
-                    rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
-                        ? apply_post_bloom_filmic(rendered, request.bloom)
-                        : apply_post_bloom(rendered, request.bloom);
+                    if (!is_negative_scan_pipeline_impl(request.effect_pipeline_version)) {   // v5: film spill instead
+                        rendered = is_filmic_effect_pipeline(request.effect_pipeline_version)
+                            ? apply_post_bloom_filmic(rendered, request.bloom)
+                            : apply_post_bloom(rendered, request.bloom);
+                    }
                     rendered = apply_geometry(rendered, make_geometry_params(request));
                 }
                 append_export_trace(project_root_, "export_image:fullres_post:done");

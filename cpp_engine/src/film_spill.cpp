@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace dfee {
 namespace {
@@ -17,22 +18,63 @@ namespace {
 constexpr std::array<float, 3> kMixSigma{0.5F, 1.2F, 2.5F};
 constexpr std::array<float, 3> kMixWeight{0.06821F, 0.62075F, 0.31103F};
 
-// Long-component proxy: blur on an area-downsampled copy whose short edge is at most this.
-constexpr int kProxyShortEdge = 512;
+// Gaussian cost grows with sigma. Components up to this sigma run at full resolution; wider
+// ones run on a cascade of area-downsampled levels (each made from the previous one) where
+// their sigma is about this many pixels, accumulated coarse to fine, so a full-resolution frame
+// pays for one downsample and one upsample whatever the spread. Smooth Gaussians survive the
+// bilinear upsampling; the energy renormalisation absorbs the small resampling drift.
+constexpr double kProxySigmaPx = 1.5;
 
-cv::Mat exponential_blur(const cv::Mat& src, const float lambda_px) {
-    cv::Mat acc = cv::Mat::zeros(src.size(), src.type());
+struct Component {
+    double sigma;    // full-resolution pixels
+    double weight;
+};
+
+// Sum over components of weight * (Gaussian(sigma) * src).
+cv::Mat scatter(const cv::Mat& src, std::vector<Component> components) {
+    cv::Mat full = cv::Mat::zeros(src.size(), src.type());
     cv::Mat blurred;
-    for (std::size_t i = 0; i < kMixSigma.size(); ++i) {
-        const double sigma = static_cast<double>(kMixSigma[i] * lambda_px);
-        if (sigma < 0.5) {
-            cv::scaleAdd(src, kMixWeight[i], acc, acc);   // sub-pixel Gaussian: identity
-            continue;
+    std::vector<Component> wide;
+    for (const auto& c : components) {
+        if (c.sigma < 0.5) {
+            cv::scaleAdd(src, c.weight, full, full);   // sub-pixel Gaussian: identity
+        } else if (c.sigma <= kProxySigmaPx) {
+            cv::GaussianBlur(src, blurred, cv::Size(0, 0), c.sigma, c.sigma, cv::BORDER_REFLECT);
+            cv::scaleAdd(blurred, c.weight, full, full);
+        } else {
+            wide.push_back(c);
         }
-        cv::GaussianBlur(src, blurred, cv::Size(0, 0), sigma, sigma, cv::BORDER_REFLECT);
-        cv::scaleAdd(blurred, kMixWeight[i], acc, acc);
     }
-    return acc;
+    if (wide.empty()) return full;
+    std::sort(wide.begin(), wide.end(), [](const Component& a, const Component& b) { return a.sigma < b.sigma; });
+
+    std::vector<cv::Mat> levels;
+    cv::Mat previous = src;
+    for (const auto& c : wide) {
+        const double factor = kProxySigmaPx / c.sigma;
+        const cv::Size size(static_cast<int>(std::lround(src.cols * factor)), static_cast<int>(std::lround(src.rows * factor)));
+        if (size.width >= 4 && size.height >= 4 && size.width < previous.cols && size.height < previous.rows) {
+            cv::Mat level;
+            cv::resize(previous, level, size, 0, 0, cv::INTER_AREA);
+            previous = level;
+        }
+        levels.push_back(previous);
+    }
+    cv::Mat acc;
+    for (std::size_t i = wide.size(); i-- > 0;) {
+        const cv::Mat& level = levels[i];
+        const double sigma = wide[i].sigma * static_cast<double>(level.cols) / static_cast<double>(src.cols);
+        cv::GaussianBlur(level, blurred, cv::Size(0, 0), sigma, sigma, cv::BORDER_REFLECT);
+        if (acc.empty()) {
+            acc = blurred * wide[i].weight;
+        } else {
+            if (acc.size() != level.size()) cv::resize(acc, acc, level.size(), 0, 0, cv::INTER_LINEAR);
+            cv::scaleAdd(blurred, wide[i].weight, acc, acc);
+        }
+    }
+    if (acc.size() != src.size()) cv::resize(acc, acc, src.size(), 0, 0, cv::INTER_LINEAR);
+    full += acc;
+    return full;
 }
 
 }  // namespace
@@ -54,34 +96,31 @@ Image apply_film_spill(const Image& rgb_linear, const FilmSpillParams& params, c
     if (rgb_linear.channels != 3 || rgb_linear.empty() || params.weight <= 0.0F) return rgb_linear;
     const int w = rgb_linear.width;
     const int h = rgb_linear.height;
-    const int image_short = std::min(w, h);
-    const float short_edge = static_cast<float>(frame_short_edge > 0 ? frame_short_edge : image_short);
+    const float short_edge = static_cast<float>(frame_short_edge > 0 ? frame_short_edge : std::min(w, h));
     const float weight = std::clamp(params.weight, 0.0F, 0.45F);
     const float long_share = std::clamp(params.long_share, 0.0F, 1.0F);
 
     // Light that scatters is non-negative and finite; NaN and negative values do not emit.
     Image emit(w, h, 3);
-    for (std::size_t i = 0; i < emit.pixels.size(); ++i) {
-        const float v = rgb_linear.pixels[i];
-        emit.pixels[i] = std::isfinite(v) ? std::max(v, 0.0F) : 0.0F;
-    }
+    const std::size_t row_values = static_cast<std::size_t>(w) * 3U;
+    parallel_for_rows(h, [&](const int y) {
+        const std::size_t base = static_cast<std::size_t>(y) * row_values;
+        for (std::size_t i = base; i < base + row_values; ++i) {
+            const float v = rgb_linear.pixels[i];
+            emit.pixels[i] = std::isfinite(v) ? std::max(v, 0.0F) : 0.0F;
+        }
+    });
     const cv::Mat src(h, w, CV_32FC3, emit.pixels.data());
 
-    cv::Mat kernel_short = exponential_blur(src, params.short_scale * short_edge);
-    cv::Mat kernel_long;
-    const float proxy_factor = std::min(1.0F, static_cast<float>(kProxyShortEdge) / static_cast<float>(image_short));
-    if (proxy_factor < 1.0F) {
-        const cv::Size proxy_size(std::max(1, static_cast<int>(std::lround(w * proxy_factor))),
-                                  std::max(1, static_cast<int>(std::lround(h * proxy_factor))));
-        cv::Mat proxy;
-        cv::resize(src, proxy, proxy_size, 0, 0, cv::INTER_AREA);
-        const cv::Mat proxy_blur = exponential_blur(proxy, params.long_scale * short_edge * proxy_factor);
-        cv::resize(proxy_blur, kernel_long, src.size(), 0, 0, cv::INTER_LINEAR);
-    } else {
-        kernel_long = exponential_blur(src, params.long_scale * short_edge);
+    // K = (1 - long_share) * Exp(short) + long_share * Exp(long), each exponential a Gaussian mixture.
+    std::vector<Component> components;
+    for (std::size_t i = 0; i < kMixSigma.size(); ++i) {
+        components.push_back({static_cast<double>(kMixSigma[i] * params.short_scale * short_edge),
+                              static_cast<double>((1.0F - long_share) * kMixWeight[i])});
+        components.push_back({static_cast<double>(kMixSigma[i] * params.long_scale * short_edge),
+                              static_cast<double>(long_share * kMixWeight[i])});
     }
-    cv::Mat scattered;
-    cv::addWeighted(kernel_short, 1.0 - long_share, kernel_long, long_share, 0.0, scattered);
+    const cv::Mat scattered = scatter(src, components);
 
     // Borders and the proxy resample are not exactly energy-preserving: restore each channel's
     // total so the stage only moves light.

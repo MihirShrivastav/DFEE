@@ -256,6 +256,8 @@ int main(int argc, char** argv) {
         if (o.find("grain") != std::string::npos) req.grain = "Off";
         if (o.find("halation") != std::string::npos) req.halation = "Off";
     }
+    req.bloom = env_f("DFEE_BLOOM", req.bloom);                                  // Glow slider 0..100
+    req.halation_strength = env_f("DFEE_HALATION_STRENGTH", req.halation_strength);  // 0..200, 100 = stock
     req.film_contrast = film_contrast;
     req.shadow_lift = shadow_lift;
     req.highlight_rolloff = env_f("DFEE_HL_ROLLOFF", 100.0F);  // 0..200, 100 = stock default

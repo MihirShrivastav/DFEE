@@ -1049,6 +1049,8 @@ RenderPlan RenderPlanSolver::solve(
         halation_strength *= 0.3F;
         bloom_strength *= 1.2F;
     }
+    // filmic_v5 replaces the post-tone stock bloom with the exposure-space film spill (Glow).
+    if (controls.negative_stage) bloom_strength = 0.0F;
     // The stock determines which highlights can expose the back of its emulsion.
     // The UI threshold remains an offset around that authored neutral point, so a
     // 50-percent control value means "the stock's normal halation" rather than

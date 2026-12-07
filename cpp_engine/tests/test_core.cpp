@@ -304,6 +304,32 @@ void test_film_spill_small_and_mono() {
     check(dfee::apply_film_spill(in, dfee::film_spill_params(0.0F)).pixels == in.pixels, "film spill glow 0 is identity");
 }
 
+// Preview and export render the same frame at different sizes; the spill must be the same in
+// frame units. Spill a 1500x1000 edge and its 3x area-downsample; compare the excess profiles
+// beyond the short component (x >= 0.3% of the width past the edge) after binning the full one.
+void test_film_spill_scale_invariant() {
+    const float v = 0.18F * 32;
+    auto big = spill_canvas(1500, 1000);
+    spill_fill(big, 0, 0, 750, 1000, v, v, v);
+    auto small = spill_canvas(500, 333);
+    spill_fill(small, 0, 0, 250, 333, v, v, v);
+    for (const float glow : {25.0F, 50.0F, 100.0F}) {
+        const auto p = dfee::film_spill_params(glow);
+        const auto ob = dfee::apply_film_spill(big, p);
+        const auto os = dfee::apply_film_spill(small, p, 333);
+        double sum_b = 0, sum_s = 0, diff = 0;
+        for (int xs = 252; xs < 400; ++xs) {
+            double eb = 0;
+            for (int k = 0; k < 3; ++k) eb += spill_lum(ob, xs * 3 + k, 500) - kSpillBg;
+            eb /= 3;
+            const double es = spill_lum(os, xs, 166) - kSpillBg;
+            sum_b += eb; sum_s += es; diff += std::fabs(eb - es);
+        }
+        check(std::fabs(sum_s / sum_b - 1.0) <= 0.10, "film spill is the same in frame units at 1/3 size, glow " +
+              std::to_string(glow) + ": " + std::to_string(sum_s / sum_b));
+    }
+}
+
 void test_film_spill_finite() {
     auto in = spill_canvas(200, 120);
     spill_fill(in, 50, 50, 70, 70, 9.0F, 9.0F, 9.0F);
@@ -4604,6 +4630,20 @@ static dfee::SolverControls develop_scan_controls() {
     return controls;
 }
 
+static void test_solver_v5_has_no_stock_bloom() {
+    // filmic_v5 replaces the post-tone stock bloom with the exposure-space film spill.
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto portra = dfee::load_film_stock_profile(stocks / "portra_400.yaml");
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    const dfee::RenderPlanSolver solver;
+    auto controls = develop_scan_controls();
+    controls.negative_stage = false;
+    check(solver.solve(input, portra, controls).material_effects.bloom_strength > 0.0F, "v4 keeps the stock bloom");
+    controls.negative_stage = true;
+    check(solver.solve(input, portra, controls).material_effects.bloom_strength == 0.0F, "v5 has no stock bloom");
+}
+
 static void test_solver_develop_scan_plan() {
     const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
     const auto portra = dfee::load_film_stock_profile(stocks / "portra_160.yaml");
@@ -6151,6 +6191,7 @@ int main() {
         test_film_spill_rejects_gaussian_glow();
         test_film_spill_core_loss();
         test_film_spill_small_and_mono();
+        test_film_spill_scale_invariant();
         test_film_spill_finite();
         test_zone_partition();
         test_tonal_analysis();
@@ -6286,6 +6327,7 @@ int main() {
 #if DFEE_HAS_OPENCV
         test_v2_stock_authored_character();
 #endif
+    test_solver_v5_has_no_stock_bloom();
     test_solver_develop_scan_plan();
     test_profile_fade_base_validation();
         std::cout << "dfee_tests passed\n";
