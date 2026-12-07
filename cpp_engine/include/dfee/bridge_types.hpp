@@ -274,6 +274,11 @@ struct NativePreviewRenderRequest {
     float grain_strength = -1.0F;
     float grain_size = -1.0F;
     float grain_roughness = -1.0F;
+    // Relative grain controls (-1 = the film's own). Amount and Size are 0-200 with 100 = the
+    // film; Character is 0-100 with 50 = the film. They win over the legacy absolute values.
+    float grain_amount_rel = -1.0F;
+    float grain_size_rel = -1.0F;
+    float grain_character = -1.0F;
     bool grain_correlated = false;
     std::string grain_model; // Empty retains the legacy boolean contract.
     std::string halation = "Auto";

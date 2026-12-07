@@ -940,7 +940,12 @@ RenderPlan RenderPlanSolver::solve(
     float grain_strength = get_numeric(stock_profile.numeric_values, "grain.strength", 0.0F);
     float grain_size = get_numeric(stock_profile.numeric_values, "grain.size", 0.0F);
     float grain_roughness = get_numeric(stock_profile.numeric_values, "grain.roughness", 0.5F);
-    if (controls.grain_size >= 0.0F) {
+    const float stock_grain_strength = grain_strength;
+    // Relative controls (100 = the film's own) win; otherwise a legacy absolute value from an
+    // old saved edit is used as-is, so old edits render unchanged.
+    if (controls.grain_size_rel >= 0.0F) {
+        grain_size *= std::exp2((std::clamp(controls.grain_size_rel, 0.0F, 200.0F) - 100.0F) / 100.0F);
+    } else if (controls.grain_size >= 0.0F) {
         grain_size = controls.grain_size;
     } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value() && !controls.scene_analysis_v2) {
         const float base_iso = get_numeric(stock_profile.numeric_values, "adaptation.base_iso", 400.0F);
@@ -953,11 +958,17 @@ RenderPlan RenderPlanSolver::solve(
         }
     }
 
-    if (controls.grain_roughness >= 0.0F) {
+    if (controls.grain_character >= 0.0F) {
+        const float character = std::clamp(controls.grain_character, 0.0F, 100.0F);
+        grain_roughness = character <= 50.0F ? std::lerp(0.0F, grain_roughness, character / 50.0F)
+                                             : std::lerp(grain_roughness, 1.0F, (character - 50.0F) / 50.0F);
+    } else if (controls.grain_roughness >= 0.0F) {
         grain_roughness = controls.grain_roughness;
     }
 
-    if (controls.grain_strength >= 0.0F) {
+    if (controls.grain_amount_rel >= 0.0F) {
+        grain_strength *= std::clamp(controls.grain_amount_rel, 0.0F, 200.0F) / 100.0F;
+    } else if (controls.grain_strength >= 0.0F) {
         grain_strength = controls.grain_strength;
     } else if (controls.grain_amount == "Off") {
         grain_strength = 0.0F;
@@ -965,7 +976,7 @@ RenderPlan RenderPlanSolver::solve(
         grain_strength *= 0.5F;
     } else if (controls.grain_amount == "High") {
         grain_strength *= 1.5F;
-        if (controls.grain_size < 0.0F) {
+        if (controls.grain_size < 0.0F && controls.grain_size_rel < 0.0F) {
             grain_size *= 1.2F;
         }
     } else if (controls.grain_amount == "Auto" && input.raw_iso.has_value() && !controls.scene_analysis_v2) {
@@ -1004,6 +1015,11 @@ RenderPlan RenderPlanSolver::solve(
             return suppression > 1.0e-6F ? grain_strength / suppression : grain_strength;
         }()
         : grain_strength;
+
+    // The resolved amount relative to the film (before push), which scales granularity.
+    const float grain_amount_mult = stock_grain_strength > 0.0F
+        ? grain_strength / stock_grain_strength
+        : (controls.grain_amount_rel >= 0.0F ? std::clamp(controls.grain_amount_rel, 0.0F, 200.0F) / 100.0F : 1.0F);
 
     const std::string inferred_grain_family = infer_grain_family(
         stock_profile,
@@ -1061,6 +1077,7 @@ RenderPlan RenderPlanSolver::solve(
         .grain_strength = grain_strength * push.grain_strength_mult,
         .grain_size = grain_size * push.grain_size_mult,
         .grain_roughness = grain_roughness,
+        .grain_amount_mult = grain_amount_mult,
         .grain_correlated = correlated_grain,
         .grain_custom_strength = grain_custom_strength,
         .grain_custom_size = grain_size,

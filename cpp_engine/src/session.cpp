@@ -1015,6 +1015,9 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.grain_strength = request.grain_strength;
     controls.grain_size = request.grain_size;
     controls.grain_roughness = request.grain_roughness;
+    controls.grain_amount_rel = request.grain_amount_rel;
+    controls.grain_size_rel = request.grain_size_rel;
+    controls.grain_character = request.grain_character;
     controls.grain_correlated = request.grain_correlated;
     controls.grain_model = request.grain_model;
     controls.halation_amount = request.halation;
@@ -2800,6 +2803,9 @@ NativeGrainResolutionResponse EngineSession::resolve_auto_grain(const NativePrev
         controls.grain_strength = -1.0F;
         controls.grain_size = -1.0F;
         controls.grain_roughness = -1.0F;
+        controls.grain_amount_rel = -1.0F;
+        controls.grain_size_rel = -1.0F;
+        controls.grain_character = -1.0F;
         const RenderPlan plan = RenderPlanSolver().solve(solver_input, stock_profile, controls, nullptr);
         response.grain_strength = plan.material_effects.grain_custom_strength;
         response.grain_size = plan.material_effects.grain_custom_size;
@@ -2902,6 +2908,9 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.grain_strength = request.grain_strength;
         controls.grain_size = request.grain_size;
         controls.grain_roughness = request.grain_roughness;
+        controls.grain_amount_rel = request.grain_amount_rel;
+        controls.grain_size_rel = request.grain_size_rel;
+        controls.grain_character = request.grain_character;
         controls.grain_correlated = request.grain_correlated;
         controls.grain_model = request.grain_model;
         controls.halation_amount = request.halation;

@@ -4940,6 +4940,55 @@ static void test_negative_stage_halation_follows_scan() {
     std::printf("test_negative_stage_halation_follows_scan passed\n");
 }
 
+// Grain rebuild: solver plan for a stock with grain controls set by `edit`.
+static dfee::RenderPlan grain_plan(const char* stock_id, bool negative_stage,
+                                   const std::function<void(dfee::SolverControls&)>& edit = {}) {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(stock_id) + ".yaml"));
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    dfee::SolverControls controls;
+    controls.subtractive_pipeline = true;
+    controls.characteristic_pipeline = true;
+    controls.negative_stage = negative_stage;
+    controls.scene_analysis_v2 = true;
+    controls.scan_auto = true;
+    if (edit) edit(controls);
+    return dfee::RenderPlanSolver().solve(input, stock, controls);
+}
+
+static float stock_numeric(const char* stock_id, const char* key, float fallback) {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(stock_id) + ".yaml"));
+    const auto it = stock.numeric_values.find(key);
+    return it == stock.numeric_values.end() ? fallback : static_cast<float>(it->second);
+}
+
+static void test_grain_relative_controls() {
+    const float s0 = stock_numeric("portra_400", "grain.strength", 0.0F);
+    const float z0 = stock_numeric("portra_400", "grain.size", 0.0F);
+    const float r0 = stock_numeric("portra_400", "grain.roughness", 0.5F);
+    const auto fx = [](const std::function<void(dfee::SolverControls&)>& edit) {
+        return grain_plan("portra_400", true, edit).material_effects;
+    };
+    check(fx([](auto& c) { c.grain_amount_rel = 100.0F; }).grain_strength == s0, "100 is the film's own amount");
+    check(std::abs(fx([](auto& c) { c.grain_amount_rel = 200.0F; }).grain_strength - 2.0F * s0) < 1e-6F, "200 doubles it");
+    check(fx([](auto& c) { c.grain_amount_rel = 0.0F; }).grain_strength == 0.0F, "0 is off");
+    check(std::abs(fx([](auto& c) { c.grain_size_rel = 200.0F; }).grain_size - 2.0F * z0) < 1e-5F &&
+              std::abs(fx([](auto& c) { c.grain_size_rel = 0.0F; }).grain_size - 0.5F * z0) < 1e-5F,
+          "size spans half to double");
+    check(fx([](auto& c) { c.grain_character = 50.0F; }).grain_roughness == r0 &&
+              fx([](auto& c) { c.grain_character = 0.0F; }).grain_roughness == 0.0F &&
+              fx([](auto& c) { c.grain_character = 100.0F; }).grain_roughness == 1.0F,
+          "character centres on the film");
+    check(fx([](auto& c) { c.grain_strength = 0.6F; }).grain_strength == 0.6F, "old saved edits render as before");
+    check(std::abs(fx([](auto& c) { c.grain_strength = 0.6F; }).grain_amount_mult - 0.6F / s0) < 1e-4F, "migration ratio");
+    check(fx([](auto& c) { c.grain_strength = 0.6F; c.grain_amount_rel = 100.0F; }).grain_strength == s0,
+          "relative wins over legacy");
+    check(fx({}).grain_amount_mult == 1.0F && fx({}).grain_strength == s0, "no edit is the film's own grain");
+    std::printf("test_grain_relative_controls passed\n");
+}
+
 static void test_curve_render() {
     const int N = 64;
     dfee::Image ramp(N, 1, 3);
@@ -5685,6 +5734,7 @@ int main() {
         test_negative_stage_toe_drains_colour();
         test_negative_stage_thin_negative_floor();
         test_negative_stage_halation_follows_scan();
+        test_grain_relative_controls();
         test_curve_render();
         test_curve_mapping();
         test_stock_tonal_cast_is_a_film_stage();
