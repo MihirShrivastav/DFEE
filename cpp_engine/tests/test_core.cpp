@@ -4870,6 +4870,26 @@ static void test_v2_stock_authored_character() {
     // Kodak E-4046: toe about 4 stops under grey, straight about 6.8 stops over.
     check(number("ektar_100", "negative.toe_start") < -3.5 && number("ektar_100", "negative.shoulder_start") > 6.0,
           "Ektar negative curve follows the E-4046 latitude");
+    // Fuji Pro 400H (pro-400h-character-guide.md): mint greens, green-leaning cyans, lighter
+    // pink reds, warm colours calmer in shadow and clear in highlights, neutral whites.
+    constexpr int kShadow = 0, kOrange = 2;
+    const auto h400 = character("pro_400h");
+    check(h400.zones[kMid].hue_chroma_gain[kGreen] > 1.0, "Pro 400H: mint greens");
+    check(h400.zones[kMid].hue_shift_degrees[kCyan] < 0.0, "Pro 400H: cyans lean green");
+    check(h400.zones[kMid].hue_lightness_ev[kRed] > 0.0, "Pro 400H: lighter, pinker reds");
+    check(h400.zones[kShadow].hue_chroma_gain[kOrange] < h400.zones[kMid].hue_chroma_gain[kOrange],
+          "Pro 400H: calmer warm colours in shadow");
+    check(h400.zones[kHigh].hue_chroma_gain[kRed] > h400.zones[kMid].hue_chroma_gain[kRed],
+          "Pro 400H: clearer colours in the highlights");
+    check(cast_b("pro_400h") < cast_b("portra_400"), "Pro 400H highlights cooler than Portra 400's");
+    check(grain_model("pro_400h") == "correlated", "Pro 400H uses the correlated grain model");
+    check(number("pro_400h", "grain.granularity") >= number("portra_400", "grain.granularity") &&
+              number("pro_400h", "grain.granularity") < number("portra_800", "grain.granularity"),
+          "Pro 400H grain (RMS 4) just coarser than Portra 400's");
+    check(number("pro_400h", "halation.scene_response") == 1.0, "Pro 400H uses scene-referred halation");
+    // Fujifilm AF3-176E: the toe starts about 3 stops under grey, shorter than Ektar's.
+    check(number("pro_400h", "negative.toe_start") > number("ektar_100", "negative.toe_start"),
+          "Pro 400H toe shorter than Ektar's");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4893,7 +4913,7 @@ static void test_v2_stock_crossover_direction() {
         return c;
     };
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "cinestill_800t",
-                           "kodachrome_64", "ultramax_400", "colorplus_200", "ektar_100"}) {
+                           "kodachrome_64", "ultramax_400", "colorplus_200", "ektar_100", "pro_400h"}) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
         const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
@@ -5586,7 +5606,7 @@ static void test_negative_grain_origin() {
 static void test_grain_granularity_order() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
-                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100"}) {
+                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h"}) {
         const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
         check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
         const auto source = stock.string_values.find("grain.granularity_source");
