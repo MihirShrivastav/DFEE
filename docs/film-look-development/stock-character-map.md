@@ -90,7 +90,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `portra_160` | Soft | Natural warm-skin hypothesis | Fine-grain intent | Astia for gentle portrait appearance, not slide behavior |
 | `portra_400` | Low contrast, long open toe | Creamy skin, clean whites, airy cyan-leaning blues; see [guide](portra-400-character-guide.md) | PGI 37 (Kodak E-4050) | Portra 160 and 800 gallery anchors; Pro 400H for soft portrait palette |
 | `portra_800` | ? | Warm portrait / low-light hypothesis | More visible grain intent | Gold for warmth; 500T for low-light controls, not tungsten balance |
-| `pro_400h` | Airy hypothesis | Pastel, mint-green hypothesis | ? | Portra 400 for portrait context; independent green response |
+| `pro_400h` | Soft; AF3-176E toe about 3 stops under, straight about 7 over | Mint greens, green-leaning cyans, pink reds, neutral whites; see [guide](pro-400h-character-guide.md) | RMS 4 (Fujifilm), just coarser than Portra 400 | Portra 400 anchor; Lomography and Flickr galleries |
 | `provia_100f` | Slide; ? curve | Neutral color hypothesis | ? | Ektachrome for clean slide; independent curve |
 | `superia_400` | Consumer contrast target | Vivid consumer color, green/skin behavior under review | Visible grain target; model selection is separate | Reviewed anchor; not a generic Fuji template |
 | `ultramax_400` | Firmer than Portra 400, deep blacks | Vivid everyday color; see [guide](ultramax-400-character-guide.md) | PGI 46 (Kodak E-7023) | Gold and Superia gallery anchors; own targets |

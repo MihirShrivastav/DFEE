@@ -69,7 +69,9 @@ the same for Portra 400's full V2 retune, and the
 [ColorPlus 200 character guide](colorplus-200-character-guide.md) for ColorPlus
 200, including Dehancer's controlled exposure test, and the
 [Ektar 100 character guide](ektar-100-character-guide.md) for Ektar 100,
-including its E-4046 curve and grain.
+including its E-4046 curve and grain, and the
+[Pro 400H character guide](pro-400h-character-guide.md) for Fujifilm Pro 400H,
+including its AF3-176E data and gallery statistics.
 [Kodak 2383 print guide](kodak-2383-print-guide.md) explains the density print
 model, its default warm timing, the measurements and what is not established;
 [2383 print data](kodak-2383-print-data.md) records where its curves come from.
