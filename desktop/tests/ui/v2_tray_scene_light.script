@@ -1,0 +1,25 @@
+# Scene light stays on the Film tab for every photo: enabled for a RAW, dimmed for a
+# TIFF (no recorded light). Tray strips: no fling after a drag; a dark scroll bar
+# under the tiles when the strip overflows.
+open:${SAMPLE_TIFF}
+waitfor:engine.hasImage=true,60000
+stock:portra_400
+wait:800
+expect:sceneLightSegmented.visible=true
+expect:sceneLightSegmented.enabled=false
+expect:sceneLightSegmented.currentIndex=-1
+open:${SAMPLE_A}
+waitfor:engine.imageInfo.inputKind=developed_raw,60000
+wait:800
+# A new photo starts on No film: no design light, so still dimmed.
+expect:sceneLightSegmented.enabled=false
+stock:portra_400
+wait:800
+expect:sceneLightSegmented.enabled=true
+expect:sceneLightSegmented.currentIndex=0
+expect:filmsStrip.maximumFlickVelocity=0
+expect:filmsStrip.minContentX=-16
+expect:rollStrip.maximumFlickVelocity=0
+expect:looksStrip.maximumFlickVelocity=0
+expect:filmsStripScrollBar.policy=AlwaysOn
+quit

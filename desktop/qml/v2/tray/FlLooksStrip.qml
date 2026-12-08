@@ -4,20 +4,14 @@ import DFEE
 
 // Looks: "Save current look" first, then each saved look (its film's box art, name,
 // group). A click applies the look; the "…" menu renames or deletes it.
-ListView {
+FlTrayStrip {
     id: strip
     property string query: ""
     signal saveRequested()
     signal renameRequested(string id, string name, string group)
-    orientation: ListView.Horizontal
     spacing: 14
-    leftMargin: 16
-    rightMargin: 16
     // Horizontal views ignore topMargin, so tiles start `tileTop` down to leave room for the selection ring.
     readonly property int tileTop: 8
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.horizontal: FlScrollBar {}
     model: {
         const q = query.trim().toLowerCase();
         const rows = [{ kind: "save" }];

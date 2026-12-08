@@ -4,7 +4,7 @@ import DFEE
 
 // Roll: the current library folder as thumbnails; the open photo is ringed and
 // edited photos carry a badge. A click asks the window to open the photo.
-ListView {
+FlTrayStrip {
     id: strip
     property string query: ""
     signal openRequested(url fileUrl)
@@ -15,15 +15,9 @@ ListView {
         const n = library.files.length;
         return name + " · " + n + (n === 1 ? " photo" : " photos");
     }
-    orientation: ListView.Horizontal
     spacing: 8
-    leftMargin: 16
-    rightMargin: 16
     // Horizontal views ignore topMargin, so tiles start `tileTop` down to leave room for the selection ring.
     readonly property int tileTop: 8
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.horizontal: FlScrollBar {}
     model: {
         const q = query.trim().toLowerCase();
         return library.files.filter(f => q.length === 0 || f.name.toLowerCase().indexOf(q) >= 0);

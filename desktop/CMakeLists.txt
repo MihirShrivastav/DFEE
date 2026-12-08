@@ -99,6 +99,7 @@ qt_add_qml_module(DFEE
         qml/v2/controls/FlColorWheel.qml
         qml/v2/controls/FlTextField.qml
         qml/v2/tray/FlTray.qml
+        qml/v2/tray/FlTrayStrip.qml
         qml/v2/tray/FlRollStrip.qml
         qml/v2/tray/FlFilmsStrip.qml
         qml/v2/dialogs/FlSheet.qml

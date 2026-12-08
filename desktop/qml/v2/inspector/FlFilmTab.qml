@@ -225,15 +225,21 @@ Column {
         readonly property var light: engine.shootingLight
         readonly property real temp: Number(engine.filmControls.temp)
         readonly property real tint: Number(engine.filmControls.tint)
+        // Always shown; dimmed when there is no recorded light to keep (a TIFF or JPEG)
+        // or the film has no design light (No film, black and white).
+        readonly property bool available: light.available === true
+        readonly property string reason: !engine.hasImage ? ""
+            : (engine.imageInfo.inputKind !== "developed_raw"
+               ? "Scene light needs a RAW photo, which records the light it was taken in."
+               : "Scene light needs a color film.")
         width: parent.width
         height: Theme.segmentBarHeight
-        visible: light.available === true
         Text {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: "Scene light"
-            color: Theme.textSecondary
+            color: sceneLight.available ? Theme.textSecondary : Theme.textTertiary
             font.pixelSize: Theme.fontLabel
         }
         FlSegmented {
@@ -242,8 +248,11 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width * 0.6
             stretch: true
+            enabled: sceneLight.available
+            opacity: enabled ? 1.0 : 0.4
             model: ["Neutralize", "Keep"]
-            currentIndex: sceneLight.temp === 0 && sceneLight.tint === 0 ? 0
+            currentIndex: !sceneLight.available ? -1
+                : sceneLight.temp === 0 && sceneLight.tint === 0 ? 0
                 : (sceneLight.light.available === true && sceneLight.temp === sceneLight.light.temp
                    && sceneLight.tint === sceneLight.light.tint ? 1 : -1)
             onActivated: (i) => engine.setSceneLight(i === 1 ? "keep" : "neutralize")
@@ -251,7 +260,9 @@ Column {
         HoverHandler { id: sceneLightHover }
         FlTip {
             visible: sceneLightHover.hovered
-            text: "Keep the color of the light the photo was taken in, such as the warmth of indoor bulbs, or neutralize it so colors look as they would in daylight."
+            text: sceneLight.available || sceneLight.reason.length === 0
+                ? "Keep the color of the light the photo was taken in, such as the warmth of indoor bulbs, or neutralize it so colors look as they would in daylight."
+                : sceneLight.reason
         }
     }
     FlFilmSlider {

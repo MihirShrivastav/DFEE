@@ -5,7 +5,7 @@ import DFEE
 // Films: one tile per stock (box art, name, ISO) in the chosen group, or every
 // stock matching the search. A click applies the stock. Box-art tiles until Phase 2
 // renders the photo through each stock.
-ListView {
+FlTrayStrip {
     id: strip
     property string query: ""
     property string group: ""
@@ -31,15 +31,9 @@ ListView {
         onTriggered: strip.hoverId.length > 0 ? engine.beginPeek(strip.hoverId) : engine.endPeek()
     }
     onHoverIdChanged: peekTimer.restart()
-    orientation: ListView.Horizontal
     spacing: 14
-    leftMargin: 16
-    rightMargin: 16
     // Horizontal views ignore topMargin, so tiles start `tileTop` down to leave room for the selection ring.
     readonly property int tileTop: 8
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.horizontal: FlScrollBar {}
     model: {
         const q = query.trim().toLowerCase();
         const rows = [{ id: "none", name: "No film", iso: 0 }];
