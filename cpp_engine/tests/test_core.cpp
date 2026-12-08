@@ -4844,6 +4844,18 @@ static void test_v2_stock_authored_character() {
         check(number("vision3_250d", "characteristic_curve.gamma") < number(id, "characteristic_curve.gamma"),
               std::string("Vision3 250D lower contrast than ") + id);
     }
+    // ColorPlus 200 (colorplus-200-character-guide.md): close to Gold, with denser reds,
+    // muted cyans, yellow-leaning greens and a slightly coarser grain.
+    const auto colorplus = character("colorplus_200");
+    check(colorplus.zones[kMid].hue_lightness_ev[kRed] < 0.0, "ColorPlus: dense reds");
+    check(colorplus.zones[kMid].hue_chroma_gain[kCyan] < 1.0, "ColorPlus: muted cyans");
+    check(colorplus.zones[kMid].hue_shift_degrees[kGreen] < 0.0, "ColorPlus: yellow-leaning greens");
+    check(colorplus.zones[kHigh].hue_chroma_gain[kBlue] > colorplus.zones[kMid].hue_chroma_gain[kBlue],
+          "ColorPlus: blues hold as they brighten");
+    check(cast_b("colorplus_200") < cast_b("gold_200"), "ColorPlus highlight cast below Gold's");
+    check(grain_model("colorplus_200") == "correlated", "ColorPlus uses the correlated grain model");
+    check(number("colorplus_200", "grain.granularity") > number("gold_200", "grain.granularity"),
+          "ColorPlus grain coarser than Gold's");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4867,7 +4879,7 @@ static void test_v2_stock_crossover_direction() {
         return c;
     };
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "cinestill_800t",
-                           "kodachrome_64", "ultramax_400"}) {
+                           "kodachrome_64", "ultramax_400", "colorplus_200"}) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
         const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
@@ -4875,6 +4887,10 @@ static void test_v2_stock_crossover_direction() {
         const auto lo = dfee::crossover_channel_ratio(curve_of(p), mult, -3.0f);
         if (std::string(id) == "superia_400") {
             check(lo[1] > 1.0f, std::string(id) + ": green-leaning shadows");
+        } else if (std::string(id) == "colorplus_200") {
+            // Dehancer's bracketed rolls: overexposed ColorPlus drifts green where Gold drifts warm.
+            check(hi[1] > hi[0] && hi[1] > hi[2], std::string(id) + ": green-leaning highlights");
+            check(lo[2] > 1.0f, std::string(id) + ": cool shadows");
         } else {
             check(hi[0] > 1.0f, std::string(id) + ": warm highlights");
             check(lo[2] > 1.0f, std::string(id) + ": cool shadows");

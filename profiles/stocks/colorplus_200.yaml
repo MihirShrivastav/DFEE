@@ -42,20 +42,23 @@ color_response:
   blue_cast_suppression: 0.40
   green_magenta_stabilization: 0.30
 hue_saturation_response:
-  saturation_boost: 1.10
-  red_orange_midtone_compression: 0.34
-  yellow_green_muting: 0.28
-  cyan_blue_highlight_compression: 0.44
-  neon_compression: 0.75
-  highlight_desaturation: 0.60
+  saturation_boost: 1.14
+  red_orange_midtone_compression: 0.26
+  yellow_green_muting: 0.20
+  cyan_blue_highlight_compression: 0.08
+  neon_compression: 0.65
+  highlight_desaturation: 0.45
 grain:
+  default_model: correlated
   size: 0.48
-  strength: 0.34
+  strength: 0.23
+  granularity: 0.108
+  granularity_source: "Kodak ColorPlus 200: no data sheet published. Set just coarser than Gold 200 (0.104, PGI 44): reviews call its grain slightly less smooth than Gold and UltraMax; an unverified secondary figure gives PGI about 44."
   chroma_strength: 0.14
   peak_zone: midtones_heavy
   texture_masking: 0.65
   family: consumer_color_negative
-  target_pgi_35mm_4x6: 46
+  target_pgi_35mm_4x6: 45
   clumpiness: 0.50
   micro_grit: 0.26
   layer_correlation: 0.70
@@ -66,7 +69,7 @@ grain:
   overexposure_smoothing: 0.24
 halation:
   trigger: specular_only
-  strength: 0.08
+  strength: 0.07
   radius_inner: 5
   radius_outer: 20
   warm_core:
@@ -99,7 +102,7 @@ color_character:
   palette:
     range_sensitivity: 0.45
 density:
-  strength: 0.46
+  strength: 0.56
   low_luma_limit: 0.10
 compression:
   strength: 0.48
@@ -109,21 +112,32 @@ hue_chroma_gain:
   yellow: 0.06
   orange: 0.04
   red: 0.02
-  blue: -0.05
+  blue: 0.0
+  cyan: -0.02
 crossover:
-  # ColorPlus 200: more neutral and slightly COOLER than Gold — quieter warmth, lower
-  # saturation/contrast, honest/documentary. Gentle crossover: modest (not golden)
-  # highlights, gentle cool shadows. Less warm than Gold across the board.
-  shadow_cast_a: -0.03
+  # ColorPlus 200: slightly less warm than Gold 200. Lomography gallery medians put its
+  # highlights near neutral-warm and its midtones close to Gold's; Dehancer's bracketed
+  # rolls show cool shadows, and the curve crossover below adds the greener cast of
+  # overexposed frames. See docs/film-look-development/colorplus-200-character-guide.md.
+  shadow_cast_a: 0.01
   shadow_cast_b: -0.12
-  highlight_cast_a: 0.10
-  highlight_cast_b: 0.14
+  highlight_cast_a: 0.07
+  highlight_cast_b: 0.10
   exposure_sensitivity: 0.32
+authored_character:
+  # ColorPlus 200: Kodak's plain everyday film. Muted overall, with a creamy yellow
+  # warmth in daylight, deep, true reds, natural yellow-leaning greens, cooler
+  # magentas and pale, quiet skies. Authored starting point for review, not a
+  # measurement: see docs/film-look-development/colorplus-200-character-guide.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-3.0,"chroma":0.2,"depth":-0.3},"orange":{"hue":-12.0,"chroma":-0.08,"depth":-0.2},"yellow":{"chroma":0.16,"depth":0.3},"green":{"hue":-7.5,"chroma":0.12},"cyan":{"chroma":-0.144},"blue":{"chroma":0.064,"depth":-0.026},"magenta":{"hue":1.5,"chroma":0.13}},"crossover":{"neutral":{"midtone":{"b":0.009}},"families":{"blue":{"highlight":{"chroma":0.16}},"cyan":{"highlight":{"chroma":0.064}}}}}'
 characteristic_curve:
   # ColorPlus 200 is the quieter everyday daylight negative: fine but visible
   # consumer-film texture, moderate colour energy, and broad practical
   # latitude. Its v4 curve stays softer and less vivid than Gold, with a
   # gently lifted low end rather than a faux crushed-black vintage grade.
+  # channel_gamma_mult: a slightly steeper green record and a flatter blue one give
+  # greener-yellow highlights and cooler shadows (Dehancer: overexposed ColorPlus
+  # drifts green where Gold drifts warm).
   gamma: 1.10
   latitude_stops: 9.2
   toe_onset: 3.5
@@ -132,4 +146,4 @@ characteristic_curve:
   shoulder_hardness: 0.60
   d_min: 0.045
   d_max: 0.980
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  channel_gamma_mult: [1.0, 1.02, 0.96]
