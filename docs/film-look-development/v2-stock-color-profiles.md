@@ -120,7 +120,7 @@ Stored values (H hue, S saturation, D depth in EV):
 | Portra 800 | H -6°, S +13%, D -0.05 | H -4.5°, S +3% | S +5%, D -0.03 | S -3%, D -0.04 | S +5%, D -0.03 | S +13%, D -0.07 | S +3% | highlight blue S +24%, cyan S +13% |
 | Gold 200 | H -4.5°, D -0.03 | H -3°, S +8% | H -6°, S +10%, D +0.04 | H -6°, S -10% | S -5% | S -6%, D +0.03 | S -3% | highlight blue S +16%, cyan S +8% |
 | Superia 400 | H -4.5°, D +0.04 | H -4.5°, S -5%, D +0.03 | H +4.5°, S -3% | H +7.5°, D -0.05 | D -0.03 | H +6°, S +5% | H -4.5°, S +13%, D +0.03 | – |
-| Ektar 100 | H -4.5°, S +29%, D -0.08 | H -6°, S +19%, D -0.03 | D +0.03 | S -24% | S +3%, D -0.04 | H +3°, S +10%, D -0.10 | S +6% | highlight blue H -6° |
+| Ektar 100 (updated 2026-12-08) | H -4.5°, S +33%, D -0.08 | H -6°, S +19%, D -0.03 | D +0.03 | S -24% | S +3%, D -0.04 | H +3°, S +10%, D -0.10 | S -8% | highlight blue H -6°, S +32%; cyan S +16% |
 | Kodachrome 64 | H -10.5°, S +13%, D -0.08 | H -3°, S +6%, D -0.03 | H -4.5°, S +10%, D -0.03 | H -4.5°, S -24%, D -0.02 | H +4.5°, S -3%, D -0.05 | H +4.5°, S +6%, D -0.08 | H -4.5° | – |
 | UltraMax 400 | H -9°, S +5%, D -0.03 | S +10% | S +13% | D -0.03 | S -11% | D -0.07 | S -5% | highlight blue S +13%, cyan S +8% |
 | ColorPlus 200 (added 2026-12-08) | H -3°, S +20%, D -0.30 | H -12°, S -8%, D -0.20 | S +16%, D +0.30 | H -7.5°, S +12% | S -14% | S +6%, D -0.03 | H +1.5°, S +13% | highlight blue S +16%, cyan S +6%; neutral midtone b +0.009 |
@@ -135,6 +135,9 @@ below are current; the measurements further down are from 2026-12-04.
 ColorPlus 200 was added on 2026-12-08: see the
 [ColorPlus 200 guide](colorplus-200-character-guide.md). Its depth values are in
 whole EV because the depth control moves lightness only about 0.03 L per EV.
+Ektar 100 was re-researched and retuned on 2026-12-08: see the
+[Ektar 100 guide](ektar-100-character-guide.md). Its row above is current; its
+lines and measurements further down are from 2026-12-04.
 
 Per-stock intent (also in each YAML):
 

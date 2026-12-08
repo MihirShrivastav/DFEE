@@ -82,7 +82,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `cinestill_800t` | ? | Tungsten-balanced, lighting-dependent | Strong red halation hypothesis | 500T for lighting and process; do not copy its halo |
 | `colorplus_200` | Gentle, Gold's curve | Close to Gold, quieter; dense reds, muted cyans; see [guide](colorplus-200-character-guide.md) | Just coarser than Gold (PGI about 44, unverified) | Gold, UltraMax and Portra 400 gallery anchors; Dehancer exposure test |
 | `ektachrome_100` | Slide; ? curve | Clean/cool, blue emphasis hypothesis | ? | Provia for neutral slide; K64 for independent contrast |
-| `ektar_100` | Punchy | Strong color, deep blue hypothesis | Fine grain intent | Velvia for vivid color; do not assume same positive response |
+| `ektar_100` | Punchy; E-4046 toe about 4 stops under, no shoulder to about +6.6 | Deepest blues, crimson reds, quieter greens; see [guide](ektar-100-character-guide.md) | Finest colour negative (PGI under 25) | Gold, UltraMax and Portra 400 gallery anchors; Velvia for vivid colour, but not the same positive response |
 | `fujicolor_c200` | Soft | Slightly cool hypothesis | ? | Superia for Fuji-like colors; independent palette review |
 | `fuji_eterna_250d` | Low contrast | Muted cinema hypothesis | ? | 250D for daylight cinema; distinct stock target |
 | `gold_200` | ? | Warm yellow/gold hypothesis | ? | Superia for consumer color; Portra for warm color response |
