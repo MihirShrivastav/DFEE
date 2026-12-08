@@ -1331,8 +1331,11 @@ void test_color_negative_profiles_are_distinct() {
            value(gold_200, "characteristic_curve.gamma"));
     assert(value(ektar_100, "characteristic_curve.latitude_stops") <
            value(gold_200, "characteristic_curve.latitude_stops"));
-    assert(value(ektar_100, "characteristic_curve.toe_onset") <
-           value(gold_200, "characteristic_curve.toe_onset"));
+    // Kodak E-4046 puts Ektar's toe about 4 stops under grey, so its toe is no
+    // longer than Gold's rather than shorter; the contrast comes from gamma.
+    check(value(ektar_100, "characteristic_curve.toe_onset") <=
+              value(gold_200, "characteristic_curve.toe_onset"),
+          "Ektar toe no longer than Gold's");
     assert(value(ektar_100, "characteristic_curve.d_min") <
            value(gold_200, "characteristic_curve.d_min"));
 
@@ -4856,6 +4859,17 @@ static void test_v2_stock_authored_character() {
     check(grain_model("colorplus_200") == "correlated", "ColorPlus uses the correlated grain model");
     check(number("colorplus_200", "grain.granularity") > number("gold_200", "grain.granularity"),
           "ColorPlus grain coarser than Gold's");
+    // Ektar 100 (ektar-100-character-guide.md): crimson-leaning reds, quieter greens, and the
+    // deepest blues, which keep their colour into the highlights; the finest grain.
+    check(ektar.zones[kMid].hue_shift_degrees[kRed] < 0.0, "Ektar: reds lean crimson");
+    check(ektar.zones[kMid].hue_chroma_gain[kGreen] < 1.0, "Ektar: quieter greens");
+    check(ektar.zones[kHigh].hue_chroma_gain[kBlue] > ektar.zones[kMid].hue_chroma_gain[kBlue],
+          "Ektar: blues hold as they brighten");
+    check(cast_b("ektar_100") < cast_b("gold_200"), "Ektar highlight cast below Gold's");
+    check(grain_model("ektar_100") == "correlated", "Ektar uses the correlated grain model");
+    // Kodak E-4046: toe about 4 stops under grey, straight about 6.8 stops over.
+    check(number("ektar_100", "negative.toe_start") < -3.5 && number("ektar_100", "negative.shoulder_start") > 6.0,
+          "Ektar negative curve follows the E-4046 latitude");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4879,7 +4893,7 @@ static void test_v2_stock_crossover_direction() {
         return c;
     };
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "superia_400", "cinestill_800t",
-                           "kodachrome_64", "ultramax_400", "colorplus_200"}) {
+                           "kodachrome_64", "ultramax_400", "colorplus_200", "ektar_100"}) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
         const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
@@ -5572,7 +5586,7 @@ static void test_negative_grain_origin() {
 static void test_grain_granularity_order() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
-                           "cinestill_800t", "superia_400", "kodachrome_64"}) {
+                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100"}) {
         const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
         check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
         const auto source = stock.string_values.find("grain.granularity_source");
@@ -5582,6 +5596,8 @@ static void test_grain_granularity_order() {
     check(g("vision3_250d") < g("portra_160") && g("portra_160") < g("portra_400") && g("portra_400") < g("portra_800") &&
               g("portra_800") < g("cinestill_800t"),
           "granularity keeps the datasheet ordering");
+    // Kodak E-4046: Ektar 100 is the finest-grained colour negative (Print Grain Index under 25).
+    check(g("ektar_100") < g("vision3_250d"), "Ektar 100 grain finer than Vision3 250D's");
     std::printf("test_grain_granularity_order passed\n");
 }
 

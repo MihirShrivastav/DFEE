@@ -45,12 +45,15 @@ hue_saturation_response:
   saturation_boost: 1.23
   red_orange_midtone_compression: 0.30
   yellow_green_muting: 0.10
-  cyan_blue_highlight_compression: 0.30
+  cyan_blue_highlight_compression: 0.10
   neon_compression: 0.66
   highlight_desaturation: 0.46
 grain:
+  default_model: correlated
   size: 0.16
   strength: 0.12
+  granularity: 0.026
+  granularity_source: "Kodak E-4046 Ektar 100: Print Grain Index less than 25 at 4x6 from 35 mm (38 at 8x10, 66 at 16x20), the finest of the colour negatives. G set so the filmic_v5 EV 0 wedge peak sits about 1.5 just-noticeable steps (4 PGI units each) below Portra 160 (PGI 29), on the step Portra 160/400 (PGI 29/37) show (ektar-grain-20261208)."
   chroma_strength: 0.025
   peak_zone: lower_mid_to_mid
   texture_masking: 0.75
@@ -66,7 +69,7 @@ grain:
   overexposure_smoothing: 0.38
 halation:
   trigger: specular_only
-  strength: 0.08
+  strength: 0.06
   radius_inner: 5
   radius_outer: 18
   warm_core:
@@ -106,38 +109,50 @@ compression:
   threshold: 0.43
   crosstalk: 0.30
 hue_chroma_gain:
-  blue: 0.12
-  green: 0.10
+  blue: 0.06
+  green: 0.02
   cyan: 0.08
   yellow: 0.05
   red: 0.02
 crossover:
-  # Ektar 100: its punch is SATURATION + high (shadow-weighted) contrast, not a warm
-  # crossover. Keep the crossover subtle and near-neutral — a touch of cool in the deep
-  # shadows to complement its vivid blues, near-neutral highlights (only a hint warm from
-  # its strong reds). NOT the warm-creamy highlights of Gold/consumer stocks.
-  shadow_cast_a: -0.03
+  # Ektar 100: its punch is saturation and contrast, not a warm crossover. Casts stay
+  # small: a touch of cool in the deep shadows, highlights only a hint warm, well
+  # below Gold's. exposure_sensitivity 0.45 makes the casts grow off normal exposure,
+  # as reviews report: blue-cyan when underexposed, warmer and paler when over
+  # (ektar-100-character-guide.md).
+  shadow_cast_a: -0.01
   shadow_cast_b: -0.10
   highlight_cast_a: 0.06
   highlight_cast_b: 0.06
-  exposure_sensitivity: 0.30
+  exposure_sensitivity: 0.45
 authored_character:
-  # Ektar 100: ultra-vivid. Deep saturated reds, ruddy skin, dense deep-blue skies,
-  # bright clean yellows; greens vivid but no longer outrunning the reds.
-  # Authored starting point for review, not a measurement: see
-  # docs/film-look-development/v2-stock-color-profiles.md.
-  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"chroma":0.288,"depth":-0.078},"orange":{"hue":-6.0,"chroma":0.192,"depth":-0.026},"yellow":{"depth":0.026},"green":{"chroma":-0.24},"cyan":{"chroma":0.032,"depth":-0.039},"blue":{"hue":3.0,"chroma":0.096,"depth":-0.104},"magenta":{"chroma":0.064}},"crossover":{"families":{"blue":{"highlight":{"hue":-6.0}}}}}'
+  # Ektar 100: crimson-leaning reds and ruddy skin, quieter greens (Adorama: "less
+  # saturated greens"), and the deepest blues of the colour negatives, which keep
+  # their colour into bright skies (blue/cyan highlight zone). Magentas stay calm.
+  # Directions from Kodak E-4046, reviews and Lomography galleries; levels were
+  # tuned by eye against Portra 400 and Gold 200, not measured: see
+  # docs/film-look-development/ektar-100-character-guide.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"chroma":0.33,"depth":-0.078},"orange":{"hue":-6.0,"chroma":0.192,"depth":-0.026},"yellow":{"depth":0.026},"green":{"chroma":-0.24},"cyan":{"chroma":0.032,"depth":-0.039},"blue":{"hue":3.0,"chroma":0.096,"depth":-0.104},"magenta":{"chroma":-0.08}},"crossover":{"families":{"blue":{"highlight":{"hue":-6.0,"chroma":0.32}},"cyan":{"highlight":{"chroma":0.16}}}}}'
+negative:
+  # Kodak E-4046 characteristic curves (Status M, log H ref -0.84): the toe begins about
+  # 4 stops under the reference grey and runs about 2 stops into D-min; the records stay
+  # straight to log H +1.2, about 6.8 stops over, with no shoulder in the plotted range.
+  toe_start: -3.9
+  toe_span: 2.0
+  shoulder_start: 6.6
+  shoulder_span: 3.0
 characteristic_curve:
   # Kodak Ektar 100 is the ultra-fine, ultra-vivid high-definition negative.
-  # Its v4 curve has a cleaner, shorter toe and stronger midtone separation than
-  # Gold/Portra, with a controlled shoulder so saturated outdoor/product detail
-  # stays present instead of becoming a slide-film hard clip.
+  # Steeper midtones than Gold/Portra (gamma 1.30). E-4046's toe begins about 4 stops
+  # under grey, so the toe is gentle and long rather than short; true black is kept.
+  # channel_gamma_mult: the blue record runs slightly flatter, so highlights lean a
+  # touch warm and deep shadows a touch cool.
   gamma: 1.30
   latitude_stops: 8.8
-  toe_onset: 2.9
-  toe_hardness: 0.82
+  toe_onset: 3.6
+  toe_hardness: 0.65
   shoulder_onset: 4.1
   shoulder_hardness: 0.70
   d_min: 0.030
   d_max: 0.990
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  channel_gamma_mult: [1.01,1.0,0.98]
