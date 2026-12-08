@@ -6,7 +6,7 @@
     "portra_800":        {"group": "negative", "iso": 800,  "blurb": "Soft highlights and rich portrait color", "upgraded": true},
     "ektar_100":         {"group": "negative", "iso": 100,  "blurb": "Punchy saturation and deep blues, very fine grain"},
     "gold_200":          {"group": "negative", "iso": 200,  "blurb": "Warm consumer color with rich daylight tones", "upgraded": true},
-    "colorplus_200":     {"group": "negative", "iso": 200,  "blurb": "Warm yellows and gentle contrast"},
+    "colorplus_200":     {"group": "negative", "iso": 200,  "blurb": "Quieter than Gold: deep reds, muted cyans", "upgraded": true},
     "ultramax_400":      {"group": "negative", "iso": 400,  "blurb": "Vivid everyday color with deep skies and grain", "upgraded": true},
     "vision3_250d":      {"group": "negative", "iso": 250,  "blurb": "Daylight cinema: gentle color, soft highlights", "upgraded": true},
     "vision3_500t":      {"group": "negative", "iso": 500,  "blurb": "Tungsten cinema: cool shadows, glowing lights"},
