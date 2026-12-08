@@ -4,7 +4,7 @@
     "portra_160":        {"group": "negative", "iso": 160,  "blurb": "Fine grain, soft contrast and rich color", "upgraded": true},
     "portra_400":        {"group": "negative", "iso": 400,  "blurb": "Creamy skin, clean whites and airy blue skies", "upgraded": true},
     "portra_800":        {"group": "negative", "iso": 800,  "blurb": "Soft highlights and rich portrait color", "upgraded": true},
-    "ektar_100":         {"group": "negative", "iso": 100,  "blurb": "Punchy saturation and deep blues, very fine grain"},
+    "ektar_100":         {"group": "negative", "iso": 100,  "blurb": "Deepest blues, crimson reds, finest grain", "upgraded": true},
     "gold_200":          {"group": "negative", "iso": 200,  "blurb": "Warm consumer color with rich daylight tones", "upgraded": true},
     "colorplus_200":     {"group": "negative", "iso": 200,  "blurb": "Quieter than Gold: deep reds, muted cyans", "upgraded": true},
     "ultramax_400":      {"group": "negative", "iso": 400,  "blurb": "Vivid everyday color with deep skies and grain", "upgraded": true},
