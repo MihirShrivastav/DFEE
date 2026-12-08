@@ -165,10 +165,10 @@ RAWs and 18 skyline and sky RAWs, then 15 fresh RAWs with V2 only.
   Gold's and less amber. Warm colours render slightly darker, so they look
   dense rather than bright.
 
-The review renders and sheets were in `test-outputs/ektar-renders-20261208/`,
-`ektar-sky-20261208/`, `ektar-sky2-20261208/` and `ektar-fresh-20261208/`.
-Full-size renders were pruned after review; the sheets and contact sheets are
-kept.
+The individual comparison renders were pruned after review. Kept (not in the
+repository): the four-way sheets in `test-outputs/ektar-renders-20261208/sheets_c4/`,
+`ektar-sky-20261208/sheets/` and `ektar-sky2-20261208/sheets/`, and the 15 V2
+renders and contact sheets in `ektar-fresh-20261208/`.
 
 ## Not Established
 
