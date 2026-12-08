@@ -319,6 +319,14 @@ void character_probe_preview(const fs::path& root, const fs::path& input,
     request.bloom = 0;
     request.print_stock = print_stock;
     request.print_auto_timing = print_auto_timing;
+    // DFEE_PROBE_FILM_EV / DFEE_PROBE_SCAN_AUTO: whole-frame film exposure and Auto scan, to
+    // measure a stock's over/underexposure response the way the desktop renders it.
+    if (const char* film_ev = std::getenv("DFEE_PROBE_FILM_EV")) {
+        request.film_exposure_ev = std::stof(film_ev);
+        require(std::isfinite(request.film_exposure_ev) && std::abs(request.film_exposure_ev) <= 4.0F,
+                "probe film exposure must be between -4 and 4 EV");
+    }
+    if (const char* scan_auto = std::getenv("DFEE_PROBE_SCAN_AUTO")) request.scan_auto = std::string(scan_auto) == "1";
     const auto response = session.render_preview(request);
     require(response.ok, ("character probe preview: " + response.error.detail).c_str());
     std::ofstream stream(output, std::ios::binary);
