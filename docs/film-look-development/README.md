@@ -65,7 +65,9 @@ evidence behind them and their measured effect.
 [Vision3 250D character guide](vision3-250d-character-guide.md) record the
 research, feature-axes targets, profile changes and measured result of their V2
 upgrade; the [Portra 400 character guide](portra-400-character-guide.md) does
-the same for Portra 400's full V2 retune.
+the same for Portra 400's full V2 retune, and the
+[ColorPlus 200 character guide](colorplus-200-character-guide.md) for ColorPlus
+200, including Dehancer's controlled exposure test.
 [Kodak 2383 print guide](kodak-2383-print-guide.md) explains the density print
 model, its default warm timing, the measurements and what is not established;
 [2383 print data](kodak-2383-print-data.md) records where its curves come from.

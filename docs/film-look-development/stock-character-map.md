@@ -80,7 +80,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `cinestill_400d` | ? | Versatile daylight; warm hypothesis | Soft glow hypothesis | Gold for warmth; 500T for illumination and light separation |
 | `cinestill_50d` | ? | Clean daylight, crisp | ? | Ektar for clean color; 250D for daylight cinema |
 | `cinestill_800t` | ? | Tungsten-balanced, lighting-dependent | Strong red halation hypothesis | 500T for lighting and process; do not copy its halo |
-| `colorplus_200` | Gentle | Warm yellow hypothesis | ? | Gold for warm palette; independent tone and hue review |
+| `colorplus_200` | Gentle, Gold's curve | Close to Gold, quieter; dense reds, muted cyans; see [guide](colorplus-200-character-guide.md) | Just coarser than Gold (PGI about 44, unverified) | Gold, UltraMax and Portra 400 gallery anchors; Dehancer exposure test |
 | `ektachrome_100` | Slide; ? curve | Clean/cool, blue emphasis hypothesis | ? | Provia for neutral slide; K64 for independent contrast |
 | `ektar_100` | Punchy | Strong color, deep blue hypothesis | Fine grain intent | Velvia for vivid color; do not assume same positive response |
 | `fujicolor_c200` | Soft | Slightly cool hypothesis | ? | Superia for Fuji-like colors; independent palette review |
