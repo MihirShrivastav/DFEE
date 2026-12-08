@@ -43,6 +43,7 @@ private slots:
         QVERIFY(catalog.value("portra_400").upgraded);
         QVERIFY(catalog.value("colorplus_200").upgraded);
         QVERIFY(catalog.value("ektar_100").upgraded);
+        QVERIFY(catalog.value("pro_400h").upgraded);
         QVERIFY(!catalog.value("velvia_50").upgraded);
     }
 
