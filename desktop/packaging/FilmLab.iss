@@ -5,7 +5,7 @@
 
 #define AppName "Film Lab"
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.4"
+  #define AppVersion "0.1.0-beta.5"
 #endif
 #define AppExe "FilmLab.exe"
 
