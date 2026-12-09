@@ -1,6 +1,6 @@
 # Kodak Vision3 500T: Character Guide And V2 Profile
 
-Date: 2026-12-09. Status: **V2 candidate, awaiting photographic review.** This
+Date: 2026-12-09. Status: **V2, approved after photographic review on 2026-12-09.** This
 guide applies the common [technical axes](stock-character-axes-v1.md) to
 Vision3 500T (5219/7219). Values in the targets are directions to tune toward,
 not measurements of film.

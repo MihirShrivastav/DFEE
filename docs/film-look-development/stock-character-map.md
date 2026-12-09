@@ -97,7 +97,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `velvia_100` | Slide; ? curve | Vivid color hypothesis | ? | Velvia 50 or Ektar for colorfulness; independent hue/tonal review |
 | `velvia_50` | Dense blacks hypothesis | Intense color hypothesis | ? | Ektar for vivid color; K64 for reversal contrast, independently |
 | `vision3_250d` | Lowest V2 contrast, long shoulder (H-1-5207) | Quietest V2 palette, scanned ECN-2; see [guide](vision3-250d-character-guide.md) | Very fine; rem-jet, near-zero halation | Distinct from Eterna 250D and CineStill 400D |
-| `vision3_500t` | ? | Tungsten-balanced, light-dependent | Generation-dependent anti-halation; ? grain | 800T for shared questions, not assumed identical response |
+| `vision3_500t` | Low contrast like 250D; parallel curves (H-1-5219) | Tungsten-balanced; quiet reds, prominent cyan, neutral greys; see [guide](vision3-500t-character-guide.md) | About twice 250D's rms; anti-halation undercoat, near-zero halation | Distinct from 800T (halos, contrast, reds) and 250D (grain, cyan, design light) |
 
 These proposed cross-references are shortlists for asking questions, not
 neighbors computed from data. Particularly, similarity on one axis does not
