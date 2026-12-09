@@ -3702,7 +3702,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 const int render_h = std::max(1, static_cast<int>(std::lround(decoded.rgb_linear.height * render_scale)));
                 append_export_trace(project_root_, "export_image:render_scale=" + std::to_string(render_scale));
                 std::uint64_t estimated_peak = estimate_export_peak_bytes(
-                    render_w, render_h, planned_output.width, planned_output.height, canonical_format, true);
+                    render_w, render_h, planned_output.width, planned_output.height, canonical_format, true,
+                    request.sharpening.medium != SharpenMedium::None);
                 if (stock_profile.has_value() && request.scene_analysis_version == 2 &&
                     stock_profile->numeric_values.contains("hue_saturation_response.red_source_chroma_protection") &&
                     stock_profile->numeric_values.at("hue_saturation_response.red_source_chroma_protection") > 0.0F) {

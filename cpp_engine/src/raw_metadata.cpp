@@ -135,6 +135,7 @@ NativeRawMetadataResponse read_raw_metadata_from_file(const NativeRawMetadataReq
     response.metadata.white_level = static_cast<int>(color.maximum);
     response.metadata.image_height = static_cast<int>(sizes.height);
     response.metadata.image_width = static_cast<int>(sizes.width);
+    response.metadata.axes_swapped = (sizes.flip & 4) != 0;
     response.metadata.raw_height = static_cast<int>(sizes.raw_height);
     response.metadata.raw_width = static_cast<int>(sizes.raw_width);
     response.metadata.metadata_json = serialize_native_raw_metadata_json(response.metadata);

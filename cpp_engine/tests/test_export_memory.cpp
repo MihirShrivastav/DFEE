@@ -88,6 +88,9 @@ void test_estimate_counts_output_size() {
     check(reduced < full, "a reduced render needs less memory");
     // The old signature is the same render and output.
     check(dfee::estimate_export_peak_bytes(6000, 4000, "tiff", true) == same, "old signature wraps the new one");
+    // Output sharpening holds three float planes at output size.
+    const std::uint64_t sharpened = dfee::estimate_export_peak_bytes(6000, 4000, 18000, 12000, "tiff", true, true);
+    check(sharpened - enlarged >= 18000ULL * 12000ULL * 3ULL * sizeof(float), "sharpening planes are counted");
 }
 
 }  // namespace

@@ -431,6 +431,73 @@ void test_exif_strip_all() {
     std::printf("test_exif_strip_all passed\n");
 }
 
+void test_exif_rendered_source_has_no_camera() {
+    // The rendered-TIFF decoder labels its metadata "Rendered"/"TIFF"; that is not a camera.
+    dfee::NativeRawMetadata src;
+    src.camera_make = "Rendered";
+    src.camera_model = "TIFF";
+    src.input_kind = "rendered";
+    const auto fields = dfee::exif_fields_for(src, {}, "", "FilmLab", 300);
+    check(fields.make.empty() && fields.model.empty(), "no invented Make/Model for a rendered source");
+    std::printf("test_exif_rendered_source_has_no_camera passed\n");
+}
+
+void test_exif_slow_shutter_and_gps_rounding() {
+    dfee::ExportExifFields f;
+    for (const double s : {0.8, 0.6, 0.3, 1.0 / 125.0, 1.0 / 3.0, 2.5}) {
+        f.exposure_time = s;
+        const ParsedExif p = parse_exif(dfee::build_exif_tiff(f));
+        const auto [num, den] = rational(p.exif.at(0x829A));
+        check(den != 0 && std::fabs(static_cast<double>(num) / den - s) / s < 0.02,
+              "exposure time " + std::to_string(s) + " written as " + std::to_string(num) + "/" + std::to_string(den));
+    }
+    f.exposure_time.reset();
+    f.gps_lat = 10.0 + 59.0 / 60.0 + 59.99999 / 3600.0;  // rounds to 60.000 seconds
+    f.gps_lon = 20.0;
+    const ParsedExif p = parse_exif(dfee::build_exif_tiff(f));
+    const ExifEntry& lat = p.gps.at(0x0002);
+    const auto [d, dd] = rational(lat, 0);
+    const auto [m, md] = rational(lat, 1);
+    const auto [sec, sd] = rational(lat, 2);
+    check(static_cast<double>(sec) / sd < 60.0, "GPS seconds below 60");
+    check(static_cast<double>(m) / md < 60.0, "GPS minutes below 60");
+    const double value = static_cast<double>(d) / dd + static_cast<double>(m) / md / 60.0 + static_cast<double>(sec) / sd / 3600.0;
+    check(std::fabs(value - *f.gps_lat) < 1e-5, "GPS value preserved");
+    std::printf("test_exif_slow_shutter_and_gps_rounding passed\n");
+}
+
+void test_tiff_zip_icc_exif_multistrip() {
+    // The Print preset's combination: ZIP, ICC, EXIF + GPS, many strips.
+    const auto dir = std::filesystem::temp_directory_path() / "dfee_export_settings_tests_zip";
+    std::filesystem::create_directories(dir);
+    dfee::ExportMetadataSettings settings;
+    settings.include_location = true;
+    const auto fields = dfee::exif_fields_for(sample_source(), settings, "Kodak Portra 400", "FilmLab", 300);
+    dfee::TiffWriteOptions o;
+    o.compression = "zip";
+    o.icc = dfee::icc_profile_bytes(dfee::ExportColorSpace::SRGB);
+    o.exif = &fields;
+    std::string error;
+    const auto path = dir / "print.tif";
+    const cv::Mat m = gradient_bgr(640, 2400, true);
+    const bool written = dfee::write_tiff(path, m, o, error);
+    check(written, "write_tiff zip+icc+exif: " + error);
+    TIFF* t = TIFFOpen(path.string().c_str(), "r");
+    check(t != nullptr, "open");
+    std::uint32_t icc_size = 0;
+    void* icc = nullptr;
+    check(TIFFGetField(t, TIFFTAG_ICCPROFILE, &icc_size, &icc) == 1 && icc_size == o.icc.size(), "ICC kept");
+    std::uint16_t compression = 0;
+    check(TIFFGetField(t, TIFFTAG_COMPRESSION, &compression) == 1 && compression == COMPRESSION_ADOBE_DEFLATE, "ZIP");
+    check(TIFFNumberOfStrips(t) > 1, "several strips");
+    toff_t gps_offset = 0;
+    check(TIFFGetField(t, TIFFTAG_GPSIFD, &gps_offset) == 1 && gps_offset != 0, "GPS IFD pointer");
+    TIFFClose(t);
+    check(same_bytes(cv::imread(path.string(), cv::IMREAD_UNCHANGED), m), "pixels intact");
+    std::filesystem::remove_all(dir);
+    std::printf("test_tiff_zip_icc_exif_multistrip passed\n");
+}
+
 void test_tiff_exif() {
     const auto dir = std::filesystem::temp_directory_path() / "dfee_export_settings_tests_exif";
     std::filesystem::create_directories(dir);
@@ -721,6 +788,9 @@ int main() {
         test_exif_no_invented_values();
         test_exif_location_default_off();
         test_exif_strip_all();
+        test_exif_rendered_source_has_no_camera();
+        test_exif_slow_shutter_and_gps_rounding();
+        test_tiff_zip_icc_exif_multistrip();
         test_tiff_exif();
         test_capture_facts();
         test_gamut_excess_fraction();

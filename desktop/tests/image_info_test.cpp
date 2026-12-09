@@ -19,6 +19,17 @@ private slots:
         QVERIFY(!imageInfoFromMetadata(tiff).contains("sceneLightKelvin"));
     }
 
+    void portraitRawReportsOrientedSize()
+    {
+        dfee::NativeRawMetadata md;
+        md.input_kind = "raw";
+        md.image_width = 6000;
+        md.image_height = 4000;
+        md.axes_swapped = true;   // camera held upright: LibRaw flip 5 or 6
+        const QVariantMap m = imageInfoFromMetadata(md);
+        QCOMPARE(m.value("width").toInt(), 4000);
+        QCOMPARE(m.value("height").toInt(), 6000);
+    }
     void rawCaptureDetails()
     {
         dfee::NativeRawMetadata md;

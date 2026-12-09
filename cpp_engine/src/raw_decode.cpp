@@ -140,6 +140,7 @@ void fill_metadata_from_raw_processor(NativeRawMetadata& metadata, const LibRaw&
     metadata.white_level = static_cast<int>(color.maximum);
     metadata.image_height = static_cast<int>(sizes.height);
     metadata.image_width = static_cast<int>(sizes.width);
+    metadata.axes_swapped = (sizes.flip & 4) != 0;
     metadata.raw_height = static_cast<int>(sizes.raw_height);
     metadata.raw_width = static_cast<int>(sizes.raw_width);
     metadata.metadata_json = serialize_native_raw_metadata_json(metadata);

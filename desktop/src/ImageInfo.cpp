@@ -10,8 +10,11 @@ QVariantMap imageInfoFromMetadata(const dfee::NativeRawMetadata& md)
     QVariantMap m;
     const QString kind = QString::fromStdString(md.input_kind);
     m["inputKind"] = kind;
-    if (md.image_width > 0) m["width"] = md.image_width;
-    if (md.image_height > 0) m["height"] = md.image_height;
+    // As the photo is oriented: a camera held upright decodes image_height wide.
+    const int width = md.axes_swapped ? md.image_height : md.image_width;
+    const int height = md.axes_swapped ? md.image_width : md.image_height;
+    if (width > 0) m["width"] = width;
+    if (height > 0) m["height"] = height;
     if (!md.developer_profile.empty()) m["developerProfile"] = QString::fromStdString(md.developer_profile);
     // Shooting light from the RAW's recorded white balance (drives Scene light).
     if (kind == QLatin1String("developed_raw") && md.scene_cct_k > 0.0F) {

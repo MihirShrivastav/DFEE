@@ -57,18 +57,26 @@ std::pair<std::uint32_t, std::uint32_t> tenths(double v) {
 }
 
 std::pair<std::uint32_t, std::uint32_t> exposure_rational(double seconds) {
-    if (seconds < 1.0) return {1u, static_cast<std::uint32_t>(std::max(1L, std::lround(1.0 / seconds)))};
+    // 1/N only when the time really is a whole fraction (1/125, 1/3); otherwise
+    // thousandths, so 0.8 s stays 0.8 s rather than 1/1.
+    if (seconds < 1.0) {
+        const double inverse = 1.0 / seconds;
+        const long n = std::max(1L, std::lround(inverse));
+        if (std::fabs(inverse - static_cast<double>(n)) / inverse < 0.01) return {1u, static_cast<std::uint32_t>(n)};
+        return {static_cast<std::uint32_t>(std::lround(seconds * 1000.0)), 1000u};
+    }
     return tenths(seconds);
 }
 
 std::vector<std::pair<std::uint32_t, std::uint32_t>> degrees_minutes_seconds(double value) {
-    const double a = std::fabs(value);
-    const double degrees = std::floor(a);
-    const double minutes = std::floor((a - degrees) * 60.0);
-    const double seconds = ((a - degrees) * 60.0 - minutes) * 60.0;
+    // Work in whole thousandths of a second so rounding carries into minutes and degrees.
+    const long long total = std::llround(std::fabs(value) * 3600.0 * 1000.0);
+    const long long degrees = total / 3600000LL;
+    const long long minutes = (total / 60000LL) % 60LL;
+    const long long milliseconds = total % 60000LL;
     return {{static_cast<std::uint32_t>(degrees), 1u},
             {static_cast<std::uint32_t>(minutes), 1u},
-            {static_cast<std::uint32_t>(std::lround(seconds * 1000.0)), 1000u}};
+            {static_cast<std::uint32_t>(milliseconds), 1000u}};
 }
 
 std::uint32_t ifd_size(const std::vector<Entry>& ifd) {
@@ -153,8 +161,11 @@ ExportExifFields exif_fields_for(const NativeRawMetadata& source, const ExportMe
     f.artist = settings.artist;
     f.copyright = settings.copyright;
     if (settings.copy_capture) {
-        f.make = source.camera_make;
-        f.model = source.camera_model;
+        // A rendered (TIFF/PNG) source has no camera; its "Rendered"/"TIFF" labels are not one.
+        if (source.input_kind != "rendered") {
+            f.make = source.camera_make;
+            f.model = source.camera_model;
+        }
         f.lens = source.lens_model;
         f.date_time_original = exif_date(source.capture_timestamp);
         if (source.shutter_known && source.shutter_speed > 0.0) f.exposure_time = source.shutter_speed;

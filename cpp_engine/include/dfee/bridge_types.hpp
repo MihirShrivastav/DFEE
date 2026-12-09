@@ -83,6 +83,8 @@ struct NativeRawMetadata {
     int white_level = 0;
     int image_height = 0;
     int image_width = 0;
+    // The camera recorded a 90-degree orientation: the decoded image is image_height wide.
+    bool axes_swapped = false;
     int raw_height = 0;
     int raw_width = 0;
     // How the pixels were produced. "raw": legacy LibRaw scene-linear decode (the film

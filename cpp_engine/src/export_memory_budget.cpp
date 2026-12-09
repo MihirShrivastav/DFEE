@@ -168,7 +168,8 @@ NativeMemorySnapshot query_native_memory_snapshot() {
 }
 
 std::uint64_t estimate_export_peak_bytes(const int render_w, const int render_h, const int output_w, const int output_h,
-                                         const std::string& format, const bool stock_enabled) {
+                                         const std::string& format, const bool stock_enabled,
+                                         const bool sharpened) {
     const auto area = [](int w, int h) {
         return static_cast<std::uint64_t>(std::max(w, 0)) * static_cast<std::uint64_t>(std::max(h, 0));
     };
@@ -181,6 +182,8 @@ std::uint64_t estimate_export_peak_bytes(const int render_w, const int render_h,
     // The quantised image, plus (JPEG, PNG) the encoded bytes held in memory before the write.
     const bool encoded_in_memory = format == "png8" || format == "png16" || format == "jpeg";
     const std::uint64_t output_bytes = output_pixels * (eight_bit ? 3ULL : 6ULL) * (encoded_in_memory ? 2ULL : 1ULL);
+    // Output sharpening: luminance, its blur and the gain, three float planes at output size.
+    const std::uint64_t sharpen_planes = sharpened ? output_pixels * 3ULL * sizeof(float) : 0ULL;
 
     std::uint64_t estimate;
     if (stock_enabled) {
@@ -193,10 +196,10 @@ std::uint64_t estimate_export_peak_bytes(const int render_w, const int render_h,
         const std::uint64_t proxy_pixels = std::min<std::uint64_t>(pixels, kProxyDim * kProxyDim);
         const std::uint64_t proxy_masks = proxy_pixels * 10ULL * sizeof(float);  // 7 zone + 3 spatial
         const std::uint64_t grain_tile = proxy_pixels * 3ULL * 2ULL * sizeof(float);  // 2 octaves x 3 channels
-        estimate = rgb_float * 3ULL + proxy_masks + grain_tile + resampled + output_bytes;
+        estimate = rgb_float * 3ULL + proxy_masks + grain_tile + resampled + sharpen_planes + output_bytes;
     } else {
         // Passthrough: decoded image + a copy + output.
-        estimate = rgb_float * 2ULL + resampled + output_bytes;
+        estimate = rgb_float * 2ULL + resampled + sharpen_planes + output_bytes;
     }
     return static_cast<std::uint64_t>(static_cast<long double>(estimate) * 1.20L);
 }
