@@ -76,6 +76,20 @@ void test_budget_counts_growth() {
     check(dfee::compute_safe_export_budget_bytes(unknown) == 0ULL, "no snapshot, no budget");
 }
 
+void test_estimate_counts_output_size() {
+    // Same render, larger output: an enlargement must be refused before it allocates.
+    const std::uint64_t same = dfee::estimate_export_peak_bytes(6000, 4000, 6000, 4000, "tiff", true);
+    const std::uint64_t enlarged = dfee::estimate_export_peak_bytes(6000, 4000, 18000, 12000, "tiff", true);
+    check(enlarged > same, "a larger output raises the estimate");
+    check(enlarged - same >= 18000ULL * 12000ULL * 3ULL * sizeof(float), "the enlarged float image is counted");
+    // A reduced render costs less than a full one for the same output.
+    const std::uint64_t reduced = dfee::estimate_export_peak_bytes(3072, 2048, 2048, 1365, "jpeg", true);
+    const std::uint64_t full = dfee::estimate_export_peak_bytes(6000, 4000, 2048, 1365, "jpeg", true);
+    check(reduced < full, "a reduced render needs less memory");
+    // The old signature is the same render and output.
+    check(dfee::estimate_export_peak_bytes(6000, 4000, "tiff", true) == same, "old signature wraps the new one");
+}
+
 }  // namespace
 
 int main() {
@@ -84,6 +98,7 @@ int main() {
         test_system_managed_growth();
         test_fixed_page_file_growth();
         test_budget_counts_growth();
+        test_estimate_counts_output_size();
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << "\n";
         return 1;

@@ -1,4 +1,6 @@
-# Export wide-gamut measurement (2026-12-09)
+# Export measurements (2026-12-09)
+
+## Wide gamut
 
 Decision gate from the export settings plan
 ([spec](../superpowers/specs/2026-12-09-export-settings-design.md), Task 5): offer Display P3 /
@@ -49,3 +51,29 @@ The gate fails, so the app does not offer wide-gamut export.
 Wide-gamut output would need the film pipeline itself to keep colour beyond sRGB through its
 stages, up to the export. That is pipeline work, not export work. If that ever changes, re-run
 this measurement: the trace line and `gamut_excess_fraction` stay in the code for it.
+
+# Reduced render (2026-12-09)
+
+When the output's long edge is at most 70 % of the cropped frame's, the export renders at
+1.5 × the output's long edge and resamples to the exact size. Film effects are sized
+relative to the frame, and acutance gets the matching `pixel_scale`.
+
+**Check:** one photo (car-healey), LongEdge 2048, PNG16, no sharpening. Each stock was
+exported with `DFEE_EXPORT_FORCE_FULL_RENDER=1` and without, then compared with
+`tools/export_parity.py`. Tolerance: mean ΔE00 ≤ 1.0 and grain RMS ratio between 0.85 and
+1.15. Results: `test-outputs/export-parity-2026-12-09q/parity.json`.
+
+| Stock | Mean ΔE00 | p99 ΔE00 | Grain RMS ratio | Full render (s) | Reduced render (s) | Result |
+|---|---|---|---|---|---|---|
+| Portra 400 | 0.77 | 4.27 | 0.94 | 22.8 | 15.7 | pass |
+| CineStill 800T | 1.86 | 5.55 | 0.95 | 24.3 | 10.9 | fail: full size always |
+| Superia 400 | 1.05 | 4.35 | 0.94 | 24.1 | 13.2 | fail: full size always |
+
+A full-size export of the same photo with Portra 400 took 26.0 s.
+
+- **Deny list:** `kReducedRenderDeny` in session.cpp holds `cinestill_800t` and
+  `superia_400`. 800T's error is most likely its strong halation. Other stocks were not
+  measured, so they use the reduced render.
+- **Not built:** the optional half-size decode, because this check was kept to the minimum.
+- **Overrides:** `DFEE_EXPORT_REDUCED_DENY=<stock,...>` adds stocks to the list, and
+  `DFEE_EXPORT_FORCE_FULL_RENDER=1` turns the reduced render off.

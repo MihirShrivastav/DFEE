@@ -7,6 +7,7 @@
 #include "dfee/export_finish.hpp"
 #include "dfee/export_size.hpp"
 #include "dfee/image.hpp"
+#include "dfee/renderer.hpp"
 
 #include <lcms2.h>
 #include <opencv2/imgcodecs.hpp>
@@ -657,6 +658,47 @@ void test_jpeg_within_fits() {
     std::printf("test_jpeg_within_fits passed (quality %d, %zu bytes)\n", fit.quality, fit.bytes.size());
 }
 
+void test_plan_export_render() {
+    dfee::ExportSize web;
+    web.width = 2048;
+    web.height = 1365;
+    const dfee::ExportRenderPlan reduced = dfee::plan_export_render(6000, 4000, web);
+    check(reduced.reduced && std::fabs(reduced.scale - 0.512) < 1e-9, "2048 from 6000 renders reduced at 0.512");
+    dfee::ExportSize big;
+    big.width = 5000;
+    big.height = 3333;
+    const dfee::ExportRenderPlan full = dfee::plan_export_render(6000, 4000, big);
+    check(!full.reduced && full.scale == 1.0, "5000 from 6000 renders full size");
+    check(dfee::oriented_dims(6000, 4000, 90) == std::make_pair(4000, 6000), "90 degrees swaps");
+    check(dfee::oriented_dims(6000, 4000, 180) == std::make_pair(6000, 4000), "180 degrees keeps");
+    check(dfee::oriented_dims(6000, 4000, 270) == std::make_pair(4000, 6000), "270 degrees swaps");
+    std::printf("test_plan_export_render passed\n");
+}
+
+void test_rotated_long_edge() {
+    const auto [w, h] = dfee::oriented_dims(6000, 4000, 90);
+    ExportSizeSettings s;
+    s.mode = ExportSizeMode::LongEdge;
+    s.pixels = 2048;
+    check(is(size_of(w, h, s), 1365, 2048), "a rotated photo keeps its long edge on the long side");
+    std::printf("test_rotated_long_edge passed\n");
+}
+
+void test_geometry_output_size_matches() {
+    const dfee::Image image = flat_image(301, 197, 0.2F, 0.2F, 0.2F);
+    std::vector<dfee::GeometryParams> cases(5);
+    cases[1].rotate_quadrant = 1;
+    cases[2].crop_x = 0.1F; cases[2].crop_y = 0.2F; cases[2].crop_w = 0.55F; cases[2].crop_h = 0.6F;
+    cases[3].straighten_deg = 7.5F; cases[3].rotate_quadrant = 3;
+    cases[4].straighten_deg = -12.0F; cases[4].crop_x = 0.05F; cases[4].crop_w = 0.9F; cases[4].flip_h = true;
+    for (const auto& g : cases) {
+        const dfee::Image out = dfee::apply_geometry(image, g);
+        const auto predicted = dfee::geometry_output_size(image.width, image.height, g);
+        check(predicted == std::make_pair(out.width, out.height), "predicted geometry size matches the real one");
+    }
+    std::printf("test_geometry_output_size_matches passed\n");
+}
+
 void test_jpeg_within_unreachable() {
     const cv::Mat m = noise_bgr8(2048, 11);
     const dfee::JpegFit fit = dfee::encode_jpeg_within(m, 10 * 1024, 92, 40, 0);
@@ -687,6 +729,9 @@ int main() {
         test_sharpen_raises_edge_contrast();
         test_jpeg_within_fits();
         test_jpeg_within_unreachable();
+        test_plan_export_render();
+        test_rotated_long_edge();
+        test_geometry_output_size_matches();
     } catch (const std::exception& ex) {
         std::cerr << "dfee_export_settings_tests exception: " << ex.what() << "\n";
         return 1;

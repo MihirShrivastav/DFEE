@@ -167,4 +167,43 @@ NativeMemorySnapshot query_native_memory_snapshot() {
     return snapshot;
 }
 
+std::uint64_t estimate_export_peak_bytes(const int render_w, const int render_h, const int output_w, const int output_h,
+                                         const std::string& format, const bool stock_enabled) {
+    const auto area = [](int w, int h) {
+        return static_cast<std::uint64_t>(std::max(w, 0)) * static_cast<std::uint64_t>(std::max(h, 0));
+    };
+    const std::uint64_t pixels = area(render_w, render_h);
+    const std::uint64_t output_pixels = area(output_w, output_h);
+    const std::uint64_t rgb_float = pixels * 3ULL * sizeof(float);  // one render-size RGB image
+    // The resampled float image exists alongside the render when the sizes differ.
+    const std::uint64_t resampled = (output_w != render_w || output_h != render_h) ? output_pixels * 3ULL * sizeof(float) : 0ULL;
+    const bool eight_bit = format == "png8" || format == "jpeg" || format == "tiff8";
+    // The quantised image, plus (JPEG, PNG) the encoded bytes held in memory before the write.
+    const bool encoded_in_memory = format == "png8" || format == "png16" || format == "jpeg";
+    const std::uint64_t output_bytes = output_pixels * (eight_bit ? 3ULL : 6ULL) * (encoded_in_memory ? 2ULL : 1ULL);
+
+    std::uint64_t estimate;
+    if (stock_enabled) {
+        // The decode cache (rgb + luminance + clipping masks) is freed once the pre-film image
+        // exists, so it is not concurrent with the render peak. The masks are low-res proxies and
+        // grain is a bounded wrap-around tile, so the peak is about three concurrent render-size
+        // RGB images (rendered + a stage intermediate + a blur/copy), the bounded proxy masks
+        // (<= 2048^2 x 10 channels), the grain tile and the output buffers.
+        constexpr std::uint64_t kProxyDim = 2048ULL;
+        const std::uint64_t proxy_pixels = std::min<std::uint64_t>(pixels, kProxyDim * kProxyDim);
+        const std::uint64_t proxy_masks = proxy_pixels * 10ULL * sizeof(float);  // 7 zone + 3 spatial
+        const std::uint64_t grain_tile = proxy_pixels * 3ULL * 2ULL * sizeof(float);  // 2 octaves x 3 channels
+        estimate = rgb_float * 3ULL + proxy_masks + grain_tile + resampled + output_bytes;
+    } else {
+        // Passthrough: decoded image + a copy + output.
+        estimate = rgb_float * 2ULL + resampled + output_bytes;
+    }
+    return static_cast<std::uint64_t>(static_cast<long double>(estimate) * 1.20L);
+}
+
+std::uint64_t estimate_export_peak_bytes(const int width, const int height, const std::string& format,
+                                         const bool stock_enabled) {
+    return estimate_export_peak_bytes(width, height, width, height, format, stock_enabled);
+}
+
 }  // namespace dfee

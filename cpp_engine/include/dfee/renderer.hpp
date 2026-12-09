@@ -123,7 +123,9 @@ struct FilmicHalationSource {
 }
 
 // Applies the geometry transform. No-op (returns the input) when g.is_identity().
-[[nodiscard]] Image apply_geometry(const Image& rgb, const GeometryParams& g);
+[[nodiscard]] // The width and height apply_geometry produces for a source of this size.
+[[nodiscard]] std::pair<int, int> geometry_output_size(int width, int height, const GeometryParams& g);
+Image apply_geometry(const Image& rgb, const GeometryParams& g);
 
 class FilmRenderer {
 public:

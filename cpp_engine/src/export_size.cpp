@@ -50,4 +50,24 @@ ExportSize resolve_export_size(const int source_width, const int source_height, 
     return result;
 }
 
+ExportRenderPlan plan_export_render(const int cropped_width, const int cropped_height, const ExportSize& out,
+                                    const double oversample, const double threshold) {
+    ExportRenderPlan plan;
+    const double cropped_long = std::max(cropped_width, cropped_height);
+    const double out_long = std::max(out.width, out.height);
+    if (cropped_long <= 0.0 || out_long <= 0.0) return plan;
+    plan.reduced = out_long <= threshold * cropped_long;
+    if (plan.reduced) plan.scale = std::min(1.0, out_long * oversample / cropped_long);
+    if (plan.scale >= 1.0) {
+        plan.scale = 1.0;
+        plan.reduced = false;
+    }
+    return plan;
+}
+
+std::pair<int, int> oriented_dims(const int width, const int height, const int rotation_degrees) {
+    const int quarter = (((rotation_degrees / 90) % 4) + 4) % 4;
+    return quarter % 2 == 1 ? std::make_pair(height, width) : std::make_pair(width, height);
+}
+
 }  // namespace dfee

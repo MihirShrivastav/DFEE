@@ -57,6 +57,15 @@ inline constexpr std::uint64_t kPageFileDiskReserveBytes = 2ULL * 1024ULL * 1024
 
 // Commit headroom now plus page-file growth, less a reserve (larger while Windows reports
 // low memory). 0 when nothing is known.
+// Peak memory of an export that renders at render_w x render_h and writes output_w x output_h
+// in the given format ("tiff", "tiff8", "png8", "png16", "jpeg"); stock_enabled selects
+// the film path's working set. Includes a 20% margin.
+[[nodiscard]] std::uint64_t estimate_export_peak_bytes(int render_w, int render_h, int output_w, int output_h,
+                                                       const std::string& format, bool stock_enabled);
+// Render and output at the same size.
+[[nodiscard]] std::uint64_t estimate_export_peak_bytes(int width, int height, const std::string& format,
+                                                       bool stock_enabled);
+
 [[nodiscard]] std::uint64_t compute_safe_export_budget_bytes(const NativeMemorySnapshot& snapshot);
 
 // Reads RAM, commit headroom, the low-memory signal and page-file growth (Windows only;

@@ -26,6 +26,7 @@
 
 #include <cstring>
 #include <algorithm>
+#include <string_view>
 #include <atomic>
 #include <array>
 #include <cmath>
@@ -269,43 +270,6 @@ std::uint32_t compute_stable_grain_seed(
     return out.str();
 }
 
-[[nodiscard]] std::uint64_t estimate_export_peak_bytes(
-    const int width,
-    const int height,
-    const std::string& format,
-    const bool stock_enabled) {
-    const std::uint64_t pixels =
-        static_cast<std::uint64_t>(std::max(width, 0)) * static_cast<std::uint64_t>(std::max(height, 0));
-    const std::uint64_t rgb_float = pixels * 3ULL * sizeof(float);          // one full-res RGB image
-    const bool eight_bit = format == "png8" || format == "jpeg" || format == "tiff8";
-    // The quantised image, plus (JPEG, PNG) the encoded bytes held in memory before the write.
-    const bool encoded_in_memory = format == "png8" || format == "png16" || format == "jpeg";
-    const std::uint64_t output_bytes = pixels * (eight_bit ? 3ULL : 6ULL) * (encoded_in_memory ? 2ULL : 1ULL);
-
-    std::uint64_t estimate;
-    if (stock_enabled) {
-        // The decode cache (rgb + luminance + clipping masks) is freed once the full-res
-        // pre-film image exists, so it is NOT concurrent with the render peak. Post Phase 1
-        // (masks are low-res proxies sampled scale-aware, never materialized full-res) and
-        // Phase 3 (grain is a bounded wrap-around tile, not a full-res field), the peak is:
-        //   ~3 concurrent full-res RGB images (rendered + a stage intermediate + a blur/copy)
-        //   + the bounded proxy masks (<= ~2048^2 x 10 channels) + bounded grain tile
-        //   + the output buffer.
-        constexpr std::uint64_t kProxyDim = 2048ULL;
-        const std::uint64_t proxy_pixels = std::min<std::uint64_t>(pixels, kProxyDim * kProxyDim);
-        const std::uint64_t proxy_masks = proxy_pixels * 10ULL * sizeof(float);   // 7 zone + 3 spatial
-        const std::uint64_t grain_tile = std::min<std::uint64_t>(pixels, kProxyDim * kProxyDim)
-            * 3ULL * 2ULL * sizeof(float);                                        // 2 octaves x 3 channels
-        const std::uint64_t concurrent_full_images = rgb_float * 3ULL;
-        estimate = concurrent_full_images + proxy_masks + grain_tile + output_bytes;
-    } else {
-        // Passthrough: decoded image + a copy + output.
-        estimate = rgb_float * 2ULL + output_bytes;
-    }
-
-    return static_cast<std::uint64_t>(static_cast<long double>(estimate) * 1.20L);
-}
-
 [[nodiscard]] std::size_t vector_bytes(const std::vector<float>& values) {
     return values.size() * sizeof(float);
 }
@@ -533,6 +497,27 @@ bool patch_jpeg_jfif_density(
     if (!output.good()) {
         detail = "Failed while writing patched JPEG metadata: " + output_path.string();
         return false;
+    }
+    return true;
+}
+
+// Stocks that always export at full render size: the reduced-render parity check failed
+// for them (docs/film-look-development/export-measurements.md).
+constexpr std::array<std::string_view, 2> kReducedRenderDeny{"cinestill_800t", "superia_400"};
+
+// A smaller output may render at reduced size unless DFEE_EXPORT_FORCE_FULL_RENDER=1, or the
+// stock is on the built-in deny list or in DFEE_EXPORT_REDUCED_DENY (comma separated).
+bool reduced_render_allowed(const std::string& stock) {
+    if (const char* force = std::getenv("DFEE_EXPORT_FORCE_FULL_RENDER"); force != nullptr && std::string(force) == "1") {
+        return false;
+    }
+    if (std::find(kReducedRenderDeny.begin(), kReducedRenderDeny.end(), stock) != kReducedRenderDeny.end()) return false;
+    if (const char* deny = std::getenv("DFEE_EXPORT_REDUCED_DENY"); deny != nullptr) {
+        std::stringstream list(deny);
+        std::string item;
+        while (std::getline(list, item, ',')) {
+            if (item == stock) return false;
+        }
     }
     return true;
 }
@@ -3638,6 +3623,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
         std::optional<FilmStockProfile> stock_profile;
         // Kept for the EXIF block: the decode cache is released before the file is written.
         NativeRawMetadata source_metadata;
+        // Output size and render plan, decided in the preflight from the cropped frame.
+        ExportSize planned_output;
+        ExportRenderPlan export_render_plan;
+        float export_pixel_scale = 1.0F;
         std::optional<PrintStockProfile> print_stock_profile;
         std::optional<PrintStockProfile> paper_stock_profile;
 
@@ -3701,11 +3690,19 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 const auto budget_override = parse_env_memory_budget_bytes("DFEE_NATIVE_EXPORT_MEMORY_BUDGET_MB");
                 const auto memory_snapshot = query_native_memory_snapshot();
                 const auto& decoded = full_decode_cache_->decoded;
+                // The output size comes from the cropped and rotated frame at full resolution.
+                const auto [frame_w, frame_h] = geometry_output_size(
+                    decoded.rgb_linear.width, decoded.rgb_linear.height, make_geometry_params(request));
+                planned_output = resolve_export_size(frame_w, frame_h, request.size);
+                export_render_plan = reduced_render_allowed(request.stock)
+                    ? plan_export_render(frame_w, frame_h, planned_output)
+                    : ExportRenderPlan{};
+                const double render_scale = export_render_plan.reduced ? export_render_plan.scale : 1.0;
+                const int render_w = std::max(1, static_cast<int>(std::lround(decoded.rgb_linear.width * render_scale)));
+                const int render_h = std::max(1, static_cast<int>(std::lround(decoded.rgb_linear.height * render_scale)));
+                append_export_trace(project_root_, "export_image:render_scale=" + std::to_string(render_scale));
                 std::uint64_t estimated_peak = estimate_export_peak_bytes(
-                    decoded.rgb_linear.width,
-                    decoded.rgb_linear.height,
-                    canonical_format,
-                    true);
+                    render_w, render_h, planned_output.width, planned_output.height, canonical_format, true);
                 if (stock_profile.has_value() && request.scene_analysis_version == 2 &&
                     stock_profile->numeric_values.contains("hue_saturation_response.red_source_chroma_protection") &&
                     stock_profile->numeric_values.at("hue_saturation_response.red_source_chroma_protection") > 0.0F) {
@@ -3877,7 +3874,18 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     if (rendered_input) {
                         apply_rendered_input_adjustments(*render_plan, request.rendered_input, request.film_exposure_ev);
                     }
-                    fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
+                    if (export_render_plan.reduced) {
+                        // Reduced render: the film stages size their effects to the frame, and
+                        // the output is resampled to its exact size afterwards.
+                        const int source_long = std::max(decoded.rgb_linear.width, decoded.rgb_linear.height);
+                        const int max_edge = std::max(1, static_cast<int>(std::lround(source_long * export_render_plan.scale)));
+                        const Image reduced_source = resize_image_to_max_edge(decoded.rgb_linear, max_edge);
+                        export_pixel_scale = static_cast<float>(reduced_source.width) /
+                                             static_cast<float>(std::max(1, decoded.rgb_linear.width));
+                        fullres_prefilm = apply_pre_film_preview_sliders(reduced_source, request, *render_plan);
+                    } else {
+                        fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
+                    }
                     sync_print_inversion(*render_plan);
                 }
                 append_export_trace(project_root_, "export_image:fullres_prefilm:done");
@@ -4034,7 +4042,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_acutance");
-                        rendered = renderer.apply_acutance_shaping(rendered, render_plan->material_effects);
+                        rendered = renderer.apply_acutance_shaping(rendered, render_plan->material_effects, export_pixel_scale);
                     }
                     if (request.stock != "none") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_halation_bloom");
@@ -4197,7 +4205,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             trace_mem(project_root_, "before_output_alloc");
             // Output size, from the rendered (cropped and rotated) frame. At the defaults
             // (original size, no sharpening) the render passes through untouched.
-            const ExportSize output_size = resolve_export_size(rendered.width, rendered.height, request.size);
+            // A reduced render resamples to the size planned from the full-resolution frame.
+            const ExportSize output_size = export_render_plan.reduced
+                ? planned_output
+                : resolve_export_size(rendered.width, rendered.height, request.size);
             const int effective_dpi =
                 request.size.mode == ExportSizeMode::Print ? output_size.effective_dpi : request.export_dpi;
             if (output_size.width != rendered.width || output_size.height != rendered.height) {
@@ -4207,7 +4218,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 apply_output_sharpening(rendered, request.sharpening, std::max(rendered.width, rendered.height), effective_dpi);
             }
             if (const char* gamut_report = std::getenv("DFEE_EXPORT_GAMUT_REPORT"); gamut_report != nullptr && std::string(gamut_report) == "1") {
-                // Research measurement (docs/film-look-development/export-wide-gamut-measurement.md).
+                // Research measurement (docs/film-look-development/export-measurements.md).
                 const auto [lo, hi] = std::minmax_element(rendered.pixels.begin(), rendered.pixels.end());
                 append_export_trace(project_root_, "export_image:gamut_excess=" + std::to_string(gamut_excess_fraction(rendered)) +
                                                        " min=" + std::to_string(rendered.pixels.empty() ? 0.0F : *lo) +
