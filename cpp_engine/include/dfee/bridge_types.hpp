@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dfee/export_exif.hpp"
+
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -64,6 +66,16 @@ struct NativeRawMetadata {
     // Capture time (EXIF DateTimeOriginal as LibRaw reads it, local time, seconds since
     // the epoch); 0 when the file has none (rendered TIFFs).
     std::int64_t capture_timestamp = 0;
+    // Set only when the file really recorded the value; the numbers above have defaults.
+    bool iso_known = false;
+    bool shutter_known = false;
+    bool aperture_known = false;
+    bool focal_known = false;
+    // Signed decimal degrees (north and east positive) and metres, when the file has GPS.
+    bool has_gps = false;
+    double gps_latitude = 0.0;
+    double gps_longitude = 0.0;
+    double gps_altitude = 0.0;
     std::vector<double> white_balance_multipliers{1.0, 1.0, 1.0, 1.0};
     int black_level = 0;
     int white_level = 0;
@@ -415,6 +427,9 @@ struct NativeExportRequest : NativePreviewRenderRequest {
     std::string tiff_compression = "none";
     // Embeds the ICC profile of the written pixels. The Lightroom round trip turns it off.
     bool embed_color_profile = true;
+    ExportMetadataSettings metadata;
+    // Written as EXIF Software; empty writes "FilmLab <engine version>".
+    std::string software;
     // Empty keeps the standard sibling-file naming policy. A caller that owns
     // a working file (for example Lightroom external editing) may request an
     // exact destination. The exporter writes a temporary sibling first and

@@ -365,6 +365,12 @@ dfee::NativeExportRequest export_request_from_dict(PyObject* dict) {
     request.export_color_space = dict_string(dict, "export_color_space", "srgb");
     request.tiff_compression = dict_string(dict, "tiff_compression", "none");
     request.embed_color_profile = dict_bool(dict, "embed_color_profile", true);
+    request.software = dict_string(dict, "software", "");
+    request.metadata.copy_capture = dict_bool(dict, "metadata_copy_capture", true);
+    request.metadata.include_location = dict_bool(dict, "metadata_include_location", false);
+    request.metadata.strip_all = dict_bool(dict, "metadata_strip_all", false);
+    request.metadata.artist = dict_string(dict, "metadata_artist", "");
+    request.metadata.copyright = dict_string(dict, "metadata_copyright", "");
     request.output_path = dict_string(dict, "output_path", "");
     return request;
 }

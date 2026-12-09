@@ -1,7 +1,9 @@
 // Export settings: output size, encoding, colour profile, metadata, finishing and the
 // reduced-size render plan (docs/superpowers/specs/2026-12-09-export-settings-design.md).
+#include "dfee/bridge_types.hpp"
 #include "dfee/export_container.hpp"
 #include "dfee/export_encode.hpp"
+#include "dfee/export_exif.hpp"
 #include "dfee/export_size.hpp"
 #include "dfee/image.hpp"
 
@@ -13,7 +15,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
+#include <map>
 #include <cstdio>
 #include <iostream>
 #include <stdexcept>
@@ -273,7 +277,8 @@ void test_write_tiff() {
             o.compression = compression;
             o.icc = icc;
             std::string error;
-            check(dfee::write_tiff(path, m, o, error), "write_tiff " + compression + ": " + error);
+            const bool written = dfee::write_tiff(path, m, o, error);
+            check(written, "write_tiff " + compression + ": " + error);
             TIFF* t = TIFFOpen(path.string().c_str(), "r");
             check(t != nullptr, "libtiff opens the file");
             std::uint16_t bps = 0, spp = 0, comp = 0, photometric = 0, unit = 0;
@@ -299,9 +304,221 @@ void test_write_tiff() {
     std::printf("test_write_tiff passed\n");
 }
 
+// Minimal little-endian TIFF/EXIF reader: tag -> raw value bytes, per IFD.
+struct ExifEntry { std::uint16_t type = 0; std::uint32_t count = 0; std::vector<std::uint8_t> value; };
+using ExifIfd = std::map<std::uint16_t, ExifEntry>;
+
+std::uint32_t le32(const std::vector<std::uint8_t>& b, std::size_t i) {
+    return std::uint32_t{b[i]} | (std::uint32_t{b[i + 1]} << 8) | (std::uint32_t{b[i + 2]} << 16) | (std::uint32_t{b[i + 3]} << 24);
+}
+std::uint16_t le16(const std::vector<std::uint8_t>& b, std::size_t i) {
+    return static_cast<std::uint16_t>(b[i] | (b[i + 1] << 8));
+}
+
+ExifIfd read_ifd(const std::vector<std::uint8_t>& b, std::uint32_t at) {
+    static const int kSize[] = {0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8};
+    ExifIfd ifd;
+    const std::uint16_t n = le16(b, at);
+    for (std::uint16_t i = 0; i < n; ++i) {
+        const std::size_t e = at + 2 + 12u * i;
+        ExifEntry entry;
+        entry.type = le16(b, e + 2);
+        entry.count = le32(b, e + 4);
+        const std::size_t bytes = static_cast<std::size_t>(kSize[entry.type]) * entry.count;
+        const std::size_t from = bytes <= 4 ? e + 8 : le32(b, e + 8);
+        check(from + bytes <= b.size(), "EXIF value inside the buffer");
+        entry.value.assign(b.begin() + from, b.begin() + from + bytes);
+        ifd[le16(b, e)] = entry;
+    }
+    return ifd;
+}
+
+struct ParsedExif { ExifIfd ifd0, exif, gps; };
+
+ParsedExif parse_exif(const std::vector<std::uint8_t>& b) {
+    check(b.size() >= 8 && b[0] == 'I' && b[1] == 'I' && le16(b, 2) == 42, "little-endian TIFF header");
+    ParsedExif p;
+    p.ifd0 = read_ifd(b, le32(b, 4));
+    if (p.ifd0.count(0x8769)) p.exif = read_ifd(b, le32(p.ifd0[0x8769].value, 0));
+    if (p.ifd0.count(0x8825)) p.gps = read_ifd(b, le32(p.ifd0[0x8825].value, 0));
+    return p;
+}
+
+std::string ascii(const ExifEntry& e) {
+    check(e.type == 2 && !e.value.empty() && e.value.back() == 0, "ASCII value is NUL-terminated");
+    return std::string(e.value.begin(), e.value.end() - 1);
+}
+
+std::pair<std::uint32_t, std::uint32_t> rational(const ExifEntry& e, std::size_t index = 0) {
+    check(e.type == 5, "RATIONAL type");
+    return {le32(e.value, index * 8), le32(e.value, index * 8 + 4)};
+}
+
+dfee::NativeRawMetadata sample_source() {
+    dfee::NativeRawMetadata m;
+    m.camera_make = "Fujifilm";
+    m.camera_model = "X-T5";
+    m.lens_model = "XF35mmF1.4 R";
+    m.iso = 400; m.iso_known = true;
+    m.shutter_speed = 1.0 / 250.0; m.shutter_known = true;
+    m.aperture = 2.8; m.aperture_known = true;
+    m.focal_length = 35.0; m.focal_known = true;
+    std::tm t{};
+    t.tm_year = 2024 - 1900; t.tm_mon = 4; t.tm_mday = 17; t.tm_hour = 18; t.tm_min = 5; t.tm_sec = 9; t.tm_isdst = -1;
+    m.capture_timestamp = static_cast<std::int64_t>(std::mktime(&t));
+    m.has_gps = true; m.gps_latitude = 48.8584; m.gps_longitude = -2.2945; m.gps_altitude = 35.0;
+    return m;
+}
+
+void test_exif_round_trip() {
+    dfee::ExportMetadataSettings settings;
+    settings.artist = "\xC2\xA9 Zo\xC3\xAB M\xC3\xBCller";
+    settings.copyright = "\xC2\xA9 2024 Zo\xC3\xAB M\xC3\xBCller";
+    const auto fields = dfee::exif_fields_for(sample_source(), settings, "Kodak Portra 400", "FilmLab 0.1.0", 300);
+    const ParsedExif p = parse_exif(dfee::build_exif_tiff(fields));
+    check(ascii(p.ifd0.at(0x010F)) == "Fujifilm" && ascii(p.ifd0.at(0x0110)) == "X-T5", "make and model");
+    check(ascii(p.ifd0.at(0x010E)) == "Kodak Portra 400", "description is the film");
+    check(ascii(p.ifd0.at(0x0131)) == "FilmLab 0.1.0", "software");
+    check(ascii(p.ifd0.at(0x013B)) == settings.artist, "UTF-8 artist byte-exact");
+    check(ascii(p.ifd0.at(0x8298)) == settings.copyright, "UTF-8 copyright byte-exact");
+    check(rational(p.ifd0.at(0x011A)) == std::make_pair(300u, 1u) && le16(p.ifd0.at(0x0128).value, 0) == 2, "300 dpi, inches");
+    check(le16(p.exif.at(0x8827).value, 0) == 400, "ISO 400");
+    check(rational(p.exif.at(0x829A)) == std::make_pair(1u, 250u), "1/250 s");
+    check(rational(p.exif.at(0x829D)) == std::make_pair(28u, 10u), "f/2.8");
+    check(rational(p.exif.at(0x920A)) == std::make_pair(350u, 10u), "35 mm");
+    check(ascii(p.exif.at(0x9003)) == "2024:05:17 18:05:09", "date taken");
+    check(ascii(p.exif.at(0xA434)) == "XF35mmF1.4 R", "lens");
+    std::printf("test_exif_round_trip passed\n");
+}
+
+void test_exif_no_invented_values() {
+    dfee::NativeRawMetadata src;  // defaults: iso 100, 1/125, f/4, but nothing known
+    src.camera_make = "Unknown";
+    const auto fields = dfee::exif_fields_for(src, {}, "", "FilmLab", 300);
+    const ParsedExif p = parse_exif(dfee::build_exif_tiff(fields));
+    for (const std::uint16_t tag : {0x8827, 0x829A, 0x829D, 0x920A, 0x9003}) {
+        check(p.exif.count(tag) == 0, "no invented capture value");
+    }
+    check(p.ifd0.count(0x010E) == 0, "no description without a film");
+    std::printf("test_exif_no_invented_values passed\n");
+}
+
+void test_exif_location_default_off() {
+    const auto src = sample_source();
+    check(parse_exif(dfee::build_exif_tiff(dfee::exif_fields_for(src, {}, "", "FilmLab", 300))).ifd0.count(0x8825) == 0,
+          "location is off by default");
+    dfee::ExportMetadataSettings with_location;
+    with_location.include_location = true;
+    const ParsedExif p = parse_exif(dfee::build_exif_tiff(dfee::exif_fields_for(src, with_location, "", "FilmLab", 300)));
+    check(ascii(p.gps.at(0x0001)) == "N" && ascii(p.gps.at(0x0003)) == "W", "hemisphere refs");
+    check(rational(p.gps.at(0x0002), 0).first == 48 && rational(p.gps.at(0x0004), 0).first == 2, "degrees");
+    std::printf("test_exif_location_default_off passed\n");
+}
+
+void test_exif_strip_all() {
+    dfee::ExportMetadataSettings settings;
+    settings.strip_all = true;
+    settings.include_location = true;
+    settings.artist = "Someone";
+    const ParsedExif p = parse_exif(dfee::build_exif_tiff(dfee::exif_fields_for(sample_source(), settings, "Kodak Gold 200", "FilmLab", 240)));
+    for (const auto& [tag, entry] : p.ifd0) {
+        check(tag == 0x011A || tag == 0x011B || tag == 0x0128, "strip all keeps only resolution");
+    }
+    check(p.ifd0.size() == 3 && p.exif.empty() && p.gps.empty(), "nothing else is written");
+    std::printf("test_exif_strip_all passed\n");
+}
+
+void test_tiff_exif() {
+    const auto dir = std::filesystem::temp_directory_path() / "dfee_export_settings_tests_exif";
+    std::filesystem::create_directories(dir);
+    dfee::ExportMetadataSettings settings;
+    settings.include_location = true;
+    settings.copyright = "\xC2\xA9 2024 Zo\xC3\xAB";
+    const auto fields = dfee::exif_fields_for(sample_source(), settings, "Kodak Portra 400", "FilmLab", 300);
+    dfee::TiffWriteOptions o;
+    o.exif = &fields;
+    std::string error;
+    const auto path = dir / "exif.tif";
+    const cv::Mat m = gradient_bgr(16, 8, false);
+    const bool written = dfee::write_tiff(path, m, o, error);
+    check(written, "write_tiff with EXIF: " + error);
+    TIFF* t = TIFFOpen(path.string().c_str(), "r");
+    check(t != nullptr, "open");
+    char* make = nullptr;
+    char* copyright = nullptr;
+    check(TIFFGetField(t, TIFFTAG_MAKE, &make) == 1 && std::string(make) == "Fujifilm", "TIFF Make");
+    check(TIFFGetField(t, TIFFTAG_COPYRIGHT, &copyright) == 1 && std::string(copyright) == settings.copyright, "TIFF Copyright");
+    toff_t exif_offset = 0;
+    toff_t gps_offset = 0;
+    check(TIFFGetField(t, TIFFTAG_EXIFIFD, &exif_offset) == 1 && exif_offset != 0, "EXIF IFD pointer");
+    check(TIFFGetField(t, TIFFTAG_GPSIFD, &gps_offset) == 1 && gps_offset != 0, "GPS IFD pointer");
+    check(TIFFReadEXIFDirectory(t, exif_offset) == 1, "read EXIF IFD");
+    // EXIF rationals are stored as float or double depending on the libtiff build.
+    const auto get_real = [&](std::uint32_t tag) {
+        const TIFFField* field = TIFFFieldWithTag(t, tag);
+        check(field != nullptr, "EXIF field known");
+        if (TIFFFieldSetGetSize(field) == 4) {
+            float v = 0;
+            return TIFFGetField(t, tag, &v) == 1 ? static_cast<double>(v) : -1.0;
+        }
+        double v = 0;
+        return TIFFGetField(t, tag, &v) == 1 ? v : -1.0;
+    };
+    const double exposure = get_real(EXIFTAG_EXPOSURETIME);
+    const double fnumber = get_real(EXIFTAG_FNUMBER);
+    std::uint16_t iso_count = 0;
+    std::uint16_t* iso = nullptr;
+    check(std::fabs(exposure - 1.0 / 250.0) < 1e-6, "TIFF exposure");
+    check(std::fabs(fnumber - 2.8) < 1e-4, "TIFF f-number");
+    check(TIFFGetField(t, EXIFTAG_ISOSPEEDRATINGS, &iso_count, &iso) == 1 && iso_count == 1 && iso[0] == 400, "TIFF ISO");
+    check(TIFFReadGPSDirectory(t, gps_offset) == 1, "read GPS IFD");
+    char* lat_ref = nullptr;
+    check(TIFFGetField(t, GPSTAG_LATITUDEREF, &lat_ref) == 1 && std::string(lat_ref) == "N", "TIFF GPS ref");
+    TIFFSetDirectory(t, 0);
+    check(same_bytes(cv::imread(path.string(), cv::IMREAD_UNCHANGED), m), "pixels intact with EXIF");
+    TIFFClose(t);
+    std::filesystem::remove_all(dir);
+    std::printf("test_tiff_exif passed\n");
+}
+
+void test_capture_facts() {
+    dfee::RawCaptureFacts facts;
+    facts.iso = 0.0F;  // not recorded
+    facts.shutter = 0.004F;
+    facts.aperture = 0.0F;
+    facts.focal_length = 23.0F;
+    dfee::NativeRawMetadata m;
+    dfee::apply_raw_capture_facts(m, facts);
+    check(!m.iso_known && m.iso == 100, "unrecorded ISO keeps its default and is not known");
+    check(m.shutter_known && std::fabs(m.shutter_speed - 0.004) < 1e-9, "recorded shutter is known");
+    check(!m.aperture_known && m.focal_known, "aperture unknown, focal known");
+    check(!m.has_gps, "no GPS unless parsed");
+
+    facts.gps_parsed = true;
+    facts.latitude = {33.0F, 52.0F, 4.8F};
+    facts.latitude_ref = 'S';
+    facts.longitude = {151.0F, 12.0F, 36.0F};
+    facts.longitude_ref = 'E';
+    facts.altitude = 12.0F;
+    facts.altitude_ref = 1;
+    dfee::apply_raw_capture_facts(m, facts);
+    check(m.has_gps, "GPS parsed");
+    check(std::fabs(m.gps_latitude - (-(33.0 + 52.0 / 60.0 + 4.8 / 3600.0))) < 1e-5, "south is negative");
+    check(std::fabs(m.gps_longitude - (151.0 + 12.0 / 60.0 + 36.0 / 3600.0)) < 1e-5, "east is positive");
+    check(std::fabs(m.gps_altitude + 12.0) < 1e-6, "below sea level is negative");
+
+    facts.latitude = {0.0F, 0.0F, 0.0F};
+    facts.longitude = {0.0F, 0.0F, 0.0F};
+    dfee::NativeRawMetadata empty;
+    dfee::apply_raw_capture_facts(empty, facts);
+    check(!empty.has_gps, "an all-zero position is treated as missing");
+    std::printf("test_capture_facts passed\n");
+}
+
 }  // namespace
 
 int main() {
+    TIFFSetErrorHandler([](const char* module, const char* fmt, va_list ap) { std::fprintf(stderr, "libtiff %s: ", module ? module : ""); std::vfprintf(stderr, fmt, ap); std::fprintf(stderr, "\n"); });
     try {
         test_resolve_export_size();
         test_quantize_matches_legacy();
@@ -309,6 +526,12 @@ int main() {
         test_splice_jpeg();
         test_splice_png();
         test_write_tiff();
+        test_exif_round_trip();
+        test_exif_no_invented_values();
+        test_exif_location_default_off();
+        test_exif_strip_all();
+        test_tiff_exif();
+        test_capture_facts();
     } catch (const std::exception& ex) {
         std::cerr << "dfee_export_settings_tests exception: " << ex.what() << "\n";
         return 1;

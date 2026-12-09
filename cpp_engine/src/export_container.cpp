@@ -1,11 +1,14 @@
 #include "dfee/export_container.hpp"
 
+#include "dfee/export_exif.hpp"
+
 #include <lcms2.h>
 #include <tiffio.h>
 #include <zlib.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 
@@ -86,6 +89,80 @@ void append_png_chunk(std::vector<std::uint8_t>& out, const char type[4], const 
     uLong crc = crc32(0L, Z_NULL, 0);
     crc = crc32(crc, out.data() + type_at, static_cast<uInt>(4 + data.size()));
     put_be32(out, static_cast<std::uint32_t>(crc));
+}
+
+void set_tiff_string(TIFF* tif, std::uint32_t tag, const std::string& text) {
+    if (!text.empty()) TIFFSetField(tif, tag, text.c_str());
+}
+
+// Array rationals are passed as float or double depending on the field's storage size.
+bool set_tiff_rational_array(TIFF* tif, std::uint32_t tag, const std::array<double, 3>& values) {
+    const TIFFField* field = TIFFFieldWithTag(tif, tag);
+    if (field == nullptr) return false;
+    if (TIFFFieldSetGetSize(field) == 8) return TIFFSetField(tif, tag, values.data()) == 1;
+    const std::array<float, 3> narrow = {static_cast<float>(values[0]), static_cast<float>(values[1]),
+                                         static_cast<float>(values[2])};
+    return TIFFSetField(tif, tag, narrow.data()) == 1;
+}
+
+std::array<double, 3> dms(double value) {
+    const double a = std::fabs(value);
+    const double degrees = std::floor(a);
+    const double minutes = std::floor((a - degrees) * 60.0);
+    return {degrees, minutes, ((a - degrees) * 60.0 - minutes) * 60.0};
+}
+
+bool has_exif_ifd(const ExportExifFields& f) {
+    return f.exposure_time || f.f_number || f.focal_length || f.iso || !f.date_time_original.empty() || !f.lens.empty();
+}
+
+// libtiff's custom-directory sequence: IFD0 is written with placeholder pointers, the
+// EXIF and GPS directories follow, then IFD0 is reloaded and the real offsets patched in.
+bool write_tiff_exif_directories(TIFF* tif, const ExportExifFields& f) {
+    const bool want_exif = has_exif_ifd(f);
+    const bool want_gps = f.gps_lat.has_value() && f.gps_lon.has_value();
+    if (!want_exif && !want_gps) return TIFFWriteDirectory(tif) != 0;
+    if (want_exif) TIFFSetField(tif, TIFFTAG_EXIFIFD, std::uint64_t{0});
+    if (want_gps) TIFFSetField(tif, TIFFTAG_GPSIFD, std::uint64_t{0});
+    if (!TIFFWriteDirectory(tif)) return false;
+
+    std::uint64_t exif_offset = 0;
+    if (want_exif) {
+        // The create functions return 0 on success (unlike most of libtiff).
+        if (TIFFCreateEXIFDirectory(tif) != 0) return false;
+        if (f.exposure_time) TIFFSetField(tif, EXIFTAG_EXPOSURETIME, *f.exposure_time);
+        if (f.f_number) TIFFSetField(tif, EXIFTAG_FNUMBER, *f.f_number);
+        if (f.iso) {
+            const std::uint16_t iso = static_cast<std::uint16_t>(std::clamp(*f.iso, 1, 65535));
+            TIFFSetField(tif, EXIFTAG_ISOSPEEDRATINGS, std::uint16_t{1}, &iso);
+        }
+        set_tiff_string(tif, EXIFTAG_DATETIMEORIGINAL, f.date_time_original);
+        if (f.focal_length) TIFFSetField(tif, EXIFTAG_FOCALLENGTH, *f.focal_length);
+        set_tiff_string(tif, EXIFTAG_LENSMODEL, f.lens);
+        const char version[4] = {'0', '2', '3', '2'};
+        TIFFSetField(tif, EXIFTAG_EXIFVERSION, version);
+        if (!TIFFWriteCustomDirectory(tif, &exif_offset)) return false;
+    }
+    std::uint64_t gps_offset = 0;
+    if (want_gps) {
+        if (TIFFCreateGPSDirectory(tif) != 0) return false;
+        const std::uint8_t version[4] = {2, 3, 0, 0};
+        TIFFSetField(tif, GPSTAG_VERSIONID, version);
+        TIFFSetField(tif, GPSTAG_LATITUDEREF, *f.gps_lat >= 0.0 ? "N" : "S");
+        set_tiff_rational_array(tif, GPSTAG_LATITUDE, dms(*f.gps_lat));
+        TIFFSetField(tif, GPSTAG_LONGITUDEREF, *f.gps_lon >= 0.0 ? "E" : "W");
+        set_tiff_rational_array(tif, GPSTAG_LONGITUDE, dms(*f.gps_lon));
+        if (f.gps_alt) {
+            TIFFSetField(tif, GPSTAG_ALTITUDEREF, *f.gps_alt < 0.0 ? 1 : 0);
+            TIFFSetField(tif, GPSTAG_ALTITUDE, std::fabs(*f.gps_alt));
+        }
+        if (!TIFFWriteCustomDirectory(tif, &gps_offset)) return false;
+    }
+    // Exports hold one image, so IFD0 is directory 0.
+    if (!TIFFSetDirectory(tif, 0)) return false;
+    if (want_exif) TIFFSetField(tif, TIFFTAG_EXIFIFD, exif_offset);
+    if (want_gps) TIFFSetField(tif, TIFFTAG_GPSIFD, gps_offset);
+    return TIFFWriteDirectory(tif) != 0;
 }
 
 }  // namespace
@@ -216,6 +293,14 @@ bool write_tiff(const std::filesystem::path& path, const cv::Mat& bgr, const Tif
     if (!options.icc.empty()) {
         TIFFSetField(tif, TIFFTAG_ICCPROFILE, static_cast<std::uint32_t>(options.icc.size()), options.icc.data());
     }
+    if (options.exif != nullptr) {
+        set_tiff_string(tif, TIFFTAG_IMAGEDESCRIPTION, options.exif->description);
+        set_tiff_string(tif, TIFFTAG_MAKE, options.exif->make);
+        set_tiff_string(tif, TIFFTAG_MODEL, options.exif->model);
+        set_tiff_string(tif, TIFFTAG_SOFTWARE, options.exif->software);
+        set_tiff_string(tif, TIFFTAG_ARTIST, options.exif->artist);
+        set_tiff_string(tif, TIFFTAG_COPYRIGHT, options.exif->copyright);
+    }
 
     const std::size_t row_bytes = static_cast<std::size_t>(width) * 3 * (eight_bit ? 1 : 2);
     std::vector<std::uint8_t> row(row_bytes);
@@ -239,7 +324,7 @@ bool write_tiff(const std::filesystem::path& path, const cv::Mat& bgr, const Tif
         }
         ok = TIFFWriteScanline(tif, row.data(), y, 0) >= 0;
     }
-    if (ok) ok = TIFFWriteDirectory(tif) != 0;
+    if (ok) ok = options.exif != nullptr ? write_tiff_exif_directories(tif, *options.exif) : TIFFWriteDirectory(tif) != 0;
     TIFFClose(tif);
     if (!ok) error = "libtiff failed while writing " + path.string();
     return ok;

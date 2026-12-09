@@ -3634,6 +3634,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
         std::optional<SolverInput> solver_input;
         std::optional<RenderPlan> render_plan;
         std::optional<FilmStockProfile> stock_profile;
+        // Kept for the EXIF block: the decode cache is released before the file is written.
+        NativeRawMetadata source_metadata;
         std::optional<PrintStockProfile> print_stock_profile;
         std::optional<PrintStockProfile> paper_stock_profile;
 
@@ -3750,6 +3752,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 ScopedStageTimer stage(response.engine, "export_image_render");
                 append_export_trace(project_root_, "export_image:render:start");
                 const auto& decoded = full_decode_cache_->decoded;
+                source_metadata = decoded.metadata;
                 Image analysis_rgb;
                 LuminanceImage analysis_luminance;
                 DecodedRawChannelMasks analysis_clipping_masks;
@@ -4195,19 +4198,29 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             // The pixels are sRGB, so the embedded profile is sRGB.
             const std::vector<std::uint8_t> icc =
                 request.embed_color_profile ? icc_profile_bytes(ExportColorSpace::SRGB) : std::vector<std::uint8_t>{};
+            const std::string film_name =
+                (stock_profile && stock_profile->stock_id != "none") ? stock_profile->stock_name : std::string{};
+            const std::string software =
+                request.software.empty() ? std::string("FilmLab ") + kEngineVersion : request.software;
+            const ExportExifFields exif_fields =
+                exif_fields_for(source_metadata, request.metadata, film_name, software, request.export_dpi);
+            // embed_metadata = false (older callers) writes no EXIF at all.
+            const std::vector<std::uint8_t> exif =
+                request.embed_metadata ? build_exif_tiff(exif_fields) : std::vector<std::uint8_t>{};
             bool written = false;
             std::string write_detail = "the encoder or file write failed for " + temporary_output.string();
             if (canonical_format == "jpeg") {
                 std::vector<std::uint8_t> bytes = encode_jpeg(output_mat, request.jpeg_quality);
-                written = splice_jpeg(bytes, {}, icc) && write_bytes_file(temporary_output, bytes);
+                written = splice_jpeg(bytes, exif, icc) && write_bytes_file(temporary_output, bytes);
             } else if (canonical_format == "png8" || canonical_format == "png16") {
                 std::vector<std::uint8_t> bytes = encode_png(output_mat);
-                written = splice_png(bytes, {}, icc) && write_bytes_file(temporary_output, bytes);
+                written = splice_png(bytes, exif, icc) && write_bytes_file(temporary_output, bytes);
             } else {
                 TiffWriteOptions tiff_options;
                 tiff_options.dpi = request.export_dpi;
                 tiff_options.compression = request.tiff_compression;
                 tiff_options.icc = icc;
+                tiff_options.exif = request.embed_metadata ? &exif_fields : nullptr;
                 written = write_tiff(temporary_output, output_mat, tiff_options, write_detail);
             }
             trace_mem(project_root_, "after_output_encode_write");

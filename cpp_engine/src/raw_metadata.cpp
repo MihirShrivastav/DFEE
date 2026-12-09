@@ -14,6 +14,7 @@
 #else
 #include <libraw.h>
 #endif
+#include "dfee/libraw_capture_facts.hpp"
 #endif
 
 namespace dfee {
@@ -123,6 +124,7 @@ NativeRawMetadataResponse read_raw_metadata_from_file(const NativeRawMetadataReq
     response.metadata.shutter_speed_str = format_shutter_speed(response.metadata.shutter_speed);
     response.metadata.aperture = other.aperture > 0.0F ? other.aperture : 4.0;
     response.metadata.focal_length = other.focal_len > 0.0F ? other.focal_len : 0.0;
+    apply_raw_capture_facts(response.metadata, capture_facts_from_libraw(other));
     response.metadata.white_balance_multipliers = {
         static_cast<double>(color.cam_mul[0] > 0.0F ? color.cam_mul[0] : 1.0F),
         static_cast<double>(color.cam_mul[1] > 0.0F ? color.cam_mul[1] : 1.0F),
