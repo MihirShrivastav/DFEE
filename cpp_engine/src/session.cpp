@@ -4193,6 +4193,13 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             } temporary_output_cleanup{temporary_output};
 
             trace_mem(project_root_, "before_output_alloc");
+            if (const char* gamut_report = std::getenv("DFEE_EXPORT_GAMUT_REPORT"); gamut_report != nullptr && std::string(gamut_report) == "1") {
+                // Research measurement (docs/film-look-development/export-wide-gamut-measurement.md).
+                const auto [lo, hi] = std::minmax_element(rendered.pixels.begin(), rendered.pixels.end());
+                append_export_trace(project_root_, "export_image:gamut_excess=" + std::to_string(gamut_excess_fraction(rendered)) +
+                                                       " min=" + std::to_string(rendered.pixels.empty() ? 0.0F : *lo) +
+                                                       " max=" + std::to_string(rendered.pixels.empty() ? 0.0F : *hi));
+            }
             const bool eight_bit_output = (canonical_format == "png8" || canonical_format == "jpeg" || canonical_format == "tiff8");
             const cv::Mat output_mat = quantize_srgb_bgr(rendered, eight_bit_output);
             // The pixels are sRGB, so the embedded profile is sRGB.

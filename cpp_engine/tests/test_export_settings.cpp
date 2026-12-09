@@ -515,6 +515,36 @@ void test_capture_facts() {
     std::printf("test_capture_facts passed\n");
 }
 
+void test_gamut_excess_fraction() {
+    dfee::Image in_gamut(8, 8, 3);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            in_gamut.at(x, y, 0) = static_cast<float>(x) / 7.0F;
+            in_gamut.at(x, y, 1) = static_cast<float>(y) / 7.0F;
+            in_gamut.at(x, y, 2) = 0.5F;
+        }
+    }
+    check(dfee::gamut_excess_fraction(in_gamut) == 0.0F, "in-gamut image has no excess");
+
+    dfee::Image half(8, 8, 3);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            const bool outside = x < 4;
+            half.at(x, y, 0) = outside ? 1.4F : 0.6F;
+            half.at(x, y, 1) = outside ? -0.2F : 0.3F;
+            half.at(x, y, 2) = outside ? -0.2F : 0.3F;
+        }
+    }
+    check(std::fabs(dfee::gamut_excess_fraction(half) - 0.5F) < 1e-6F, "half the pixels far outside sRGB");
+
+    dfee::Image barely(1, 1, 3);
+    barely.at(0, 0, 0) = 1.001F;
+    barely.at(0, 0, 1) = 1.0F;
+    barely.at(0, 0, 2) = 1.0F;
+    check(dfee::gamut_excess_fraction(barely) == 0.0F, "a sliver past white is under dE00 2");
+    std::printf("test_gamut_excess_fraction passed\n");
+}
+
 }  // namespace
 
 int main() {
@@ -532,6 +562,7 @@ int main() {
         test_exif_strip_all();
         test_tiff_exif();
         test_capture_facts();
+        test_gamut_excess_fraction();
     } catch (const std::exception& ex) {
         std::cerr << "dfee_export_settings_tests exception: " << ex.what() << "\n";
         return 1;

@@ -20,6 +20,10 @@ cv::Mat quantize_srgb_bgr(const Image& linear_rgb, bool eight_bit);
 
 std::vector<std::uint8_t> encode_jpeg(const cv::Mat& bgr8, int quality);
 std::vector<std::uint8_t> encode_png(const cv::Mat& bgr);
+// Fraction of pixels whose unclamped linear sRGB differs from the [0,1]-clamped value
+// by more than delta_e00 (CIEDE2000, CIELAB D65): colour an sRGB file cannot hold.
+float gamut_excess_fraction(const Image& linear_srgb, float delta_e00 = 2.0F);
+
 bool write_bytes_file(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes);
 
 }  // namespace dfee
