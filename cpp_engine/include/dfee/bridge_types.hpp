@@ -411,6 +411,10 @@ struct NativeExportRequest : NativePreviewRenderRequest {
     int export_dpi = 300;
     bool embed_metadata = true;
     std::string export_color_space = "srgb";
+    // TIFF only: none | lzw | zip (Adobe deflate, horizontal predictor).
+    std::string tiff_compression = "none";
+    // Embeds the ICC profile of the written pixels. The Lightroom round trip turns it off.
+    bool embed_color_profile = true;
     // Empty keeps the standard sibling-file naming policy. A caller that owns
     // a working file (for example Lightroom external editing) may request an
     // exact destination. The exporter writes a temporary sibling first and

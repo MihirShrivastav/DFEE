@@ -38,6 +38,7 @@ add_library(dfee_core STATIC
     src/export_memory_budget.cpp
     src/export_size.cpp
     src/export_encode.cpp
+    src/export_container.cpp
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp
@@ -108,6 +109,11 @@ endif()
 # zlib decodes Camera Raw XMP look tables (Adobe Color) in the native RAW developer.
 find_package(ZLIB REQUIRED)
 target_link_libraries(dfee_core PUBLIC ZLIB::ZLIB)
+
+# Export: ICC profiles (LittleCMS, MIT) and the TIFF writer (libtiff, BSD-style).
+find_package(lcms2 CONFIG REQUIRED)
+find_package(TIFF REQUIRED)
+target_link_libraries(dfee_core PUBLIC lcms2::lcms2 TIFF::TIFF)
 
 find_package(yaml-cpp CONFIG QUIET)
 if(yaml-cpp_FOUND)

@@ -1,3 +1,4 @@
+#include "dfee/export_container.hpp"
 #include "dfee/export_encode.hpp"
 #include "dfee/develop_scan.hpp"
 #include "dfee/light_character.hpp"
@@ -274,7 +275,10 @@ std::uint32_t compute_stable_grain_seed(
     const std::uint64_t pixels =
         static_cast<std::uint64_t>(std::max(width, 0)) * static_cast<std::uint64_t>(std::max(height, 0));
     const std::uint64_t rgb_float = pixels * 3ULL * sizeof(float);          // one full-res RGB image
-    const std::uint64_t output_bytes = pixels * ((format == "png8" || format == "jpeg") ? 3ULL : 6ULL);
+    const bool eight_bit = format == "png8" || format == "jpeg" || format == "tiff8";
+    // The quantised image, plus (JPEG, PNG) the encoded bytes held in memory before the write.
+    const bool encoded_in_memory = format == "png8" || format == "png16" || format == "jpeg";
+    const std::uint64_t output_bytes = pixels * (eight_bit ? 3ULL : 6ULL) * (encoded_in_memory ? 2ULL : 1ULL);
 
     std::uint64_t estimate;
     if (stock_enabled) {
@@ -3618,7 +3622,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
         if (canonical_format == "jpg") {
             canonical_format = "jpeg";
         }
-        if (canonical_format != "tiff" && canonical_format != "png16" && canonical_format != "png8" && canonical_format != "jpeg") {
+        if (canonical_format == "tiff16") {
+            canonical_format = "tiff";
+        }
+        if (canonical_format != "tiff" && canonical_format != "tiff8" && canonical_format != "png16" && canonical_format != "png8" && canonical_format != "jpeg") {
             canonical_format = "tiff";
         }
         response.export_format = canonical_format;
@@ -4109,6 +4116,9 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             if (canonical_format == "tiff") {
                 response.output_path = output_dir / (basename + "_" + stock_label + "_dfee.tif");
                 response.format_label = "16-bit TIFF";
+            } else if (canonical_format == "tiff8") {
+                response.output_path = output_dir / (basename + "_" + stock_label + "_dfee_8.tif");
+                response.format_label = "8-bit TIFF";
             } else if (canonical_format == "png16") {
                 response.output_path = output_dir / (basename + "_" + stock_label + "_dfee_16.png");
                 response.format_label = "16-bit PNG";
@@ -4146,7 +4156,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 std::string suffix = requested_output.extension().string();
                 std::ranges::transform(suffix, suffix.begin(), [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 const bool matching_extension =
-                    (canonical_format == "tiff" && (suffix == ".tif" || suffix == ".tiff")) ||
+                    ((canonical_format == "tiff" || canonical_format == "tiff8") && (suffix == ".tif" || suffix == ".tiff")) ||
                     (canonical_format == "png16" && suffix == ".png") ||
                     (canonical_format == "png8" && suffix == ".png") ||
                     (canonical_format == "jpeg" && (suffix == ".jpg" || suffix == ".jpeg"));
@@ -4180,25 +4190,25 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             } temporary_output_cleanup{temporary_output};
 
             trace_mem(project_root_, "before_output_alloc");
-            const bool eight_bit_output = (canonical_format == "png8" || canonical_format == "jpeg");
+            const bool eight_bit_output = (canonical_format == "png8" || canonical_format == "jpeg" || canonical_format == "tiff8");
             const cv::Mat output_mat = quantize_srgb_bgr(rendered, eight_bit_output);
+            // The pixels are sRGB, so the embedded profile is sRGB.
+            const std::vector<std::uint8_t> icc =
+                request.embed_color_profile ? icc_profile_bytes(ExportColorSpace::SRGB) : std::vector<std::uint8_t>{};
             bool written = false;
+            std::string write_detail = "the encoder or file write failed for " + temporary_output.string();
             if (canonical_format == "jpeg") {
-                written = write_bytes_file(temporary_output, encode_jpeg(output_mat, request.jpeg_quality));
+                std::vector<std::uint8_t> bytes = encode_jpeg(output_mat, request.jpeg_quality);
+                written = splice_jpeg(bytes, {}, icc) && write_bytes_file(temporary_output, bytes);
             } else if (canonical_format == "png8" || canonical_format == "png16") {
-                written = write_bytes_file(temporary_output, encode_png(output_mat));
+                std::vector<std::uint8_t> bytes = encode_png(output_mat);
+                written = splice_png(bytes, {}, icc) && write_bytes_file(temporary_output, bytes);
             } else {
-                const std::vector<int> tiff_params = {
-                    cv::IMWRITE_TIFF_COMPRESSION,
-                    cv::IMWRITE_TIFF_COMPRESSION_NONE,
-                    cv::IMWRITE_TIFF_RESUNIT,
-                    2,
-                    cv::IMWRITE_TIFF_XDPI,
-                    std::clamp(request.export_dpi, 1, 65535),
-                    cv::IMWRITE_TIFF_YDPI,
-                    std::clamp(request.export_dpi, 1, 65535),
-                };
-                written = cv::imwrite(temporary_output.string(), output_mat, tiff_params);
+                TiffWriteOptions tiff_options;
+                tiff_options.dpi = request.export_dpi;
+                tiff_options.compression = request.tiff_compression;
+                tiff_options.icc = icc;
+                written = write_tiff(temporary_output, output_mat, tiff_options, write_detail);
             }
             trace_mem(project_root_, "after_output_encode_write");
             if (!written) {
@@ -4206,7 +4216,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 response.error = {
                     .code = "EXPORT_WRITE_FAILED",
                     .user_message = "The native export could not be written to disk.",
-                    .detail = "the encoder or file write failed for " + temporary_output.string(),
+                    .detail = write_detail,
                 };
                 finalize_engine_metadata(response.engine);
                 return response;

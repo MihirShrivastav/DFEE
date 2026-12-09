@@ -8,6 +8,7 @@
     "yaml-cpp",
     "nlohmann-json",
     "tiff",
+    "lcms",
     "libpng",
     "libjpeg-turbo",
     "zlib"

@@ -1,15 +1,19 @@
 // Export settings: output size, encoding, colour profile, metadata, finishing and the
 // reduced-size render plan (docs/superpowers/specs/2026-12-09-export-settings-design.md).
+#include "dfee/export_container.hpp"
 #include "dfee/export_encode.hpp"
 #include "dfee/export_size.hpp"
 #include "dfee/image.hpp"
 
+#include <lcms2.h>
 #include <opencv2/imgcodecs.hpp>
+#include <tiffio.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <cstdio>
 #include <iostream>
 #include <stdexcept>
@@ -132,12 +136,179 @@ void test_quantize_matches_legacy() {
     std::printf("test_quantize_matches_legacy passed\n");
 }
 
+cv::Mat gradient_bgr(int w, int h, bool eight_bit) {
+    cv::Mat m(h, w, eight_bit ? CV_8UC3 : CV_16UC3);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            for (int c = 0; c < 3; ++c) {
+                const int v = (x * 7 + y * 13 + c * 61) % 256;
+                if (eight_bit) m.at<cv::Vec3b>(y, x)[c] = static_cast<std::uint8_t>(v);
+                else m.at<cv::Vec<std::uint16_t, 3>>(y, x)[c] = static_cast<std::uint16_t>(v * 257 + c);
+            }
+        }
+    }
+    return m;
+}
+
+bool contains(const std::vector<std::uint8_t>& bytes, const std::string& needle) {
+    return std::search(bytes.begin(), bytes.end(), needle.begin(), needle.end()) != bytes.end();
+}
+
+// Marker positions in a JPEG header, stopping at SOS.
+std::vector<std::pair<int, std::size_t>> jpeg_markers(const std::vector<std::uint8_t>& j) {
+    std::vector<std::pair<int, std::size_t>> out;
+    std::size_t i = 2;
+    while (i + 4 <= j.size() && j[i] == 0xFF) {
+        const int marker = j[i + 1];
+        out.emplace_back(marker, i);
+        if (marker == 0xDA) break;
+        i += 2 + ((static_cast<std::size_t>(j[i + 2]) << 8) | j[i + 3]);
+    }
+    return out;
+}
+
+void test_icc_profiles() {
+    using dfee::ExportColorSpace;
+    const auto srgb = dfee::icc_profile_bytes(ExportColorSpace::SRGB);
+    const auto p3 = dfee::icc_profile_bytes(ExportColorSpace::DisplayP3);
+    const auto adobe = dfee::icc_profile_bytes(ExportColorSpace::AdobeRGB);
+    for (const auto* bytes : {&srgb, &p3, &adobe}) {
+        check(!bytes->empty(), "profile bytes are produced");
+        cmsHPROFILE h = cmsOpenProfileFromMem(bytes->data(), static_cast<cmsUInt32Number>(bytes->size()));
+        check(h != nullptr, "profile parses");
+        check(cmsGetColorSpace(h) == cmsSigRgbData, "profile is RGB");
+        cmsCloseProfile(h);
+    }
+    check(p3 != srgb && adobe != srgb && p3 != adobe, "the three profiles differ");
+    check(dfee::parse_export_color_space("display_p3") == ExportColorSpace::DisplayP3, "parse p3");
+    check(dfee::parse_export_color_space("adobe_rgb") == ExportColorSpace::AdobeRGB, "parse adobe");
+    check(dfee::parse_export_color_space("nonsense") == ExportColorSpace::SRGB, "unknown is sRGB");
+    std::printf("test_icc_profiles passed\n");
+}
+
+void test_splice_jpeg() {
+    const cv::Mat m = gradient_bgr(32, 32, true);
+    std::vector<std::uint8_t> jpeg = dfee::encode_jpeg(m, 90);
+    const cv::Mat plain = cv::imdecode(jpeg, cv::IMREAD_COLOR);
+    const auto icc = dfee::icc_profile_bytes(dfee::ExportColorSpace::AdobeRGB);
+    const std::vector<std::uint8_t> exif(16, 0x2A);
+    check(dfee::splice_jpeg(jpeg, exif, icc), "splice succeeds");
+    check(same_bytes(cv::imdecode(jpeg, cv::IMREAD_COLOR), plain), "spliced JPEG decodes to the same pixels");
+    bool app1 = false, app2 = false;
+    for (const auto& [marker, at] : jpeg_markers(jpeg)) {
+        if (marker == 0xE1 && std::memcmp(&jpeg[at + 4], "Exif\0\0", 6) == 0) app1 = true;
+        if (marker == 0xE2 && std::memcmp(&jpeg[at + 4], "ICC_PROFILE\0", 12) == 0) {
+            app2 = true;
+            check(jpeg[at + 16] == 1 && jpeg[at + 17] == 1, "single ICC chunk is 1 of 1");
+        }
+    }
+    check(app1 && app2, "APP1 Exif and APP2 ICC_PROFILE present");
+
+    // A large profile is split into numbered chunks that reassemble to the original.
+    std::vector<std::uint8_t> big_icc(150000);
+    for (std::size_t i = 0; i < big_icc.size(); ++i) big_icc[i] = static_cast<std::uint8_t>(i * 31);
+    std::vector<std::uint8_t> jpeg2 = dfee::encode_jpeg(m, 90);
+    check(dfee::splice_jpeg(jpeg2, {}, big_icc), "large splice succeeds");
+    std::vector<std::uint8_t> rebuilt;
+    int chunks = 0;
+    for (const auto& [marker, at] : jpeg_markers(jpeg2)) {
+        check(marker != 0xE1, "no APP1 when EXIF is empty");
+        if (marker != 0xE2) continue;
+        const std::size_t len = (static_cast<std::size_t>(jpeg2[at + 2]) << 8) | jpeg2[at + 3];
+        ++chunks;
+        check(jpeg2[at + 16] == chunks && jpeg2[at + 17] == 3, "chunk sequence and count");
+        rebuilt.insert(rebuilt.end(), jpeg2.begin() + at + 18, jpeg2.begin() + at + 2 + len);
+    }
+    check(chunks == 3 && rebuilt == big_icc, "ICC chunks reassemble");
+    check(same_bytes(cv::imdecode(jpeg2, cv::IMREAD_COLOR), plain), "chunked JPEG decodes to the same pixels");
+    std::printf("test_splice_jpeg passed\n");
+}
+
+std::uint32_t be32(const std::vector<std::uint8_t>& b, std::size_t i) {
+    return (std::uint32_t{b[i]} << 24) | (std::uint32_t{b[i + 1]} << 16) | (std::uint32_t{b[i + 2]} << 8) | b[i + 3];
+}
+
+std::uint32_t crc32_of(const std::uint8_t* p, std::size_t n) {
+    std::uint32_t c = 0xFFFFFFFFu;
+    for (std::size_t i = 0; i < n; ++i) {
+        c ^= p[i];
+        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return c ^ 0xFFFFFFFFu;
+}
+
+void test_splice_png() {
+    const cv::Mat m = gradient_bgr(32, 32, false);
+    std::vector<std::uint8_t> png = dfee::encode_png(m);
+    const auto icc = dfee::icc_profile_bytes(dfee::ExportColorSpace::DisplayP3);
+    const std::vector<std::uint8_t> exif = {'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0};
+    check(dfee::splice_png(png, exif, icc), "splice succeeds");
+    std::vector<std::string> order;
+    std::size_t i = 8;
+    while (i + 12 <= png.size()) {
+        const std::uint32_t len = be32(png, i);
+        const std::string type(png.begin() + i + 4, png.begin() + i + 8);
+        check(crc32_of(&png[i + 4], len + 4) == be32(png, i + 8 + len), "CRC of " + type);
+        if (order.empty() || order.back() != type) order.push_back(type);
+        i += 12 + len;
+    }
+    const auto at = [&](const std::string& t) { return std::find(order.begin(), order.end(), t) - order.begin(); };
+    check(order.front() == "IHDR", "IHDR first");
+    check(at("iCCP") < at("IDAT") && at("eXIf") < at("IDAT"), "iCCP and eXIf precede IDAT");
+    check(at("iCCP") < static_cast<long long>(order.size()) && at("eXIf") < static_cast<long long>(order.size()), "both chunks present");
+    check(same_bytes(cv::imdecode(png, cv::IMREAD_UNCHANGED), m), "spliced PNG decodes to the same pixels");
+    std::printf("test_splice_png passed\n");
+}
+
+void test_write_tiff() {
+    const auto dir = std::filesystem::temp_directory_path() / "dfee_export_settings_tests";
+    std::filesystem::create_directories(dir);
+    const auto icc = dfee::icc_profile_bytes(dfee::ExportColorSpace::SRGB);
+    for (const bool eight : {true, false}) {
+        for (const std::string compression : {"none", "lzw", "zip"}) {
+            const cv::Mat m = gradient_bgr(40, 24, eight);
+            const auto path = dir / ("t_" + std::to_string(eight ? 8 : 16) + "_" + compression + ".tif");
+            dfee::TiffWriteOptions o;
+            o.dpi = 240;
+            o.compression = compression;
+            o.icc = icc;
+            std::string error;
+            check(dfee::write_tiff(path, m, o, error), "write_tiff " + compression + ": " + error);
+            TIFF* t = TIFFOpen(path.string().c_str(), "r");
+            check(t != nullptr, "libtiff opens the file");
+            std::uint16_t bps = 0, spp = 0, comp = 0, photometric = 0, unit = 0;
+            float xres = 0;
+            std::uint32_t icc_len = 0;
+            void* icc_data = nullptr;
+            TIFFGetField(t, TIFFTAG_BITSPERSAMPLE, &bps);
+            TIFFGetField(t, TIFFTAG_SAMPLESPERPIXEL, &spp);
+            TIFFGetField(t, TIFFTAG_COMPRESSION, &comp);
+            TIFFGetField(t, TIFFTAG_PHOTOMETRIC, &photometric);
+            TIFFGetField(t, TIFFTAG_RESOLUTIONUNIT, &unit);
+            TIFFGetField(t, TIFFTAG_XRESOLUTION, &xres);
+            check(TIFFGetField(t, TIFFTAG_ICCPROFILE, &icc_len, &icc_data) == 1 && icc_len == icc.size(), "ICC embedded");
+            TIFFClose(t);
+            check(bps == (eight ? 8 : 16) && spp == 3 && photometric == PHOTOMETRIC_RGB, "RGB layout");
+            const std::uint16_t want = compression == "lzw" ? COMPRESSION_LZW : compression == "zip" ? COMPRESSION_ADOBE_DEFLATE : COMPRESSION_NONE;
+            check(comp == want, "compression tag " + compression);
+            check(unit == RESUNIT_INCH && std::fabs(xres - 240.0F) < 0.01F, "resolution");
+            check(same_bytes(cv::imread(path.string(), cv::IMREAD_UNCHANGED), m), "pixels round-trip " + compression);
+        }
+    }
+    std::filesystem::remove_all(dir);
+    std::printf("test_write_tiff passed\n");
+}
+
 }  // namespace
 
 int main() {
     try {
         test_resolve_export_size();
         test_quantize_matches_legacy();
+        test_icc_profiles();
+        test_splice_jpeg();
+        test_splice_png();
+        test_write_tiff();
     } catch (const std::exception& ex) {
         std::cerr << "dfee_export_settings_tests exception: " << ex.what() << "\n";
         return 1;
