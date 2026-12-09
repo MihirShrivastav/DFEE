@@ -203,29 +203,29 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   hairline, wrap at 260px, centred under the control. Tooltip copy is one short,
   plain line: what the control does and which way each side goes ("Grain size.
   Larger is coarser."). No background or story.
-- **Export sheet (540 wide) — a form, not an inspector.** Labels right-aligned in a
-  92px column, controls 12px after it, rows 28 tall; the main boxes (preset, folder,
-  quality) share one 280px width, number fields are only as wide as their numbers, and
-  toggles are plain checkboxes (14px, radius 4, light fill with a dark check when on) —
-  never switch wells. Hairlines split Preset / Destination / Format.
-  *Preset* — dropdown with +, rename, delete (the last two for your own presets).
-  *Save to* — folder box opening a picker grouped Favourites / Recent / Folders, plus a
-  star. *File name* — template field, token chips that insert at the cursor, the
-  resulting name in caption, a note when the name is taken (danger for Replace/Skip).
-  *If it exists* — Add number / Replace / Skip. *Format* — JPEG / PNG / TIFF beside
-  8-bit / 16-bit (dimmed for JPEG); JPEG adds Quality (thin slider + number) and
-  "Limit file size to [ ] KB"; TIFF adds Compression.
-  Then three folding sections — title flush left with a caret, the one-line summary in
-  the control column when closed: *Size* (Resize to: Original, Width & height, Long
-  edge, Short edge, Megapixels, Percentage; W and H fields with the letter inside and a
-  chain between them — locked follows the photo's ratio from the side typed last,
-  unlocked is an exact box the photo fills with the edges cropped, never stretched;
-  px / in / cm at the Resolution ppi; Don't enlarge; a caption "frame → output", with the
-  print size or the real ppi), *Sharpen* (For: Off / Screen / Matte / Glossy; Amount),
-  *Metadata* (checkboxes, Artist, Copyright). The footer pairs a caption of what the
-  file will be ("16-bit TIFF · ZIP · sRGB") with Cancel and Export. The form scrolls
-  when taller than the window. After an export the canvas status line offers **Show in
-  folder**.
+- **Export sheet (520 wide) — a form on one grid.** Labels right-aligned in a 96px
+  column; the control column (12px after it) is four equal columns with 8px gutters, and
+  every control spans whole columns, so all boxes share one left and one right edge.
+  Everything is 28 tall, radius 6, inset with a hairline edge (segmented controls too);
+  control values 12px, labels 11px. Units sit inside their fields (px, ppi, KB, %, MP),
+  never beside them. Actions live inside what they act on: preset Save / Rename / Delete
+  at the foot of the preset menu, the favourite star inside the folder box, name tokens
+  behind a + inside the name field. Toggles are plain checkboxes (14px, radius 4, light
+  fill with a dark check when on), never switch wells.
+  *Preset* on top, then five sections with one header (hairline, 12/600 title at the
+  left edge, summary in the control column while folded, caret at the right):
+  *Destination* (Save to; File name with the resulting name and a taken-name note in
+  caption, danger for Replace/Skip; If it exists), *Format* (JPEG / PNG / TIFF and
+  8-bit / 16-bit, two columns each; Quality slider with its number in the last column;
+  "Limit to [ KB]"; TIFF Compression), *Size* (Resize to and px / in / cm, two columns
+  each; Width over Height, two columns, joined by a bracket with the ratio chain on it,
+  as in Photoshop's Image Size — locked follows the photo's ratio from the side typed
+  last, unlocked is an exact box the photo fills with the edges cropped, never stretched;
+  Resolution with Don't enlarge in column three; a caption "frame → output" with the
+  print size or the real ppi), *Sharpening* (For; Amount), *Metadata* (checkboxes,
+  Artist, Copyright). Destination and Format start open. The footer pairs a caption of
+  what the file will be with Cancel and Export. The form scrolls when taller than the
+  window. After an export the canvas status line offers **Show in folder**.
 
 ## Behaviour rules (kept from v1)
 

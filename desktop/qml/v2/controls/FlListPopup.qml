@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import DFEE
 
-// Picker popover: rows of {id, name, detail, group, art}. A row whose group differs
+// Picker popover: rows of {id, name, detail, group, art, sep}; a sep row is a hairline. A row whose group differs
 // from the row above gets a group caption. Row objectName "<rowPrefix><id>". Picking
 // emits picked(id) and closes; closing hands focus back to the window.
 Popup {
@@ -58,7 +58,14 @@ Popup {
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
             }
+            Item {
+                visible: modelData.sep === true
+                width: parent.width
+                height: visible ? 9 : 0
+                FlHairline { anchors.verticalCenter: parent.verticalCenter; width: parent.width }
+            }
             Rectangle {
+                visible: modelData.sep !== true
                 objectName: pop.rowPrefix + modelData.id
                 width: parent.width
                 height: rowItem.hasArt ? 40 : 28

@@ -43,6 +43,9 @@ expect:exportFolderPicker.visible=false
 expect:exportSheet.visible=true
 click:exportNameField@0.5,0.5
 key:16777233
+click:exportTokenButton@0.5,0.5
+wait:300
+expect:exportTokenPicker.visible=true
 click:exportToken_seq@0.5,0.5
 wait:200
 expect:exportPrefs.nameTemplate={name}_{film}{seq}

@@ -10,12 +10,16 @@ Rectangle {
     property var model: []
     property int currentIndex: 0
     property bool stretch: false
+    property int cornerRadius: Theme.barRadius    // forms use Theme.radiusControl to match their fields
+    property bool outlined: false                 // a hairline edge, as text fields have
     signal activated(int index)
     implicitWidth: row.implicitWidth + 4
     implicitHeight: Theme.segmentBarHeight
     height: implicitHeight
-    radius: Theme.barRadius
+    radius: cornerRadius
     color: Theme.well
+    border.width: outlined ? 1 : 0
+    border.color: Theme.hairline
     Row {
         id: row
         anchors.centerIn: parent
@@ -37,7 +41,7 @@ Rectangle {
                     ? (seg.width - 4 - row.spacing * Math.max(0, seg.model.length - 1)) / Math.max(1, seg.model.length)
                     : label.implicitWidth + 24
                 height: seg.height - 4
-                radius: Theme.barRadius - 2
+                radius: seg.cornerRadius - 2
                 color: on ? Theme.selected : (hover.hovered ? Theme.rowHover : "transparent")
                 border.width: activeFocus ? 1 : 0
                 border.color: Theme.focusRing
