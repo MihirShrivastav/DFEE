@@ -1,6 +1,6 @@
 # Export Settings: Design
 
-Date: 2026-12-09. Status: awaiting user approval.
+Date: 2026-12-09. Status: implemented (branch film-stage-completion).
 
 ## Intent
 

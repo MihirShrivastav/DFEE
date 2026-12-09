@@ -53,3 +53,30 @@ Film Lab works two ways:
    - Film Lab opens on that image. Pick a film stock, adjust, then click
      "Save & Return to Lightroom".
    - The finished copy appears stacked next to your original in Lightroom.
+
+
+EXPORTING A PHOTO (standalone mode)
+-----------------------------------
+File > Export (Ctrl+S) opens the export sheet.
+
+- Preset: Instagram (JPEG, 1080 px wide), Web 2048 (JPEG, 2048 px long
+  edge) or Print full size (16-bit TIFF, ZIP compressed, original size).
+  Changing any setting marks the preset "(edited)". The + button saves the
+  current settings as your own preset; your presets can be renamed or deleted.
+- Format: JPEG, 8- or 16-bit PNG, 8- or 16-bit TIFF. Every file is sRGB with
+  an embedded sRGB profile. JPEG can be limited to a file size in KB; the
+  quality is lowered until it fits. TIFF can be uncompressed, LZW or ZIP.
+- Image size: original, long or short edge, width, height, fit within,
+  megapixels, percentage, or print size (inches or cm at the chosen dpi).
+  "Don't enlarge" never makes the photo bigger than the original. For a
+  print size the photo can't fill at full dpi, the file keeps its own pixels
+  and the sheet shows the lower ppi it will actually print at.
+- Sharpening: off, screen, matte or glossy paper, at low, standard or high.
+- Metadata: camera and capture details are copied by default. Location is
+  copied only if you turn it on. Artist and Copyright are written when
+  filled in. "Strip all" removes everything except the colour profile.
+
+Smaller exports render faster: when the output is well below the original
+size, Film Lab renders at a reduced size for most stocks.
+"Save & Return to Lightroom" ignores these settings: it always writes the
+16-bit uncompressed sRGB TIFF Lightroom expects.

@@ -1297,7 +1297,9 @@ dfee::NativeExportRequest EngineController::buildExportRequest() const
     static_cast<dfee::NativePreviewRenderRequest&>(request) = buildPreviewRequest();
     request.write_report = false;   // the desktop keeps no JSON report beside photos
     if (exportPrefs_) request = applyExportPrefs(std::move(request), *exportPrefs_);
-    request.software = ("FilmLab " + QCoreApplication::applicationVersion()).trimmed().toStdString();
+    // No app version set: leave it empty so the engine writes "FilmLab <engine version>".
+    const QString appVersion = QCoreApplication::applicationVersion();
+    if (!appVersion.isEmpty()) request.software = ("FilmLab " + appVersion).toStdString();
     if (lightroomRoundTrip_) {
         // Lightroom's working TIFF: full size, unsharpened, no profile or metadata of ours.
         request.export_format = "tiff";
