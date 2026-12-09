@@ -16,6 +16,9 @@ namespace dfee {
 // Area averaging when shrinking, Lanczos when enlarging; float in, float out.
 Image resample_linear(const Image& src, int width, int height);
 
+// The centred width x height region (no larger than the source).
+Image crop_center(const Image& src, int width, int height);
+
 // Unsharp mask on the sRGB-encoded luminance; each pixel's RGB is scaled by the luminance
 // gain so hue holds. Screen radius is set at the output size, print radius at the effective ppi.
 void apply_output_sharpening(Image& linear_rgb, const OutputSharpening& sharpening, int output_long_edge,

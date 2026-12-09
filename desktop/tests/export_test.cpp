@@ -236,8 +236,11 @@ private slots:
         p.applyPreset("Instagram");
         QCOMPARE(p.format(), QString("jpeg"));
         QCOMPARE(p.jpegQuality(), 90);
-        QCOMPARE(p.sizeMode(), QString("width"));
-        QCOMPARE(p.sizePixels(), 1080);
+        QCOMPARE(p.sizeMode(), QString("dimensions"));
+        QCOMPARE(p.sizeWidth(), 1080.0);
+        QCOMPARE(p.sizeUnit(), QString("px"));
+        QVERIFY(p.ratioLocked());
+        QCOMPARE(p.lockedSide(), QString("width"));
         QCOMPARE(p.sharpenMedium(), QString("screen"));
         QCOMPARE(p.sharpenAmount(), QString("standard"));
         QCOMPARE(p.colorSpace(), QString("srgb"));
@@ -248,7 +251,7 @@ private slots:
         p.applyPreset("Web 2048");
         QCOMPARE(p.jpegQuality(), 85);
         QCOMPARE(p.sizeMode(), QString("long"));
-        QCOMPARE(p.sizePixels(), 2048);
+        QCOMPARE(p.edgeLength(), 2048.0);
 
         p.applyPreset("Print full size");
         QCOMPARE(p.format(), QString("tiff"));
@@ -293,7 +296,7 @@ private slots:
         q.applyPreset("Instagram");
         q.applyPreset("Blog");
         QCOMPARE(q.sharpenAmount(), QString("high"));
-        QCOMPARE(q.sizePixels(), 2048);
+        QCOMPARE(q.edgeLength(), 2048.0);
         QCOMPARE(q.artist(), QString::fromUtf8("Zo\xC3\xAB M\xC3\xBCller"));
         QVERIFY(q.renamePreset("Blog", "Journal"));
         QVERIFY(!q.renamePreset("Journal", "Web 2048"));
@@ -312,15 +315,14 @@ private slots:
         {
             ExportPrefs p(ini);
             p.setFormat("tiff8");
-            p.setSizeMode("print");
-            p.setSizePixels(1600);
-            p.setFitWidth(1200);
-            p.setFitHeight(900);
+            p.setSizeMode("dimensions");
+            p.setSizeWidth(20.0);
+            p.setSizeHeight(30.0);
+            p.setEdgeLength(1600.0);
+            p.setSizeUnit("cm");
+            p.setRatioLocked(false);
             p.setMegapixels(8.5);
             p.setPercent(25.0);
-            p.setPrintWidth(20.0);
-            p.setPrintHeight(30.0);
-            p.setPrintUnit("cm");
             p.setDontEnlarge(false);
             p.setSharpenMedium("matte");
             p.setSharpenAmount("low");
@@ -335,15 +337,15 @@ private slots:
         }
         ExportPrefs q(ini);
         QCOMPARE(q.format(), QString("tiff8"));
-        QCOMPARE(q.sizeMode(), QString("print"));
-        QCOMPARE(q.sizePixels(), 1600);
-        QCOMPARE(q.fitWidth(), 1200);
-        QCOMPARE(q.fitHeight(), 900);
+        QCOMPARE(q.sizeMode(), QString("dimensions"));
+        QCOMPARE(q.sizeWidth(), 20.0);
+        QCOMPARE(q.sizeHeight(), 30.0);
+        QCOMPARE(q.lockedSide(), QString("height"));   // the last side typed drives a locked ratio
+        QCOMPARE(q.edgeLength(), 1600.0);
+        QCOMPARE(q.sizeUnit(), QString("cm"));
+        QVERIFY(!q.ratioLocked());
         QCOMPARE(q.megapixels(), 8.5);
         QCOMPARE(q.percent(), 25.0);
-        QCOMPARE(q.printWidth(), 20.0);
-        QCOMPARE(q.printHeight(), 30.0);
-        QCOMPARE(q.printUnit(), QString("cm"));
         QVERIFY(!q.dontEnlarge());
         QCOMPARE(q.sharpenMedium(), QString("matte"));
         QCOMPARE(q.sharpenAmount(), QString("low"));
@@ -367,6 +369,54 @@ private slots:
         QCOMPARE(QString::fromStdString(r.export_color_space), QString("srgb"));
         QVERIFY(r.embed_color_profile);
         QVERIFY(r.metadata.copy_capture && !r.metadata.include_location && !r.metadata.strip_all);
+    }
+
+    void dimensionsMapToRequest()
+    {
+        QTemporaryDir dir;
+        ExportPrefs p(dir.filePath("ui.ini"));
+        p.setDpi(300);
+        p.setSizeMode("dimensions");
+        p.setSizeUnit("in");
+        p.setSizeWidth(8.0);
+        p.setSizeHeight(10.0);
+        p.setRatioLocked(false);   // exact box: fill and crop
+        dfee::NativeExportRequest r = applyExportPrefs({}, p);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::Exact);
+        QCOMPARE(r.size.fit_width, 2400);
+        QCOMPARE(r.size.fit_height, 3000);
+        p.setRatioLocked(true);    // the side typed last drives
+        r = applyExportPrefs({}, p);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::Height);
+        QCOMPARE(r.size.pixels, 3000);
+        p.setSizeWidth(8.0);
+        r = applyExportPrefs({}, p);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::Width);
+        QCOMPARE(r.size.pixels, 2400);
+        p.setSizeMode("long");
+        p.setSizeUnit("cm");
+        p.setEdgeLength(10.0);
+        r = applyExportPrefs({}, p);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::LongEdge);
+        QCOMPARE(r.size.pixels, 1181);   // 10 cm at 300 ppi
+    }
+
+    void legacySizeModesMigrate()
+    {
+        QJsonObject width{{"sizeMode", "width"}, {"sizePixels", 1080}};
+        ExportPrefs::Look l = ExportPrefs::Look::fromJson(width);
+        QCOMPARE(l.sizeMode, QString("dimensions"));
+        QCOMPARE(l.sizeWidth, 1080.0);
+        QCOMPARE(l.lockedSide, QString("width"));
+        QVERIFY(l.ratioLocked);
+        QJsonObject print{{"sizeMode", "print"}, {"printWidth", 8.0}, {"printHeight", 10.0}, {"printUnit", "cm"}};
+        l = ExportPrefs::Look::fromJson(print);
+        QCOMPARE(l.sizeMode, QString("dimensions"));
+        QCOMPARE(l.sizeUnit, QString("cm"));
+        QCOMPARE(l.sizeWidth, 8.0);
+        QCOMPARE(l.sizeHeight, 10.0);
+        QJsonObject edge{{"sizeMode", "long"}, {"sizePixels", 1600}};
+        QCOMPARE(ExportPrefs::Look::fromJson(edge).edgeLength, 1600.0);
     }
 
     void presetMapsToRequest()

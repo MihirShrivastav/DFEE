@@ -627,6 +627,36 @@ dfee::Image flat_image(int w, int h, float r, float g, float b) {
     return image;
 }
 
+void test_exact_size_fills_and_crops() {
+    ExportSizeSettings s;
+    s.mode = ExportSizeMode::Exact;
+    s.fit_width = 1080;
+    s.fit_height = 1350;  // 4:5 from a 3:2 frame: fill the height, crop the width
+    const auto r = size_of(6000, 4000, s);
+    check(is(r, 1080, 1350), "exact 1080 x 1350");
+    check(r.cover_width == 2025 && r.cover_height == 1350, "resampled to cover the box before the crop");
+    check(!r.limited_by_source, "a reduction is not limited");
+    s.fit_width = 8000;
+    s.fit_height = 8000;  // larger than the source with Don't enlarge: keep the box shape at source scale
+    const auto big = size_of(6000, 4000, s);
+    check(is(big, 4000, 4000) && big.cover_width == 6000 && big.cover_height == 4000 && big.limited_by_source,
+          "don't enlarge keeps the box shape at the source scale");
+    s.mode = ExportSizeMode::LongEdge;
+    const auto plain = size_of(6000, 4000, s);
+    check(plain.cover_width == plain.width && plain.cover_height == plain.height, "other modes need no crop");
+    std::printf("test_exact_size_fills_and_crops passed\n");
+}
+
+void test_crop_center() {
+    dfee::Image image = flat_image(10, 4, 0.1F, 0.1F, 0.1F);
+    image.at(3, 0, 0) = 0.9F;   // first column kept
+    image.at(2, 0, 0) = 0.5F;   // cropped away
+    const dfee::Image out = dfee::crop_center(image, 4, 4);
+    check(out.width == 4 && out.height == 4, "crop size");
+    check(out.at(0, 0, 0) == 0.9F, "crop is centred");
+    std::printf("test_crop_center passed\n");
+}
+
 void test_resample_sizes() {
     const dfee::Image grey = flat_image(600, 400, 0.18F, 0.18F, 0.18F);
     const dfee::Image down = dfee::resample_linear(grey, 300, 200);
@@ -800,6 +830,8 @@ int main() {
         test_jpeg_within_fits();
         test_jpeg_within_unreachable();
         test_plan_export_render();
+        test_exact_size_fills_and_crops();
+        test_crop_center();
         test_rotated_long_edge();
         test_geometry_output_size_matches();
     } catch (const std::exception& ex) {

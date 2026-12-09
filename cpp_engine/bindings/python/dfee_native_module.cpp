@@ -385,6 +385,7 @@ dfee::NativeExportRequest export_request_from_dict(PyObject* dict) {
                     : mode == "megapixels" ? ExportSizeMode::Megapixels
                     : mode == "percent"    ? ExportSizeMode::Percent
                     : mode == "print"      ? ExportSizeMode::Print
+                    : mode == "exact"      ? ExportSizeMode::Exact
                                            : ExportSizeMode::Original;
         size.pixels = dict_int(dict, "size_pixels", size.pixels);
         size.fit_width = dict_int(dict, "size_fit_width", size.fit_width);

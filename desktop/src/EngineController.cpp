@@ -1284,10 +1284,12 @@ QVariantMap EngineController::exportSizePreview() const
     const auto [frameW, frameH] = dfee::geometry_output_size(width, height, g);
     const dfee::NativeExportRequest request = applyExportPrefs({}, *exportPrefs_);
     const dfee::ExportSize size = dfee::resolve_export_size(frameW, frameH, request.size);
-    const bool print = request.size.mode == dfee::ExportSizeMode::Print;
+    // frame: the photo as cropped and rotated, for the locked ratio and the "from" size.
     return {{QStringLiteral("width"), size.width},
             {QStringLiteral("height"), size.height},
-            {QStringLiteral("effectiveDpi"), print ? size.effective_dpi : exportPrefs_->dpi()},
+            {QStringLiteral("frameWidth"), frameW},
+            {QStringLiteral("frameHeight"), frameH},
+            {QStringLiteral("cropped"), size.cover_width != size.width || size.cover_height != size.height},
             {QStringLiteral("limited"), size.limited_by_source}};
 }
 

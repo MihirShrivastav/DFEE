@@ -3702,7 +3702,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 const int render_h = std::max(1, static_cast<int>(std::lround(decoded.rgb_linear.height * render_scale)));
                 append_export_trace(project_root_, "export_image:render_scale=" + std::to_string(render_scale));
                 std::uint64_t estimated_peak = estimate_export_peak_bytes(
-                    render_w, render_h, planned_output.width, planned_output.height, canonical_format, true,
+                    render_w, render_h, planned_output.cover_width, planned_output.cover_height, canonical_format, true,
                     request.sharpening.medium != SharpenMedium::None);
                 if (stock_profile.has_value() && request.scene_analysis_version == 2 &&
                     stock_profile->numeric_values.contains("hue_saturation_response.red_source_chroma_protection") &&
@@ -4212,8 +4212,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 : resolve_export_size(rendered.width, rendered.height, request.size);
             const int effective_dpi =
                 request.size.mode == ExportSizeMode::Print ? output_size.effective_dpi : request.export_dpi;
+            if (output_size.cover_width != rendered.width || output_size.cover_height != rendered.height) {
+                rendered = resample_linear(rendered, output_size.cover_width, output_size.cover_height);
+            }
             if (output_size.width != rendered.width || output_size.height != rendered.height) {
-                rendered = resample_linear(rendered, output_size.width, output_size.height);
+                rendered = crop_center(rendered, output_size.width, output_size.height);  // Exact size
             }
             if (request.sharpening.medium != SharpenMedium::None) {
                 apply_output_sharpening(rendered, request.sharpening, std::max(rendered.width, rendered.height), effective_dpi);

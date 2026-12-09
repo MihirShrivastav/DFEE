@@ -74,6 +74,21 @@ Image resample_linear(const Image& src, const int width, const int height) {
     return out;
 }
 
+Image crop_center(const Image& src, const int width, const int height) {
+    const int w = std::clamp(width, 1, src.width);
+    const int h = std::clamp(height, 1, src.height);
+    if (w == src.width && h == src.height) return src;
+    const int x0 = (src.width - w) / 2;
+    const int y0 = (src.height - h) / 2;
+    Image out(w, h, src.channels);
+    const std::size_t row = static_cast<std::size_t>(w) * src.channels;
+    for (int y = 0; y < h; ++y) {
+        const auto from = src.pixels.begin() + (static_cast<std::size_t>(y0 + y) * src.width + x0) * src.channels;
+        std::copy(from, from + static_cast<std::ptrdiff_t>(row), out.pixels.begin() + static_cast<std::size_t>(y) * row);
+    }
+    return out;
+}
+
 void apply_output_sharpening(Image& image, const OutputSharpening& sharpening, const int output_long_edge,
                              const int effective_ppi) {
     (void)output_long_edge;  // the image is already at the output size

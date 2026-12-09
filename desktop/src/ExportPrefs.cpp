@@ -13,12 +13,12 @@ namespace {
 const QString kDefaultTemplate = QStringLiteral("{name}_{film}");
 const QStringList kFormats{QStringLiteral("jpeg"), QStringLiteral("png8"), QStringLiteral("png16"), QStringLiteral("tiff"),
                            QStringLiteral("tiff8")};
-const QStringList kSizeModes{QStringLiteral("original"), QStringLiteral("long"),       QStringLiteral("short"),
-                             QStringLiteral("width"),    QStringLiteral("height"),     QStringLiteral("fit"),
-                             QStringLiteral("megapixels"), QStringLiteral("percent"), QStringLiteral("print")};
+const QStringList kSizeModes{QStringLiteral("original"), QStringLiteral("dimensions"), QStringLiteral("long"),
+                             QStringLiteral("short"),    QStringLiteral("megapixels"), QStringLiteral("percent")};
 const QStringList kMedia{QStringLiteral("none"), QStringLiteral("screen"), QStringLiteral("matte"), QStringLiteral("glossy")};
 const QStringList kAmounts{QStringLiteral("standard"), QStringLiteral("low"), QStringLiteral("high")};
-const QStringList kUnits{QStringLiteral("in"), QStringLiteral("cm")};
+const QStringList kUnits{QStringLiteral("px"), QStringLiteral("in"), QStringLiteral("cm")};
+const QStringList kSides{QStringLiteral("width"), QStringLiteral("height")};
 const QStringList kCompressions{QStringLiteral("none"), QStringLiteral("lzw"), QStringLiteral("zip")};
 
 QString oneOf(const QStringList& allowed, const QString& value)
@@ -32,14 +32,15 @@ QList<QPair<QString, ExportPrefs::Look>> builtInPresets()
     ExportPrefs::Look instagram;
     instagram.format = QStringLiteral("jpeg");
     instagram.jpegQuality = 90;
-    instagram.sizeMode = QStringLiteral("width");
-    instagram.sizePixels = 1080;
+    instagram.sizeMode = QStringLiteral("dimensions");
+    instagram.sizeWidth = 1080.0;
+    instagram.sizeHeight = 720.0;
     instagram.sharpenMedium = QStringLiteral("screen");
 
     ExportPrefs::Look web = instagram;
     web.jpegQuality = 85;
     web.sizeMode = QStringLiteral("long");
-    web.sizePixels = 2048;
+    web.edgeLength = 2048.0;
 
     ExportPrefs::Look print;
     print.format = QStringLiteral("tiff");
@@ -180,14 +181,31 @@ void ExportPrefs::setLookValue(T Look::*field, const T& value)
 void ExportPrefs::setFormat(const QString& format) { setLookValue(&Look::format, oneOf(kFormats, format)); }
 void ExportPrefs::setJpegQuality(int quality) { setLookValue(&Look::jpegQuality, std::clamp(quality, 1, 100)); }
 void ExportPrefs::setSizeMode(const QString& mode) { setLookValue(&Look::sizeMode, oneOf(kSizeModes, mode)); }
-void ExportPrefs::setSizePixels(int pixels) { setLookValue(&Look::sizePixels, std::clamp(pixels, 16, 65000)); }
-void ExportPrefs::setFitWidth(int pixels) { setLookValue(&Look::fitWidth, std::clamp(pixels, 16, 65000)); }
-void ExportPrefs::setFitHeight(int pixels) { setLookValue(&Look::fitHeight, std::clamp(pixels, 16, 65000)); }
+void ExportPrefs::setSizeWidth(double width)
+{
+    // Typing a side makes it the one a locked ratio follows.
+    const double value = std::clamp(width, 0.01, 65000.0);
+    if (look_.sizeWidth == value && look_.lockedSide == QLatin1String("width")) return;
+    look_.sizeWidth = value;
+    look_.lockedSide = QStringLiteral("width");
+    if (!preset_.isEmpty()) presetEdited_ = true;
+    save();
+}
+void ExportPrefs::setSizeHeight(double height)
+{
+    // Typing a side makes it the one a locked ratio follows.
+    const double value = std::clamp(height, 0.01, 65000.0);
+    if (look_.sizeHeight == value && look_.lockedSide == QLatin1String("height")) return;
+    look_.sizeHeight = value;
+    look_.lockedSide = QStringLiteral("height");
+    if (!preset_.isEmpty()) presetEdited_ = true;
+    save();
+}
+void ExportPrefs::setEdgeLength(double length) { setLookValue(&Look::edgeLength, std::clamp(length, 0.01, 65000.0)); }
+void ExportPrefs::setSizeUnit(const QString& unit) { setLookValue(&Look::sizeUnit, oneOf(kUnits, unit)); }
+void ExportPrefs::setRatioLocked(bool on) { setLookValue(&Look::ratioLocked, on); }
 void ExportPrefs::setMegapixels(double megapixels) { setLookValue(&Look::megapixels, std::clamp(megapixels, 0.1, 400.0)); }
 void ExportPrefs::setPercent(double percent) { setLookValue(&Look::percent, std::clamp(percent, 1.0, 400.0)); }
-void ExportPrefs::setPrintWidth(double width) { setLookValue(&Look::printWidth, std::clamp(width, 0.5, 200.0)); }
-void ExportPrefs::setPrintHeight(double height) { setLookValue(&Look::printHeight, std::clamp(height, 0.5, 200.0)); }
-void ExportPrefs::setPrintUnit(const QString& unit) { setLookValue(&Look::printUnit, oneOf(kUnits, unit)); }
 void ExportPrefs::setDontEnlarge(bool on) { setLookValue(&Look::dontEnlarge, on); }
 void ExportPrefs::setSharpenMedium(const QString& medium) { setLookValue(&Look::sharpenMedium, oneOf(kMedia, medium)); }
 void ExportPrefs::setSharpenAmount(const QString& amount) { setLookValue(&Look::sharpenAmount, oneOf(kAmounts, amount)); }
@@ -213,14 +231,13 @@ ExportPrefs::Look ExportPrefs::sanitized(Look l)
     l.format = oneOf(kFormats, l.format);
     l.jpegQuality = std::clamp(l.jpegQuality, 1, 100);
     l.sizeMode = oneOf(kSizeModes, l.sizeMode);
-    l.sizePixels = std::clamp(l.sizePixels, 16, 65000);
-    l.fitWidth = std::clamp(l.fitWidth, 16, 65000);
-    l.fitHeight = std::clamp(l.fitHeight, 16, 65000);
+    l.sizeWidth = std::clamp(l.sizeWidth, 0.01, 65000.0);
+    l.sizeHeight = std::clamp(l.sizeHeight, 0.01, 65000.0);
+    l.lockedSide = oneOf(kSides, l.lockedSide);
+    l.edgeLength = std::clamp(l.edgeLength, 0.01, 65000.0);
+    l.sizeUnit = oneOf(kUnits, l.sizeUnit);
     l.megapixels = std::clamp(l.megapixels, 0.1, 400.0);
     l.percent = std::clamp(l.percent, 1.0, 400.0);
-    l.printWidth = std::clamp(l.printWidth, 0.5, 200.0);
-    l.printHeight = std::clamp(l.printHeight, 0.5, 200.0);
-    l.printUnit = oneOf(kUnits, l.printUnit);
     l.sharpenMedium = oneOf(kMedia, l.sharpenMedium);
     l.sharpenAmount = oneOf(kAmounts, l.sharpenAmount);
     if (!kWideGamutOffered) l.colorSpace = QStringLiteral("srgb");
@@ -233,11 +250,12 @@ QJsonObject ExportPrefs::Look::toJson() const
 {
     return QJsonObject{
         {QStringLiteral("format"), format},           {QStringLiteral("jpegQuality"), jpegQuality},
-        {QStringLiteral("sizeMode"), sizeMode},       {QStringLiteral("sizePixels"), sizePixels},
-        {QStringLiteral("fitWidth"), fitWidth},       {QStringLiteral("fitHeight"), fitHeight},
+        {QStringLiteral("sizeMode"), sizeMode},       {QStringLiteral("sizeWidth"), sizeWidth},
+        {QStringLiteral("sizeHeight"), sizeHeight},   {QStringLiteral("ratioLocked"), ratioLocked},
+        {QStringLiteral("lockedSide"), lockedSide},   {QStringLiteral("edgeLength"), edgeLength},
+        {QStringLiteral("sizeUnit"), sizeUnit},
         {QStringLiteral("megapixels"), megapixels},   {QStringLiteral("percent"), percent},
-        {QStringLiteral("printWidth"), printWidth},   {QStringLiteral("printHeight"), printHeight},
-        {QStringLiteral("printUnit"), printUnit},     {QStringLiteral("dontEnlarge"), dontEnlarge},
+        {QStringLiteral("dontEnlarge"), dontEnlarge},
         {QStringLiteral("sharpenMedium"), sharpenMedium}, {QStringLiteral("sharpenAmount"), sharpenAmount},
         {QStringLiteral("colorSpace"), colorSpace},   {QStringLiteral("copyMetadata"), copyMetadata},
         {QStringLiteral("includeLocation"), includeLocation}, {QStringLiteral("stripMetadata"), stripMetadata},
@@ -253,14 +271,34 @@ ExportPrefs::Look ExportPrefs::Look::fromJson(const QJsonObject& j)
     l.format = j.value(QStringLiteral("format")).toString(l.format);
     l.jpegQuality = j.value(QStringLiteral("jpegQuality")).toInt(l.jpegQuality);
     l.sizeMode = j.value(QStringLiteral("sizeMode")).toString(l.sizeMode);
-    l.sizePixels = j.value(QStringLiteral("sizePixels")).toInt(l.sizePixels);
-    l.fitWidth = j.value(QStringLiteral("fitWidth")).toInt(l.fitWidth);
-    l.fitHeight = j.value(QStringLiteral("fitHeight")).toInt(l.fitHeight);
+    l.sizeWidth = j.value(QStringLiteral("sizeWidth")).toDouble(l.sizeWidth);
+    l.sizeHeight = j.value(QStringLiteral("sizeHeight")).toDouble(l.sizeHeight);
+    l.ratioLocked = j.value(QStringLiteral("ratioLocked")).toBool(l.ratioLocked);
+    l.lockedSide = j.value(QStringLiteral("lockedSide")).toString(l.lockedSide);
+    l.edgeLength = j.value(QStringLiteral("edgeLength")).toDouble(l.edgeLength);
+    l.sizeUnit = j.value(QStringLiteral("sizeUnit")).toString(l.sizeUnit);
     l.megapixels = j.value(QStringLiteral("megapixels")).toDouble(l.megapixels);
     l.percent = j.value(QStringLiteral("percent")).toDouble(l.percent);
-    l.printWidth = j.value(QStringLiteral("printWidth")).toDouble(l.printWidth);
-    l.printHeight = j.value(QStringLiteral("printHeight")).toDouble(l.printHeight);
-    l.printUnit = j.value(QStringLiteral("printUnit")).toString(l.printUnit);
+    // Settings saved before width x height: width / height / fit / print become dimensions.
+    const double pixels = j.value(QStringLiteral("sizePixels")).toDouble(0.0);
+    if (pixels > 0.0 && (l.sizeMode == QLatin1String("long") || l.sizeMode == QLatin1String("short"))
+        && !j.contains(QStringLiteral("edgeLength"))) {
+        l.edgeLength = pixels;
+    }
+    if (l.sizeMode == QLatin1String("width") || l.sizeMode == QLatin1String("height")) {
+        l.lockedSide = l.sizeMode;
+        (l.sizeMode == QLatin1String("width") ? l.sizeWidth : l.sizeHeight) = pixels > 0.0 ? pixels : 2048.0;
+        l.sizeMode = QStringLiteral("dimensions");
+    } else if (l.sizeMode == QLatin1String("fit")) {
+        l.sizeWidth = j.value(QStringLiteral("fitWidth")).toDouble(2048.0);
+        l.sizeHeight = j.value(QStringLiteral("fitHeight")).toDouble(2048.0);
+        l.sizeMode = QStringLiteral("dimensions");
+    } else if (l.sizeMode == QLatin1String("print")) {
+        l.sizeWidth = j.value(QStringLiteral("printWidth")).toDouble(8.0);
+        l.sizeHeight = j.value(QStringLiteral("printHeight")).toDouble(10.0);
+        l.sizeUnit = j.value(QStringLiteral("printUnit")).toString(QStringLiteral("in"));
+        l.sizeMode = QStringLiteral("dimensions");
+    }
     l.dontEnlarge = j.value(QStringLiteral("dontEnlarge")).toBool(l.dontEnlarge);
     l.sharpenMedium = j.value(QStringLiteral("sharpenMedium")).toString(l.sharpenMedium);
     l.sharpenAmount = j.value(QStringLiteral("sharpenAmount")).toString(l.sharpenAmount);
@@ -378,23 +416,36 @@ dfee::NativeExportRequest applyExportPrefs(dfee::NativeExportRequest request, co
 
     using dfee::ExportSizeMode;
     const QString& m = l.sizeMode;
+    // Lengths in inches or centimetres become pixels at the export ppi.
+    const double ppi = prefs.dpi();
+    const auto toPixels = [&](double v) {
+        const double px = l.sizeUnit == QLatin1String("in")   ? v * ppi
+                          : l.sizeUnit == QLatin1String("cm") ? v / 2.54 * ppi
+                                                              : v;
+        return std::max(1, static_cast<int>(std::lround(px)));
+    };
     request.size.mode = m == QLatin1String("long")         ? ExportSizeMode::LongEdge
                         : m == QLatin1String("short")      ? ExportSizeMode::ShortEdge
-                        : m == QLatin1String("width")      ? ExportSizeMode::Width
-                        : m == QLatin1String("height")     ? ExportSizeMode::Height
-                        : m == QLatin1String("fit")        ? ExportSizeMode::Fit
                         : m == QLatin1String("megapixels") ? ExportSizeMode::Megapixels
                         : m == QLatin1String("percent")    ? ExportSizeMode::Percent
-                        : m == QLatin1String("print")      ? ExportSizeMode::Print
                                                            : ExportSizeMode::Original;
-    request.size.pixels = l.sizePixels;
-    request.size.fit_width = l.fitWidth;
-    request.size.fit_height = l.fitHeight;
+    if (m == QLatin1String("dimensions")) {
+        if (!l.ratioLocked) {
+            request.size.mode = ExportSizeMode::Exact;   // fill the box, crop the overflow
+            request.size.fit_width = toPixels(l.sizeWidth);
+            request.size.fit_height = toPixels(l.sizeHeight);
+        } else if (l.lockedSide == QLatin1String("height")) {
+            request.size.mode = ExportSizeMode::Height;
+            request.size.pixels = toPixels(l.sizeHeight);
+        } else {
+            request.size.mode = ExportSizeMode::Width;
+            request.size.pixels = toPixels(l.sizeWidth);
+        }
+    } else {
+        request.size.pixels = toPixels(l.edgeLength);
+    }
     request.size.megapixels = l.megapixels;
     request.size.percent = l.percent;
-    request.size.print_width = l.printWidth;
-    request.size.print_height = l.printHeight;
-    request.size.print_unit = l.printUnit == QLatin1String("cm") ? dfee::PrintUnit::Centimetres : dfee::PrintUnit::Inches;
     request.size.dont_enlarge = l.dontEnlarge;
     request.size.dpi = prefs.dpi();
 

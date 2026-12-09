@@ -123,7 +123,7 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   tab is a `raised` tile (radius 9); idle tabs `textTertiary`.
   One row, never nested. Sticks to the top of the inspector once scrolled past.
 - **Switch:** a 30px well row: label left, a 26×15 grey switch right (`switchOff`,
-  `switchOn`, 11px `switchKnob`). Never accent.
+  `switchOn`, 11px `switchKnob`). Never accent. Inspector only; dialogs use checkboxes.
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
   everything is in a tab. Film: film card, Strength, Tonal cast; Exposure (Exposure, scene
   placement + Compare); White balance (Scene light: a labelled row with a Neutralize / Keep
@@ -203,15 +203,29 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   hairline, wrap at 260px, centred under the control. Tooltip copy is one short,
   plain line: what the control does and which way each side goes ("Grain size.
   Larger is coarser."). No background or story.
-- **Export sheet (520 wide, labels in a 112px column):** *Save to* — inset folder
-  box (folder icon, path elided in the middle, caret) opening a picker grouped
-  Favourites / Recent / Folders (Film Lab Exports, Next to the original, Choose
-  folder…), plus a star to pin the folder. *File name* — template field, token
-  chips `{name} {film} {date} {seq} {camera}` that insert at the cursor, the
-  resulting name in caption below, and a note when the name is taken (danger colour
-  for Replace/Skip). *If the name exists* — Add number / Replace / Skip. A hairline,
-  then Format, Quality or Resolution. Every choice is remembered (`exportPrefs`).
-  After an export the canvas status line offers **Show in folder**.
+- **Export sheet (540 wide) — a form, not an inspector.** Labels right-aligned in a
+  92px column, controls 12px after it, rows 28 tall; the main boxes (preset, folder,
+  quality) share one 280px width, number fields are only as wide as their numbers, and
+  toggles are plain checkboxes (14px, radius 4, light fill with a dark check when on) —
+  never switch wells. Hairlines split Preset / Destination / Format.
+  *Preset* — dropdown with +, rename, delete (the last two for your own presets).
+  *Save to* — folder box opening a picker grouped Favourites / Recent / Folders, plus a
+  star. *File name* — template field, token chips that insert at the cursor, the
+  resulting name in caption, a note when the name is taken (danger for Replace/Skip).
+  *If it exists* — Add number / Replace / Skip. *Format* — JPEG / PNG / TIFF beside
+  8-bit / 16-bit (dimmed for JPEG); JPEG adds Quality (thin slider + number) and
+  "Limit file size to [ ] KB"; TIFF adds Compression.
+  Then three folding sections — title flush left with a caret, the one-line summary in
+  the control column when closed: *Size* (Resize to: Original, Width & height, Long
+  edge, Short edge, Megapixels, Percentage; W and H fields with the letter inside and a
+  chain between them — locked follows the photo's ratio from the side typed last,
+  unlocked is an exact box the photo fills with the edges cropped, never stretched;
+  px / in / cm at the Resolution ppi; Don't enlarge; a caption "frame → output", with the
+  print size or the real ppi), *Sharpen* (For: Off / Screen / Matte / Glossy; Amount),
+  *Metadata* (checkboxes, Artist, Copyright). The footer pairs a caption of what the
+  file will be ("16-bit TIFF · ZIP · sRGB") with Cancel and Export. The form scrolls
+  when taller than the window. After an export the canvas status line offers **Show in
+  folder**.
 
 ## Behaviour rules (kept from v1)
 

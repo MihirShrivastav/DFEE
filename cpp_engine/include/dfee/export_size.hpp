@@ -7,13 +7,15 @@
 
 namespace dfee {
 
-enum class ExportSizeMode { Original, LongEdge, ShortEdge, Width, Height, Fit, Megapixels, Percent, Print };
+// Exact: exactly fit_width x fit_height; the photo fills the box and the overflow is cropped
+// evenly from both sides (never stretched).
+enum class ExportSizeMode { Original, LongEdge, ShortEdge, Width, Height, Fit, Megapixels, Percent, Print, Exact };
 enum class PrintUnit { Inches, Centimetres };
 
 struct ExportSizeSettings {
     ExportSizeMode mode = ExportSizeMode::Original;
     int pixels = 2048;  // LongEdge, ShortEdge, Width, Height
-    int fit_width = 2048;
+    int fit_width = 2048;   // Fit, Exact
     int fit_height = 2048;
     double megapixels = 12.0;
     double percent = 50.0;
@@ -29,6 +31,8 @@ struct ExportSize {
     int height = 0;
     int effective_dpi = 300;        // Print mode held at the source size: the ppi it really prints at
     bool limited_by_source = false; // "don't enlarge" capped the size
+    int cover_width = 0;            // the size to resample to before a centre crop (Exact);
+    int cover_height = 0;           // equal to width x height in every other mode
 };
 
 // Render at reduced size when the output is well below the cropped frame: the long edge

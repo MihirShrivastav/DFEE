@@ -33,14 +33,14 @@ class ExportPrefs : public QObject {
     Q_PROPERTY(QStringList recents READ recents NOTIFY changed)
     Q_PROPERTY(int sequence READ sequence NOTIFY changed)
     Q_PROPERTY(QString sizeMode READ sizeMode WRITE setSizeMode NOTIFY changed)
-    Q_PROPERTY(int sizePixels READ sizePixels WRITE setSizePixels NOTIFY changed)
-    Q_PROPERTY(int fitWidth READ fitWidth WRITE setFitWidth NOTIFY changed)
-    Q_PROPERTY(int fitHeight READ fitHeight WRITE setFitHeight NOTIFY changed)
+    Q_PROPERTY(double sizeWidth READ sizeWidth WRITE setSizeWidth NOTIFY changed)
+    Q_PROPERTY(double sizeHeight READ sizeHeight WRITE setSizeHeight NOTIFY changed)
+    Q_PROPERTY(double edgeLength READ edgeLength WRITE setEdgeLength NOTIFY changed)
+    Q_PROPERTY(QString sizeUnit READ sizeUnit WRITE setSizeUnit NOTIFY changed)
+    Q_PROPERTY(bool ratioLocked READ ratioLocked WRITE setRatioLocked NOTIFY changed)
+    Q_PROPERTY(QString lockedSide READ lockedSide NOTIFY changed)
     Q_PROPERTY(double megapixels READ megapixels WRITE setMegapixels NOTIFY changed)
     Q_PROPERTY(double percent READ percent WRITE setPercent NOTIFY changed)
-    Q_PROPERTY(double printWidth READ printWidth WRITE setPrintWidth NOTIFY changed)
-    Q_PROPERTY(double printHeight READ printHeight WRITE setPrintHeight NOTIFY changed)
-    Q_PROPERTY(QString printUnit READ printUnit WRITE setPrintUnit NOTIFY changed)
     Q_PROPERTY(bool dontEnlarge READ dontEnlarge WRITE setDontEnlarge NOTIFY changed)
     Q_PROPERTY(QString sharpenMedium READ sharpenMedium WRITE setSharpenMedium NOTIFY changed)
     Q_PROPERTY(QString sharpenAmount READ sharpenAmount WRITE setSharpenAmount NOTIFY changed)
@@ -66,15 +66,16 @@ public:
     struct Look {
         QString format = QStringLiteral("jpeg");
         int jpegQuality = 92;
+        // original | dimensions | long | short | megapixels | percent
         QString sizeMode = QStringLiteral("original");
-        int sizePixels = 2048;
-        int fitWidth = 2048;
-        int fitHeight = 2048;
+        double sizeWidth = 2048.0;    // dimensions, in sizeUnit
+        double sizeHeight = 1365.0;
+        bool ratioLocked = true;      // locked: the side typed last drives, the other follows the photo
+        QString lockedSide = QStringLiteral("width");
+        double edgeLength = 2048.0;   // long / short edge, in sizeUnit
+        QString sizeUnit = QStringLiteral("px");   // px | in | cm (in and cm at the export ppi)
         double megapixels = 12.0;
         double percent = 50.0;
-        double printWidth = 8.0;
-        double printHeight = 10.0;
-        QString printUnit = QStringLiteral("in");
         bool dontEnlarge = true;
         QString sharpenMedium = QStringLiteral("none");
         QString sharpenAmount = QStringLiteral("standard");
@@ -120,22 +121,21 @@ public:
     void setJpegQuality(int quality);
     QString sizeMode() const { return look_.sizeMode; }
     void setSizeMode(const QString& mode);
-    int sizePixels() const { return look_.sizePixels; }
-    void setSizePixels(int pixels);
-    int fitWidth() const { return look_.fitWidth; }
-    void setFitWidth(int pixels);
-    int fitHeight() const { return look_.fitHeight; }
-    void setFitHeight(int pixels);
+    double sizeWidth() const { return look_.sizeWidth; }
+    void setSizeWidth(double width);
+    double sizeHeight() const { return look_.sizeHeight; }
+    void setSizeHeight(double height);
+    double edgeLength() const { return look_.edgeLength; }
+    void setEdgeLength(double length);
+    QString sizeUnit() const { return look_.sizeUnit; }
+    void setSizeUnit(const QString& unit);
+    bool ratioLocked() const { return look_.ratioLocked; }
+    void setRatioLocked(bool on);
+    QString lockedSide() const { return look_.lockedSide; }
     double megapixels() const { return look_.megapixels; }
     void setMegapixels(double megapixels);
     double percent() const { return look_.percent; }
     void setPercent(double percent);
-    double printWidth() const { return look_.printWidth; }
-    void setPrintWidth(double width);
-    double printHeight() const { return look_.printHeight; }
-    void setPrintHeight(double height);
-    QString printUnit() const { return look_.printUnit; }
-    void setPrintUnit(const QString& unit);
     bool dontEnlarge() const { return look_.dontEnlarge; }
     void setDontEnlarge(bool on);
     QString sharpenMedium() const { return look_.sharpenMedium; }

@@ -63,14 +63,15 @@ File > Export (Ctrl+S) opens the export sheet.
   edge) or Print full size (16-bit TIFF, ZIP compressed, original size).
   Changing any setting marks the preset "(edited)". The + button saves the
   current settings as your own preset; your presets can be renamed or deleted.
-- Format: JPEG, 8- or 16-bit PNG, 8- or 16-bit TIFF. Every file is sRGB with
+- Format: JPEG, PNG or TIFF, 8- or 16-bit. Every file is sRGB with
   an embedded sRGB profile. JPEG can be limited to a file size in KB; the
   quality is lowered until it fits. TIFF can be uncompressed, LZW or ZIP.
-- Image size: original, long or short edge, width, height, fit within,
-  megapixels, percentage, or print size (inches or cm at the chosen dpi).
-  "Don't enlarge" never makes the photo bigger than the original. For a
-  print size the photo can't fill at full dpi, the file keeps its own pixels
-  and the sheet shows the lower ppi it will actually print at.
+- Size: original, width & height, long or short edge, megapixels or
+  percentage, in px, in or cm at the chosen ppi. With the chain locked the
+  other side follows the photo's ratio; unlocked, the photo fills exactly the
+  width and height you set and the edges are cropped (never stretched), e.g.
+  1080 x 1350 for a 4:5 post. "Don't enlarge" never makes the photo bigger
+  than the original; the sheet then shows the ppi a print really gets.
 - Sharpening: off, screen, matte or glossy paper, at low, standard or high.
 - Metadata: camera and capture details are copied by default. Location is
   copied only if you turn it on. Artist and Copyright are written when
