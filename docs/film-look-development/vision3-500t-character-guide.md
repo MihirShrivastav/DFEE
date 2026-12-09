@@ -1,6 +1,6 @@
 # Kodak Vision3 500T: Character Guide And V2 Profile
 
-Date: 2026-12-09. Status: **research and baseline; tuning not started.** This
+Date: 2026-12-09. Status: **V2 candidate, awaiting photographic review.** This
 guide applies the common [technical axes](stock-character-axes-v1.md) to
 Vision3 500T (5219/7219). Values in the targets are directions to tune toward,
 not measurements of film.
@@ -97,7 +97,8 @@ What the galleries support:
   800T's vivid reds belong to 800T, not to the emulsion.
 - **Cyan and teal:** cyan takes 14 % of the coloured pixels, as in 800T, against
   4 % for the daylight stocks. Blues are dark.
-- **Greens:** lean yellow-green (145°), like 800T.
+- **Greens:** lean toward teal (145°, against 139–141° for the daylight stocks),
+  like 800T.
 - **Neutrals:** close to neutral in every zone, with a faint green lean in the
   midtones. There is **no teal shadow or orange highlight cast**. Scanner
   balancing contributes to this.
@@ -110,7 +111,7 @@ The contact sheet reads as cool, soft and quiet:
 - warm practicals that do not bloom;
 - night lights with no red halos.
 
-## Baseline Measurement (current profile)
+## Baseline Measurement (profile before V2)
 
 **Conditions:** filmic_v4 with analysis v2; adaptive off; grain, halation and
 bloom off. Input chroma is 0.08.
@@ -169,39 +170,80 @@ What the baseline shows:
 | Halation | Near zero: the anti-halation undercoat | M, R |
 | Illumination | 3200 K design light (kept); the daylight cool look comes from Scene light | M |
 
-## Proposed Tuning (not yet applied)
+## Profile Changes
 
-1. **Neutral crossover:**
-   - Reduce `crossover` casts to near the 250D scale, keeping a faint cool-green
-     shadow lean: shadow about −0.03/−0.06, highlight about +0.02/+0.03.
-   - Keep `channel_gamma_mult` at `[1, 1, 1]`, documented as parallel curves.
-   - Bring the `color_response` biases and the blue `channel_shoulder_mult`
-     (1.22) back toward neutral where they drive the orange highlights.
-2. **Tone:**
-   - Firm the toe (`toe_hardness`, `black_density_floor`) until −4 EV grey sits
-     at or below 250D's.
-   - Keep gamma about 1.04–1.08 and the long latitude.
-3. **Broad colour:** recheck saturation once the casts are gone. Keep reds below
-   800T's.
-4. **Per-family `authored_character`:**
-   - quiet reds;
-   - yellow-leaning greens;
-   - cyan and blue holding their colour into the highlights;
-   - dark blues.
-   The known damping applies.
-5. **Grain:**
-   - `default_model: correlated`.
-   - Strength about 0.30, between 250D (0.13) and 800T (0.45, user-tuned).
-   - Judge it at equal scale against both.
-6. **Halation:**
-   - V2 fields, with strength about 0.02 as for 250D.
-   - Specular only, no red fringe emphasis.
-7. **Tests:**
-   - Add 500T to `test_v2_stock_authored_character` and the
-     crossover-direction test.
-   - Pin halation below 800T's, grain between 250D and 800T, and a near-neutral
-     crossover.
-   - Watch each test fail before tuning.
+| Setting | Before | After | Reason |
+|---|---|---|---|
+| `crossover.shadow_cast_a/b` | −0.10 / −0.32 | −0.03 / −0.06 | Parallel curves; neutral gallery greys |
+| `crossover.highlight_cast_a/b` | +0.18 / +0.26 | +0.02 / +0.03 | Same reason; the cause of the peach skies |
+| `crossover.exposure_sensitivity` | 0.46 | 0.30 | As for 250D |
+| `tone_response.channel_*_mult` | blue shoulder 1.22 | blue shoulder 1.04, other channels near 1 | The blue shoulder pushed highlights orange |
+| `color_response` biases | shadow b −1.6, highlight b +0.65 | shadow b −0.5, highlight b +0.2 | A faint cool-green shadow lean only |
+| `characteristic_curve.gamma` | 1.04 | 1.08 | Contrast about level with 250D (M, O) |
+| `characteristic_curve.toe_hardness` | 0.46 | 0.72 | A true black at −4 EV |
+| `negative.*` | latitude-derived | toe_start −4.0, toe_span 2.5, shoulder_start 7.0, shoulder_span 3.0 | H-1-5219 curve (filmic_v5) |
+| `hue_saturation_response.saturation_boost` | 1.04 | 1.12 | Gallery chroma a little above 250D's |
+| `hue_saturation_response.cyan_blue_highlight_compression` | 0.42 | 0.26 | Skies hold their colour as they brighten |
+| `hue_chroma_gain` | red 0.06, cyan 0.03 | red 0.02, cyan 0.06 | Quiet reds; prominent cyan |
+| `authored_character` | none | see below | Gallery directions |
+| `grain` | strength 0.28, model unset | `correlated`, strength 0.19, size 0.44, granularity 0.09 | About twice 250D's rms, near Portra 800 |
+| `halation` | strength 0.04, old fields | strength 0.02, scene-referred, threshold 0.85 | Anti-halation undercoat |
+
+Stored authored character (damping applied):
+
+| Family | Stored edit |
+|---|---|
+| Red | S −4%, D −0.026 |
+| Yellow | D +0.026 |
+| Green | H +4.5°, S +5% |
+| Cyan | S +5% |
+| Blue | S −10%, D −0.078 |
+| Magenta | S −5% |
+| Highlight zone | cyan S +24%, blue S +24% |
+
+The legacy `tone_response` toe and midtone keys were tried and left unchanged:
+they do not affect the characteristic-curve pipelines (filmic_v4 and v5).
+
+## Measured Result
+
+The conditions are as in the baseline, on filmic_v5 (the desktop pipeline).
+filmic_v4 gives the same figures within 0.005.
+
+| Neutral | Before | After | Vision3 250D | CineStill 800T |
+|---|---|---|---|---|
+| L at −4 EV (none 0.222) | 0.263 | **0.245** | 0.244 | 0.247 |
+| a/b at −4 EV | −0.021 / −0.059 | **−0.009 / −0.009** | −0.005 / −0.009 | −0.010 / −0.027 |
+| a/b at +1 EV | +0.027 / +0.043 | **−0.001 / +0.007** | +0.003 / +0.010 | +0.000 / +0.003 |
+
+Colour response, as chroma ratio:
+
+| Family | −2 EV before | −2 EV after | EV 0 before | EV 0 after | +1 EV before | +1 EV after | EV 0 800T / 250D |
+|---|---|---|---|---|---|---|---|
+| Red | 0.61 (−30°) | 0.83 (+5°) | 0.89 | 0.76 | 1.04 | 0.66 | 0.97 / 0.79 |
+| Orange | 0.36 | 0.93 | 0.89 | 0.79 | 1.09 | 0.71 | 0.88 / 0.80 |
+| Yellow | 0.46 (+33°) | 0.97 (+11°) | 0.91 | 0.87 | 1.01 | 0.74 | 0.87 / 0.88 |
+| Green | 1.15 (+37°) | 1.19 (+8°) | 0.90 | 1.02 | 0.78 | 0.81 | 1.04 / 0.92 |
+| Cyan | 1.50 | 1.28 | 0.84 | 1.08 | 0.32 | 0.79 | 1.11 / 0.92 |
+| Blue | 1.79 | 1.28 | 0.79 | 0.98 | 0.20 | 0.72 | 1.25 / 0.93 |
+| Magenta | 1.25 (−29°) | 1.05 (−8°) | 0.85 | 0.88 | 0.83 | 0.71 | 1.05 / 0.85 |
+
+- Greys stay neutral at every exposure, and the exposure-dependent hue twists
+  are gone.
+- Reds are now well below 800T's; cyan and green sit above 250D's, matching the
+  gallery.
+- Skies keep their colour as they brighten.
+
+**Visual check:** six RAWs at desktop settings (filmic_v5, Auto scan, Scene
+light Neutralize), compared with the old profile, 800T and 250D. There is also
+a daylight Scene light "Keep" sheet. Sheets are in
+`test-outputs/v500t-review-20261209/sheets/`.
+
+- **Van:** the peach sky is gone.
+- **Canopy and lamp:** no red halos around the lights, unlike 800T.
+- **Daylight with Keep:** the cool cyan-blue of uncorrected tungsten film, as in
+  the gallery's daylight frames.
+- **With Neutralize:** in daylight, 500T sits close to 250D, with richer cyan
+  and green and coarser grain.
 
 ## Not Established
 
@@ -210,3 +252,6 @@ What the baseline shows:
   supported, but its exact size is not.
 - The curve and granularity figures are read by eye from Kodak's charts.
 - Push processing is not modelled.
+- With Scene light set to Neutralize, a daylight frame on 500T looks close to
+  250D. The two stocks differ most in grain, in cyan and green, and under
+  their design light.

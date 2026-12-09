@@ -6,15 +6,26 @@ characteristic_curve:
   # dye layering and extended latitude support an especially open low end and
   # a long highlight shoulder; the stock should not obtain its cinematic feel
   # by crushing shadows or clipping practical lights.
-  gamma: 1.04
+  gamma: 1.08
   latitude_stops: 11.8
   toe_onset: 4.2
-  toe_hardness: 0.46
+  # 2026-12-09: firmer toe so the long toe still reaches a true black (-4 EV grey had
+  # been the most lifted of the colour negatives).
+  toe_hardness: 0.72
   shoulder_onset: 5.7
   shoulder_hardness: 0.40
   d_min: 0.035
   d_max: 0.985
+  # Parallel R/G/B curves in H-1-5219: no curve crossover.
   channel_gamma_mult: [1.0, 1.0, 1.0]
+negative:
+  # Kodak H-1-5219 sensitometry (3200 K, ECN-2): the toe ends about 4 stops under grey
+  # and runs about 3 stops into D-min; the records stay straight to about +7 stops,
+  # with only a slight bend at the top of the plotted range.
+  toe_start: -4.0
+  toe_span: 2.5
+  shoulder_start: 7.0
+  shoulder_span: 3.0
 adaptation:
   base_iso: 500
   design_illuminant_k: 3200   # tungsten-balanced
@@ -28,44 +39,53 @@ tone_response:
   midtone_contrast: 0.84
   shoulder_strength: 0.72
   highlight_rolloff_start: 0.68
-  black_density_floor: 0.009
+  black_density_floor: 0.006
+  # 2026-12-09: near-parallel channels (H-1-5219); the old blue shoulder of 1.22 pushed
+  # highlights orange.
   channel_toe_mult:
+  - 0.97
+  - 0.98
+  - 1.02
+  channel_shoulder_mult:
   - 0.95
   - 0.98
-  - 1.0
-  channel_shoulder_mult:
-  - 0.90
-  - 0.97
-  - 1.22
-  channel_midtone_mult:
-  - 0.98
-  - 1.0
   - 1.04
+  channel_midtone_mult:
+  - 1.0
+  - 1.0
+  - 1.0
 color_response:
+  # Faint cool-green shadow lean only (gallery greys are near neutral).
   shadow_bias_lab:
   - -0.2
-  - -0.8
-  - -1.6
+  - -0.35
+  - -0.5
   midtone_bias_lab:
   - 0.0
-  - 0.35
-  - 0.85
+  - 0.1
+  - 0.2
   highlight_bias_lab:
   - 0.0
-  - 0.45
-  - 0.65
+  - 0.1
+  - 0.2
   blue_cast_suppression: 0.38
   green_magenta_stabilization: 0.35
 hue_saturation_response:
-  saturation_boost: 1.04
+  saturation_boost: 1.12
   red_orange_midtone_compression: 0.32
   yellow_green_muting: 0.20
-  cyan_blue_highlight_compression: 0.42
+  cyan_blue_highlight_compression: 0.26
   neon_compression: 0.68
   highlight_desaturation: 0.62
 grain:
-  size: 0.43
-  strength: 0.28
+  # 2026-12-09: Kodak H-1-5219 diffuse rms (read from the chart) is about twice
+  # Vision3 250D's, near Portra 800's; reviews find it finer than CineStill 800T's
+  # C-41 rendering of the same emulsion.
+  default_model: correlated
+  size: 0.44
+  strength: 0.19
+  granularity: 0.09
+  granularity_source: "Kodak H-1-5219 (VISION3 500T): no Print Grain Index; diffuse rms sigma D read from the chart, about twice VISION3 250D's (0.047), set between Portra 400 (0.079) and Portra 800 (0.098)"
   chroma_strength: 0.06
   peak_zone: lower_mid_to_mid
   texture_masking: 0.8
@@ -80,10 +100,17 @@ grain:
   underexposure_coarsening: 0.28
   overexposure_smoothing: 0.28
 halation:
+  # Kodak H-1-5219: an anti-halation undercoat replaces the rem-jet backing, and
+  # photographers find red halos "all but absent" (CineStill 800T removes it).
+  # Near zero, like Vision3 250D (2026-12-09).
   trigger: specular_only
-  strength: 0.04
+  strength: 0.02
+  threshold: 0.85
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.0
   radius_inner: 4
-  radius_outer: 16
+  radius_outer: 14
   warm_core:
   - 1.0
   - 0.55
@@ -121,16 +148,24 @@ compression:
   threshold: 0.49
   crosstalk: 0.24
 hue_chroma_gain:
-  cyan: 0.03
+  cyan: 0.06
   blue: 0.01
-  red: 0.06
-  orange: 0.04
+  red: 0.02
+  orange: 0.03
+authored_character:
+  # Vision3 500T (scanned ECN-2): quiet reds (far below CineStill 800T's), teal-leaning
+  # greens a little richer than the daylight stocks', prominent cyan, dark blues, and
+  # cyan and blue that keep their colour into the highlights. Directions from the
+  # Lomography gallery statistics; levels authored, not measured: see
+  # docs/film-look-development/vision3-500t-character-guide.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"chroma":-0.04,"depth":-0.026},"yellow":{"depth":0.026},"green":{"hue":4.5,"chroma":0.048},"cyan":{"chroma":0.048},"blue":{"chroma":-0.1,"depth":-0.078},"magenta":{"chroma":-0.048}},"crossover":{"families":{"cyan":{"highlight":{"chroma":0.24}},"blue":{"highlight":{"chroma":0.24}}}}}'
 crossover:
-  # Vision3 500T (tungsten cinema neg): the classic teal-orange crossover — warm/orange
-  # highlights and pronounced TEAL (green+blue) shadows, on a flat low-contrast base.
-  # Blue toe freed above so shadows read teal rather than being warmed by the curve.
-  shadow_cast_a: -0.10
-  shadow_cast_b: -0.32
-  highlight_cast_a: 0.18
-  highlight_cast_b: 0.26
-  exposure_sensitivity: 0.46
+  # Vision3 500T (tungsten cinema neg, scanned ECN-2): H-1-5219's dye curves run
+  # parallel and the gallery greys are near neutral, so the old teal-orange grade
+  # (shadow -0.10/-0.32, highlight +0.18/+0.26) is gone. A faint cool-green shadow lean
+  # remains; the cool daylight look comes from Scene light at 3200 K (2026-12-09).
+  shadow_cast_a: -0.03
+  shadow_cast_b: -0.06
+  highlight_cast_a: 0.02
+  highlight_cast_b: 0.03
+  exposure_sensitivity: 0.30

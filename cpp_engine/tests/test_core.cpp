@@ -4893,6 +4893,33 @@ static void test_v2_stock_authored_character() {
     // Fujifilm AF3-176E: the toe starts about 3 stops under grey, shorter than Ektar's.
     check(number("pro_400h", "negative.toe_start") > number("ektar_100", "negative.toe_start"),
           "Pro 400H toe shorter than Ektar's");
+    // Vision3 500T (vision3-500t-character-guide.md): the ECN-2 scan of CineStill 800T's
+    // emulsion. Quieter reds than 800T, teal-leaning greens, cyan and blue that keep their
+    // colour as they brighten, dark blues; near-neutral greys (parallel dye curves).
+    const auto v500t = character("vision3_500t");
+    check(v500t.zones[kMid].hue_chroma_gain[kRed] < 1.0, "Vision3 500T: quiet reds");
+    check(v500t.zones[kMid].hue_shift_degrees[kGreen] > 0.0, "Vision3 500T: teal-leaning greens");
+    check(v500t.zones[kMid].hue_lightness_ev[kBlue] < 0.0, "Vision3 500T: dark blues");
+    check(v500t.zones[kHigh].hue_chroma_gain[kCyan] > v500t.zones[kMid].hue_chroma_gain[kCyan],
+          "Vision3 500T: cyan keeps colour into the highlights");
+    check(cast_b("vision3_500t") < cast_b("portra_160"), "Vision3 500T highlight cast below Portra 160's");
+    check(std::abs(number("vision3_500t", "crossover.shadow_cast_b")) <= 0.08,
+          "Vision3 500T shadows near neutral, not a teal grade");
+    check(number("vision3_500t", "hue_chroma_gain.red") < number("cinestill_800t", "hue_chroma_gain.red"),
+          "Vision3 500T reds quieter than 800T's");
+    check(grain_model("vision3_500t") == "correlated", "Vision3 500T uses the correlated grain model");
+    check(number("vision3_250d", "grain.strength") < number("vision3_500t", "grain.strength") &&
+              number("vision3_500t", "grain.strength") < number("cinestill_800t", "grain.strength"),
+          "Vision3 500T grain between 250D's and 800T's");
+    // Kodak H-1-5219: an anti-halation undercoat replaces rem-jet; red halos all but absent.
+    check(number("vision3_500t", "halation.scene_response") == 1.0, "Vision3 500T uses scene-referred halation");
+    check(number("vision3_500t", "halation.strength") <= number("vision3_250d", "halation.strength") &&
+              number("vision3_500t", "halation.strength") < number("cinestill_800t", "halation.strength") / 8.0,
+          "Vision3 500T halation near zero, far below 800T's");
+    // H-1-5219 curves: the toe ends near 4 stops under grey; straight to about +7.
+    check(number("vision3_500t", "negative.toe_start") <= -3.8 &&
+              number("vision3_500t", "negative.shoulder_start") >= 6.5,
+          "Vision3 500T negative curve follows the H-1-5219 latitude");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4937,6 +4964,12 @@ static void test_v2_stock_crossover_direction() {
     const auto v250d_profile = dfee::load_film_stock_profile(stocks / "vision3_250d.yaml");
     const auto& v250d_mult = v250d_profile.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
     check(v250d_mult[0] == 1.0 && v250d_mult[1] == 1.0 && v250d_mult[2] == 1.0, "Vision3 250D: parallel dye curves");
+    // So do Vision3 500T's (Kodak H-1-5219); the old teal-orange curve split is gone.
+    const auto v500t_profile = dfee::load_film_stock_profile(stocks / "vision3_500t.yaml");
+    const auto& v500t_mult = v500t_profile.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
+    check(v500t_mult[0] == 1.0 && v500t_mult[1] == 1.0 && v500t_mult[2] == 1.0, "Vision3 500T: parallel dye curves");
+    const auto& v500t_shoulder = v500t_profile.numeric_arrays.at("tone_response.channel_shoulder_mult");
+    check(v500t_shoulder[2] < 1.1, "Vision3 500T: no blue-shoulder orange highlights");
     const auto illuminant = [&](const char* id) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto it = p.numeric_values.find("adaptation.design_illuminant_k");
@@ -5609,7 +5642,7 @@ static void test_negative_grain_origin() {
 static void test_grain_granularity_order() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
-                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h"}) {
+                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h", "vision3_500t"}) {
         const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
         check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
         const auto source = stock.string_values.find("grain.granularity_source");
@@ -5619,6 +5652,9 @@ static void test_grain_granularity_order() {
     check(g("vision3_250d") < g("portra_160") && g("portra_160") < g("portra_400") && g("portra_400") < g("portra_800") &&
               g("portra_800") < g("cinestill_800t"),
           "granularity keeps the datasheet ordering");
+    // Kodak H-1-5219: about twice 250D's rms; finer than 800T's C-41 rendering of it.
+    check(g("vision3_250d") < g("vision3_500t") && g("vision3_500t") < g("cinestill_800t"),
+          "Vision3 500T granularity between 250D's and 800T's");
     // Kodak E-4046: Ektar 100 is the finest-grained colour negative (Print Grain Index under 25).
     check(g("ektar_100") < g("vision3_250d"), "Ektar 100 grain finer than Vision3 250D's");
     std::printf("test_grain_granularity_order passed\n");
