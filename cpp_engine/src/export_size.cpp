@@ -1,0 +1,53 @@
+#include "dfee/export_size.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace dfee {
+
+namespace {
+
+int scaled(int side, double scale) {
+    return std::max(1, static_cast<int>(std::lround(static_cast<double>(side) * scale)));
+}
+
+}  // namespace
+
+ExportSize resolve_export_size(const int source_width, const int source_height, const ExportSizeSettings& s) {
+    ExportSize result{.width = std::max(1, source_width), .height = std::max(1, source_height), .effective_dpi = s.dpi};
+    const double w = result.width;
+    const double h = result.height;
+    const double long_side = std::max(w, h);
+    const double short_side = std::min(w, h);
+    double scale = 1.0;
+    switch (s.mode) {
+    case ExportSizeMode::Original: return result;
+    case ExportSizeMode::LongEdge: scale = s.pixels / long_side; break;
+    case ExportSizeMode::ShortEdge: scale = s.pixels / short_side; break;
+    case ExportSizeMode::Width: scale = s.pixels / w; break;
+    case ExportSizeMode::Height: scale = s.pixels / h; break;
+    case ExportSizeMode::Fit: scale = std::min(s.fit_width / w, s.fit_height / h); break;
+    case ExportSizeMode::Megapixels: scale = std::sqrt(s.megapixels * 1.0e6 / (w * h)); break;
+    case ExportSizeMode::Percent: scale = s.percent / 100.0; break;
+    case ExportSizeMode::Print: {
+        // The print box turns with the photo: its long side goes with the photo's long side.
+        const double per_unit = s.print_unit == PrintUnit::Centimetres ? s.dpi / 2.54 : static_cast<double>(s.dpi);
+        const double box_long = std::max(s.print_width, s.print_height) * per_unit;
+        const double box_short = std::min(s.print_width, s.print_height) * per_unit;
+        scale = std::min(box_long / long_side, box_short / short_side);
+        break;
+    }
+    }
+    if (!(scale > 0.0)) return result;
+    if (s.dont_enlarge && scale > 1.0) {
+        result.limited_by_source = true;
+        // Held at the source size, a print keeps its physical size by printing at fewer ppi.
+        if (s.mode == ExportSizeMode::Print) result.effective_dpi = static_cast<int>(std::lround(s.dpi / scale));
+        return result;
+    }
+    result.width = scaled(result.width, scale);
+    result.height = scaled(result.height, scale);
+    return result;
+}
+
+}  // namespace dfee

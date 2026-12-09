@@ -36,6 +36,7 @@ add_library(dfee_core STATIC
     src/cuda_runtime.cpp
     src/dcp_developer.cpp
     src/export_memory_budget.cpp
+    src/export_size.cpp
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp
@@ -213,6 +214,10 @@ if(DFEE_BUILD_TESTS)
     add_executable(dfee_export_memory_tests tests/test_export_memory.cpp)
     target_link_libraries(dfee_export_memory_tests PRIVATE dfee_core)
     add_test(NAME dfee_export_memory_tests COMMAND dfee_export_memory_tests)
+    add_executable(dfee_export_settings_tests tests/test_export_settings.cpp)
+    target_link_libraries(dfee_export_settings_tests PRIVATE dfee_core)
+    target_compile_definitions(dfee_export_settings_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME dfee_export_settings_tests COMMAND dfee_export_settings_tests)
     add_executable(dfee_spatial_tests tests/test_spatial.cpp)
     target_link_libraries(dfee_spatial_tests PRIVATE dfee_core)
     add_test(NAME dfee_spatial_tests COMMAND dfee_spatial_tests)
@@ -309,7 +314,7 @@ if(DFEE_BUILD_TESTS)
     # applocal-deployed next to the exe, so ctest cannot find them. Prepend the vcpkg
     # bin directories to PATH for the test run.
     if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-        set_tests_properties(dfee_tests dfee_spatial_tests dfee_analysis_tests dfee_density_tests dfee_density_output_tests dfee_independent_material_tests PROPERTIES ENVIRONMENT_MODIFICATION
+        set_tests_properties(dfee_tests dfee_export_settings_tests dfee_spatial_tests dfee_analysis_tests dfee_density_tests dfee_density_output_tests dfee_independent_material_tests PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;PATH=path_list_prepend:${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin")
     endif()
     # Session-level tests: golden preview references, profile cache, look proxies.
