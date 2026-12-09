@@ -1,7 +1,7 @@
 #pragma once
 
 #include "dfee/export_exif.hpp"
-#include "dfee/export_finish.hpp"
+#include "dfee/export_sharpening.hpp"
 #include "dfee/export_size.hpp"
 
 #include <array>

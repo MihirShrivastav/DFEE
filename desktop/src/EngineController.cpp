@@ -15,6 +15,7 @@
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
 #include "dfee/light_character.hpp"
+#include "dfee/renderer.hpp"
 
 #include <QFileInfo>
 #include <QMetaObject>
@@ -1265,18 +1266,47 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     return request;
 }
 
+QVariantMap EngineController::exportSizePreview() const
+{
+    const int width = imageInfo_.value(QStringLiteral("width")).toInt();
+    const int height = imageInfo_.value(QStringLiteral("height")).toInt();
+    if (width <= 0 || height <= 0 || !exportPrefs_) return {};
+    const dfee::NativePreviewRenderRequest r = buildPreviewRequest();
+    dfee::GeometryParams g;
+    g.crop_x = r.crop_x;
+    g.crop_y = r.crop_y;
+    g.crop_w = r.crop_w;
+    g.crop_h = r.crop_h;
+    g.straighten_deg = r.straighten_deg;
+    g.rotate_quadrant = r.rotate_quadrant;
+    g.flip_h = r.flip_h;
+    g.flip_v = r.flip_v;
+    const auto [frameW, frameH] = dfee::geometry_output_size(width, height, g);
+    const dfee::NativeExportRequest request = applyExportPrefs({}, *exportPrefs_);
+    const dfee::ExportSize size = dfee::resolve_export_size(frameW, frameH, request.size);
+    const bool print = request.size.mode == dfee::ExportSizeMode::Print;
+    return {{QStringLiteral("width"), size.width},
+            {QStringLiteral("height"), size.height},
+            {QStringLiteral("effectiveDpi"), print ? size.effective_dpi : exportPrefs_->dpi()},
+            {QStringLiteral("limited"), size.limited_by_source}};
+}
+
 dfee::NativeExportRequest EngineController::buildExportRequest() const
 {
     dfee::NativeExportRequest request;
     static_cast<dfee::NativePreviewRenderRequest&>(request) = buildPreviewRequest();
     request.write_report = false;   // the desktop keeps no JSON report beside photos
-    if (exportPrefs_) {
-        request.export_format = exportPrefs_->format().toStdString();
-        request.jpeg_quality = exportPrefs_->jpegQuality();
-        request.export_dpi = exportPrefs_->dpi();
-    }
+    if (exportPrefs_) request = applyExportPrefs(std::move(request), *exportPrefs_);
+    request.software = ("FilmLab " + QCoreApplication::applicationVersion()).trimmed().toStdString();
     if (lightroomRoundTrip_) {
+        // Lightroom's working TIFF: full size, unsharpened, no profile or metadata of ours.
         request.export_format = "tiff";
+        request.tiff_compression = "none";
+        request.size = dfee::ExportSizeSettings{};
+        request.sharpening = dfee::OutputSharpening{};
+        request.jpeg_max_kb = 0;
+        request.embed_color_profile = false;
+        request.metadata.strip_all = true;
         request.output_path = std::filesystem::path(currentFile_.toStdString());
     } else if (!pendingExportPath_.isEmpty()) {
         request.output_path = std::filesystem::path(QDir::toNativeSeparators(pendingExportPath_).toStdWString());

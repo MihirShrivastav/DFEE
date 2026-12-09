@@ -55,7 +55,7 @@ QString sanitize(const QString& name)
 QString extensionFor(const QString& format)
 {
     if (format == QLatin1String("jpeg")) return QStringLiteral(".jpg");
-    if (format == QLatin1String("tiff")) return QStringLiteral(".tif");
+    if (format == QLatin1String("tiff") || format == QLatin1String("tiff8")) return QStringLiteral(".tif");
     return QStringLiteral(".png");
 }
 

@@ -228,6 +228,166 @@ private slots:
         ExportPrefs q(ini);
         QVERIFY(q.recents().isEmpty());
     }
+
+    void builtInPresetValues()
+    {
+        QTemporaryDir dir;
+        ExportPrefs p(dir.filePath("ui.ini"));
+        p.applyPreset("Instagram");
+        QCOMPARE(p.format(), QString("jpeg"));
+        QCOMPARE(p.jpegQuality(), 90);
+        QCOMPARE(p.sizeMode(), QString("width"));
+        QCOMPARE(p.sizePixels(), 1080);
+        QCOMPARE(p.sharpenMedium(), QString("screen"));
+        QCOMPARE(p.sharpenAmount(), QString("standard"));
+        QCOMPARE(p.colorSpace(), QString("srgb"));
+        QVERIFY(p.copyMetadata() && !p.includeLocation() && !p.stripMetadata());
+        QCOMPARE(p.preset(), QString("Instagram"));
+        QVERIFY(!p.presetEdited());
+
+        p.applyPreset("Web 2048");
+        QCOMPARE(p.jpegQuality(), 85);
+        QCOMPARE(p.sizeMode(), QString("long"));
+        QCOMPARE(p.sizePixels(), 2048);
+
+        p.applyPreset("Print full size");
+        QCOMPARE(p.format(), QString("tiff"));
+        QCOMPARE(p.tiffCompression(), QString("zip"));
+        QCOMPARE(p.sizeMode(), QString("original"));
+        QCOMPARE(p.sharpenMedium(), QString("none"));
+        QCOMPARE(p.colorSpace(), QString("srgb"));   // wide gamut is not offered
+        QVERIFY(!p.wideGamutOffered());
+    }
+
+    void editingMarksPresetEdited()
+    {
+        QTemporaryDir dir;
+        ExportPrefs p(dir.filePath("ui.ini"));
+        p.applyPreset("Web 2048");
+        QVERIFY(!p.presetEdited());
+        p.setSharpenAmount("high");
+        QVERIFY(p.presetEdited());
+        p.applyPreset("Web 2048");
+        QVERIFY(!p.presetEdited());
+        p.setNameTemplate("{name}");   // naming is not part of a preset
+        QVERIFY(!p.presetEdited());
+    }
+
+    void userPresetsRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString ini = dir.filePath("ui.ini");
+        {
+            ExportPrefs p(ini);
+            p.applyPreset("Web 2048");
+            p.setSharpenAmount("high");
+            p.setArtist(QString::fromUtf8("Zo\xC3\xAB M\xC3\xBCller"));
+            QVERIFY(p.savePreset("Blog"));
+            QVERIFY(!p.savePreset(""));
+            QVERIFY(!p.savePreset("Instagram"));   // built-ins cannot be overwritten
+        }
+        ExportPrefs q(ini);
+        QStringList names;
+        for (const QVariant& v : q.presets()) names << v.toMap().value("name").toString();
+        QVERIFY(names.contains("Blog") && names.contains("Instagram"));
+        q.applyPreset("Instagram");
+        q.applyPreset("Blog");
+        QCOMPARE(q.sharpenAmount(), QString("high"));
+        QCOMPARE(q.sizePixels(), 2048);
+        QCOMPARE(q.artist(), QString::fromUtf8("Zo\xC3\xAB M\xC3\xBCller"));
+        QVERIFY(q.renamePreset("Blog", "Journal"));
+        QVERIFY(!q.renamePreset("Journal", "Web 2048"));
+        QVERIFY(!q.renamePreset("Instagram", "Gram"));
+        q.deletePreset("Instagram");   // ignored
+        q.deletePreset("Journal");
+        names.clear();
+        for (const QVariant& v : q.presets()) names << v.toMap().value("name").toString();
+        QVERIFY(names.contains("Instagram") && !names.contains("Journal") && !names.contains("Blog"));
+    }
+
+    void newFieldsPersist()
+    {
+        QTemporaryDir dir;
+        const QString ini = dir.filePath("ui.ini");
+        {
+            ExportPrefs p(ini);
+            p.setFormat("tiff8");
+            p.setSizeMode("print");
+            p.setSizePixels(1600);
+            p.setFitWidth(1200);
+            p.setFitHeight(900);
+            p.setMegapixels(8.5);
+            p.setPercent(25.0);
+            p.setPrintWidth(20.0);
+            p.setPrintHeight(30.0);
+            p.setPrintUnit("cm");
+            p.setDontEnlarge(false);
+            p.setSharpenMedium("matte");
+            p.setSharpenAmount("low");
+            p.setCopyMetadata(false);
+            p.setIncludeLocation(true);
+            p.setStripMetadata(true);
+            p.setArtist("A");
+            p.setCopyright("C");
+            p.setJpegLimitOn(true);
+            p.setJpegLimitKb(500);
+            p.setTiffCompression("lzw");
+        }
+        ExportPrefs q(ini);
+        QCOMPARE(q.format(), QString("tiff8"));
+        QCOMPARE(q.sizeMode(), QString("print"));
+        QCOMPARE(q.sizePixels(), 1600);
+        QCOMPARE(q.fitWidth(), 1200);
+        QCOMPARE(q.fitHeight(), 900);
+        QCOMPARE(q.megapixels(), 8.5);
+        QCOMPARE(q.percent(), 25.0);
+        QCOMPARE(q.printWidth(), 20.0);
+        QCOMPARE(q.printHeight(), 30.0);
+        QCOMPARE(q.printUnit(), QString("cm"));
+        QVERIFY(!q.dontEnlarge());
+        QCOMPARE(q.sharpenMedium(), QString("matte"));
+        QCOMPARE(q.sharpenAmount(), QString("low"));
+        QVERIFY(!q.copyMetadata() && q.includeLocation() && q.stripMetadata());
+        QCOMPARE(q.artist(), QString("A"));
+        QCOMPARE(q.copyright(), QString("C"));
+        QVERIFY(q.jpegLimitOn());
+        QCOMPARE(q.jpegLimitKb(), 500);
+        QCOMPARE(q.tiffCompression(), QString("lzw"));
+        QCOMPARE(ExportNaming::extensionFor("tiff8"), QString(".tif"));
+    }
+
+    void defaultsMapToUnchangedRequest()
+    {
+        QTemporaryDir dir;
+        ExportPrefs p(dir.filePath("ui.ini"));
+        const dfee::NativeExportRequest r = applyExportPrefs({}, p);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::Original);
+        QVERIFY(r.sharpening.medium == dfee::SharpenMedium::None);
+        QCOMPARE(r.jpeg_max_kb, 0);
+        QCOMPARE(QString::fromStdString(r.export_color_space), QString("srgb"));
+        QVERIFY(r.embed_color_profile);
+        QVERIFY(r.metadata.copy_capture && !r.metadata.include_location && !r.metadata.strip_all);
+    }
+
+    void presetMapsToRequest()
+    {
+        QTemporaryDir dir;
+        ExportPrefs p(dir.filePath("ui.ini"));
+        p.applyPreset("Web 2048");
+        p.setJpegLimitOn(true);
+        p.setJpegLimitKb(800);
+        p.setArtist(QString::fromUtf8("Zo\xC3\xAB"));
+        const dfee::NativeExportRequest r = applyExportPrefs({}, p);
+        QCOMPARE(QString::fromStdString(r.export_format), QString("jpeg"));
+        QCOMPARE(r.jpeg_quality, 85);
+        QVERIFY(r.size.mode == dfee::ExportSizeMode::LongEdge);
+        QCOMPARE(r.size.pixels, 2048);
+        QVERIFY(r.sharpening.medium == dfee::SharpenMedium::Screen);
+        QCOMPARE(r.jpeg_max_kb, 800);
+        QCOMPARE(QString::fromStdString(r.metadata.artist), QString::fromUtf8("Zo\xC3\xAB"));
+        p.setJpegLimitOn(false);
+        QCOMPARE(applyExportPrefs({}, p).jpeg_max_kb, 0);
+    }
 };
 
 QTEST_GUILESS_MAIN(ExportTest)

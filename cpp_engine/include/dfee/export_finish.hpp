@@ -2,6 +2,7 @@
 
 // Export finishing: resampling to the output size, output sharpening for the medium,
 // and fitting a JPEG under a file-size limit.
+#include "dfee/export_sharpening.hpp"
 #include "dfee/image.hpp"
 
 #include <opencv2/core.hpp>
@@ -11,14 +12,6 @@
 #include <vector>
 
 namespace dfee {
-
-enum class SharpenMedium { None, Screen, Matte, Glossy };
-enum class SharpenAmount { Low, Standard, High };
-
-struct OutputSharpening {
-    SharpenMedium medium = SharpenMedium::None;
-    SharpenAmount amount = SharpenAmount::Standard;
-};
 
 // Area averaging when shrinking, Lanczos when enlarging; float in, float out.
 Image resample_linear(const Image& src, int width, int height);

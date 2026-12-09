@@ -1,16 +1,23 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
+#include <QVariantList>
 
 #include <memory>
 
+#include "dfee/bridge_types.hpp"
+
 class QSettings;
 
-// Export destination, naming and format choices, remembered between launches in
-// QSettings group "export" (the DFEE_UI_SETTINGS ini in tests). Paths are kept with
+// Export destination, naming, format and finishing choices, remembered between launches
+// in QSettings group "export" (the DFEE_UI_SETTINGS ini in tests). Paths are kept with
 // '/' separators and compared case-insensitively (Windows).
+//
+// Presets cover format, quality, size, sharpening, colour space, metadata, the JPEG size
+// limit and TIFF compression; destination, naming and DPI stay as they are.
 class ExportPrefs : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString folder READ folder NOTIFY changed)
@@ -25,8 +32,66 @@ class ExportPrefs : public QObject {
     Q_PROPERTY(QStringList favorites READ favorites NOTIFY changed)
     Q_PROPERTY(QStringList recents READ recents NOTIFY changed)
     Q_PROPERTY(int sequence READ sequence NOTIFY changed)
+    Q_PROPERTY(QString sizeMode READ sizeMode WRITE setSizeMode NOTIFY changed)
+    Q_PROPERTY(int sizePixels READ sizePixels WRITE setSizePixels NOTIFY changed)
+    Q_PROPERTY(int fitWidth READ fitWidth WRITE setFitWidth NOTIFY changed)
+    Q_PROPERTY(int fitHeight READ fitHeight WRITE setFitHeight NOTIFY changed)
+    Q_PROPERTY(double megapixels READ megapixels WRITE setMegapixels NOTIFY changed)
+    Q_PROPERTY(double percent READ percent WRITE setPercent NOTIFY changed)
+    Q_PROPERTY(double printWidth READ printWidth WRITE setPrintWidth NOTIFY changed)
+    Q_PROPERTY(double printHeight READ printHeight WRITE setPrintHeight NOTIFY changed)
+    Q_PROPERTY(QString printUnit READ printUnit WRITE setPrintUnit NOTIFY changed)
+    Q_PROPERTY(bool dontEnlarge READ dontEnlarge WRITE setDontEnlarge NOTIFY changed)
+    Q_PROPERTY(QString sharpenMedium READ sharpenMedium WRITE setSharpenMedium NOTIFY changed)
+    Q_PROPERTY(QString sharpenAmount READ sharpenAmount WRITE setSharpenAmount NOTIFY changed)
+    Q_PROPERTY(QString colorSpace READ colorSpace WRITE setColorSpace NOTIFY changed)
+    Q_PROPERTY(bool copyMetadata READ copyMetadata WRITE setCopyMetadata NOTIFY changed)
+    Q_PROPERTY(bool includeLocation READ includeLocation WRITE setIncludeLocation NOTIFY changed)
+    Q_PROPERTY(bool stripMetadata READ stripMetadata WRITE setStripMetadata NOTIFY changed)
+    Q_PROPERTY(QString artist READ artist WRITE setArtist NOTIFY changed)
+    Q_PROPERTY(QString copyright READ copyright WRITE setCopyright NOTIFY changed)
+    Q_PROPERTY(bool jpegLimitOn READ jpegLimitOn WRITE setJpegLimitOn NOTIFY changed)
+    Q_PROPERTY(int jpegLimitKb READ jpegLimitKb WRITE setJpegLimitKb NOTIFY changed)
+    Q_PROPERTY(QString tiffCompression READ tiffCompression WRITE setTiffCompression NOTIFY changed)
+    Q_PROPERTY(QString preset READ preset NOTIFY changed)
+    Q_PROPERTY(bool presetEdited READ presetEdited NOTIFY changed)
+    Q_PROPERTY(bool wideGamutOffered READ wideGamutOffered CONSTANT)
 public:
     static constexpr int kMaxRecents = 6;
+    // The film pipeline bounds its output to sRGB, so wide-gamut export is not offered
+    // (docs/film-look-development/export-measurements.md).
+    static constexpr bool kWideGamutOffered = false;
+
+    // Everything a preset stores.
+    struct Look {
+        QString format = QStringLiteral("jpeg");
+        int jpegQuality = 92;
+        QString sizeMode = QStringLiteral("original");
+        int sizePixels = 2048;
+        int fitWidth = 2048;
+        int fitHeight = 2048;
+        double megapixels = 12.0;
+        double percent = 50.0;
+        double printWidth = 8.0;
+        double printHeight = 10.0;
+        QString printUnit = QStringLiteral("in");
+        bool dontEnlarge = true;
+        QString sharpenMedium = QStringLiteral("none");
+        QString sharpenAmount = QStringLiteral("standard");
+        QString colorSpace = QStringLiteral("srgb");
+        bool copyMetadata = true;
+        bool includeLocation = false;
+        bool stripMetadata = false;
+        QString artist;
+        QString copyright;
+        bool jpegLimitOn = false;
+        int jpegLimitKb = 1024;
+        QString tiffCompression = QStringLiteral("none");
+
+        QJsonObject toJson() const;
+        static Look fromJson(const QJsonObject& json);
+    };
+
     // iniPath empty: the app's QSettings; otherwise that ini file.
     explicit ExportPrefs(const QString& iniPath = {}, QObject* parent = nullptr);
     ~ExportPrefs() override;
@@ -42,15 +107,71 @@ public:
     QString effectiveNameTemplate() const;
     QString collision() const { return collision_; }
     void setCollision(const QString& rule);
-    QString format() const { return format_; }
-    void setFormat(const QString& format);
-    int jpegQuality() const { return jpegQuality_; }
-    void setJpegQuality(int quality);
     int dpi() const { return dpi_; }
     void setDpi(int dpi);
     QStringList favorites() const { return favorites_; }
     QStringList recents() const { return recents_; }
     int sequence() const { return sequence_; }
+
+    const Look& look() const { return look_; }
+    QString format() const { return look_.format; }
+    void setFormat(const QString& format);
+    int jpegQuality() const { return look_.jpegQuality; }
+    void setJpegQuality(int quality);
+    QString sizeMode() const { return look_.sizeMode; }
+    void setSizeMode(const QString& mode);
+    int sizePixels() const { return look_.sizePixels; }
+    void setSizePixels(int pixels);
+    int fitWidth() const { return look_.fitWidth; }
+    void setFitWidth(int pixels);
+    int fitHeight() const { return look_.fitHeight; }
+    void setFitHeight(int pixels);
+    double megapixels() const { return look_.megapixels; }
+    void setMegapixels(double megapixels);
+    double percent() const { return look_.percent; }
+    void setPercent(double percent);
+    double printWidth() const { return look_.printWidth; }
+    void setPrintWidth(double width);
+    double printHeight() const { return look_.printHeight; }
+    void setPrintHeight(double height);
+    QString printUnit() const { return look_.printUnit; }
+    void setPrintUnit(const QString& unit);
+    bool dontEnlarge() const { return look_.dontEnlarge; }
+    void setDontEnlarge(bool on);
+    QString sharpenMedium() const { return look_.sharpenMedium; }
+    void setSharpenMedium(const QString& medium);
+    QString sharpenAmount() const { return look_.sharpenAmount; }
+    void setSharpenAmount(const QString& amount);
+    QString colorSpace() const { return look_.colorSpace; }
+    void setColorSpace(const QString& space);
+    bool copyMetadata() const { return look_.copyMetadata; }
+    void setCopyMetadata(bool on);
+    bool includeLocation() const { return look_.includeLocation; }
+    void setIncludeLocation(bool on);
+    bool stripMetadata() const { return look_.stripMetadata; }
+    void setStripMetadata(bool on);
+    QString artist() const { return look_.artist; }
+    void setArtist(const QString& artist);
+    QString copyright() const { return look_.copyright; }
+    void setCopyright(const QString& copyright);
+    bool jpegLimitOn() const { return look_.jpegLimitOn; }
+    void setJpegLimitOn(bool on);
+    int jpegLimitKb() const { return look_.jpegLimitKb; }
+    void setJpegLimitKb(int kb);
+    QString tiffCompression() const { return look_.tiffCompression; }
+    void setTiffCompression(const QString& compression);
+    QString preset() const { return preset_; }
+    bool presetEdited() const { return presetEdited_; }
+    bool wideGamutOffered() const { return kWideGamutOffered; }
+
+    // [{name, builtIn}], built-ins first.
+    Q_INVOKABLE QVariantList presets() const;
+    Q_INVOKABLE void applyPreset(const QString& name);
+    // False for an empty name or a built-in's name.
+    Q_INVOKABLE bool savePreset(const QString& name);
+    Q_INVOKABLE bool renamePreset(const QString& from, const QString& to);
+    // Built-ins are ignored.
+    Q_INVOKABLE void deletePreset(const QString& name);
 
     Q_INVOKABLE void useFolder(const QString& path);
     Q_INVOKABLE void useFolderUrl(const QUrl& url);
@@ -69,16 +190,28 @@ signals:
 
 private:
     void save();
+    // Applies a change to a preset-covered value: marks the preset edited and saves.
+    template <typename T>
+    void setLookValue(T Look::*field, const T& value);
+    static bool isBuiltIn(const QString& name);
+    static Look sanitized(Look look);
+
     std::unique_ptr<QSettings> settings_;
     QString defaultFolder_;
     QString folder_;
     bool nextToOriginal_ = false;
     QString nameTemplate_;
     QString collision_;
-    QString format_;
-    int jpegQuality_ = 92;
     int dpi_ = 300;
     QStringList favorites_;
     QStringList recents_;
     int sequence_ = 1;
+    Look look_;
+    QString preset_;
+    bool presetEdited_ = false;
+    QList<QPair<QString, Look>> userPresets_;
 };
+
+// The export request fields the preferences control (format, size, sharpening, colour,
+// metadata, size limit, TIFF compression and DPI); everything else is left as given.
+dfee::NativeExportRequest applyExportPrefs(dfee::NativeExportRequest request, const ExportPrefs& prefs);

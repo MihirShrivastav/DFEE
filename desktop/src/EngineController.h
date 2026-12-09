@@ -208,6 +208,9 @@ public:
     bool hasImage() const { return hasImage_; }
     QString currentFile() const { return dirtyIsOpen_ ? pendingFile_ : currentFile_; }
     QVariantMap imageInfo() const { return imageInfo_; }
+    // The export size for the current photo, as cropped and rotated, under the export
+    // preferences: {width, height, effectiveDpi, limited}. Empty before a photo decodes.
+    Q_INVOKABLE QVariantMap exportSizePreview() const;
     // Persist the current photo's edits now (photo switch, export, quit).
     Q_INVOKABLE void flushEdits();
     Q_INVOKABLE void onImageInfo(const QVariantMap& info);

@@ -238,5 +238,5 @@ qt_add_executable(export_tests
     src/ExportPrefs.h
 )
 target_include_directories(export_tests PRIVATE src)
-target_link_libraries(export_tests PRIVATE Qt6::Core Qt6::Test)
+target_link_libraries(export_tests PRIVATE Qt6::Core Qt6::Test dfee_core)
 add_test(NAME export_tests COMMAND export_tests)
