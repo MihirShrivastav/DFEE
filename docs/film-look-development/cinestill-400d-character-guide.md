@@ -1,6 +1,6 @@
 # CineStill 400D: Character Guide And V2 Profile
 
-Date: 2026-12-09. Status: **V2 candidate, awaiting photographic review.** This
+Date: 2026-12-09. Status: **V2, approved after photographic review on 2026-12-09.** This
 guide applies the common [technical axes](stock-character-axes-v1.md) to
 CineStill 400Dynamic (400D). The descriptors are evidence-led directions, and the
 profile values are authored, not measurements of film.

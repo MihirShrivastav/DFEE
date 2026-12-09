@@ -77,7 +77,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | Stock ID | Tone | Color | Texture / light | Investigate against |
 | --- | --- | --- | --- | --- |
 | `astia_100` | Soft slide | Restrained, skin-oriented; not gray | ? | K64 for reversal contrasts; independent Astia target |
-| `cinestill_400d` | ? | Versatile daylight; warm hypothesis | Soft glow hypothesis | Gold for warmth; 500T for illumination and light separation |
+| `cinestill_400d` | Softer than Portra 400, tamed highlights, true black | Daylight; near-neutral greys, deeper reds, rich yellows and greens, violet-leaning blues; see [guide](cinestill-400d-character-guide.md) | Just above Portra 400's grain; no rem-jet, red-orange glow on overexposed highlights only | Distinct from Portra 400 (palette, glow), 250D (saturation, grain) and 800T (balance, halo) |
 | `cinestill_50d` | ? | Clean daylight, crisp | ? | Ektar for clean color; 250D for daylight cinema |
 | `cinestill_800t` | ? | Tungsten-balanced, lighting-dependent | Strong red halation hypothesis | 500T for lighting and process; do not copy its halo |
 | `colorplus_200` | Gentle, Gold's curve | Close to Gold, quieter; dense reds, muted cyans; see [guide](colorplus-200-character-guide.md) | Just coarser than Gold (PGI about 44, unverified) | Gold, UltraMax and Portra 400 gallery anchors; Dehancer exposure test |

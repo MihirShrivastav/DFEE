@@ -11,7 +11,7 @@
     "vision3_250d":      {"group": "negative", "iso": 250,  "blurb": "Daylight cinema: gentle color, soft highlights", "upgraded": true},
     "vision3_500t":      {"group": "negative", "iso": 500,  "blurb": "Tungsten cinema: soft, cool, no red halos", "upgraded": true},
     "cinestill_50d":     {"group": "negative", "iso": 50,   "blurb": "Clean daylight cine look with crisp color"},
-    "cinestill_400d":    {"group": "negative", "iso": 400,  "blurb": "Versatile cine color with a soft warm glow"},
+    "cinestill_400d":    {"group": "negative", "iso": 400,  "blurb": "Soft cine color, rich greens, glow on highlights", "upgraded": true},
     "cinestill_800t":    {"group": "negative", "iso": 800,  "blurb": "Night film: red halos around lights, cool cast", "upgraded": true},
     "superia_400":       {"group": "negative", "iso": 400,  "blurb": "Cool greens and crisp consumer Fuji color", "upgraded": true},
     "fujicolor_c200":    {"group": "negative", "iso": 200,  "blurb": "Soft, slightly cool everyday Fuji look"},
