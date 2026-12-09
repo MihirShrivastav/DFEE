@@ -203,29 +203,29 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   hairline, wrap at 260px, centred under the control. Tooltip copy is one short,
   plain line: what the control does and which way each side goes ("Grain size.
   Larger is coarser."). No background or story.
-- **Export sheet (520 wide) — a form on one grid.** Labels right-aligned in a 96px
-  column; the control column (12px after it) is four equal columns with 8px gutters, and
-  every control spans whole columns, so all boxes share one left and one right edge.
-  Everything is 28 tall, radius 6, inset with a hairline edge (segmented controls too);
-  control values 12px, labels 11px. Units sit inside their fields (px, ppi, KB, %, MP),
-  never beside them. Actions live inside what they act on: preset Save / Rename / Delete
-  at the foot of the preset menu, the favourite star inside the folder box, name tokens
-  behind a + inside the name field. Toggles are plain checkboxes (14px, radius 4, light
-  fill with a dark check when on), never switch wells.
-  *Preset* on top, then five sections with one header (hairline, 12/600 title at the
-  left edge, summary in the control column while folded, caret at the right):
-  *Destination* (Save to; File name with the resulting name and a taken-name note in
-  caption, danger for Replace/Skip; If it exists), *Format* (JPEG / PNG / TIFF and
-  8-bit / 16-bit, two columns each; Quality slider with its number in the last column;
-  "Limit to [ KB]"; TIFF Compression), *Size* (Resize to and px / in / cm, two columns
-  each; Width over Height, two columns, joined by a bracket with the ratio chain on it,
-  as in Photoshop's Image Size — locked follows the photo's ratio from the side typed
-  last, unlocked is an exact box the photo fills with the edges cropped, never stretched;
-  Resolution with Don't enlarge in column three; a caption "frame → output" with the
-  print size or the real ppi), *Sharpening* (For; Amount), *Metadata* (checkboxes,
-  Artist, Copyright). Destination and Format start open. The footer pairs a caption of
-  what the file will be with Cancel and Export. The form scrolls when taller than the
-  window. After an export the canvas status line offers **Show in folder**.
+- **Dialogs.** A dialog has one size, set from the window, and never resizes with its
+  content: what is longer scrolls inside it. Groups sit under filled header bands
+  (30 tall, radius 6, inset fill, caret then 12/600 title), never hairlines. Every piece
+  of text is a label or a value: results are labelled rows ("Output 1080 × 1621 px"),
+  never captions joined with "·" or "→". The footer holds only its buttons.
+- **Export window (940 × 720 at most).** Two panes, as in Lightroom. Left, 220 wide: a
+  "Presets" band, an inset list (Film Lab built-ins, then Your presets; a dot on the
+  current one when it has been changed; double-click your own to rename), Add and
+  Remove under it. Right: the settings, the only part that scrolls, in sections that
+  start open: *Export location* (Save to, the star inside the folder box; If it exists;
+  a Note row when the name is taken, danger for Replace/Skip), *File naming* (Name, with
+  tokens behind a + inside the field; Example), *File settings* (JPEG / PNG / TIFF and
+  8-bit / 16-bit; Quality slider with its number; File size, "Limit to [ KB]";
+  Compression for TIFF; Colour sRGB), *Image sizing* (Resize to with px / in / cm; Width
+  over Height joined by a bracket with the ratio chain, as in Photoshop's Image Size:
+  locked follows the photo's ratio from the side typed last, unlocked is an exact box
+  the photo fills with the edges cropped, never stretched; Resolution with Don't
+  enlarge; then Original, Output, Print and Note as values), *Output sharpening*
+  (Sharpen for; Amount), *Metadata* (checkboxes, Artist, Copyright). The form keeps one
+  grid: labels right-aligned in 110px, the control column four equal columns with 8px
+  gutters ending 12px inside the band, every box 28 tall, radius 6, outlined, units
+  inside fields, checkboxes not switch wells. After an export the canvas status line
+  offers **Show in folder**.
 
 ## Behaviour rules (kept from v1)
 

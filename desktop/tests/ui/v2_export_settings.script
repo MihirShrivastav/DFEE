@@ -5,17 +5,13 @@ waitfor:engine.hasImage=true,30000
 key:83+ctrl
 wait:300
 expect:exportSheet.visible=true
-click:exportPresetBox@0.5,0.5
 wait:300
-expect:exportPresetPicker.visible=true
 click:exportPreset_1@0.5,0.5
 wait:300
 expect:exportPrefs.preset=Web 2048
 expect:exportPrefs.format=jpeg
 expect:exportPrefs.sizeMode=long
 expect:exportPresetLabel.text=Web 2048
-click:exportSizeSection@0.5,0.5
-wait:200
 expect:exportSizeResult.visible=true
 shot:${TEMP}/v2_export_settings.png
 click:exportFormatSegmented@0.9,0.5

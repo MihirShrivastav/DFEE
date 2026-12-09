@@ -1,13 +1,14 @@
-# Export sheet layout review: every section open, ratio unlocked, inches.
+# Export window layout review: fixed size, presets left, settings scrolling right.
+# Folding a section must not change the window's height.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 key:83+ctrl
 wait:300
-click:exportPresetBox@0.5,0.5
-wait:300
 click:exportPreset_0@0.5,0.5
 wait:300
-click:exportSizeSection@0.5,0.03
+expect:exportSheet.height=700
+shot:${TEMP}/layout_top.png
+set:exportScroller.contentY=330
 wait:200
 shot:${TEMP}/layout_size.png
 click:exportRatioLock@0.5,0.5
@@ -16,14 +17,13 @@ expect:exportPrefs.ratioLocked=false
 click:exportUnitSegmented@0.5,0.5
 wait:200
 expect:exportPrefs.sizeUnit=in
-click:exportSharpenSection@0.5,0.03
-click:exportMetadataSection@0.5,0.03
+shot:${TEMP}/layout_inches.png
+set:exportScroller.contentY=0
+click:exportLocationSection@0.5,0.05
+click:exportNamingSection@0.5,0.05
 wait:300
-shot:${TEMP}/layout_all.png
-click:exportSizeSection@0.5,0.03
-click:exportSharpenSection@0.5,0.03
-wait:300
-shot:${TEMP}/layout_meta.png
+expect:exportSheet.height=700
+shot:${TEMP}/layout_folded.png
 key:16777216
 wait:300
 quit

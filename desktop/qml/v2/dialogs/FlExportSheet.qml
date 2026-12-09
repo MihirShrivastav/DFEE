@@ -3,21 +3,31 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import DFEE
 
-// Export: a form on one grid. Labels right-aligned in a 96px column; the control column
-// is four equal columns with 8px gutters, and every control spans whole columns, so all
-// boxes share one left and one right edge. Everything is 28 tall, radius 6, outlined.
-// Units live inside their fields. Five sections share one header (title, summary in the
-// control column when folded, caret at the right). Lightroom mode never opens this sheet.
+// Export: one fixed window, never resized by its content. Presets are a list on the
+// left; the settings scroll on the right in sections under filled header bands, in
+// Lightroom's order. No hairlines, no dot-joined captions: every result is a labelled
+// value. The form keeps one grid: labels right-aligned, the control column four equal
+// columns with 8px gutters, every box 28 tall, radius 6, outlined, units inside fields.
+// Lightroom mode never opens this sheet; it saves straight back.
 FlSheet {
     id: sheet
     objectName: "exportSheet"
     title: "Export"
-    width: 520
+    width: Math.min(940, (parent ? parent.width : 1280) - 120)
+    height: Math.min(720, (parent ? parent.height : 800) - 100)
 
-    // ---- grid -------------------------------------------------------------------------
-    readonly property int labelWidth: 96
+    // ---- frame ---------------------------------------------------------------------------
+    readonly property int presetPaneWidth: 220
+    readonly property int paneGap: 20
+    readonly property int footerHeight: 28
+    // title (about 16) + its spacing (16) + body spacing (14) + footer
+    readonly property int bodyHeight: availableHeight - 16 - 16 - 14 - footerHeight
+
+    // ---- grid (inside the settings pane) -------------------------------------------------
+    readonly property int formWidth: availableWidth - presetPaneWidth - paneGap - 14
+    readonly property int labelWidth: 110
     readonly property int controlX: labelWidth + 12
-    readonly property int controlWidth: (width - leftPadding - rightPadding) - controlX
+    readonly property int controlWidth: formWidth - controlX - 12   // ends 12px inside the band
     readonly property int gutter: 8
     readonly property int col: (controlWidth - 3 * gutter) / 4
     readonly property int half: 2 * col + gutter
@@ -26,7 +36,7 @@ FlSheet {
     readonly property int rowGap: 10
     readonly property int valueFont: 12
 
-    // ---- format -------------------------------------------------------------------------
+    // ---- format ---------------------------------------------------------------------------
     readonly property var kinds: ["jpeg", "png", "tiff"]
     readonly property string kind: exportPrefs.format.startsWith("png") ? "png"
         : exportPrefs.format.startsWith("tiff") ? "tiff" : "jpeg"
@@ -40,18 +50,8 @@ FlSheet {
         if (kind === "png") exportPrefs.format = deep ? "png16" : "png8";
         else if (kind === "tiff") exportPrefs.format = deep ? "tiff" : "tiff8";
     }
-    readonly property string formatNote: {
-        const depth = sixteen ? "16-bit" : "8-bit";
-        if (kind === "jpeg") return "8-bit JPEG · sRGB" + (exportPrefs.jpegLimitOn ? " · at most " + exportPrefs.jpegLimitKb + " KB" : "");
-        if (kind === "png") return depth + " PNG · sRGB";
-        const comp = { none: "uncompressed", lzw: "LZW", zip: "ZIP" }[exportPrefs.tiffCompression] || "uncompressed";
-        return depth + " TIFF · " + comp + " · sRGB";
-    }
-    readonly property string formatSummary: kind === "jpeg"
-        ? "JPEG · quality " + exportPrefs.jpegQuality + (exportPrefs.jpegLimitOn ? " · at most " + exportPrefs.jpegLimitKb + " KB" : "")
-        : formatNote
 
-    // ---- size ---------------------------------------------------------------------------
+    // ---- size -----------------------------------------------------------------------------
     readonly property var sizeModes: [
         { id: "original", label: "Original size" }, { id: "dimensions", label: "Width & height" },
         { id: "long", label: "Long edge" }, { id: "short", label: "Short edge" },
@@ -95,40 +95,28 @@ FlSheet {
         }
         exportPrefs.ratioLocked = !exportPrefs.ratioLocked;
     }
-    readonly property string sizeSummary: sizePreview.width ? sizePreview.width + " × " + sizePreview.height + " px" : ""
-    readonly property string sizeDetail: {
-        const p = sizePreview;
-        if (!p.width) return "";
-        if (exportPrefs.sizeMode === "original") return "Full resolution, " + p.width + " × " + p.height + " px";
-        let s = p.frameWidth + " × " + p.frameHeight + "  →  " + p.width + " × " + p.height + " px";
-        const u = exportPrefs.sizeUnit;
-        if (u !== "px" && unitApplies) {
-            // Physical size asked for, and the ppi it really gets once Don't enlarge holds the pixels.
-            const askedW = exportPrefs.sizeMode === "dimensions" ? shownWidth : null;
-            const ppi = askedW ? Math.round(p.width / (u === "cm" ? askedW / 2.54 : askedW)) : exportPrefs.dpi;
-            s += "  ·  " + (p.limited ? "prints at " + ppi + " ppi" : fmt(fromPx(p.width, u), u) + " × " + fmt(fromPx(p.height, u), u) + " " + u);
+    // The results, one fact each.
+    readonly property string originalText: sizePreview.frameWidth ? sizePreview.frameWidth + " × " + sizePreview.frameHeight + " px" : ""
+    readonly property string outputText: sizePreview.width ? sizePreview.width + " × " + sizePreview.height + " px" : ""
+    readonly property string printText: {
+        const p = sizePreview, u = exportPrefs.sizeUnit;
+        if (!p.width || u === "px" || !unitApplies) return "";
+        // Asked for a physical size but held at the original pixels: that size, at the ppi it really gets.
+        if (p.limited && exportPrefs.sizeMode === "dimensions") {
+            const ppi = Math.round(p.width / (u === "cm" ? shownWidth / 2.54 : shownWidth));
+            return fmt(shownWidth, u) + " × " + fmt(shownHeight, u) + " " + u + " at " + ppi + " ppi";
         }
-        if (p.cropped) s += "  ·  edges cropped to fit";
-        else if (p.limited) s += "  ·  held at the original size";
-        return s;
+        return fmt(fromPx(p.width, u), u) + " × " + fmt(fromPx(p.height, u), u) + " " + u + " at " + exportPrefs.dpi + " ppi";
     }
+    readonly property string sizeNote: sizePreview.cropped ? "Edges are cropped to fit."
+        : sizePreview.limited ? "Kept at the original size." : ""
 
-    // ---- sharpening, metadata summaries ---------------------------------------------------
-    readonly property string sharpenSummary: {
-        const media = { none: "Off", screen: "Screen", matte: "Matte paper", glossy: "Glossy paper" };
-        const m = media[exportPrefs.sharpenMedium] || "Off";
-        const amount = { low: "low", standard: "standard", high: "high" }[exportPrefs.sharpenAmount] || exportPrefs.sharpenAmount;
-        return exportPrefs.sharpenMedium === "none" ? m : m + " · " + amount;
-    }
-    readonly property string metadataSummary: exportPrefs.stripMetadata ? "Removed"
-        : (exportPrefs.copyMetadata ? "Camera details" : "No camera details")
-          + (exportPrefs.includeLocation && exportPrefs.copyMetadata ? " · location" : "")
-          + (exportPrefs.artist.length ? " · " + exportPrefs.artist : "")
-    property bool destinationOpen: true
-    property bool formatOpen: true
-    property bool sizeOpen: false
-    property bool sharpenOpen: false
-    property bool metadataOpen: false
+    property bool locationOpen: true
+    property bool namingOpen: true
+    property bool fileOpen: true
+    property bool sizeOpen: true
+    property bool sharpenOpen: true
+    property bool metadataOpen: true
 
     // ---- destination ----------------------------------------------------------------------
     property int refresh: 0
@@ -142,6 +130,10 @@ FlSheet {
         engine.currentFile; engine.stock; engine.imageInfo;
         return engine.exportTarget();
     }
+    readonly property string targetNote: !target.exists ? ""
+        : target.skip ? "A file with this name exists, so it will be skipped."
+        : target.replaces ? "The existing file will be replaced."
+        : "A file with this name exists, so a number is added."
     function folderName(p) { const parts = p.split("/"); return parts[parts.length - 1] || p; }
     function samePath(a, b) { return a.toLowerCase() === b.toLowerCase(); }
     readonly property string folderLabel: exportPrefs.nextToOriginal ? "Next to the original" : folderName(exportPrefs.folderPath)
@@ -166,7 +158,7 @@ FlSheet {
         { id: "camera", label: "{camera}", detail: "Camera model" }
     ]
 
-    // ---- presets ------------------------------------------------------------------------
+    // ---- presets --------------------------------------------------------------------------
     property int presetRevision: 0
     readonly property var presetList: { presetRevision; exportPrefs.preset; return exportPrefs.presets(); }
     readonly property var currentPresetEntry: {
@@ -174,27 +166,12 @@ FlSheet {
         return null;
     }
     readonly property bool userPreset: currentPresetEntry !== null && !currentPresetEntry.builtIn
-    // Presets first, then the actions under a hairline (rename and delete only for your own).
-    readonly property var presetOptions: {
-        const o = presetList.map((p, i) => ({ id: String(i), label: p.name, group: p.builtIn ? "" : "Your presets" }));
-        o.push({ id: "sep", sep: true, group: "-" });
-        o.push({ id: "save", label: "Save current settings…", group: "-" });
-        if (userPreset) {
-            o.push({ id: "rename", label: "Rename “" + exportPrefs.preset + "”…", group: "-" });
-            o.push({ id: "delete", label: "Delete “" + exportPrefs.preset + "”", group: "-" });
-        }
-        return o;
-    }
-    function pickPreset(id) {
-        if (id === "save") { presetNameField.text = ""; presetEditMode = "save"; presetNameField.forceActiveFocus(); }
-        else if (id === "rename") { presetNameField.text = exportPrefs.preset; presetEditMode = "rename"; presetNameField.forceActiveFocus(); }
-        else if (id === "delete") { exportPrefs.deletePreset(exportPrefs.preset); presetRevision++; }
-        else exportPrefs.applyPreset(presetList[Number(id)].name);
-    }
     property string presetEditMode: ""      // "", "save" or "rename"
+    function startAdd() { presetEditMode = "save"; }
+    function startRename() { if (userPreset) presetEditMode = "rename"; }
     function commitPresetName(name) {
         const n = name.trim();
-        if (n.length === 0) return;
+        if (n.length === 0) { presetEditMode = ""; return; }
         const ok = presetEditMode === "rename" ? exportPrefs.renamePreset(exportPrefs.preset, n) : exportPrefs.savePreset(n);
         if (ok) { presetEditMode = ""; presetRevision++; }
     }
@@ -206,7 +183,7 @@ FlSheet {
         onAccepted: exportPrefs.useFolderUrl(selectedFolder)
     }
 
-    // ---- building blocks ----------------------------------------------------------------
+    // ---- building blocks ------------------------------------------------------------------
     // A form row: the label right-aligned in the label column, level with the first line
     // of the controls; the slot is the control column, origin at its left edge.
     component FormRow: Item {
@@ -231,6 +208,16 @@ FlSheet {
             width: sheet.controlWidth
             height: childrenRect.height
         }
+    }
+    // A read-only value in the control column: a result, never a caption.
+    component Value: Text {
+        width: sheet.controlWidth
+        height: sheet.rowHeight
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideMiddle
+        color: Theme.textBody
+        font.pixelSize: sheet.valueFont
+        font.features: { "tnum": 1 }
     }
     // A checkbox: a light square with a dark check when on; never accent, never a well.
     component Check: Item {
@@ -281,8 +268,8 @@ FlSheet {
         tabStop: true
         escReturnsFocus: false
     }
-    // A number field, one or two columns wide, its unit inside at the right. Reports
-    // typed values live, so Export counts them without Enter.
+    // A number field, its unit inside at the right. Reports typed values live, so Export
+    // counts them without Enter.
     component NumberField: Field {
         id: nf
         property real value: 0
@@ -318,9 +305,8 @@ FlSheet {
     // A dropdown box opening a picker list.
     component Dropdown: Rectangle {
         id: dd
-        property var options: []          // [{id, label, group, sep}]
+        property var options: []          // [{id, label}]
         property string current: ""
-        property string shown: ""         // label override
         property string rowPrefix: "row_"
         property string popupName: ""
         signal picked(string id)
@@ -337,7 +323,6 @@ FlSheet {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: {
-                if (dd.shown.length) return dd.shown;
                 for (const o of dd.options) if (o.id === dd.current) return o.label;
                 return "";
             }
@@ -364,63 +349,45 @@ FlSheet {
             objectName: dd.popupName
             rowPrefix: dd.rowPrefix
             y: parent.height + 4
-            width: Math.max(parent.width, 200)
+            width: parent.width
             focusReturn: sheet.contentItem
             currentId: dd.current
-            rows: dd.options.map(o => ({ id: o.id, name: o.label || "", group: o.group === "-" ? "" : (o.group || ""),
-                                         sep: o.sep === true, detail: "", art: "" }))
+            rows: dd.options.map(o => ({ id: o.id, name: o.label, group: "", detail: "", art: "" }))
             onPicked: (id) => dd.picked(id)
         }
     }
-    // A caption under a control: the result of what was typed above it.
-    component Caption: Text {
-        width: sheet.controlWidth
-        wrapMode: Text.Wrap
-        color: Theme.textCaption
-        font.pixelSize: Theme.fontLabel
-        font.features: { "tnum": 1 }
-    }
-    // A section: hairline, title at the left edge, summary in the control column while
-    // folded, caret at the right edge. Every group in the sheet uses it.
+    // A section: a filled header band (caret, title) over its form. Folding it only
+    // shortens the scrolling column; the window keeps its size.
     component Section: Column {
         id: sec
         property string title: ""
-        property string summary: ""
-        property bool open: false
+        property bool open: true
         signal toggled()
         default property alias content: secBody.data
         width: parent ? parent.width : 0
-        FlHairline { width: parent.width }
-        Item {
+        Rectangle {
             width: parent.width
-            height: 40
+            height: 30
+            radius: Theme.radiusControl
+            color: secHover.hovered ? Theme.wellHover : Theme.inset
             HoverHandler { id: secHover }
+            FlIcon {
+                id: secCaret
+                x: 10
+                anchors.verticalCenter: parent.verticalCenter
+                name: "caret-down"
+                size: 11
+                color: secHover.hovered ? Theme.textSecondary : Theme.textCaption
+                rotation: sec.open ? 0 : -90
+                Behavior on rotation { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
+            }
             Text {
+                x: 28
                 anchors.verticalCenter: parent.verticalCenter
                 text: sec.title
                 color: Theme.text
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
-            }
-            Text {
-                x: sheet.controlX
-                width: sheet.controlWidth - 24
-                anchors.verticalCenter: parent.verticalCenter
-                text: sec.summary
-                visible: !sec.open
-                elide: Text.ElideRight
-                color: Theme.textCaption
-                font.pixelSize: Theme.fontLabel
-            }
-            FlIcon {
-                anchors.right: parent.right
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                name: "caret-down"
-                size: 12
-                color: secHover.hovered ? Theme.textSecondary : Theme.textCaption
-                rotation: sec.open ? 0 : -90
-                Behavior on rotation { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
             }
             MouseArea {
                 anchors.fill: parent
@@ -433,150 +400,273 @@ FlSheet {
             visible: sec.open
             width: parent.width
             spacing: sheet.rowGap
-            bottomPadding: 16
+            topPadding: 14
+            bottomPadding: 18
         }
     }
 
-    // ---- the form -------------------------------------------------------------------------
-    Flickable {                              // scrolls when the sheet is taller than the window
-        id: scroller
+    // ---- body: presets | settings -----------------------------------------------------------
+    Row {
         width: parent.width
-        height: Math.min(form.height, Math.max(200, (sheet.parent ? sheet.parent.height : 800) - 170))
-        contentHeight: form.height
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: FlScrollBar {}
-        Column {
-            id: form
-            width: scroller.width
+        height: sheet.bodyHeight
+        spacing: sheet.paneGap
 
-            FormRow {                        // Preset: the menu holds the preset actions too
-                label: "Preset"
-                Dropdown {
-                    objectName: "exportPresetBox"
-                    visible: sheet.presetEditMode === ""
-                    popupName: "exportPresetPicker"
-                    rowPrefix: "exportPreset_"
-                    options: sheet.presetOptions
-                    current: String(sheet.presetList.findIndex(p => p.name === exportPrefs.preset))
-                    shown: exportPrefs.preset.length === 0 ? "Custom" : exportPrefs.preset + (exportPrefs.presetEdited ? " (edited)" : "")
-                    onPicked: (id) => sheet.pickPreset(id)
-                    Text { objectName: "exportPresetLabel"; visible: false; text: parent.shown }
+        Column {                             // the preset list, Add and Remove under it
+            width: sheet.presetPaneWidth
+            height: parent.height
+            spacing: 8
+            Rectangle {                      // the same band the sections use, level with the first
+                width: parent.width
+                height: 30
+                radius: Theme.radiusControl
+                color: Theme.inset
+                Text {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Presets"
+                    color: Theme.text
+                    font.pixelSize: Theme.fontTitle
+                    font.weight: Font.DemiBold
                 }
-                Item {                       // naming a preset: the field, then Cancel / Save
-                    visible: sheet.presetEditMode !== ""
-                    width: sheet.controlWidth
-                    height: sheet.rowHeight
-                    Field {
-                        id: presetNameField
-                        objectName: "exportPresetNameField"
-                        width: sheet.half + sheet.col + sheet.gutter
-                        placeholderText: sheet.presetEditMode === "rename" ? "New name" : "Preset name"
-                        onAccepted: sheet.commitPresetName(text)
+                Text { objectName: "exportPresetLabel"; visible: false
+                       text: exportPrefs.preset.length === 0 ? "Custom" : exportPrefs.preset + (exportPrefs.presetEdited ? " (edited)" : "") }
+            }
+            Rectangle {
+                width: parent.width
+                height: parent.height - 30 - sheet.rowHeight - 16
+                radius: Theme.radiusCard
+                color: Theme.inset
+                border.width: 1
+                border.color: Theme.hairline
+                ListView {
+                    id: presetView
+                    objectName: "exportPresetList"
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: FlScrollBar {}
+                    model: sheet.presetList
+                    delegate: Column {
+                        id: pRow
+                        width: presetView.width
+                        readonly property bool firstOfGroup: index === 0 || sheet.presetList[index - 1].builtIn !== modelData.builtIn
+                        readonly property bool current: modelData.name === exportPrefs.preset
+                        readonly property bool renaming: current && sheet.presetEditMode === "rename"
+                        Text {
+                            visible: pRow.firstOfGroup
+                            height: visible ? 26 : 0
+                            leftPadding: 8
+                            bottomPadding: 5
+                            verticalAlignment: Text.AlignBottom
+                            text: modelData.builtIn ? "Film Lab" : "Your presets"
+                            color: Theme.textCaption
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                        }
+                        Rectangle {
+                            objectName: "exportPreset_" + index
+                            visible: !pRow.renaming
+                            width: parent.width
+                            height: sheet.rowHeight
+                            radius: Theme.radiusControl
+                            color: pRow.current ? Theme.rowSelected : (pHover.hovered ? Theme.rowHover : "transparent")
+                            HoverHandler { id: pHover }
+                            Text {
+                                x: 8
+                                width: parent.width - 30
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.name
+                                elide: Text.ElideRight
+                                color: pRow.current ? Theme.text : Theme.textBody
+                                font.pixelSize: sheet.valueFont
+                            }
+                            Rectangle {              // changed since it was applied
+                                visible: pRow.current && exportPrefs.presetEdited
+                                anchors.right: parent.right
+                                anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 5; height: 5; radius: 3
+                                color: Theme.textSecondary
+                                HoverHandler { id: editedHover }
+                                FlTip { visible: editedHover.hovered; text: "Changed since the preset was applied." }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: { sheet.presetEditMode = ""; exportPrefs.applyPreset(modelData.name); }
+                                onDoubleClicked: if (!modelData.builtIn) sheet.startRename()
+                            }
+                        }
+                        Field {
+                            visible: pRow.renaming
+                            width: parent.width
+                            text: modelData.name
+                            onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+                            onAccepted: sheet.commitPresetName(text)
+                        }
                     }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        FlButton { kind: "quiet"; text: "Cancel"; onClicked: sheet.presetEditMode = "" }
-                        FlButton {
-                            objectName: "exportPresetNameConfirm"
-                            kind: "quiet"
-                            text: sheet.presetEditMode === "rename" ? "Rename" : "Save"
-                            onClicked: sheet.commitPresetName(presetNameField.text)
+                    footer: Item {                   // naming a new preset, at the end of the list
+                        width: presetView.width
+                        height: sheet.presetEditMode === "save" ? sheet.rowHeight + 8 : 0
+                        Field {
+                            id: presetNameField
+                            objectName: "exportPresetNameField"
+                            y: 8
+                            visible: sheet.presetEditMode === "save"
+                            width: parent.width
+                            placeholderText: "Preset name"
+                            onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
+                            onAccepted: sheet.commitPresetName(text)
                         }
                     }
                 }
             }
-            Item { width: 1; height: 16 }
+            Row {
+                width: parent.width
+                spacing: 8
+                FlButton {
+                    objectName: "exportPresetAdd"
+                    kind: "quiet"
+                    width: (parent.width - 8) / 2
+                    text: "Add"
+                    onClicked: sheet.startAdd()
+                    FlTip { visible: parent.hovered; text: "Saves the current settings as a preset." }
+                }
+                FlButton {
+                    objectName: "exportPresetRemove"
+                    kind: "quiet"
+                    width: (parent.width - 8) / 2
+                    text: "Remove"
+                    enabled: sheet.userPreset
+                    onClicked: { exportPrefs.deletePreset(exportPrefs.preset); sheet.presetRevision++; }
+                }
+            }
+        }
 
-            Section {                        // Destination: folder, name, taken names
-                objectName: "exportDestinationSection"
-                title: "Destination"
-                summary: sheet.folderLabel + "  /  " + (sheet.target.fileName || "")
-                open: sheet.destinationOpen
-                onToggled: sheet.destinationOpen = !sheet.destinationOpen
-                FormRow {
-                    label: "Save to"
-                    Rectangle {
-                        id: folderBox
-                        objectName: "exportFolderBox"
-                        width: sheet.controlWidth
-                        height: sheet.rowHeight
-                        radius: Theme.radiusControl
-                        color: folderHover.hovered ? Theme.wellHover : Theme.inset
-                        border.width: 1
-                        border.color: Theme.hairline
-                        FlIcon {
-                            id: folderIcon
-                            x: 9
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "folder-simple"
-                            size: 14
-                            color: Theme.textSecondary
+        Flickable {                          // the settings; only this scrolls
+            id: scroller
+            objectName: "exportScroller"
+            width: parent.width - sheet.presetPaneWidth - sheet.paneGap
+            height: parent.height
+            contentHeight: form.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: FlScrollBar {}
+            Column {
+                id: form
+                width: sheet.formWidth
+                spacing: 6
+
+                Section {                    // where it goes
+                    objectName: "exportLocationSection"
+                    title: "Export location"
+                    open: sheet.locationOpen
+                    onToggled: sheet.locationOpen = !sheet.locationOpen
+                    FormRow {
+                        label: "Save to"
+                        Rectangle {
+                            id: folderBox
+                            objectName: "exportFolderBox"
+                            width: sheet.controlWidth
+                            height: sheet.rowHeight
+                            radius: Theme.radiusControl
+                            color: folderHover.hovered ? Theme.wellHover : Theme.inset
+                            border.width: 1
+                            border.color: Theme.hairline
+                            FlIcon {
+                                id: folderIcon
+                                x: 9
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "folder-simple"
+                                size: 14
+                                color: Theme.textSecondary
+                            }
+                            Text {
+                                objectName: "exportFolderLabel"
+                                anchors.left: folderIcon.right
+                                anchors.leftMargin: 7
+                                anchors.right: favoriteButton.left
+                                anchors.rightMargin: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: sheet.folderLabel
+                                elide: Text.ElideRight
+                                color: Theme.text
+                                font.pixelSize: sheet.valueFont
+                            }
+                            HoverHandler { id: folderHover }
+                            FlTip {
+                                visible: folderHover.hovered && !folderPicker.visible && !favoriteButton.hovered
+                                text: exportPrefs.nextToOriginal ? "Each photo's own folder" : exportPrefs.folderPath
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: folderPicker.visible ? folderPicker.close() : folderPicker.open()
+                            }
+                            FlIconButton {           // the star lives inside the box, before the caret
+                                id: favoriteButton
+                                objectName: "exportFavoriteButton"
+                                anchors.right: folderCaret.left
+                                anchors.rightMargin: 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 24
+                                implicitHeight: 22
+                                visible: !exportPrefs.nextToOriginal
+                                readonly property bool favorite: { exportPrefs.favorites; return exportPrefs.isFavorite(exportPrefs.folderPath); }
+                                iconName: favorite ? "star-fill" : "star"
+                                tip: favorite ? "Remove from favourites" : "Add to favourites"
+                                onClicked: exportPrefs.toggleFavorite(exportPrefs.folderPath)
+                            }
+                            FlIcon {
+                                id: folderCaret
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "caret-up-down"
+                                size: 12
+                                color: Theme.textTertiary
+                            }
+                            FlFolderMenu {
+                                id: folderPicker
+                                objectName: "exportFolderPicker"
+                                y: parent.height + 4
+                                width: parent.width
+                                favorites: sheet.favoriteFolders
+                                recents: sheet.recentFolders
+                                defaultFolder: exportPrefs.defaultFolder
+                                currentId: sheet.currentFolderId
+                                focusReturn: sheet.contentItem
+                                onPicked: (id) => sheet.pickFolder(id)
+                            }
                         }
-                        Text {
-                            objectName: "exportFolderLabel"
-                            anchors.left: folderIcon.right
-                            anchors.leftMargin: 7
-                            anchors.right: favoriteButton.left
-                            anchors.rightMargin: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: sheet.folderLabel
-                            elide: Text.ElideRight
-                            color: Theme.text
-                            font.pixelSize: sheet.valueFont
+                    }
+                    FormRow {
+                        label: "If it exists"
+                        Choice {
+                            objectName: "exportCollisionSegmented"
+                            readonly property var rules: ["number", "replace", "skip"]
+                            model: ["Add number", "Replace", "Skip"]
+                            currentIndex: Math.max(0, rules.indexOf(exportPrefs.collision))
+                            onActivated: (i) => exportPrefs.collision = rules[i]
                         }
-                        HoverHandler { id: folderHover }
-                        FlTip {
-                            visible: folderHover.hovered && !folderPicker.visible && !favoriteButton.hovered
-                            text: exportPrefs.nextToOriginal ? "Each photo's own folder" : exportPrefs.folderPath
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: folderPicker.visible ? folderPicker.close() : folderPicker.open()
-                        }
-                        FlIconButton {               // the star lives inside the box, before the caret
-                            id: favoriteButton
-                            objectName: "exportFavoriteButton"
-                            anchors.right: folderCaret.left
-                            anchors.rightMargin: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            implicitWidth: 24
-                            implicitHeight: 22
-                            visible: !exportPrefs.nextToOriginal
-                            readonly property bool favorite: { exportPrefs.favorites; return exportPrefs.isFavorite(exportPrefs.folderPath); }
-                            iconName: favorite ? "star-fill" : "star"
-                            tip: favorite ? "Remove from favourites" : "Add to favourites"
-                            onClicked: exportPrefs.toggleFavorite(exportPrefs.folderPath)
-                        }
-                        FlIcon {
-                            id: folderCaret
-                            anchors.right: parent.right
-                            anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "caret-up-down"
-                            size: 12
-                            color: Theme.textTertiary
-                        }
-                        FlFolderMenu {
-                            id: folderPicker
-                            objectName: "exportFolderPicker"
-                            y: parent.height + 4
-                            width: parent.width
-                            favorites: sheet.favoriteFolders
-                            recents: sheet.recentFolders
-                            defaultFolder: exportPrefs.defaultFolder
-                            currentId: sheet.currentFolderId
-                            focusReturn: sheet.contentItem
-                            onPicked: (id) => sheet.pickFolder(id)
+                    }
+                    FormRow {
+                        label: "Note"
+                        visible: sheet.targetNote.length > 0
+                        Value {
+                            objectName: "exportTargetNote"
+                            text: sheet.targetNote
+                            color: sheet.target.skip || sheet.target.replaces ? Theme.danger : Theme.textBody
                         }
                     }
                 }
-                FormRow {                    // File name: the template, tokens from the + inside it
-                    label: "File name"
-                    Column {
-                        spacing: 6
+
+                Section {                    // what it is called
+                    objectName: "exportNamingSection"
+                    title: "File naming"
+                    open: sheet.namingOpen
+                    onToggled: sheet.namingOpen = !sheet.namingOpen
+                    FormRow {
+                        label: "Name"
                         Field {
                             id: nameField
                             objectName: "exportNameField"
@@ -610,382 +700,365 @@ FlSheet {
                                 }
                             }
                         }
-                        Caption {
+                    }
+                    FormRow {
+                        label: "Example"
+                        Value {
                             objectName: "exportNameExample"
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideMiddle
                             text: sheet.target.fileName || ""
                         }
-                        Caption {
-                            objectName: "exportTargetNote"
-                            visible: text.length > 0
-                            text: !sheet.target.exists ? ""
-                                : sheet.target.skip ? "A file with this name exists, so it will be skipped."
-                                : sheet.target.replaces ? "Will replace the existing file."
-                                : "A file with this name exists, so a number is added."
-                            color: sheet.target.skip || sheet.target.replaces ? Theme.danger : Theme.textCaption
+                    }
+                }
+
+                Section {                    // the file itself
+                    objectName: "exportFileSection"
+                    title: "File settings"
+                    open: sheet.fileOpen
+                    onToggled: sheet.fileOpen = !sheet.fileOpen
+                    FormRow {
+                        label: "Format"
+                        Choice {
+                            objectName: "exportFormatSegmented"
+                            width: sheet.half
+                            model: ["JPEG", "PNG", "TIFF"]
+                            currentIndex: sheet.kinds.indexOf(sheet.kind)
+                            onActivated: (i) => sheet.setKind(sheet.kinds[i])
+                        }
+                        Choice {
+                            objectName: "exportDepthSegmented"
+                            x: sheet.colX(2)
+                            width: sheet.half
+                            enabled: sheet.kind !== "jpeg"
+                            model: ["8-bit", "16-bit"]
+                            currentIndex: sheet.sixteen ? 1 : 0
+                            onActivated: (i) => sheet.setDepth(i === 1)
+                        }
+                    }
+                    FormRow {
+                        objectName: "jpegQualityRow"
+                        label: "Quality"
+                        visible: sheet.kind === "jpeg"
+                        FlSlider {
+                            id: qualitySlider
+                            objectName: "jpegQualitySlider"
+                            width: sheet.colX(3) - 2 * sheet.gutter
+                            y: (sheet.rowHeight - height) / 2
+                            from: 1; to: 100; stepSize: 1
+                            neutral: 90
+                            onValueMoved: (v) => exportPrefs.jpegQuality = Math.round(v)
+                            Binding { target: qualitySlider; property: "value"; value: exportPrefs.jpegQuality }
+                        }
+                        NumberField {
+                            objectName: "jpegQualityField"
+                            x: sheet.colX(3)
+                            minimum: 1
+                            maximum: 100
+                            unit: "q"
+                            value: exportPrefs.jpegQuality
+                            onEdited: (v) => exportPrefs.jpegQuality = Math.round(v)
+                        }
+                    }
+                    FormRow {
+                        label: "File size"
+                        visible: sheet.kind === "jpeg"
+                        Check {
+                            objectName: "exportJpegLimitCheck"
+                            text: "Limit to"
+                            tip: "Lowers the quality until the file fits."
+                            checked: exportPrefs.jpegLimitOn
+                            onToggled: exportPrefs.jpegLimitOn = !exportPrefs.jpegLimitOn
+                        }
+                        NumberField {
+                            objectName: "exportJpegLimitField"
+                            x: sheet.colX(1)
+                            enabled: exportPrefs.jpegLimitOn
+                            opacity: enabled ? 1 : 0.35
+                            minimum: 20
+                            unit: "kb"
+                            suffix: "KB"
+                            value: exportPrefs.jpegLimitKb
+                            onEdited: (v) => exportPrefs.jpegLimitKb = Math.round(v)
+                        }
+                    }
+                    FormRow {
+                        label: "Compression"
+                        visible: sheet.kind === "tiff"
+                        Choice {
+                            objectName: "exportCompressionSegmented"
+                            readonly property var ids: ["none", "lzw", "zip"]
+                            model: ["None", "LZW", "ZIP"]
+                            currentIndex: Math.max(0, ids.indexOf(exportPrefs.tiffCompression))
+                            onActivated: (i) => exportPrefs.tiffCompression = ids[i]
+                        }
+                    }
+                    FormRow {
+                        label: "Colour"
+                        Value { objectName: "exportColourValue"; text: "sRGB" }
+                    }
+                }
+
+                Section {                    // how big
+                    objectName: "exportSizeSection"
+                    title: "Image sizing"
+                    open: sheet.sizeOpen
+                    onToggled: sheet.sizeOpen = !sheet.sizeOpen
+                    FormRow {                // what to fit, and the unit the numbers are in
+                        label: "Resize to"
+                        Dropdown {
+                            objectName: "exportSizeModeBox"
+                            width: sheet.half
+                            popupName: "exportSizeModePicker"
+                            rowPrefix: "exportSizeMode_"
+                            options: sheet.sizeModes
+                            current: exportPrefs.sizeMode
+                            onPicked: (id) => exportPrefs.sizeMode = id
+                        }
+                        Choice {
+                            objectName: "exportUnitSegmented"
+                            x: sheet.colX(2)
+                            width: sheet.half
+                            enabled: sheet.unitApplies
+                            readonly property var ids: ["px", "in", "cm"]
+                            model: ids
+                            currentIndex: Math.max(0, ids.indexOf(exportPrefs.sizeUnit))
+                            onActivated: (i) => sheet.setUnit(ids[i])
+                        }
+                    }
+                    Item {                   // Width over Height, joined by the ratio chain
+                        visible: exportPrefs.sizeMode === "dimensions"
+                        width: parent.width
+                        height: 2 * sheet.rowHeight + sheet.rowGap
+                        Repeater {
+                            model: ["Width", "Height"]
+                            delegate: Text {
+                                y: index * (sheet.rowHeight + sheet.rowGap)
+                                width: sheet.labelWidth
+                                height: sheet.rowHeight
+                                verticalAlignment: Text.AlignVCenter
+                                horizontalAlignment: Text.AlignRight
+                                text: modelData
+                                color: Theme.textSecondary
+                                font.pixelSize: Theme.fontLabel
+                            }
+                        }
+                        NumberField {
+                            objectName: "exportSizeWidth"
+                            x: sheet.controlX
+                            width: sheet.half
+                            unit: exportPrefs.sizeUnit
+                            suffix: exportPrefs.sizeUnit
+                            value: sheet.shownWidth
+                            onEdited: (v) => exportPrefs.sizeWidth = v
+                        }
+                        NumberField {
+                            objectName: "exportSizeHeight"
+                            x: sheet.controlX
+                            y: sheet.rowHeight + sheet.rowGap
+                            width: sheet.half
+                            unit: exportPrefs.sizeUnit
+                            suffix: exportPrefs.sizeUnit
+                            value: sheet.shownHeight
+                            onEdited: (v) => exportPrefs.sizeHeight = v
+                        }
+                        Item {               // the bracket: stubs off both fields, the chain on it
+                            id: bracket
+                            x: sheet.controlX + sheet.half
+                            width: sheet.gutter + 14
+                            height: parent.height
+                            readonly property real upper: sheet.rowHeight / 2
+                            readonly property real lower: sheet.rowHeight * 1.5 + sheet.rowGap
+                            readonly property color ink: exportPrefs.ratioLocked ? "#40ffffff" : "#1fffffff"
+                            Rectangle { x: 4; y: bracket.upper; width: 10; height: 1; color: bracket.ink }
+                            Rectangle { x: 4; y: bracket.lower; width: 10; height: 1; color: bracket.ink }
+                            Rectangle { x: 13; y: bracket.upper; width: 1; height: bracket.lower - bracket.upper + 1; color: bracket.ink }
+                        }
+                        Rectangle {          // knocks the line out behind the chain
+                            x: bracket.x + 13 - width / 2
+                            y: (parent.height - height) / 2
+                            width: 18; height: 20
+                            color: Theme.popover
+                        }
+                        FlIconButton {
+                            objectName: "exportRatioLock"
+                            x: bracket.x + 13 - width / 2
+                            y: (parent.height - height) / 2
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            iconName: exportPrefs.ratioLocked ? "link-simple" : "link-simple-break"
+                            tip: exportPrefs.ratioLocked ? "Keeps the photo's ratio. Unlink to set both sides; the edges are cropped to fit."
+                                                         : "Keep the photo's ratio"
+                            onClicked: sheet.toggleLock()
+                        }
+                    }
+                    FormRow {
+                        label: exportPrefs.sizeMode === "short" ? "Short edge" : "Long edge"
+                        visible: exportPrefs.sizeMode === "long" || exportPrefs.sizeMode === "short"
+                        NumberField {
+                            objectName: "exportEdgeField"
+                            width: sheet.half
+                            unit: exportPrefs.sizeUnit
+                            suffix: exportPrefs.sizeUnit
+                            value: exportPrefs.edgeLength
+                            onEdited: (v) => exportPrefs.edgeLength = v
+                        }
+                    }
+                    FormRow {
+                        label: "Megapixels"
+                        visible: exportPrefs.sizeMode === "megapixels"
+                        NumberField {
+                            objectName: "exportMegapixelsField"
+                            width: sheet.half
+                            unit: "mp"
+                            suffix: "MP"
+                            value: exportPrefs.megapixels
+                            minimum: 0.1
+                            maximum: 400
+                            onEdited: (v) => exportPrefs.megapixels = v
+                        }
+                    }
+                    FormRow {
+                        label: "Scale"
+                        visible: exportPrefs.sizeMode === "percent"
+                        NumberField {
+                            objectName: "exportPercentField"
+                            width: sheet.half
+                            unit: "pct"
+                            suffix: "%"
+                            value: exportPrefs.percent
+                            minimum: 1
+                            maximum: 400
+                            onEdited: (v) => exportPrefs.percent = v
+                        }
+                    }
+                    FormRow {
+                        label: "Resolution"
+                        NumberField {
+                            objectName: "exportDpiField"
+                            width: sheet.half
+                            minimum: 72
+                            maximum: 1200
+                            unit: "ppi"
+                            suffix: "ppi"
+                            value: exportPrefs.dpi
+                            onEdited: (v) => exportPrefs.dpi = Math.round(v)
+                            onEditingFinished: if (acceptableInput) exportPrefs.dpi = Math.round(Number(text))
+                        }
+                        Check {
+                            objectName: "exportDontEnlargeCheck"
+                            x: sheet.colX(2)
+                            enabled: exportPrefs.sizeMode !== "original"
+                            text: "Don't enlarge"
+                            tip: "Never makes the photo bigger than the original."
+                            checked: exportPrefs.dontEnlarge
+                            onToggled: exportPrefs.dontEnlarge = !exportPrefs.dontEnlarge
+                        }
+                    }
+                    FormRow {
+                        label: "Original"
+                        visible: exportPrefs.sizeMode !== "original"
+                        Value { text: sheet.originalText }
+                    }
+                    FormRow {
+                        label: "Output"
+                        Value { objectName: "exportSizeResult"; text: sheet.outputText }
+                    }
+                    FormRow {
+                        label: "Print"
+                        visible: sheet.printText.length > 0
+                        Value { objectName: "exportPrintSize"; text: sheet.printText }
+                    }
+                    FormRow {
+                        label: "Note"
+                        visible: sheet.sizeNote.length > 0
+                        Value { objectName: "exportSizeNote"; text: sheet.sizeNote }
+                    }
+                }
+
+                Section {                    // output sharpening
+                    objectName: "exportSharpenSection"
+                    title: "Output sharpening"
+                    open: sheet.sharpenOpen
+                    onToggled: sheet.sharpenOpen = !sheet.sharpenOpen
+                    FormRow {
+                        label: "Sharpen for"
+                        Choice {
+                            objectName: "exportSharpenSegmented"
+                            readonly property var ids: ["none", "screen", "matte", "glossy"]
+                            model: ["Off", "Screen", "Matte paper", "Glossy paper"]
+                            currentIndex: Math.max(0, ids.indexOf(exportPrefs.sharpenMedium))
+                            onActivated: (i) => exportPrefs.sharpenMedium = ids[i]
+                            HoverHandler { id: sharpenHover }
+                            FlTip { visible: sharpenHover.hovered; text: "Adds crispness lost when resizing or printing." }
+                        }
+                    }
+                    FormRow {
+                        label: "Amount"
+                        enabled: exportPrefs.sharpenMedium !== "none"
+                        Choice {
+                            objectName: "exportSharpenAmountSegmented"
+                            readonly property var ids: ["low", "standard", "high"]
+                            model: ["Low", "Standard", "High"]
+                            currentIndex: Math.max(0, ids.indexOf(exportPrefs.sharpenAmount))
+                            onActivated: (i) => exportPrefs.sharpenAmount = ids[i]
                         }
                     }
                 }
-                FormRow {
-                    label: "If it exists"
-                    Choice {
-                        objectName: "exportCollisionSegmented"
-                        readonly property var rules: ["number", "replace", "skip"]
-                        model: ["Add number", "Replace", "Skip"]
-                        currentIndex: Math.max(0, rules.indexOf(exportPrefs.collision))
-                        onActivated: (i) => exportPrefs.collision = rules[i]
-                    }
-                }
-            }
 
-            Section {                        // Format: kind and depth, then what applies to it
-                objectName: "exportFormatSection"
-                title: "Format"
-                summary: sheet.formatSummary
-                open: sheet.formatOpen
-                onToggled: sheet.formatOpen = !sheet.formatOpen
-                FormRow {
-                    label: "Format"
-                    Choice {
-                        objectName: "exportFormatSegmented"
-                        width: sheet.half
-                        model: ["JPEG", "PNG", "TIFF"]
-                        currentIndex: sheet.kinds.indexOf(sheet.kind)
-                        onActivated: (i) => sheet.setKind(sheet.kinds[i])
+                Section {                    // metadata
+                    objectName: "exportMetadataSection"
+                    title: "Metadata"
+                    open: sheet.metadataOpen
+                    onToggled: sheet.metadataOpen = !sheet.metadataOpen
+                    FormRow {
+                        label: "Include"
+                        Column {
+                            Check {
+                                objectName: "exportCopyMetadataCheck"
+                                enabled: !exportPrefs.stripMetadata
+                                text: "Camera and capture details"
+                                checked: exportPrefs.copyMetadata && !exportPrefs.stripMetadata
+                                onToggled: exportPrefs.copyMetadata = !exportPrefs.copyMetadata
+                            }
+                            Check {
+                                objectName: "exportLocationCheck"
+                                enabled: !exportPrefs.stripMetadata && exportPrefs.copyMetadata
+                                text: "Location"
+                                tip: "Copies GPS coordinates from the original."
+                                checked: exportPrefs.includeLocation && exportPrefs.copyMetadata && !exportPrefs.stripMetadata
+                                onToggled: exportPrefs.includeLocation = !exportPrefs.includeLocation
+                            }
+                            Check {
+                                objectName: "exportStripCheck"
+                                text: "Remove all metadata"
+                                tip: "Removes all metadata except the colour profile."
+                                checked: exportPrefs.stripMetadata
+                                onToggled: exportPrefs.stripMetadata = !exportPrefs.stripMetadata
+                            }
+                        }
                     }
-                    Choice {
-                        objectName: "exportDepthSegmented"
-                        x: sheet.colX(2)
-                        width: sheet.half
-                        enabled: sheet.kind !== "jpeg"
-                        model: ["8-bit", "16-bit"]
-                        currentIndex: sheet.sixteen ? 1 : 0
-                        onActivated: (i) => sheet.setDepth(i === 1)
-                    }
-                }
-                FormRow {
-                    objectName: "jpegQualityRow"
-                    label: "Quality"
-                    visible: sheet.kind === "jpeg"
-                    FlSlider {
-                        id: qualitySlider
-                        objectName: "jpegQualitySlider"
-                        width: sheet.colX(3) - 2 * sheet.gutter
-                        y: (sheet.rowHeight - height) / 2
-                        from: 1; to: 100; stepSize: 1
-                        neutral: 90
-                        onValueMoved: (v) => exportPrefs.jpegQuality = Math.round(v)
-                        Binding { target: qualitySlider; property: "value"; value: exportPrefs.jpegQuality }
-                    }
-                    NumberField {
-                        objectName: "jpegQualityField"
-                        x: sheet.colX(3)
-                        minimum: 1
-                        maximum: 100
-                        unit: "q"
-                        value: exportPrefs.jpegQuality
-                        onEdited: (v) => exportPrefs.jpegQuality = Math.round(v)
-                    }
-                }
-                FormRow {
-                    label: "File size"
-                    visible: sheet.kind === "jpeg"
-                    Check {
-                        objectName: "exportJpegLimitCheck"
-                        text: "Limit to"
-                        tip: "Lowers the quality until the file fits."
-                        checked: exportPrefs.jpegLimitOn
-                        onToggled: exportPrefs.jpegLimitOn = !exportPrefs.jpegLimitOn
-                    }
-                    NumberField {
-                        objectName: "exportJpegLimitField"
-                        x: sheet.colX(1)
-                        enabled: exportPrefs.jpegLimitOn
-                        opacity: enabled ? 1 : 0.35
-                        minimum: 20
-                        unit: "kb"
-                        suffix: "KB"
-                        value: exportPrefs.jpegLimitKb
-                        onEdited: (v) => exportPrefs.jpegLimitKb = Math.round(v)
-                    }
-                }
-                FormRow {
-                    label: "Compression"
-                    visible: sheet.kind === "tiff"
-                    Choice {
-                        objectName: "exportCompressionSegmented"
-                        readonly property var ids: ["none", "lzw", "zip"]
-                        model: ["None", "LZW", "ZIP"]
-                        currentIndex: Math.max(0, ids.indexOf(exportPrefs.tiffCompression))
-                        onActivated: (i) => exportPrefs.tiffCompression = ids[i]
-                    }
-                }
-            }
-
-            Section {                        // Size
-                objectName: "exportSizeSection"
-                title: "Size"
-                summary: sheet.sizeSummary
-                open: sheet.sizeOpen
-                onToggled: sheet.sizeOpen = !sheet.sizeOpen
-                FormRow {                    // what to fit, and the unit the numbers are in
-                    label: "Resize to"
-                    Dropdown {
-                        objectName: "exportSizeModeBox"
-                        width: sheet.half
-                        popupName: "exportSizeModePicker"
-                        rowPrefix: "exportSizeMode_"
-                        options: sheet.sizeModes
-                        current: exportPrefs.sizeMode
-                        onPicked: (id) => exportPrefs.sizeMode = id
-                    }
-                    Choice {
-                        objectName: "exportUnitSegmented"
-                        x: sheet.colX(2)
-                        width: sheet.half
-                        enabled: sheet.unitApplies
-                        readonly property var ids: ["px", "in", "cm"]
-                        model: ids
-                        currentIndex: Math.max(0, ids.indexOf(exportPrefs.sizeUnit))
-                        onActivated: (i) => sheet.setUnit(ids[i])
-                    }
-                }
-                Item {                       // Width over Height, joined by the ratio chain
-                    visible: exportPrefs.sizeMode === "dimensions"
-                    width: parent.width
-                    height: 2 * sheet.rowHeight + sheet.rowGap
                     Repeater {
-                        model: ["Width", "Height"]
-                        delegate: Text {
-                            y: index * (sheet.rowHeight + sheet.rowGap)
-                            width: sheet.labelWidth
-                            height: sheet.rowHeight
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignRight
-                            text: modelData
-                            color: Theme.textSecondary
-                            font.pixelSize: Theme.fontLabel
-                        }
-                    }
-                    NumberField {
-                        objectName: "exportSizeWidth"
-                        x: sheet.controlX
-                        width: sheet.half
-                        unit: exportPrefs.sizeUnit
-                        suffix: exportPrefs.sizeUnit
-                        value: sheet.shownWidth
-                        onEdited: (v) => exportPrefs.sizeWidth = v
-                    }
-                    NumberField {
-                        objectName: "exportSizeHeight"
-                        x: sheet.controlX
-                        y: sheet.rowHeight + sheet.rowGap
-                        width: sheet.half
-                        unit: exportPrefs.sizeUnit
-                        suffix: exportPrefs.sizeUnit
-                        value: sheet.shownHeight
-                        onEdited: (v) => exportPrefs.sizeHeight = v
-                    }
-                    Item {                   // the bracket: stubs off both fields, the chain on it
-                        id: bracket
-                        x: sheet.controlX + sheet.half
-                        width: sheet.gutter + 14
-                        height: parent.height
-                        readonly property real upper: sheet.rowHeight / 2
-                        readonly property real lower: sheet.rowHeight * 1.5 + sheet.rowGap
-                        readonly property color ink: exportPrefs.ratioLocked ? "#40ffffff" : "#1fffffff"
-                        Rectangle { x: 4; y: bracket.upper; width: 10; height: 1; color: bracket.ink }
-                        Rectangle { x: 4; y: bracket.lower; width: 10; height: 1; color: bracket.ink }
-                        Rectangle { x: 13; y: bracket.upper; width: 1; height: bracket.lower - bracket.upper + 1; color: bracket.ink }
-                    }
-                    Rectangle {              // knocks the line out behind the chain
-                        x: bracket.x + 13 - width / 2
-                        y: (parent.height - height) / 2
-                        width: 18; height: 20
-                        color: Theme.popover
-                    }
-                    FlIconButton {
-                        objectName: "exportRatioLock"
-                        x: bracket.x + 13 - width / 2
-                        y: (parent.height - height) / 2
-                        implicitWidth: 24
-                        implicitHeight: 24
-                        iconName: exportPrefs.ratioLocked ? "link-simple" : "link-simple-break"
-                        tip: exportPrefs.ratioLocked ? "Keeps the photo's ratio. Unlink to set both sides; the edges are cropped to fit."
-                                                     : "Keep the photo's ratio"
-                        onClicked: sheet.toggleLock()
-                    }
-                }
-                FormRow {
-                    label: exportPrefs.sizeMode === "short" ? "Short edge" : "Long edge"
-                    visible: exportPrefs.sizeMode === "long" || exportPrefs.sizeMode === "short"
-                    NumberField {
-                        objectName: "exportEdgeField"
-                        width: sheet.half
-                        unit: exportPrefs.sizeUnit
-                        suffix: exportPrefs.sizeUnit
-                        value: exportPrefs.edgeLength
-                        onEdited: (v) => exportPrefs.edgeLength = v
-                    }
-                }
-                FormRow {
-                    label: "Megapixels"
-                    visible: exportPrefs.sizeMode === "megapixels"
-                    NumberField {
-                        objectName: "exportMegapixelsField"
-                        width: sheet.half
-                        unit: "mp"
-                        suffix: "MP"
-                        value: exportPrefs.megapixels
-                        minimum: 0.1
-                        maximum: 400
-                        onEdited: (v) => exportPrefs.megapixels = v
-                    }
-                }
-                FormRow {
-                    label: "Scale"
-                    visible: exportPrefs.sizeMode === "percent"
-                    NumberField {
-                        objectName: "exportPercentField"
-                        width: sheet.half
-                        unit: "pct"
-                        suffix: "%"
-                        value: exportPrefs.percent
-                        minimum: 1
-                        maximum: 400
-                        onEdited: (v) => exportPrefs.percent = v
-                    }
-                }
-                FormRow {
-                    label: "Resolution"
-                    NumberField {
-                        objectName: "exportDpiField"
-                        width: sheet.half
-                        minimum: 72
-                        maximum: 1200
-                        unit: "ppi"
-                        suffix: "ppi"
-                        value: exportPrefs.dpi
-                        onEdited: (v) => exportPrefs.dpi = Math.round(v)
-                        onEditingFinished: if (acceptableInput) exportPrefs.dpi = Math.round(Number(text))
-                    }
-                    Check {
-                        objectName: "exportDontEnlargeCheck"
-                        x: sheet.colX(2)
-                        enabled: exportPrefs.sizeMode !== "original"
-                        text: "Don't enlarge"
-                        tip: "Never makes the photo bigger than the original."
-                        checked: exportPrefs.dontEnlarge
-                        onToggled: exportPrefs.dontEnlarge = !exportPrefs.dontEnlarge
-                    }
-                }
-                Caption {
-                    objectName: "exportSizeResult"
-                    x: sheet.controlX
-                    text: sheet.sizeDetail
-                }
-            }
-
-            Section {                        // Output sharpening
-                objectName: "exportSharpenSection"
-                title: "Sharpening"
-                summary: sheet.sharpenSummary
-                open: sheet.sharpenOpen
-                onToggled: sheet.sharpenOpen = !sheet.sharpenOpen
-                FormRow {
-                    label: "For"
-                    Choice {
-                        objectName: "exportSharpenSegmented"
-                        readonly property var ids: ["none", "screen", "matte", "glossy"]
-                        model: ["Off", "Screen", "Matte paper", "Glossy paper"]
-                        currentIndex: Math.max(0, ids.indexOf(exportPrefs.sharpenMedium))
-                        onActivated: (i) => exportPrefs.sharpenMedium = ids[i]
-                        HoverHandler { id: sharpenHover }
-                        FlTip { visible: sharpenHover.hovered; text: "Adds crispness lost when resizing or printing." }
-                    }
-                }
-                FormRow {
-                    label: "Amount"
-                    enabled: exportPrefs.sharpenMedium !== "none"
-                    Choice {
-                        objectName: "exportSharpenAmountSegmented"
-                        readonly property var ids: ["low", "standard", "high"]
-                        model: ["Low", "Standard", "High"]
-                        currentIndex: Math.max(0, ids.indexOf(exportPrefs.sharpenAmount))
-                        onActivated: (i) => exportPrefs.sharpenAmount = ids[i]
-                    }
-                }
-            }
-
-            Section {                        // Metadata
-                objectName: "exportMetadataSection"
-                title: "Metadata"
-                summary: sheet.metadataSummary
-                open: sheet.metadataOpen
-                onToggled: sheet.metadataOpen = !sheet.metadataOpen
-                FormRow {
-                    label: "Include"
-                    Column {
-                        Check {
-                            objectName: "exportCopyMetadataCheck"
+                        model: [{ key: "artist", label: "Artist" }, { key: "copyright", label: "Copyright" }]
+                        delegate: FormRow {
+                            label: modelData.label
                             enabled: !exportPrefs.stripMetadata
-                            text: "Camera and capture details"
-                            checked: exportPrefs.copyMetadata && !exportPrefs.stripMetadata
-                            onToggled: exportPrefs.copyMetadata = !exportPrefs.copyMetadata
-                        }
-                        Check {
-                            objectName: "exportLocationCheck"
-                            enabled: !exportPrefs.stripMetadata && exportPrefs.copyMetadata
-                            text: "Location"
-                            tip: "Copies GPS coordinates from the original."
-                            checked: exportPrefs.includeLocation && exportPrefs.copyMetadata && !exportPrefs.stripMetadata
-                            onToggled: exportPrefs.includeLocation = !exportPrefs.includeLocation
-                        }
-                        Check {
-                            objectName: "exportStripCheck"
-                            text: "Remove all metadata"
-                            tip: "Removes all metadata except the colour profile."
-                            checked: exportPrefs.stripMetadata
-                            onToggled: exportPrefs.stripMetadata = !exportPrefs.stripMetadata
+                            Field {
+                                objectName: "exportField_" + modelData.key
+                                width: sheet.controlWidth
+                                placeholderText: modelData.key === "copyright" ? "© 2026 Your Name" : "Your name"
+                                text: exportPrefs[modelData.key]
+                                onTextEdited: exportPrefs[modelData.key] = text
+                            }
                         }
                     }
                 }
-                Repeater {
-                    model: [{ key: "artist", label: "Artist" }, { key: "copyright", label: "Copyright" }]
-                    delegate: FormRow {
-                        label: modelData.label
-                        enabled: !exportPrefs.stripMetadata
-                        Field {
-                            objectName: "exportField_" + modelData.key
-                            width: sheet.controlWidth
-                            placeholderText: modelData.key === "copyright" ? "© 2026 Your Name" : "Your name"
-                            text: exportPrefs[modelData.key]
-                            onTextEdited: exportPrefs[modelData.key] = text
-                        }
-                    }
-                }
-            }
-        }   // form
-    }   // scroller
+            }   // form
+        }   // scroller
+    }   // body
 
-    FlHairline { width: parent.width }
-    Item {                                   // footer: what the file will be, and the commit
+    Item {                                   // footer: the commit, nothing else
         width: parent.width
-        height: sheet.rowHeight
-        Text {
-            objectName: "exportFormatNote"
-            anchors.left: parent.left
-            anchors.right: footerButtons.left
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            elide: Text.ElideRight
-            text: sheet.formatNote
-            color: Theme.textCaption
-            font.pixelSize: Theme.fontLabel
-        }
+        height: sheet.footerHeight
         Row {
-            id: footerButtons
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
