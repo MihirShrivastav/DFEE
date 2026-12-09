@@ -204,28 +204,30 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   plain line: what the control does and which way each side goes ("Grain size.
   Larger is coarser."). No background or story.
 - **Dialogs.** A dialog has one size, set from the window, and never resizes with its
-  content: what is longer scrolls inside it. Groups sit under filled header bands
-  (30 tall, radius 6, inset fill, caret then 12/600 title), never hairlines. Every piece
+  content: what is longer scrolls inside it. Sections get a 13/600 heading with its fold
+  caret and a hairline above it (none above the first), never filled bands. Every piece
   of text is a label or a value: results are labelled rows ("Output 1080 × 1621 px"),
-  never captions joined with "·" or "→". The footer holds only its buttons.
-- **Export window (940 × 720 at most).** Two panes, as in Lightroom. Left, 220 wide: a
-  "Presets" band, an inset list (Film Lab built-ins, then Your presets; a dot on the
-  current one when it has been changed; double-click your own to rename), Add and
-  Remove under it. Right: the settings, the only part that scrolls, in sections that
-  start open: *Export location* (Save to, the star inside the folder box; If it exists;
-  a Note row when the name is taken, danger for Replace/Skip), *File naming* (Name, with
-  tokens behind a + inside the field; Example), *File settings* (JPEG / PNG / TIFF and
-  8-bit / 16-bit; Quality slider with its number; File size, "Limit to [ KB]";
-  Compression for TIFF; Colour sRGB), *Image sizing* (Resize to with px / in / cm; Width
-  over Height joined by a bracket with the ratio chain, as in Photoshop's Image Size:
-  locked follows the photo's ratio from the side typed last, unlocked is an exact box
-  the photo fills with the edges cropped, never stretched; Resolution with Don't
-  enlarge; then Original, Output, Print and Note as values), *Output sharpening*
-  (Sharpen for; Amount), *Metadata* (checkboxes, Artist, Copyright). The form keeps one
-  grid: labels right-aligned in 110px, the control column four equal columns with 8px
-  gutters ending 12px inside the band, every box 28 tall, radius 6, outlined, units
-  inside fields, checkboxes not switch wells. After an export the canvas status line
-  offers **Show in folder**.
+  never captions joined with "·" or "→". The footer holds only its buttons. Mock a new
+  dialog up in HTML first and agree it before building it.
+- **Export window (820 × 720 at most).** Two panes, as in Lightroom. Left, 216 wide: an
+  inset preset list (Film Lab built-ins, then Your presets, with a hint while empty; a
+  dot on the current one when it has been changed; double-click your own to rename),
+  Add and Remove under it. Right: the settings, the only part that scrolls, in sections
+  that start open: *Export location* (Save to, a 360 folder box with the favourite star
+  beside it; If it exists), *File naming* (Name; token chips under it that insert at the
+  cursor; Example, with "Name taken…" beside it, danger for Replace/Skip), *File
+  settings* (JPEG / PNG / TIFF and 8-bit / 16-bit; Quality, a 220 slider and its
+  number; File size, "Limit to [ KB]"; Compression for TIFF; Colour space sRGB), *Image
+  sizing* (Resize to, then Don't enlarge on the same row; Size: W [ ] chain H [ ] and px
+  / in / cm on one row, the chain a grey button while linked and bare when not: locked
+  follows the photo's ratio from the side typed last, unlocked is an exact box the photo
+  fills with the edges cropped, never stretched; Resolution; then Output "from …",
+  Prints at, Note as values), *Output sharpening* (Sharpen for; Amount), *Metadata*
+  (checkboxes, Artist, Copyright). The form: labels right-aligned in 104px, every control
+  from one left edge 14px after them; three widths only, 360 for text, 180 for menus,
+  56–96 for numbers with the unit inside; segmented controls as wide as their words,
+  outlined, radius 7; checkboxes, never switch wells. After an export the canvas status
+  line offers **Show in folder**.
 
 ## Behaviour rules (kept from v1)
 

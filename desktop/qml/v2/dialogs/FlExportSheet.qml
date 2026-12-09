@@ -3,35 +3,33 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import DFEE
 
-// Export: one fixed window, never resized by its content. Presets are a list on the
-// left; the settings scroll on the right in sections under filled header bands, in
-// Lightroom's order. No hairlines, no dot-joined captions: every result is a labelled
-// value. The form keeps one grid: labels right-aligned, the control column four equal
-// columns with 8px gutters, every box 28 tall, radius 6, outlined, units inside fields.
+// Export: one fixed window (820 wide at most), never resized by its content. Presets are
+// a list on the left; the settings scroll on the right in sections, in Lightroom's order,
+// each under a 13/600 heading with a hairline above it (none above the first). Every
+// control starts at one left edge; widths come from three sizes, wide (text: folder,
+// name, artist), medium (menus) and small (numbers, unit inside), and segmented controls
+// are only as wide as their words. Results are labelled values, never dot-joined text.
 // Lightroom mode never opens this sheet; it saves straight back.
 FlSheet {
     id: sheet
     objectName: "exportSheet"
     title: "Export"
-    width: Math.min(940, (parent ? parent.width : 1280) - 120)
+    width: Math.min(820, (parent ? parent.width : 1280) - 120)
     height: Math.min(720, (parent ? parent.height : 800) - 100)
 
     // ---- frame ---------------------------------------------------------------------------
-    readonly property int presetPaneWidth: 220
+    readonly property int presetPaneWidth: 216
     readonly property int paneGap: 20
     readonly property int footerHeight: 28
     // title (about 16) + its spacing (16) + body spacing (14) + footer
     readonly property int bodyHeight: availableHeight - 16 - 16 - 14 - footerHeight
 
-    // ---- grid (inside the settings pane) -------------------------------------------------
-    readonly property int formWidth: availableWidth - presetPaneWidth - paneGap - 14
-    readonly property int labelWidth: 110
-    readonly property int controlX: labelWidth + 12
-    readonly property int controlWidth: formWidth - controlX - 12   // ends 12px inside the band
-    readonly property int gutter: 8
-    readonly property int col: (controlWidth - 3 * gutter) / 4
-    readonly property int half: 2 * col + gutter
-    function colX(i) { return i * (col + gutter); }
+    // ---- form ---------------------------------------------------------------------------
+    readonly property int labelWidth: 104
+    readonly property int controlX: labelWidth + 14
+    readonly property int wideWidth: 360      // text: folder, file name, artist, copyright
+    readonly property int menuWidth: 180      // dropdowns
+    readonly property int numberWidth: 96     // numbers with a unit inside
     readonly property int rowHeight: 28
     readonly property int rowGap: 10
     readonly property int valueFont: 12
@@ -96,8 +94,9 @@ FlSheet {
         exportPrefs.ratioLocked = !exportPrefs.ratioLocked;
     }
     // The results, one fact each.
-    readonly property string originalText: sizePreview.frameWidth ? sizePreview.frameWidth + " × " + sizePreview.frameHeight + " px" : ""
     readonly property string outputText: sizePreview.width ? sizePreview.width + " × " + sizePreview.height + " px" : ""
+    readonly property string fromText: sizePreview.frameWidth && exportPrefs.sizeMode !== "original"
+        ? "from " + sizePreview.frameWidth + " × " + sizePreview.frameHeight : ""
     readonly property string printText: {
         const p = sizePreview, u = exportPrefs.sizeUnit;
         if (!p.width || u === "px" || !unitApplies) return "";
@@ -106,7 +105,7 @@ FlSheet {
             const ppi = Math.round(p.width / (u === "cm" ? shownWidth / 2.54 : shownWidth));
             return fmt(shownWidth, u) + " × " + fmt(shownHeight, u) + " " + u + " at " + ppi + " ppi";
         }
-        return fmt(fromPx(p.width, u), u) + " × " + fmt(fromPx(p.height, u), u) + " " + u + " at " + exportPrefs.dpi + " ppi";
+        return fmt(fromPx(p.width, u), u) + " × " + fmt(fromPx(p.height, u), u) + " " + u;
     }
     readonly property string sizeNote: sizePreview.cropped ? "Edges are cropped to fit."
         : sizePreview.limited ? "Kept at the original size." : ""
@@ -131,9 +130,9 @@ FlSheet {
         return engine.exportTarget();
     }
     readonly property string targetNote: !target.exists ? ""
-        : target.skip ? "A file with this name exists, so it will be skipped."
-        : target.replaces ? "The existing file will be replaced."
-        : "A file with this name exists, so a number is added."
+        : target.skip ? "Name taken, so it will be skipped"
+        : target.replaces ? "The existing file will be replaced"
+        : "Name taken, so a number is added"
     function folderName(p) { const parts = p.split("/"); return parts[parts.length - 1] || p; }
     function samePath(a, b) { return a.toLowerCase() === b.toLowerCase(); }
     readonly property string folderLabel: exportPrefs.nextToOriginal ? "Next to the original" : folderName(exportPrefs.folderPath)
@@ -150,13 +149,6 @@ FlSheet {
         else if (id === "default") exportPrefs.useDefaultFolder();
         else if (id.startsWith("path:")) exportPrefs.useFolder(id.slice(5));
     }
-    readonly property var tokens: [
-        { id: "name", label: "{name}", detail: "Original file name" },
-        { id: "film", label: "{film}", detail: "Film stock" },
-        { id: "date", label: "{date}", detail: "Capture date" },
-        { id: "seq", label: "{seq}", detail: "Running number" },
-        { id: "camera", label: "{camera}", detail: "Camera model" }
-    ]
 
     // ---- presets --------------------------------------------------------------------------
     property int presetRevision: 0
@@ -166,9 +158,8 @@ FlSheet {
         return null;
     }
     readonly property bool userPreset: currentPresetEntry !== null && !currentPresetEntry.builtIn
+    readonly property bool hasUserPresets: presetList.some(p => !p.builtIn)
     property string presetEditMode: ""      // "", "save" or "rename"
-    function startAdd() { presetEditMode = "save"; }
-    function startRename() { if (userPreset) presetEditMode = "rename"; }
     function commitPresetName(name) {
         const n = name.trim();
         if (n.length === 0) { presetEditMode = ""; return; }
@@ -185,13 +176,14 @@ FlSheet {
 
     // ---- building blocks ------------------------------------------------------------------
     // A form row: the label right-aligned in the label column, level with the first line
-    // of the controls; the slot is the control column, origin at its left edge.
+    // of the controls, which lay out left to right from one edge.
     component FormRow: Item {
         id: fr
         property string label: ""
+        property int spacing: 8
         default property alias content: slot.data
         width: parent ? parent.width : 0
-        height: Math.max(sheet.rowHeight, slot.childrenRect.height)
+        height: Math.max(sheet.rowHeight, slot.height)
         opacity: enabled ? 1 : 0.35
         Text {
             width: sheet.labelWidth
@@ -202,21 +194,27 @@ FlSheet {
             color: Theme.textSecondary
             font.pixelSize: Theme.fontLabel
         }
-        Item {
+        Row {
             id: slot
             x: sheet.controlX
-            width: sheet.controlWidth
-            height: childrenRect.height
+            height: Math.max(sheet.rowHeight, implicitHeight)
+            spacing: fr.spacing
         }
     }
-    // A read-only value in the control column: a result, never a caption.
+    // A read-only value: a result, never a caption.
     component Value: Text {
-        width: sheet.controlWidth
         height: sheet.rowHeight
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideMiddle
         color: Theme.textBody
         font.pixelSize: sheet.valueFont
+        font.features: { "tnum": 1 }
+    }
+    // A quiet aside beside a value.
+    component Aside: Text {
+        height: sheet.rowHeight
+        verticalAlignment: Text.AlignVCenter
+        color: Theme.textCaption
+        font.pixelSize: Theme.fontLabel
         font.features: { "tnum": 1 }
     }
     // A checkbox: a light square with a dark check when on; never accent, never a well.
@@ -268,22 +266,32 @@ FlSheet {
         tabStop: true
         escReturnsFocus: false
     }
-    // A number field, its unit inside at the right. Reports typed values live, so Export
-    // counts them without Enter.
+    // A number field: an optional letter at the left (W, H), the unit inside at the right.
+    // Reports typed values live, so Export counts them without Enter.
     component NumberField: Field {
         id: nf
         property real value: 0
         property string unit: "px"        // how the value is written
         property string suffix: ""        // what the field shows at its right
+        property string prefix: ""        // a letter at its left
         property real minimum: 0.01
         property real maximum: 100000
         signal edited(real v)
-        width: sheet.col
+        width: sheet.numberWidth
+        leftPadding: prefix.length ? 24 : 9
         rightPadding: suffix.length ? suffixText.implicitWidth + 16 : 9
         horizontalAlignment: TextInput.AlignRight
         text: sheet.fmt(value, unit)
         validator: DoubleValidator { bottom: nf.minimum; top: nf.maximum; decimals: 2; notation: DoubleValidator.StandardNotation }
         onTextEdited: if (acceptableInput) nf.edited(Number(text))
+        Text {
+            x: 9
+            anchors.verticalCenter: parent.verticalCenter
+            visible: nf.prefix.length > 0
+            text: nf.prefix
+            color: Theme.textTertiary
+            font.pixelSize: Theme.fontLabel
+        }
         Text {
             id: suffixText
             anchors.right: parent.right
@@ -294,12 +302,10 @@ FlSheet {
             font.pixelSize: Theme.fontLabel
         }
     }
-    // A segmented control dressed as a form box: radius 6, outlined, segments share its width.
+    // A segmented control as wide as its words, outlined like the fields.
     component Choice: FlSegmented {
-        width: sheet.controlWidth
-        stretch: true
         outlined: true
-        cornerRadius: Theme.radiusControl
+        cornerRadius: 7
         opacity: enabled ? 1 : 0.35
     }
     // A dropdown box opening a picker list.
@@ -310,7 +316,7 @@ FlSheet {
         property string rowPrefix: "row_"
         property string popupName: ""
         signal picked(string id)
-        width: sheet.controlWidth
+        width: sheet.menuWidth
         height: sheet.rowHeight
         radius: Theme.radiusControl
         color: ddHover.hovered ? Theme.wellHover : Theme.inset
@@ -356,38 +362,40 @@ FlSheet {
             onPicked: (id) => dd.picked(id)
         }
     }
-    // A section: a filled header band (caret, title) over its form. Folding it only
-    // shortens the scrolling column; the window keeps its size.
+    // A section: a hairline (not above the first), a 13/600 heading with its caret, then
+    // its rows. Folding it only shortens the scrolling column; the window keeps its size.
     component Section: Column {
         id: sec
         property string title: ""
         property bool open: true
+        property bool first: false
         signal toggled()
         default property alias content: secBody.data
         width: parent ? parent.width : 0
-        Rectangle {
+        Item {
             width: parent.width
-            height: 30
-            radius: Theme.radiusControl
-            color: secHover.hovered ? Theme.wellHover : Theme.inset
+            height: (sec.first ? 0 : 16) + 22
+            FlHairline { visible: !sec.first; width: parent.width }
             HoverHandler { id: secHover }
-            FlIcon {
-                id: secCaret
-                x: 10
-                anchors.verticalCenter: parent.verticalCenter
-                name: "caret-down"
-                size: 11
-                color: secHover.hovered ? Theme.textSecondary : Theme.textCaption
-                rotation: sec.open ? 0 : -90
-                Behavior on rotation { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
-            }
-            Text {
-                x: 28
-                anchors.verticalCenter: parent.verticalCenter
-                text: sec.title
-                color: Theme.text
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
+            Row {
+                anchors.bottom: parent.bottom
+                height: 22
+                spacing: 6
+                FlIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "caret-down"
+                    size: 11
+                    color: secHover.hovered ? Theme.textSecondary : Theme.textCaption
+                    rotation: sec.open ? 0 : -90
+                    Behavior on rotation { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: sec.title
+                    color: Theme.text
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                }
             }
             MouseArea {
                 anchors.fill: parent
@@ -400,8 +408,8 @@ FlSheet {
             visible: sec.open
             width: parent.width
             spacing: sheet.rowGap
-            topPadding: 14
-            bottomPadding: 18
+            topPadding: 12
+            bottomPadding: 24
         }
     }
 
@@ -415,25 +423,11 @@ FlSheet {
             width: sheet.presetPaneWidth
             height: parent.height
             spacing: 8
-            Rectangle {                      // the same band the sections use, level with the first
-                width: parent.width
-                height: 30
-                radius: Theme.radiusControl
-                color: Theme.inset
-                Text {
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Presets"
-                    color: Theme.text
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-                Text { objectName: "exportPresetLabel"; visible: false
-                       text: exportPrefs.preset.length === 0 ? "Custom" : exportPrefs.preset + (exportPrefs.presetEdited ? " (edited)" : "") }
-            }
+            Text { objectName: "exportPresetLabel"; visible: false
+                   text: exportPrefs.preset.length === 0 ? "Custom" : exportPrefs.preset + (exportPrefs.presetEdited ? " (edited)" : "") }
             Rectangle {
                 width: parent.width
-                height: parent.height - 30 - sheet.rowHeight - 16
+                height: parent.height - sheet.rowHeight - 8
                 radius: Theme.radiusCard
                 color: Theme.inset
                 border.width: 1
@@ -455,8 +449,8 @@ FlSheet {
                         readonly property bool renaming: current && sheet.presetEditMode === "rename"
                         Text {
                             visible: pRow.firstOfGroup
-                            height: visible ? 26 : 0
-                            leftPadding: 8
+                            height: visible ? (index === 0 ? 24 : 30) : 0
+                            leftPadding: 10
                             bottomPadding: 5
                             verticalAlignment: Text.AlignBottom
                             text: modelData.builtIn ? "Film Lab" : "Your presets"
@@ -473,8 +467,8 @@ FlSheet {
                             color: pRow.current ? Theme.rowSelected : (pHover.hovered ? Theme.rowHover : "transparent")
                             HoverHandler { id: pHover }
                             Text {
-                                x: 8
-                                width: parent.width - 30
+                                x: 10
+                                width: parent.width - 32
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.name
                                 elide: Text.ElideRight
@@ -494,7 +488,7 @@ FlSheet {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: { sheet.presetEditMode = ""; exportPrefs.applyPreset(modelData.name); }
-                                onDoubleClicked: if (!modelData.builtIn) sheet.startRename()
+                                onDoubleClicked: if (!modelData.builtIn) sheet.presetEditMode = "rename"
                             }
                         }
                         Field {
@@ -505,18 +499,40 @@ FlSheet {
                             onAccepted: sheet.commitPresetName(text)
                         }
                     }
-                    footer: Item {                   // naming a new preset, at the end of the list
+                    footer: Column {                 // no presets of your own yet; naming a new one
                         width: presetView.width
-                        height: sheet.presetEditMode === "save" ? sheet.rowHeight + 8 : 0
-                        Field {
-                            id: presetNameField
-                            objectName: "exportPresetNameField"
-                            y: 8
-                            visible: sheet.presetEditMode === "save"
+                        Text {
+                            visible: !sheet.hasUserPresets
+                            topPadding: 16
+                            bottomPadding: 5
+                            leftPadding: 10
+                            text: "Your presets"
+                            color: Theme.textCaption
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            visible: !sheet.hasUserPresets
                             width: parent.width
-                            placeholderText: "Preset name"
-                            onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
-                            onAccepted: sheet.commitPresetName(text)
+                            leftPadding: 10
+                            rightPadding: 10
+                            wrapMode: Text.Wrap
+                            text: "Settings you add appear here."
+                            color: Theme.textTertiary
+                            font.pixelSize: Theme.fontLabel
+                        }
+                        Item {
+                            width: parent.width
+                            height: sheet.presetEditMode === "save" ? sheet.rowHeight + 8 : 0
+                            Field {
+                                objectName: "exportPresetNameField"
+                                y: 8
+                                visible: sheet.presetEditMode === "save"
+                                width: parent.width
+                                placeholderText: "Preset name"
+                                onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
+                                onAccepted: sheet.commitPresetName(text)
+                            }
                         }
                     }
                 }
@@ -526,18 +542,17 @@ FlSheet {
                 spacing: 8
                 FlButton {
                     objectName: "exportPresetAdd"
-                    kind: "quiet"
                     width: (parent.width - 8) / 2
                     text: "Add"
-                    onClicked: sheet.startAdd()
+                    onClicked: sheet.presetEditMode = "save"
                     FlTip { visible: parent.hovered; text: "Saves the current settings as a preset." }
                 }
                 FlButton {
                     objectName: "exportPresetRemove"
-                    kind: "quiet"
                     width: (parent.width - 8) / 2
                     text: "Remove"
                     enabled: sheet.userPreset
+                    opacity: enabled ? 1 : 0.4
                     onClicked: { exportPrefs.deletePreset(exportPrefs.preset); sheet.presetRevision++; }
                 }
             }
@@ -554,11 +569,11 @@ FlSheet {
             ScrollBar.vertical: FlScrollBar {}
             Column {
                 id: form
-                width: sheet.formWidth
-                spacing: 6
+                width: scroller.width - 16
 
                 Section {                    // where it goes
                     objectName: "exportLocationSection"
+                    first: true
                     title: "Export location"
                     open: sheet.locationOpen
                     onToggled: sheet.locationOpen = !sheet.locationOpen
@@ -567,7 +582,7 @@ FlSheet {
                         Rectangle {
                             id: folderBox
                             objectName: "exportFolderBox"
-                            width: sheet.controlWidth
+                            width: sheet.wideWidth
                             height: sheet.rowHeight
                             radius: Theme.radiusControl
                             color: folderHover.hovered ? Theme.wellHover : Theme.inset
@@ -585,36 +600,13 @@ FlSheet {
                                 objectName: "exportFolderLabel"
                                 anchors.left: folderIcon.right
                                 anchors.leftMargin: 7
-                                anchors.right: favoriteButton.left
-                                anchors.rightMargin: 4
+                                anchors.right: folderCaret.left
+                                anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: sheet.folderLabel
                                 elide: Text.ElideRight
                                 color: Theme.text
                                 font.pixelSize: sheet.valueFont
-                            }
-                            HoverHandler { id: folderHover }
-                            FlTip {
-                                visible: folderHover.hovered && !folderPicker.visible && !favoriteButton.hovered
-                                text: exportPrefs.nextToOriginal ? "Each photo's own folder" : exportPrefs.folderPath
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: folderPicker.visible ? folderPicker.close() : folderPicker.open()
-                            }
-                            FlIconButton {           // the star lives inside the box, before the caret
-                                id: favoriteButton
-                                objectName: "exportFavoriteButton"
-                                anchors.right: folderCaret.left
-                                anchors.rightMargin: 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: 24
-                                implicitHeight: 22
-                                visible: !exportPrefs.nextToOriginal
-                                readonly property bool favorite: { exportPrefs.favorites; return exportPrefs.isFavorite(exportPrefs.folderPath); }
-                                iconName: favorite ? "star-fill" : "star"
-                                tip: favorite ? "Remove from favourites" : "Add to favourites"
-                                onClicked: exportPrefs.toggleFavorite(exportPrefs.folderPath)
                             }
                             FlIcon {
                                 id: folderCaret
@@ -624,6 +616,15 @@ FlSheet {
                                 name: "caret-up-down"
                                 size: 12
                                 color: Theme.textTertiary
+                            }
+                            HoverHandler { id: folderHover }
+                            FlTip {
+                                visible: folderHover.hovered && !folderPicker.visible
+                                text: exportPrefs.nextToOriginal ? "Each photo's own folder" : exportPrefs.folderPath
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: folderPicker.visible ? folderPicker.close() : folderPicker.open()
                             }
                             FlFolderMenu {
                                 id: folderPicker
@@ -638,6 +639,16 @@ FlSheet {
                                 onPicked: (id) => sheet.pickFolder(id)
                             }
                         }
+                        FlIconButton {
+                            objectName: "exportFavoriteButton"
+                            implicitWidth: sheet.rowHeight
+                            implicitHeight: sheet.rowHeight
+                            visible: !exportPrefs.nextToOriginal
+                            readonly property bool favorite: { exportPrefs.favorites; return exportPrefs.isFavorite(exportPrefs.folderPath); }
+                            iconName: favorite ? "star-fill" : "star"
+                            tip: favorite ? "Remove from favourites" : "Add to favourites"
+                            onClicked: exportPrefs.toggleFavorite(exportPrefs.folderPath)
+                        }
                     }
                     FormRow {
                         label: "If it exists"
@@ -647,15 +658,6 @@ FlSheet {
                             model: ["Add number", "Replace", "Skip"]
                             currentIndex: Math.max(0, rules.indexOf(exportPrefs.collision))
                             onActivated: (i) => exportPrefs.collision = rules[i]
-                        }
-                    }
-                    FormRow {
-                        label: "Note"
-                        visible: sheet.targetNote.length > 0
-                        Value {
-                            objectName: "exportTargetNote"
-                            text: sheet.targetNote
-                            color: sheet.target.skip || sheet.target.replaces ? Theme.danger : Theme.textBody
                         }
                     }
                 }
@@ -670,42 +672,51 @@ FlSheet {
                         Field {
                             id: nameField
                             objectName: "exportNameField"
-                            width: sheet.controlWidth
-                            rightPadding: 32
+                            width: sheet.wideWidth
                             text: exportPrefs.nameTemplate
                             onTextEdited: exportPrefs.nameTemplate = text
-                            FlIconButton {
-                                objectName: "exportTokenButton"
-                                anchors.right: parent.right
-                                anchors.rightMargin: 3
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: 24
-                                implicitHeight: 22
-                                iconName: "plus"
-                                tip: "Insert a token"
-                                onClicked: tokenPicker.visible ? tokenPicker.close() : tokenPicker.open()
-                            }
-                            FlListPopup {
-                                id: tokenPicker
-                                objectName: "exportTokenPicker"
-                                rowPrefix: "exportToken_"
-                                x: parent.width - width
-                                y: parent.height + 4
-                                width: 220
-                                focusReturn: sheet.contentItem
-                                rows: sheet.tokens.map(t => ({ id: t.id, name: t.label, detail: t.detail, group: "", art: "" }))
-                                onPicked: (id) => {
-                                    nameField.insert(nameField.cursorPosition, "{" + id + "}");
-                                    exportPrefs.nameTemplate = nameField.text;
+                        }
+                    }
+                    FormRow {                // tokens insert at the cursor
+                        spacing: 4
+                        Repeater {
+                            model: ["{name}", "{film}", "{date}", "{seq}", "{camera}"]
+                            delegate: Rectangle {
+                                objectName: "exportToken_" + modelData.slice(1, -1)
+                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                width: tokenText.implicitWidth + 16
+                                height: 20
+                                radius: 5
+                                color: tokenArea.containsMouse ? Theme.rowSelected : "#0dffffff"
+                                Text {
+                                    id: tokenText
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    color: Theme.textSecondary
+                                    font.pixelSize: Theme.fontCaption
+                                }
+                                MouseArea {
+                                    id: tokenArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        nameField.insert(nameField.cursorPosition, modelData);
+                                        exportPrefs.nameTemplate = nameField.text;
+                                    }
                                 }
                             }
                         }
                     }
                     FormRow {
                         label: "Example"
-                        Value {
-                            objectName: "exportNameExample"
-                            text: sheet.target.fileName || ""
+                        spacing: 10
+                        Value { objectName: "exportNameExample"; text: sheet.target.fileName || "" }
+                        Aside {
+                            objectName: "exportTargetNote"
+                            visible: text.length > 0
+                            text: sheet.targetNote
+                            color: sheet.target.skip || sheet.target.replaces ? Theme.danger : Theme.textCaption
                         }
                     }
                 }
@@ -719,15 +730,12 @@ FlSheet {
                         label: "Format"
                         Choice {
                             objectName: "exportFormatSegmented"
-                            width: sheet.half
                             model: ["JPEG", "PNG", "TIFF"]
                             currentIndex: sheet.kinds.indexOf(sheet.kind)
                             onActivated: (i) => sheet.setKind(sheet.kinds[i])
                         }
                         Choice {
                             objectName: "exportDepthSegmented"
-                            x: sheet.colX(2)
-                            width: sheet.half
                             enabled: sheet.kind !== "jpeg"
                             model: ["8-bit", "16-bit"]
                             currentIndex: sheet.sixteen ? 1 : 0
@@ -738,11 +746,12 @@ FlSheet {
                         objectName: "jpegQualityRow"
                         label: "Quality"
                         visible: sheet.kind === "jpeg"
+                        spacing: 14
                         FlSlider {
                             id: qualitySlider
                             objectName: "jpegQualitySlider"
-                            width: sheet.colX(3) - 2 * sheet.gutter
-                            y: (sheet.rowHeight - height) / 2
+                            width: 220
+                            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                             from: 1; to: 100; stepSize: 1
                             neutral: 90
                             onValueMoved: (v) => exportPrefs.jpegQuality = Math.round(v)
@@ -750,7 +759,7 @@ FlSheet {
                         }
                         NumberField {
                             objectName: "jpegQualityField"
-                            x: sheet.colX(3)
+                            width: 56
                             minimum: 1
                             maximum: 100
                             unit: "q"
@@ -770,7 +779,7 @@ FlSheet {
                         }
                         NumberField {
                             objectName: "exportJpegLimitField"
-                            x: sheet.colX(1)
+                            width: 92
                             enabled: exportPrefs.jpegLimitOn
                             opacity: enabled ? 1 : 0.35
                             minimum: 20
@@ -792,7 +801,7 @@ FlSheet {
                         }
                     }
                     FormRow {
-                        label: "Colour"
+                        label: "Colour space"
                         Value { objectName: "exportColourValue"; text: "sRGB" }
                     }
                 }
@@ -802,104 +811,95 @@ FlSheet {
                     title: "Image sizing"
                     open: sheet.sizeOpen
                     onToggled: sheet.sizeOpen = !sheet.sizeOpen
-                    FormRow {                // what to fit, and the unit the numbers are in
+                    FormRow {
                         label: "Resize to"
+                        spacing: 16
                         Dropdown {
                             objectName: "exportSizeModeBox"
-                            width: sheet.half
                             popupName: "exportSizeModePicker"
                             rowPrefix: "exportSizeMode_"
                             options: sheet.sizeModes
                             current: exportPrefs.sizeMode
                             onPicked: (id) => exportPrefs.sizeMode = id
                         }
+                        Check {
+                            objectName: "exportDontEnlargeCheck"
+                            enabled: exportPrefs.sizeMode !== "original"
+                            text: "Don't enlarge"
+                            tip: "Never makes the photo bigger than the original."
+                            checked: exportPrefs.dontEnlarge
+                            onToggled: exportPrefs.dontEnlarge = !exportPrefs.dontEnlarge
+                        }
+                    }
+                    FormRow {                // W [ ] chain H [ ]  px in cm
+                        label: "Size"
+                        visible: exportPrefs.sizeMode === "dimensions"
+                        spacing: 6
+                        NumberField {
+                            objectName: "exportSizeWidth"
+                            prefix: "W"
+                            unit: exportPrefs.sizeUnit
+                            value: sheet.shownWidth
+                            onEdited: (v) => exportPrefs.sizeWidth = v
+                        }
+                        Rectangle {          // the ratio chain: a grey button when linked, bare when not
+                            objectName: "exportRatioLock"
+                            width: sheet.rowHeight
+                            height: sheet.rowHeight
+                            radius: Theme.radiusControl
+                            color: exportPrefs.ratioLocked ? (lockHover.hovered ? Theme.controlHover : Theme.selected)
+                                                           : (lockHover.hovered ? Theme.rowSelected : "transparent")
+                            Accessible.role: Accessible.Button
+                            Accessible.name: exportPrefs.ratioLocked ? "Ratio kept" : "Keep the photo's ratio"
+                            FlIcon {
+                                anchors.centerIn: parent
+                                name: exportPrefs.ratioLocked ? "link-simple" : "link-simple-break"
+                                size: 16
+                                color: exportPrefs.ratioLocked ? Theme.text : (lockHover.hovered ? Theme.textSecondary : Theme.textTertiary)
+                            }
+                            HoverHandler { id: lockHover }
+                            FlTip {
+                                visible: lockHover.hovered
+                                text: exportPrefs.ratioLocked ? "Keeps the photo's ratio. Unlink to set both sides; the edges are cropped to fit."
+                                                              : "Keep the photo's ratio"
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: sheet.toggleLock()
+                            }
+                        }
+                        NumberField {
+                            objectName: "exportSizeHeight"
+                            prefix: "H"
+                            unit: exportPrefs.sizeUnit
+                            value: sheet.shownHeight
+                            onEdited: (v) => exportPrefs.sizeHeight = v
+                        }
+                        Item { width: 4; height: 1 }
                         Choice {
                             objectName: "exportUnitSegmented"
-                            x: sheet.colX(2)
-                            width: sheet.half
-                            enabled: sheet.unitApplies
                             readonly property var ids: ["px", "in", "cm"]
                             model: ids
                             currentIndex: Math.max(0, ids.indexOf(exportPrefs.sizeUnit))
                             onActivated: (i) => sheet.setUnit(ids[i])
                         }
                     }
-                    Item {                   // Width over Height, joined by the ratio chain
-                        visible: exportPrefs.sizeMode === "dimensions"
-                        width: parent.width
-                        height: 2 * sheet.rowHeight + sheet.rowGap
-                        Repeater {
-                            model: ["Width", "Height"]
-                            delegate: Text {
-                                y: index * (sheet.rowHeight + sheet.rowGap)
-                                width: sheet.labelWidth
-                                height: sheet.rowHeight
-                                verticalAlignment: Text.AlignVCenter
-                                horizontalAlignment: Text.AlignRight
-                                text: modelData
-                                color: Theme.textSecondary
-                                font.pixelSize: Theme.fontLabel
-                            }
-                        }
-                        NumberField {
-                            objectName: "exportSizeWidth"
-                            x: sheet.controlX
-                            width: sheet.half
-                            unit: exportPrefs.sizeUnit
-                            suffix: exportPrefs.sizeUnit
-                            value: sheet.shownWidth
-                            onEdited: (v) => exportPrefs.sizeWidth = v
-                        }
-                        NumberField {
-                            objectName: "exportSizeHeight"
-                            x: sheet.controlX
-                            y: sheet.rowHeight + sheet.rowGap
-                            width: sheet.half
-                            unit: exportPrefs.sizeUnit
-                            suffix: exportPrefs.sizeUnit
-                            value: sheet.shownHeight
-                            onEdited: (v) => exportPrefs.sizeHeight = v
-                        }
-                        Item {               // the bracket: stubs off both fields, the chain on it
-                            id: bracket
-                            x: sheet.controlX + sheet.half
-                            width: sheet.gutter + 14
-                            height: parent.height
-                            readonly property real upper: sheet.rowHeight / 2
-                            readonly property real lower: sheet.rowHeight * 1.5 + sheet.rowGap
-                            readonly property color ink: exportPrefs.ratioLocked ? "#40ffffff" : "#1fffffff"
-                            Rectangle { x: 4; y: bracket.upper; width: 10; height: 1; color: bracket.ink }
-                            Rectangle { x: 4; y: bracket.lower; width: 10; height: 1; color: bracket.ink }
-                            Rectangle { x: 13; y: bracket.upper; width: 1; height: bracket.lower - bracket.upper + 1; color: bracket.ink }
-                        }
-                        Rectangle {          // knocks the line out behind the chain
-                            x: bracket.x + 13 - width / 2
-                            y: (parent.height - height) / 2
-                            width: 18; height: 20
-                            color: Theme.popover
-                        }
-                        FlIconButton {
-                            objectName: "exportRatioLock"
-                            x: bracket.x + 13 - width / 2
-                            y: (parent.height - height) / 2
-                            implicitWidth: 24
-                            implicitHeight: 24
-                            iconName: exportPrefs.ratioLocked ? "link-simple" : "link-simple-break"
-                            tip: exportPrefs.ratioLocked ? "Keeps the photo's ratio. Unlink to set both sides; the edges are cropped to fit."
-                                                         : "Keep the photo's ratio"
-                            onClicked: sheet.toggleLock()
-                        }
-                    }
                     FormRow {
                         label: exportPrefs.sizeMode === "short" ? "Short edge" : "Long edge"
                         visible: exportPrefs.sizeMode === "long" || exportPrefs.sizeMode === "short"
+                        spacing: 10
                         NumberField {
                             objectName: "exportEdgeField"
-                            width: sheet.half
                             unit: exportPrefs.sizeUnit
-                            suffix: exportPrefs.sizeUnit
                             value: exportPrefs.edgeLength
                             onEdited: (v) => exportPrefs.edgeLength = v
+                        }
+                        Choice {
+                            readonly property var ids: ["px", "in", "cm"]
+                            model: ids
+                            currentIndex: Math.max(0, ids.indexOf(exportPrefs.sizeUnit))
+                            onActivated: (i) => sheet.setUnit(ids[i])
                         }
                     }
                     FormRow {
@@ -907,7 +907,6 @@ FlSheet {
                         visible: exportPrefs.sizeMode === "megapixels"
                         NumberField {
                             objectName: "exportMegapixelsField"
-                            width: sheet.half
                             unit: "mp"
                             suffix: "MP"
                             value: exportPrefs.megapixels
@@ -921,7 +920,6 @@ FlSheet {
                         visible: exportPrefs.sizeMode === "percent"
                         NumberField {
                             objectName: "exportPercentField"
-                            width: sheet.half
                             unit: "pct"
                             suffix: "%"
                             value: exportPrefs.percent
@@ -934,7 +932,6 @@ FlSheet {
                         label: "Resolution"
                         NumberField {
                             objectName: "exportDpiField"
-                            width: sheet.half
                             minimum: 72
                             maximum: 1200
                             unit: "ppi"
@@ -943,27 +940,15 @@ FlSheet {
                             onEdited: (v) => exportPrefs.dpi = Math.round(v)
                             onEditingFinished: if (acceptableInput) exportPrefs.dpi = Math.round(Number(text))
                         }
-                        Check {
-                            objectName: "exportDontEnlargeCheck"
-                            x: sheet.colX(2)
-                            enabled: exportPrefs.sizeMode !== "original"
-                            text: "Don't enlarge"
-                            tip: "Never makes the photo bigger than the original."
-                            checked: exportPrefs.dontEnlarge
-                            onToggled: exportPrefs.dontEnlarge = !exportPrefs.dontEnlarge
-                        }
-                    }
-                    FormRow {
-                        label: "Original"
-                        visible: exportPrefs.sizeMode !== "original"
-                        Value { text: sheet.originalText }
                     }
                     FormRow {
                         label: "Output"
+                        spacing: 10
                         Value { objectName: "exportSizeResult"; text: sheet.outputText }
+                        Aside { visible: text.length > 0; text: sheet.fromText }
                     }
                     FormRow {
-                        label: "Print"
+                        label: "Prints at"
                         visible: sheet.printText.length > 0
                         Value { objectName: "exportPrintSize"; text: sheet.printText }
                     }
@@ -1043,7 +1028,7 @@ FlSheet {
                             enabled: !exportPrefs.stripMetadata
                             Field {
                                 objectName: "exportField_" + modelData.key
-                                width: sheet.controlWidth
+                                width: sheet.wideWidth
                                 placeholderText: modelData.key === "copyright" ? "© 2026 Your Name" : "Your name"
                                 text: exportPrefs[modelData.key]
                                 onTextEdited: exportPrefs[modelData.key] = text
