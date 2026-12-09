@@ -4941,6 +4941,30 @@ static void test_v2_stock_authored_character() {
     // Fujifilm manual, 8563 curves: the straight line starts about 2 stops under grey.
     check(number("fuji_eterna_250d", "negative.toe_start") > number("vision3_500t", "negative.toe_start"),
           "Eterna toe higher than Vision3's");
+    // CineStill 400D (cinestill-400d-character-guide.md): soft cinema colour from Lomography
+    // gallery statistics against Portra 400 and Vision3 250D; no rem-jet, no data sheet.
+    const auto cs400d = character("cinestill_400d");
+    check(cs400d.zones[kMid].hue_lightness_ev[kRed] < 0.0, "400D: deeper reds");
+    check(cs400d.zones[kMid].hue_shift_degrees[kRed] < 0.0, "400D: reds not orange-leaning");
+    check(cs400d.zones[kMid].hue_chroma_gain[kGreen] > 1.0, "400D: richer greens");
+    check(cs400d.zones[kMid].hue_chroma_gain[kYellow] > 1.0, "400D: richer yellows");
+    check(cs400d.zones[kMid].hue_shift_degrees[kBlue] > 0.0, "400D: blues lean slightly violet");
+    check(cs400d.zones[kShadow].hue_chroma_gain[kRed] < cs400d.zones[kMid].hue_chroma_gain[kRed],
+          "400D: warm colours quieter in the shadows");
+    check(std::abs(number("cinestill_400d", "crossover.highlight_cast_a")) <= 0.02 &&
+              number("cinestill_400d", "crossover.highlight_cast_b") <= 0.04,
+          "400D: no peach highlights (gallery highlights near neutral)");
+    check(std::abs(number("cinestill_400d", "crossover.shadow_cast_b")) <= 0.03, "400D: no cool shadow cast");
+    check(grain_model("cinestill_400d") == "correlated", "400D uses the correlated grain model");
+    check(number("portra_400", "grain.strength") <= number("cinestill_400d", "grain.strength") &&
+              number("cinestill_400d", "grain.strength") < number("portra_800", "grain.strength"),
+          "400D grain at or just above Portra 400's");
+    check(number("cinestill_400d", "halation.scene_response") == 1.0 &&
+              number("cinestill_400d", "halation.strength") > number("portra_400", "halation.strength") &&
+              number("cinestill_400d", "halation.threshold") > number("cinestill_800t", "halation.threshold"),
+          "400D (no rem-jet): more glow than Portra 400, onset only at overexposed highlights");
+    check(number("cinestill_400d", "characteristic_curve.gamma") < number("portra_400", "characteristic_curve.gamma"),
+          "400D softer than Portra 400");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -5675,7 +5699,7 @@ static void test_grain_granularity_order() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
                            "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h", "vision3_500t",
-                           "fuji_eterna_250d"}) {
+                           "fuji_eterna_250d", "cinestill_400d"}) {
         const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
         check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
         const auto source = stock.string_values.find("grain.granularity_source");
@@ -5690,6 +5714,9 @@ static void test_grain_granularity_order() {
           "Vision3 500T granularity between 250D's and 800T's");
     check(g("vision3_250d") < g("fuji_eterna_250d") && g("fuji_eterna_250d") < g("vision3_500t"),
           "Eterna 250D granularity between Vision3 250D's and 500T's");
+    // Reviews: CineStill 400D's grain is at or just above Portra 400's, finer than Portra 800's.
+    check(g("portra_400") < g("cinestill_400d") && g("cinestill_400d") < g("portra_800"),
+          "CineStill 400D granularity between Portra 400's and 800's");
     // Kodak E-4046: Ektar 100 is the finest-grained colour negative (Print Grain Index under 25).
     check(g("ektar_100") < g("vision3_250d"), "Ektar 100 grain finer than Vision3 250D's");
     std::printf("test_grain_granularity_order passed\n");

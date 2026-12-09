@@ -29,28 +29,33 @@ tone_response:
 color_response:
   shadow_bias_lab:
   - 0.0
-  - -0.2
-  - -0.4
+  - 0.0
+  - 0.0
   midtone_bias_lab:
   - 0.0
-  - 0.15
-  - 0.40
+  - 0.35
+  - 0.60
   highlight_bias_lab:
+  - 0.0
   - 0.10
-  - 0.50
-  - 0.80
+  - 0.20
   blue_cast_suppression: 0.28
   green_magenta_stabilization: 0.36
 hue_saturation_response:
-  saturation_boost: 1.12
-  red_orange_midtone_compression: 0.40
-  yellow_green_muting: 0.25
-  cyan_blue_highlight_compression: 0.32
+  saturation_boost: 1.14
+  red_orange_midtone_compression: 0.25
+  yellow_green_muting: 0.10
+  cyan_blue_highlight_compression: 0.20
   neon_compression: 0.72
   highlight_desaturation: 0.58
 grain:
-  size: 0.32
-  strength: 0.24
+  # No data sheet is published. Reviews find it close to Portra 400 (PGI 37), a touch
+  # more textured, most of all in the shadows: cinestill-400d-character-guide.md.
+  default_model: correlated
+  size: 0.40
+  strength: 0.18
+  granularity: 0.083
+  granularity_source: "No CineStill data; reviews place it at or just above Kodak Portra 400 (E-4050 PGI 37, G 0.079); authored, not measured"
   chroma_strength: 0.05
   peak_zone: lower_mid_to_mid
   texture_masking: 0.84
@@ -59,21 +64,29 @@ grain:
   clumpiness: 0.30
   micro_grit: 0.16
   layer_correlation: 0.86
-  shadow_response: 0.54
+  shadow_response: 0.66
   midtone_response: 0.84
   highlight_response: 0.20
   underexposure_coarsening: 0.18
   overexposure_smoothing: 0.34
 halation:
+  # No rem-jet (CineStill: "halation can occur at in-focus, overexposed highlights").
+  # Reviews: a reddish-orange glow on speculars and practicals, tamer than 800T and
+  # stronger than Portra 800. Authored between the two on the scene-referred path.
   trigger: specular_only
-  strength: 0.14
-  threshold: 0.80
-  radius_inner: 5
-  radius_outer: 18
+  strength: 0.65
+  threshold: 0.85
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.5
+  core_weight: 0.70
+  fringe_weight: 1.50
+  radius_inner: 8
+  radius_outer: 30
   warm_core:
   - 1.0
-  - 0.32
-  - 0.06
+  - 0.22
+  - 0.04
   red_fringe:
   - 1.0
   - 0.04
@@ -81,11 +94,11 @@ halation:
 chroma_coupling:
   hi_rolloff_start: 0.82
   hi_rolloff_rate: 1.4
-  hi_compression: 0.45
+  hi_compression: 0.30
   sh_rolloff_start: 0.14
   sh_compression: 0.38
-  hi_hue_conv_rad: 0.35
-  hi_hue_conv_str: 0.25
+  hi_hue_conv_rad: 0.30
+  hi_hue_conv_str: 0.12
 dye_contamination:
   r_to_g: 0.025
   g_to_r: 0.01
@@ -113,22 +126,33 @@ hue_chroma_gain:
 crossover:
   # CineStill 400D is a daylight still-photography negative with a soft palette,
   # natural saturation and warm skin; it remains firmly distinct from 800T's
-  # tungsten balance. Halation is separately authored and intentionally subtle.
-  shadow_cast_a: -0.04
-  shadow_cast_b: -0.14
-  highlight_cast_a: 0.16
-  highlight_cast_b: 0.22
+  # tungsten balance. V2 (2026-12-09): the old 0.16/0.22 highlight and -0.14 shadow
+  # casts turned skies peach and shadows blue; Lomography 400D greys are near
+  # neutral with a faint warmth (cinestill-400d-character-guide.md).
+  shadow_cast_a: 0.0
+  shadow_cast_b: 0.0
+  highlight_cast_a: 0.0
+  highlight_cast_b: 0.02
   exposure_sensitivity: 0.36
+authored_character:
+  # CineStill 400D: soft cinema colour with natural saturation. Reds deeper and a touch
+  # crimson, rich yellows and greens, calm magentas, blues leaning slightly violet,
+  # warm colours that quieten in the shadows. Directions from Lomography gallery
+  # statistics against Portra 400 and Vision3 250D; levels authored, not measured:
+  # see docs/film-look-development/cinestill-400d-character-guide.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-9.0,"depth":-0.065},"orange":{"hue":-1.5,"depth":-0.039},"yellow":{"chroma":0.08},"green":{"hue":3.0,"chroma":0.12},"blue":{"hue":4.5}},"crossover":{"families":{"red":{"shadow":{"chroma":-0.25}},"orange":{"shadow":{"chroma":-0.25}},"yellow":{"shadow":{"chroma":-0.25}}}}}'
 characteristic_curve:
   # 400D is a still-photography daylight negative: soft palette, natural
   # saturation and a wide usable range. Keep its contrast below 50D while
-  # preserving a forgiving toe and shoulder.
-  gamma: 1.05
+  # preserving a forgiving toe and shoulder. No curves are published; softer than
+  # Portra 400 (1.15) per reviews, with a true black (toe hardness 0.52 -> 0.72).
+  gamma: 1.08
   latitude_stops: 11.0
   toe_onset: 4.0
-  toe_hardness: 0.52
+  toe_hardness: 0.72
   shoulder_onset: 5.2
   shoulder_hardness: 0.46
   d_min: 0.030
   d_max: 0.985
+  # Parallel curves: gallery greys show no shadow/highlight colour split.
   channel_gamma_mult: [1.0, 1.0, 1.0]
