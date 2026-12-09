@@ -176,7 +176,7 @@ The old profile had three problems:
 
 | Setting | Before | After | Reason |
 |---|---|---|---|
-| `crossover` shadow a/b | −0.02 / −0.14 | 0.0 / +0.03 | Flatter red record; warm gallery shadows |
+| `crossover` shadow a/b | −0.02 / −0.14 | 0.0 / 0.0 | Cool cast removed; the warm shadow comes from `shadow_bias_lab` (a +0.03 b cast turned reds orange on real photos) |
 | `crossover` highlight a/b | +0.03 / +0.04 | −0.03 / 0.0 | Mint highlights |
 | `color_response.shadow_bias_lab` | 0 / −0.2 / −0.4 | 0 / 0 / +0.2 | Same reason |
 | `characteristic_curve.channel_gamma_mult` | [1, 1, 1] | [0.97, 1, 1] | Red slope about 0.45 against 0.50/0.55 |
@@ -192,7 +192,7 @@ Stored authored character (damping applied):
 
 | Family | Stored edit |
 |---|---|
-| Red | H −4.5°, S +5%, D +0.026 |
+| Red | H −9°, S +5%, D +0.026 |
 | Orange | S +3%, D −0.026 |
 | Yellow | D −0.065 |
 | Green | H +6°, S +10%, D +0.065 |
@@ -209,7 +209,7 @@ The conditions are as in the baseline.
 | Neutral | Before | After | Vision3 250D |
 |---|---|---|---|
 | L at −4 EV | 0.262 | **0.243** | 0.244 |
-| a/b at −4 EV | −0.005 / −0.021 | **−0.001 / +0.008** | −0.005 / −0.009 |
+| a/b at −4 EV | −0.005 / −0.021 | **0.000 / +0.004** | −0.005 / −0.009 |
 | a/b at +1 EV | +0.001 / +0.008 | **−0.003 / +0.001** | +0.003 / +0.010 |
 | a/b at +2 EV | +0.004 / +0.007 | **−0.007 / +0.004** | +0.001 / +0.008 |
 
@@ -217,7 +217,7 @@ Colour response, as chroma ratio (hue change):
 
 | Family | −2 EV before | −2 EV after | EV 0 before | EV 0 after | +1 EV before | +1 EV after | EV 0 Vision3 250D |
 |---|---|---|---|---|---|---|---|
-| Red | 0.78 | 0.97 | 0.62 (+4°) | 0.79 (+2°) | 0.60 | 0.65 | 0.79 (+2°) |
+| Red | 0.78 | 0.95 | 0.62 (+4°) | 0.78 (0°) | 0.60 | 0.67 | 0.79 (+2°) |
 | Orange | 0.69 | 1.01 | 0.62 | 0.80 | 0.62 | 0.69 | 0.80 |
 | Yellow | 0.76 | 1.06 | 0.69 | 0.90 | 0.65 | 0.77 | 0.88 |
 | Green | 1.07 | 1.12 | 0.89 (−1°) | 1.05 (+1°) | 0.74 | 0.85 | 0.92 (−2°) |
@@ -239,6 +239,31 @@ the old profile, Vision3 250D and Portra 160. Sheets are in
 
 - Eterna V2 is the softest and airiest of the three, with a pale mint-cyan sky,
   fresh greens and calm brick reds.
+
+**Second visual check, broader set** (the first six frames were not
+representative): 19 RAWs from `E:/new_raws`, covering four portraits, a red food
+board, four flower frames, four skylines and six cars. Sheets are in
+`test-outputs/eterna-review2-20261209/sheets/`, named
+`fuji_eterna_250d_<subject>.jpg`.
+
+- **Reds leaned the wrong way.** On saturated reds (car paint, the food board,
+  a red shirt), the first V2 moved red hue 1–2° *toward orange* compared with
+  Vision3 250D. The gallery says the opposite: Eterna's reds sit about 3.6°
+  more crimson. The synthetic probe did not show it.
+- **The cause:** the +0.03 b shadow cast (about 0.8° of it) plus too little
+  red hue in the palette.
+- **The fix:** shadow cast b set to 0 and palette red hue moved from −4.5° to
+  −9°, with orange left alone so skin keeps its hue. Measured median red hue,
+  V2 against 250D:
+  - food board 25.5° against 25.8°;
+  - Healey 25.0° against 26.9°;
+  - Volvo 18.8° against 19.5°;
+  - skin within about 1° of 250D.
+- **Elsewhere,** across all 19 frames:
+  - Mean chroma is 0.044, against 0.043 for 250D.
+  - Greens and magentas run 5–10% richer than 250D, as the gallery shows.
+  - Blacks are true: p5 L is 0.10, about the same as 250D.
+  - Skies and blues are unchanged from 250D within measurement.
 
 ## 8. Distinctions
 

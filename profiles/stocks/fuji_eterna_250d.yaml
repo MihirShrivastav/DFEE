@@ -127,13 +127,13 @@ authored_character:
   # livelier magentas; warm colours that keep their colour into the highlights.
   # Directions from Flickr gallery statistics against Vision3 250D; levels authored,
   # not measured: see docs/film-look-development/fuji-eterna-250d-character-guide.md.
-  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"chroma":0.05,"depth":0.026},"orange":{"chroma":0.03,"depth":-0.026},"yellow":{"depth":-0.065},"green":{"hue":6.0,"chroma":0.1,"depth":0.065},"cyan":{"hue":-6.0,"chroma":-0.06},"blue":{"depth":0.026},"magenta":{"hue":-4.5,"chroma":0.12}},"crossover":{"families":{"red":{"highlight":{"chroma":0.15},"shadow":{"chroma":-0.25}},"orange":{"highlight":{"chroma":0.1},"shadow":{"chroma":-0.25}},"yellow":{"shadow":{"chroma":-0.25}},"cyan":{"highlight":{"chroma":0.1}},"blue":{"highlight":{"chroma":0.1}}}}}'
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-9.0,"chroma":0.05,"depth":0.026},"orange":{"chroma":0.03,"depth":-0.026},"yellow":{"depth":-0.065},"green":{"hue":6.0,"chroma":0.1,"depth":0.065},"cyan":{"hue":-6.0,"chroma":-0.06},"blue":{"depth":0.026},"magenta":{"hue":-4.5,"chroma":0.12}},"crossover":{"families":{"red":{"highlight":{"chroma":0.15},"shadow":{"chroma":-0.25}},"orange":{"highlight":{"chroma":0.1},"shadow":{"chroma":-0.25}},"yellow":{"shadow":{"chroma":-0.25}},"cyan":{"highlight":{"chroma":0.1}},"blue":{"highlight":{"chroma":0.1}}}}}'
 crossover:
   # Fuji Eterna 250D (2026-12-09): Fujifilm's 8563 curves have a flatter red record, and
   # the gallery's greys lean faintly warm-yellow in shadow and faintly mint in highlight.
   # The old cool-blue shadow cast (b -0.14) ran the other way.
   shadow_cast_a: 0.0
-  shadow_cast_b: 0.03
+  shadow_cast_b: 0.0
   highlight_cast_a: -0.03
   highlight_cast_b: 0.0
   exposure_sensitivity: 0.28
