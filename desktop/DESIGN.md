@@ -127,8 +127,12 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Inspector:** scope pinned at the top, then the tab bar, then the open tab;
   everything is in a tab. Film: film card, Strength, Tonal cast; Exposure (Exposure, scene
   placement + Compare); White balance (Scene light: a labelled row with a Neutralize / Keep
-  segmented control, shown only for a RAW with a recorded light; Temperature; Tint).
-  Develop: Look strip, Auto scan; Development (Push / Pull, reading "Pull 0.7 /
+  segmented control, always shown, dimmed with a reason unless a RAW with a recorded
+  light and a colour film; Temperature; Tint).
+  Develop: Look strip, Auto scan (a caption "Prints back 2.0 stops of overexposure" when
+  the film is exposed over or under; Black point and White point 0..100 bars showing Auto's
+  level plus the manual offset, an accent tick at Auto's level, double-click back to it);
+  Development (Push / Pull, reading "Pull 0.7 /
   Normal / Push 1.3", graphite); Tone (Contrast, Highlights, Shadows, Fade + fade
   colour); Color (Color, Scan color pad); Color mixer.
 - **Disclosure section (Tune):** a header directly on the panel, not a well or card:

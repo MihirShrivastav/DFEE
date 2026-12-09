@@ -304,7 +304,10 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         const QVariantMap autoBalance{
             {QStringLiteral("measured"), resp.scan_auto_balance.measured},
             {QStringLiteral("warmth"), static_cast<double>(resp.scan_auto_balance.warmth)},
-            {QStringLiteral("tint"), static_cast<double>(resp.scan_auto_balance.tint)}};
+            {QStringLiteral("tint"), static_cast<double>(resp.scan_auto_balance.tint)},
+            {QStringLiteral("black"), static_cast<double>(resp.scan_auto_balance.black)},
+            {QStringLiteral("white"), static_cast<double>(resp.scan_auto_balance.white)},
+            {QStringLiteral("printBackEv"), static_cast<double>(resp.scan_auto_balance.print_back_ev)}};
         QMetaObject::invokeMethod(controller_, "onScanAutoBalance", Qt::QueuedConnection,
                                   Q_ARG(QVariantMap, autoBalance));
     }

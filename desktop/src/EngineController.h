@@ -60,7 +60,8 @@ class EngineController : public QObject {
     // Scene light "Keep": {available, temp, tint, kelvin} for this photo and film.
     Q_PROPERTY(QVariantMap shootingLight READ shootingLight NOTIFY shootingLightChanged)
     // Auto scan's grey balance for the last preview, in Scan color units:
-    // {measured, warmth, tint}. The Scan color pad marks it.
+    // {measured, warmth, tint, black, white, printBackEv}. The Scan color pad marks the
+    // balance; the Black point / White point sliders mark the levels.
     Q_PROPERTY(QVariantMap scanAutoBalance READ scanAutoBalance NOTIFY scanAutoBalanceChanged)
     Q_PROPERTY(bool hasBefore READ hasBefore NOTIFY beforeChanged)
     Q_PROPERTY(int beforeRevision READ beforeRevision NOTIFY beforeChanged)

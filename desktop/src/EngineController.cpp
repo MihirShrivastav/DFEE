@@ -550,9 +550,14 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
     const bool grouped = (key.startsWith(QStringLiteral("cg_")) && key != QStringLiteral("cg_crossbalance"))
                       || key.startsWith(QStringLiteral("hsl_"))
                       || key.startsWith(QStringLiteral("crop_"));
-    recordHistory(grouped ? friendlyLabel(key)
-                          : friendlyLabel(key) + QStringLiteral(" ") + fmtControlValue(bounded),
-                  key);
+    // Black point / White point store an offset on Auto scan's level: "Black point: Auto +12".
+    const bool onAuto = (key == QLatin1String("scan_black") || key == QLatin1String("scan_white"))
+                        && filmControls_.value(QStringLiteral("scan_auto")).toBool();
+    const QString valueText = onAuto
+        ? QStringLiteral(": Auto") + (bounded == 0.0 ? QString()
+                                      : (bounded > 0.0 ? QStringLiteral(" +") : QStringLiteral(" ")) + fmtControlValue(bounded))
+        : QStringLiteral(" ") + fmtControlValue(bounded);
+    recordHistory(grouped ? friendlyLabel(key) : friendlyLabel(key) + valueText, key);
     scheduleRender();
     return true;
 }
@@ -767,7 +772,7 @@ const QHash<QString, QStringList>& controlGroups()
                    "vibrance", "saturation", "film_character"}},
         {"grain_light", grainLight},
         {"develop", {"scan_auto", "develop_push", "scan_punch", "scan_highlights", "scan_shadows", "scan_fade",
-                     "scan_fade_color", "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint"}},
+                     "scan_fade_color", "scan_color", "scan_palette", "scan_balance_warmth", "scan_balance_tint", "scan_black", "scan_white"}},
         // v2 tabs (Texture, Tune rows, Earlier adjustments)
         {"texture", grainLight},
         {"tune_finish", {"exposure", "contrast", "saturation", "vibrance"}},
@@ -1148,6 +1153,8 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     request.scan_palette = static_cast<float>(controls.value("scan_palette").toDouble());
     request.scan_balance_warmth = static_cast<float>(controls.value("scan_balance_warmth").toDouble());
     request.scan_balance_tint = static_cast<float>(controls.value("scan_balance_tint").toDouble());
+    request.scan_black = static_cast<float>(controls.value("scan_black").toDouble());
+    request.scan_white = static_cast<float>(controls.value("scan_white").toDouble());
     request.profile_strength = static_cast<float>(controls.value("profile_strength").toDouble());
     request.shadow_lift = static_cast<float>(controls.value("shadow_lift").toDouble());
     request.film_color_density = static_cast<float>(controls.value("film_color_density").toDouble());

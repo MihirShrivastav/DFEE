@@ -23,6 +23,7 @@ Item {
     property var wash: null                  // {from, to}: Theme.washFor(key)
     property var words: null                 // [negative, positive]: Theme.directionWords(key)
     property string tip: ""
+    property real marker: NaN                // a tick on the bar (FlSlider.marker)
     property string fromLabel: ""
     property string toLabel: ""
     property alias slider: s
@@ -52,6 +53,7 @@ Item {
         neutral: row.neutral
         bipolar: row.bipolar
         wash: row.wash
+        marker: row.marker
         onValueMoved: (v) => row.moved(v)
     }
     Text {

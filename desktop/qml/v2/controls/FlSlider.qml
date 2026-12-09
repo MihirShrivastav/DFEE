@@ -14,6 +14,10 @@ Slider {
     property real neutral: 0
     property bool bipolar: false
     property var trackPalette: null          // {start, middle, end} for informational tracks
+    // Bar form: a value marked by a short tick, such as where Auto scan put the slider.
+    // NaN draws none.
+    property real marker: NaN
+    readonly property real markerPos: Math.max(0, Math.min(1, (marker - from) / Math.max(0.0001, to - from)))
     // Not `moved`: Slider already declares a parameterless moved() signal.
     signal valueMoved(real value)
     implicitHeight: bar ? Theme.barHeight : 18
@@ -99,6 +103,18 @@ Slider {
                 width: 1
                 height: parent.height - 22
                 color: Theme.centreTick
+            }
+            Rectangle {                               // marker tick, under the handle
+                objectName: control.objectName.length ? control.objectName + "_marker" : ""
+                visible: !isNaN(control.marker)
+                z: 1                                  // above the fill
+                x: Math.max(6, Math.min(control.width - 6, control.markerPos * control.width)) - 1
+                y: 7
+                width: 2
+                height: parent.height - 14
+                radius: 1
+                color: Theme.accent
+                opacity: 0.85
             }
             Rectangle {                               // the fill: light gathering toward the handle
                 visible: control.fillW > 0.5

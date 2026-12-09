@@ -13,6 +13,8 @@ QVariantMap scanControlDefaults()
         {"scan_palette", 0.0},
         {"scan_balance_warmth", 0.0},
         {"scan_balance_tint", 0.0},
+        {"scan_black", 0.0},
+        {"scan_white", 0.0},
     };
 }
 
@@ -27,6 +29,8 @@ const QHash<QString, QPair<double, double>>& scanControlRanges()
         {"scan_palette", {-100.0, 100.0}},
         {"scan_balance_warmth", {-100.0, 100.0}},
         {"scan_balance_tint", {-100.0, 100.0}},
+        {"scan_black", {-100.0, 100.0}},
+        {"scan_white", {-100.0, 100.0}},
     };
     return ranges;
 }
@@ -44,6 +48,8 @@ const QHash<QString, QString>& scanControlLabels()
         {"scan_palette", "Color character"},
         {"scan_balance_warmth", "Scan color warmth"},
         {"scan_balance_tint", "Scan color tint"},
+        {"scan_black", "Black point"},
+        {"scan_white", "White point"},
     };
     return labels;
 }

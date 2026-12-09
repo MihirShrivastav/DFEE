@@ -2,8 +2,9 @@ import QtQuick
 import DFEE
 
 // Develop tab: how the film was developed and scanned. Looks (thumbnails of this photo)
-// and Auto scan, then Development (Push/Pull, a film-stage control), Tone (Contrast,
-// Highlights, Shadows, Fade; its base colour row only while Fade is above 0) and Color
+// and Auto scan (its print-back line, Black point and White point), then Development
+// (Push/Pull, a film-stage control), Tone (Contrast, Highlights, Shadows, Fade; its base
+// colour row only while Fade is above 0) and Color
 // (Color, Scan color), then the Color mixer (Color character and the seven families).
 // The stage needs a film; on B&W stocks the colour controls rest.
 Column {
@@ -38,6 +39,35 @@ Column {
         checked: engine.filmControls.scan_auto === true
         tip: "Sets the black point, white point and gray balance automatically."
         onToggled: engine.setFilmControl("scan_auto", !checked)
+    }
+    // How far Auto scan prints an over- or underexposed negative back toward normal
+    // (the Film tab's Exposure, within the stock's latitude).
+    Text {
+        id: printBack
+        objectName: "scanPrintBack"
+        readonly property real ev: Number(engine.scanAutoBalance.printBackEv) || 0
+        visible: tab.hasFilm && engine.filmControls.scan_auto === true
+                 && engine.scanAutoBalance.measured === true && Math.abs(ev) >= 0.05
+        x: 12
+        width: parent.width - 24
+        text: {
+            const n = Math.abs(ev).toFixed(1);
+            return "Prints back " + n + (n === "1.0" ? " stop" : " stops") + " of "
+                + (ev > 0 ? "overexposure" : "underexposure");
+        }
+        color: Theme.textCaption
+        font.pixelSize: Theme.fontCaption
+        font.features: { "tnum": 1 }
+    }
+    FlScanLevelSlider {
+        controlKey: "scan_black"; autoKey: "black"; label: "Black point"
+        available: tab.hasFilm
+        tip: "Sets how much of the deepest shadow becomes solid black. The tick marks Auto scan's setting; double-click to return to it."
+    }
+    FlScanLevelSlider {
+        controlKey: "scan_white"; autoKey: "white"; label: "White point"
+        available: tab.hasFilm
+        tip: "Sets how much of the brightest highlight becomes clean white. The tick marks Auto scan's setting; double-click to return to it."
     }
 
     FlGroupLabel { text: "Development" }

@@ -86,6 +86,7 @@ qt_add_qml_module(DFEE
         qml/v2/controls/FlDevelopLookStrip.qml
         qml/v2/controls/FlFadeDots.qml
         qml/v2/controls/FlBalancePad.qml
+        qml/v2/controls/FlScanLevelSlider.qml
         qml/v2/controls/FlDisclosureRow.qml
         qml/v2/inspector/FlInspector.qml
         qml/v2/inspector/FlScope.qml

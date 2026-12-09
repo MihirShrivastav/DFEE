@@ -1,0 +1,32 @@
+# Black point / White point under Auto scan: the bar shows Auto + the manual offset with a
+# tick at Auto's level; double-click returns to Auto; with Auto off the tick goes and the
+# bar shows the offset alone. The print-back line appears for an over/underexposed film.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:portra_400
+waitfor:engine.scanAutoBalance.measured=true,30000
+click:inspectorTab_develop@0.5,0.5
+wait:300
+expect:ctl_scan_black.visible=true
+expect:ctl_scan_white.visible=true
+expect:slider_scan_black_marker.visible=true
+expect:engine.filmControls.scan_black=0
+control:scan_black=10
+wait:1500
+expect:engine.filmControls.scan_black=10
+expect:engine.history.0.label=Black point: Auto +10
+expect:ctl_scan_black.edited=true
+control:scan_black=0
+wait:300
+expect:ctl_scan_black.edited=false
+expect:scanPrintBack.visible=false
+control:film_exposure_ev=2
+waitfor:scanPrintBack.visible=true,30000
+expect:engine.scanAutoBalance.printBackEv=2
+control:scan_auto=false
+wait:1500
+expect:slider_scan_black_marker.visible=false
+expect:ctl_scan_black.value=0
+expect:scanPrintBack.visible=false
+shot:${TEMP}/scan_levels.png
+quit
