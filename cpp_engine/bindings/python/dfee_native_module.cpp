@@ -371,6 +371,45 @@ dfee::NativeExportRequest export_request_from_dict(PyObject* dict) {
     request.metadata.strip_all = dict_bool(dict, "metadata_strip_all", false);
     request.metadata.artist = dict_string(dict, "metadata_artist", "");
     request.metadata.copyright = dict_string(dict, "metadata_copyright", "");
+    // Output size: size_mode is original | long_edge | short_edge | width | height | fit |
+    // megapixels | percent | print.
+    {
+        const std::string mode = dict_string(dict, "size_mode", "original");
+        using dfee::ExportSizeMode;
+        auto& size = request.size;
+        size.mode = mode == "long_edge"    ? ExportSizeMode::LongEdge
+                    : mode == "short_edge" ? ExportSizeMode::ShortEdge
+                    : mode == "width"      ? ExportSizeMode::Width
+                    : mode == "height"     ? ExportSizeMode::Height
+                    : mode == "fit"        ? ExportSizeMode::Fit
+                    : mode == "megapixels" ? ExportSizeMode::Megapixels
+                    : mode == "percent"    ? ExportSizeMode::Percent
+                    : mode == "print"      ? ExportSizeMode::Print
+                                           : ExportSizeMode::Original;
+        size.pixels = dict_int(dict, "size_pixels", size.pixels);
+        size.fit_width = dict_int(dict, "size_fit_width", size.fit_width);
+        size.fit_height = dict_int(dict, "size_fit_height", size.fit_height);
+        size.megapixels = dict_float(dict, "size_megapixels", static_cast<float>(size.megapixels));
+        size.percent = dict_float(dict, "size_percent", static_cast<float>(size.percent));
+        size.print_width = dict_float(dict, "size_print_width", static_cast<float>(size.print_width));
+        size.print_height = dict_float(dict, "size_print_height", static_cast<float>(size.print_height));
+        size.print_unit = dict_string(dict, "size_print_unit", "in") == std::string("cm") ? dfee::PrintUnit::Centimetres
+                                                                                         : dfee::PrintUnit::Inches;
+        size.dont_enlarge = dict_bool(dict, "size_dont_enlarge", true);
+        size.dpi = dict_int(dict, "size_dpi", request.export_dpi);
+    }
+    {
+        const std::string medium = dict_string(dict, "sharpen_for", "none");
+        const std::string amount = dict_string(dict, "sharpen_amount", "standard");
+        request.sharpening.medium = medium == "screen"   ? dfee::SharpenMedium::Screen
+                                    : medium == "matte"  ? dfee::SharpenMedium::Matte
+                                    : medium == "glossy" ? dfee::SharpenMedium::Glossy
+                                                         : dfee::SharpenMedium::None;
+        request.sharpening.amount = amount == "low"    ? dfee::SharpenAmount::Low
+                                    : amount == "high" ? dfee::SharpenAmount::High
+                                                       : dfee::SharpenAmount::Standard;
+    }
+    request.jpeg_max_kb = dict_int(dict, "jpeg_max_kb", 0);
     request.output_path = dict_string(dict, "output_path", "");
     return request;
 }
@@ -729,6 +768,7 @@ PyObject* py_export_image(PyObject*, PyObject* args) {
         PyDict_SetItemString(dict, "report_path", PyUnicode_FromString(result.report_path.string().c_str()));
         PyDict_SetItemString(dict, "export_format", PyUnicode_FromString(result.export_format.c_str()));
         PyDict_SetItemString(dict, "format_label", PyUnicode_FromString(result.format_label.c_str()));
+        PyDict_SetItemString(dict, "notice", PyUnicode_FromString(result.notice.c_str()));
         if (!result.error.empty()) {
             PyObject* error = native_error_to_dict(result.error);
             PyDict_SetItemString(dict, "error", error);

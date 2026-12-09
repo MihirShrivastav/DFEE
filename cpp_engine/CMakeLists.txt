@@ -40,6 +40,7 @@ add_library(dfee_core STATIC
     src/export_encode.cpp
     src/export_container.cpp
     src/export_exif.cpp
+    src/export_finish.cpp
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp

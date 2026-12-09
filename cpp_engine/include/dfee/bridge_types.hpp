@@ -1,6 +1,8 @@
 #pragma once
 
 #include "dfee/export_exif.hpp"
+#include "dfee/export_finish.hpp"
+#include "dfee/export_size.hpp"
 
 #include <array>
 #include <cstdint>
@@ -428,6 +430,10 @@ struct NativeExportRequest : NativePreviewRenderRequest {
     // Embeds the ICC profile of the written pixels. The Lightroom round trip turns it off.
     bool embed_color_profile = true;
     ExportMetadataSettings metadata;
+    ExportSizeSettings size;
+    OutputSharpening sharpening;
+    // JPEG only: largest file in KB; 0 is no limit.
+    int jpeg_max_kb = 0;
     // Written as EXIF Software; empty writes "FilmLab <engine version>".
     std::string software;
     // Empty keeps the standard sibling-file naming policy. A caller that owns
@@ -448,6 +454,8 @@ struct NativeExportResponse {
     std::filesystem::path report_path;
     std::string export_format = "tiff";
     std::string format_label;
+    // Set when the export succeeded with a caveat, e.g. a JPEG still over its size limit.
+    std::string notice;
     NativeError error;
     NativeEngineMetadata engine;
 };

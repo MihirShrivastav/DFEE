@@ -1,5 +1,7 @@
 #include "dfee/export_container.hpp"
 #include "dfee/export_encode.hpp"
+#include "dfee/export_finish.hpp"
+#include "dfee/export_size.hpp"
 #include "dfee/develop_scan.hpp"
 #include "dfee/light_character.hpp"
 #include "dfee/session.hpp"
@@ -4193,6 +4195,17 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             } temporary_output_cleanup{temporary_output};
 
             trace_mem(project_root_, "before_output_alloc");
+            // Output size, from the rendered (cropped and rotated) frame. At the defaults
+            // (original size, no sharpening) the render passes through untouched.
+            const ExportSize output_size = resolve_export_size(rendered.width, rendered.height, request.size);
+            const int effective_dpi =
+                request.size.mode == ExportSizeMode::Print ? output_size.effective_dpi : request.export_dpi;
+            if (output_size.width != rendered.width || output_size.height != rendered.height) {
+                rendered = resample_linear(rendered, output_size.width, output_size.height);
+            }
+            if (request.sharpening.medium != SharpenMedium::None) {
+                apply_output_sharpening(rendered, request.sharpening, std::max(rendered.width, rendered.height), effective_dpi);
+            }
             if (const char* gamut_report = std::getenv("DFEE_EXPORT_GAMUT_REPORT"); gamut_report != nullptr && std::string(gamut_report) == "1") {
                 // Research measurement (docs/film-look-development/export-wide-gamut-measurement.md).
                 const auto [lo, hi] = std::minmax_element(rendered.pixels.begin(), rendered.pixels.end());
@@ -4210,21 +4223,34 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             const std::string software =
                 request.software.empty() ? std::string("FilmLab ") + kEngineVersion : request.software;
             const ExportExifFields exif_fields =
-                exif_fields_for(source_metadata, request.metadata, film_name, software, request.export_dpi);
+                exif_fields_for(source_metadata, request.metadata, film_name, software, effective_dpi);
             // embed_metadata = false (older callers) writes no EXIF at all.
             const std::vector<std::uint8_t> exif =
                 request.embed_metadata ? build_exif_tiff(exif_fields) : std::vector<std::uint8_t>{};
             bool written = false;
             std::string write_detail = "the encoder or file write failed for " + temporary_output.string();
             if (canonical_format == "jpeg") {
-                std::vector<std::uint8_t> bytes = encode_jpeg(output_mat, request.jpeg_quality);
+                std::vector<std::uint8_t> bytes;
+                if (request.jpeg_max_kb > 0) {
+                    // Counted against the limit: the spliced EXIF and ICC segments and their headers.
+                    const std::size_t overhead = exif.size() + icc.size() + 64;
+                    JpegFit fitted = encode_jpeg_within(output_mat, static_cast<std::size_t>(request.jpeg_max_kb) * 1024,
+                                                        request.jpeg_quality, 40, overhead);
+                    if (!fitted.fit) {
+                        response.notice = "Exported at quality " + std::to_string(fitted.quality) +
+                                          "; the file is still over the size limit.";
+                    }
+                    bytes = std::move(fitted.bytes);
+                } else {
+                    bytes = encode_jpeg(output_mat, request.jpeg_quality);
+                }
                 written = splice_jpeg(bytes, exif, icc) && write_bytes_file(temporary_output, bytes);
             } else if (canonical_format == "png8" || canonical_format == "png16") {
                 std::vector<std::uint8_t> bytes = encode_png(output_mat);
                 written = splice_png(bytes, exif, icc) && write_bytes_file(temporary_output, bytes);
             } else {
                 TiffWriteOptions tiff_options;
-                tiff_options.dpi = request.export_dpi;
+                tiff_options.dpi = effective_dpi;
                 tiff_options.compression = request.tiff_compression;
                 tiff_options.icc = icc;
                 tiff_options.exif = request.embed_metadata ? &exif_fields : nullptr;
@@ -4243,7 +4269,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             }
             if ((canonical_format == "png8" || canonical_format == "png16") && request.embed_metadata) {
                 std::string png_metadata_error;
-                if (!patch_png_phys_density(temporary_output, request.export_dpi, png_metadata_error)) {
+                if (!patch_png_phys_density(temporary_output, effective_dpi, png_metadata_error)) {
                     response.status = "error";
                         response.error = {
                         .code = "EXPORT_METADATA_WRITE_FAILED",
@@ -4256,7 +4282,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             }
             if (canonical_format == "jpeg" && request.embed_metadata) {
                 std::string jpeg_metadata_error;
-                if (!patch_jpeg_jfif_density(temporary_output, request.export_dpi, jpeg_metadata_error)) {
+                if (!patch_jpeg_jfif_density(temporary_output, effective_dpi, jpeg_metadata_error)) {
                     response.status = "error";
                     response.error = {
                         .code = "EXPORT_METADATA_WRITE_FAILED",

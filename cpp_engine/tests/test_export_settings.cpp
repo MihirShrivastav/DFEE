@@ -4,11 +4,13 @@
 #include "dfee/export_container.hpp"
 #include "dfee/export_encode.hpp"
 #include "dfee/export_exif.hpp"
+#include "dfee/export_finish.hpp"
 #include "dfee/export_size.hpp"
 #include "dfee/image.hpp"
 
 #include <lcms2.h>
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 #include <tiffio.h>
 
 #include <algorithm>
@@ -545,6 +547,123 @@ void test_gamut_excess_fraction() {
     std::printf("test_gamut_excess_fraction passed\n");
 }
 
+dfee::Image flat_image(int w, int h, float r, float g, float b) {
+    dfee::Image image(w, h, 3);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            image.at(x, y, 0) = r;
+            image.at(x, y, 1) = g;
+            image.at(x, y, 2) = b;
+        }
+    }
+    return image;
+}
+
+void test_resample_sizes() {
+    const dfee::Image grey = flat_image(600, 400, 0.18F, 0.18F, 0.18F);
+    const dfee::Image down = dfee::resample_linear(grey, 300, 200);
+    const dfee::Image up = dfee::resample_linear(grey, 900, 600);
+    check(down.width == 300 && down.height == 200, "shrink size");
+    check(up.width == 900 && up.height == 600, "enlarge size");
+    for (const dfee::Image* image : {&down, &up}) {
+        for (const float v : image->pixels) check(std::fabs(v - 0.18F) < 1e-4F, "flat grey stays flat");
+    }
+    std::printf("test_resample_sizes passed\n");
+}
+
+void test_sharpen_none_is_identity() {
+    dfee::Image image = flat_image(32, 32, 0.2F, 0.4F, 0.6F);
+    image.at(5, 5, 0) = 0.9F;
+    const std::vector<float> before = image.pixels;
+    dfee::apply_output_sharpening(image, {}, 2048, 300);
+    check(image.pixels == before, "None leaves the image untouched");
+    std::printf("test_sharpen_none_is_identity passed\n");
+}
+
+float luminance(const dfee::Image& image, int x, int y) {
+    return 0.2126F * image.at(x, y, 0) + 0.7152F * image.at(x, y, 1) + 0.0722F * image.at(x, y, 2);
+}
+
+// OKLab hue angle in degrees from linear sRGB (Ottosson 2020).
+double oklab_hue(float r, float g, float b) {
+    const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const double a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    const double bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return std::atan2(bb, a) * 180.0 / 3.14159265358979323846;
+}
+
+void test_sharpen_raises_edge_contrast() {
+    dfee::Image edge = flat_image(64, 16, 0.1F, 0.1F, 0.1F);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 32; x < 64; ++x) {
+            for (int c = 0; c < 3; ++c) edge.at(x, y, c) = 0.5F;
+        }
+    }
+    const float before = luminance(edge, 32, 8) - luminance(edge, 31, 8);
+    dfee::OutputSharpening sharpen;
+    sharpen.medium = dfee::SharpenMedium::Screen;
+    dfee::apply_output_sharpening(edge, sharpen, 64, 300);
+    const float after = luminance(edge, 32, 8) - luminance(edge, 31, 8);
+    check(after > before * 1.02F, "edge contrast rises");
+
+    dfee::Image flat = flat_image(32, 32, 0.3F, 0.2F, 0.1F);
+    const std::vector<float> flat_before = flat.pixels;
+    sharpen.medium = dfee::SharpenMedium::Glossy;
+    dfee::apply_output_sharpening(flat, sharpen, 32, 300);
+    for (std::size_t i = 0; i < flat.pixels.size(); ++i) {
+        check(std::fabs(flat.pixels[i] - flat_before[i]) < 1e-5F, "flat field unchanged");
+    }
+
+    dfee::Image colour = flat_image(64, 16, 0.05F, 0.02F, 0.01F);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 32; x < 64; ++x) {
+            colour.at(x, y, 0) = 0.6F;
+            colour.at(x, y, 1) = 0.1F;
+            colour.at(x, y, 2) = 0.05F;
+        }
+    }
+    const dfee::Image colour_before = colour;
+    sharpen.medium = dfee::SharpenMedium::Matte;
+    sharpen.amount = dfee::SharpenAmount::High;
+    dfee::apply_output_sharpening(colour, sharpen, 64, 300);
+    for (int x = 28; x < 36; ++x) {
+        const double h0 = oklab_hue(colour_before.at(x, 8, 0), colour_before.at(x, 8, 1), colour_before.at(x, 8, 2));
+        const double h1 = oklab_hue(colour.at(x, 8, 0), colour.at(x, 8, 1), colour.at(x, 8, 2));
+        check(std::fabs(h1 - h0) < 1.0, "sharpening keeps hue within 1 degree");
+    }
+    std::printf("test_sharpen_raises_edge_contrast passed\n");
+}
+
+cv::Mat noise_bgr8(int size, unsigned seed) {
+    cv::Mat m(size, size, CV_8UC3);
+    cv::RNG rng(seed);
+    rng.fill(m, cv::RNG::UNIFORM, 0, 256);
+    return m;
+}
+
+void test_jpeg_within_fits() {
+    // Blurred noise: photo-like detail. Raw per-pixel noise is incompressible at any quality.
+    cv::Mat m = noise_bgr8(512, 7);
+    cv::GaussianBlur(m, m, cv::Size(0, 0), 2.0);
+    constexpr std::size_t kLimit = 30 * 1024;
+    const dfee::JpegFit fit = dfee::encode_jpeg_within(m, kLimit, 92, 40, 1000);
+    check(fit.fit, "fits within 30 KB");
+    check(fit.bytes.size() + 1000 <= kLimit, "bytes plus overhead under the limit");
+    check(fit.quality >= 40 && fit.quality < 92, "the search lowered the quality");
+    const auto one_higher = dfee::encode_jpeg(m, fit.quality + 1);
+    check(one_higher.size() + 1000 > kLimit || fit.quality + 1 >= 92, "the highest fitting quality was chosen");
+    std::printf("test_jpeg_within_fits passed (quality %d, %zu bytes)\n", fit.quality, fit.bytes.size());
+}
+
+void test_jpeg_within_unreachable() {
+    const cv::Mat m = noise_bgr8(2048, 11);
+    const dfee::JpegFit fit = dfee::encode_jpeg_within(m, 10 * 1024, 92, 40, 0);
+    check(!fit.fit && fit.quality == 40 && !fit.bytes.empty(), "unreachable limit returns the floor encode");
+    std::printf("test_jpeg_within_unreachable passed\n");
+}
+
 }  // namespace
 
 int main() {
@@ -563,6 +682,11 @@ int main() {
         test_tiff_exif();
         test_capture_facts();
         test_gamut_excess_fraction();
+        test_resample_sizes();
+        test_sharpen_none_is_identity();
+        test_sharpen_raises_edge_contrast();
+        test_jpeg_within_fits();
+        test_jpeg_within_unreachable();
     } catch (const std::exception& ex) {
         std::cerr << "dfee_export_settings_tests exception: " << ex.what() << "\n";
         return 1;
