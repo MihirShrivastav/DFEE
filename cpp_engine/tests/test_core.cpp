@@ -4920,6 +4920,27 @@ static void test_v2_stock_authored_character() {
     check(number("vision3_500t", "negative.toe_start") <= -3.8 &&
               number("vision3_500t", "negative.shoulder_start") >= 6.5,
           "Vision3 500T negative curve follows the H-1-5219 latitude");
+    // Fuji Eterna 250D (fuji-eterna-250d-character-guide.md): pastel cinema negative with
+    // fresh teal-leaning greens, crimson reds, livelier magentas, deeper yellows; the
+    // flattest V2 negative, with the higher toe of Fujifilm's 8563 curves.
+    const auto eterna = character("fuji_eterna_250d");
+    check(eterna.zones[kMid].hue_chroma_gain[kGreen] > 1.0, "Eterna: fresh greens");
+    check(eterna.zones[kMid].hue_shift_degrees[kGreen] > 0.0, "Eterna: teal-leaning greens");
+    check(eterna.zones[kMid].hue_shift_degrees[kRed] < 0.0, "Eterna: crimson-leaning reds");
+    check(eterna.zones[kMid].hue_chroma_gain[kMagenta] > 1.0, "Eterna: livelier magentas");
+    check(eterna.zones[kMid].hue_lightness_ev[kYellow] < 0.0, "Eterna: deeper yellows");
+    check(grain_model("fuji_eterna_250d") == "correlated", "Eterna uses the correlated grain model");
+    check(number("vision3_250d", "grain.strength") < number("fuji_eterna_250d", "grain.strength") &&
+              number("fuji_eterna_250d", "grain.strength") < number("vision3_500t", "grain.strength"),
+          "Eterna grain between Vision3 250D's and 500T's");
+    check(number("fuji_eterna_250d", "halation.scene_response") == 1.0 &&
+              number("fuji_eterna_250d", "halation.strength") <= number("vision3_250d", "halation.strength"),
+          "Eterna (rem-jet) halation near zero");
+    check(number("fuji_eterna_250d", "characteristic_curve.gamma") < number("vision3_250d", "characteristic_curve.gamma"),
+          "Eterna the flattest V2 negative");
+    // Fujifilm manual, 8563 curves: the straight line starts about 2 stops under grey.
+    check(number("fuji_eterna_250d", "negative.toe_start") > number("vision3_500t", "negative.toe_start"),
+          "Eterna toe higher than Vision3's");
     std::printf("test_v2_stock_authored_character passed\n");
 }
 #endif
@@ -4970,6 +4991,17 @@ static void test_v2_stock_crossover_direction() {
     check(v500t_mult[0] == 1.0 && v500t_mult[1] == 1.0 && v500t_mult[2] == 1.0, "Vision3 500T: parallel dye curves");
     const auto& v500t_shoulder = v500t_profile.numeric_arrays.at("tone_response.channel_shoulder_mult");
     check(v500t_shoulder[2] < 1.1, "Vision3 500T: no blue-shoulder orange highlights");
+    // Fuji Eterna 250D's red record is flatter than green and blue in Fujifilm's 8563 curves:
+    // faintly warm shadows and faintly cyan-mint highlights, the reverse of the usual split.
+    {
+        const auto p = dfee::load_film_stock_profile(stocks / "fuji_eterna_250d.yaml");
+        const auto& m = p.numeric_arrays.at("characteristic_curve.channel_gamma_mult");
+        const std::array<float, 3> mult{static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
+        const auto hi = dfee::crossover_channel_ratio(curve_of(p), mult, 3.0f);
+        const auto lo = dfee::crossover_channel_ratio(curve_of(p), mult, -3.0f);
+        check(hi[0] < 1.0f, "Eterna: cyan-leaning highlights (flatter red record)");
+        check(lo[0] > 1.0f, "Eterna: warmer shadows (flatter red record)");
+    }
     const auto illuminant = [&](const char* id) {
         const auto p = dfee::load_film_stock_profile(stocks / (std::string(id) + ".yaml"));
         const auto it = p.numeric_values.find("adaptation.design_illuminant_k");
@@ -5642,7 +5674,8 @@ static void test_negative_grain_origin() {
 static void test_grain_granularity_order() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     for (const char* id : {"portra_160", "portra_400", "portra_800", "gold_200", "ultramax_400", "vision3_250d",
-                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h", "vision3_500t"}) {
+                           "cinestill_800t", "superia_400", "kodachrome_64", "ektar_100", "pro_400h", "vision3_500t",
+                           "fuji_eterna_250d"}) {
         const auto stock = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / (std::string(id) + ".yaml"));
         check(stock.numeric_values.count("grain.granularity") == 1, std::string(id) + " has a calibrated granularity");
         const auto source = stock.string_values.find("grain.granularity_source");
@@ -5655,6 +5688,8 @@ static void test_grain_granularity_order() {
     // Kodak H-1-5219: about twice 250D's rms; finer than 800T's C-41 rendering of it.
     check(g("vision3_250d") < g("vision3_500t") && g("vision3_500t") < g("cinestill_800t"),
           "Vision3 500T granularity between 250D's and 800T's");
+    check(g("vision3_250d") < g("fuji_eterna_250d") && g("fuji_eterna_250d") < g("vision3_500t"),
+          "Eterna 250D granularity between Vision3 250D's and 500T's");
     // Kodak E-4046: Ektar 100 is the finest-grained colour negative (Print Grain Index under 25).
     check(g("ektar_100") < g("vision3_250d"), "Ektar 100 grain finer than Vision3 250D's");
     std::printf("test_grain_granularity_order passed\n");

@@ -29,8 +29,8 @@ tone_response:
 color_response:
   shadow_bias_lab:
   - 0.0
-  - -0.2
-  - -0.4
+  - 0.0
+  - 0.2
   midtone_bias_lab:
   - 0.0
   - 0.05
@@ -42,15 +42,21 @@ color_response:
   blue_cast_suppression: 0.20
   green_magenta_stabilization: 0.45
 hue_saturation_response:
-  saturation_boost: 1.07
-  red_orange_midtone_compression: 0.45
-  yellow_green_muting: 0.30
+  saturation_boost: 1.10
+  red_orange_midtone_compression: 0.30
+  yellow_green_muting: 0.14
   cyan_blue_highlight_compression: 0.25
   neon_compression: 0.68
   highlight_desaturation: 0.60
 grain:
-  size: 0.28
-  strength: 0.18
+  # 2026-12-09: Fujifilm publishes no rms for ETERNA 250D; its sheet claims grain about a
+  # third of the volume of earlier same-speed films. Still-photo reports find it grainier
+  # than Kodak's cine stocks (often expired rolls). Set just coarser than Vision3 250D.
+  default_model: correlated
+  size: 0.30
+  strength: 0.15
+  granularity: 0.055
+  granularity_source: "Fujifilm ETERNA 250D (8563): no published rms or Print Grain Index; set just coarser than VISION3 250D (0.047) and below VISION3 500T (0.09) from still-photography reports"
   chroma_strength: 0.02
   peak_zone: lower_mid_to_mid
   texture_masking: 0.85
@@ -65,9 +71,14 @@ grain:
   underexposure_coarsening: 0.16
   overexposure_smoothing: 0.34
 halation:
+  # Fujifilm ECN-2 camera negatives carry a rem-jet anti-halation backing: near zero,
+  # like Vision3 250D (2026-12-09).
   trigger: specular_only
-  strength: 0.03
-  threshold: 0.83
+  strength: 0.02
+  threshold: 0.85
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.0
   radius_inner: 3
   radius_outer: 12
   warm_core:
@@ -110,25 +121,42 @@ hue_chroma_gain:
   green: 0.02
   cyan: 0.02
   blue: 0.01
+authored_character:
+  # Fuji Eterna 250D: soft pastel cinema colour. Fresh, light, teal-leaning greens;
+  # crimson-leaning reds; deeper yellows and oranges; green-leaning, quieter cyans;
+  # livelier magentas; warm colours that keep their colour into the highlights.
+  # Directions from Flickr gallery statistics against Vision3 250D; levels authored,
+  # not measured: see docs/film-look-development/fuji-eterna-250d-character-guide.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-4.5,"chroma":0.05,"depth":0.026},"orange":{"chroma":0.03,"depth":-0.026},"yellow":{"depth":-0.065},"green":{"hue":6.0,"chroma":0.1,"depth":0.065},"cyan":{"hue":-6.0,"chroma":-0.06},"blue":{"depth":0.026},"magenta":{"hue":-4.5,"chroma":0.12}},"crossover":{"families":{"red":{"highlight":{"chroma":0.15},"shadow":{"chroma":-0.25}},"orange":{"highlight":{"chroma":0.1},"shadow":{"chroma":-0.25}},"yellow":{"shadow":{"chroma":-0.25}},"cyan":{"highlight":{"chroma":0.1}},"blue":{"highlight":{"chroma":0.1}}}}}'
 crossover:
-  # Standard Eterna 250D is the restrained daylight camera negative: soft,
-  # finely grained and latitude-first. It is not the separate Vivid stock and
-  # does not need a broad blue/cyan grade to read as cinema film.
-  shadow_cast_a: -0.02
-  shadow_cast_b: -0.14
-  highlight_cast_a: 0.03
-  highlight_cast_b: 0.04
+  # Fuji Eterna 250D (2026-12-09): Fujifilm's 8563 curves have a flatter red record, and
+  # the gallery's greys lean faintly warm-yellow in shadow and faintly mint in highlight.
+  # The old cool-blue shadow cast (b -0.14) ran the other way.
+  shadow_cast_a: 0.0
+  shadow_cast_b: 0.03
+  highlight_cast_a: -0.03
+  highlight_cast_b: 0.0
   exposure_sensitivity: 0.28
 characteristic_curve:
   # Standard Eterna 250D is the daylight camera-negative, not Eterna Vivid.
   # The curve is deliberately low-contrast and long-range, preserving the
   # documented latitude and gradation balance without a reversal-like clip.
-  gamma: 1.02
+  gamma: 1.05
   latitude_stops: 11.8
   toe_onset: 4.4
-  toe_hardness: 0.46
+  # 2026-12-09: firmer toe keeps a true black under Eterna's flat, pastel tone.
+  toe_hardness: 0.80
   shoulder_onset: 5.8
   shoulder_hardness: 0.38
   d_min: 0.030
   d_max: 0.985
-  channel_gamma_mult: [1.0, 1.0, 1.0]
+  # Fujifilm manual (8563, 5400 K, Status M): the red record is flatter (slope about 0.45)
+  # than green (0.50) and blue (0.55): faintly warm shadows, faintly cyan-mint highlights.
+  channel_gamma_mult: [0.97, 1.0, 1.0]
+negative:
+  # Fujifilm manual, 8563 characteristic curves: flat below about 4.5 stops under grey,
+  # straight from about 2 stops under to the edge of the plot at +5.5, no shoulder plotted.
+  toe_start: -2.0
+  toe_span: 2.5
+  shoulder_start: 6.0
+  shoulder_span: 3.0
