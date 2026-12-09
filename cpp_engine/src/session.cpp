@@ -1,3 +1,4 @@
+#include "dfee/export_encode.hpp"
 #include "dfee/develop_scan.hpp"
 #include "dfee/light_character.hpp"
 #include "dfee/session.hpp"
@@ -581,14 +582,6 @@ Image resize_image_to_max_edge(const Image& source, const int max_edge) {
     }
     return resized;
 #endif
-}
-
-float linear_to_srgb_channel(const float value) {
-    const float clamped = clamp01(value);
-    if (clamped <= 0.0031308F) {
-        return 12.92F * clamped;
-    }
-    return 1.055F * std::pow(clamped, 1.0F / 2.4F) - 0.055F;
 }
 
 float gamma_encode_22(const float value) {
@@ -4187,29 +4180,15 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
             } temporary_output_cleanup{temporary_output};
 
             trace_mem(project_root_, "before_output_alloc");
-            cv::Mat output_mat(rendered.height, rendered.width, (canonical_format == "png8" || canonical_format == "jpeg") ? CV_8UC3 : CV_16UC3);
             const bool eight_bit_output = (canonical_format == "png8" || canonical_format == "jpeg");
-            parallel_for_rows(rendered.height, [&](int y) {
-                for (int x = 0; x < rendered.width; ++x) {
-                    const float r = linear_to_srgb_channel(rendered.at(x, y, 0));
-                    const float g = linear_to_srgb_channel(rendered.at(x, y, 1));
-                    const float b = linear_to_srgb_channel(rendered.at(x, y, 2));
-                    if (eight_bit_output) {
-                        auto& pixel = output_mat.at<cv::Vec3b>(y, x);
-                        pixel[0] = static_cast<std::uint8_t>(std::clamp(b * 255.0F, 0.0F, 255.0F));
-                        pixel[1] = static_cast<std::uint8_t>(std::clamp(g * 255.0F, 0.0F, 255.0F));
-                        pixel[2] = static_cast<std::uint8_t>(std::clamp(r * 255.0F, 0.0F, 255.0F));
-                    } else {
-                        auto& pixel = output_mat.at<cv::Vec<uint16_t, 3>>(y, x);
-                        pixel[0] = static_cast<std::uint16_t>(std::clamp(b * 65535.0F, 0.0F, 65535.0F));
-                        pixel[1] = static_cast<std::uint16_t>(std::clamp(g * 65535.0F, 0.0F, 65535.0F));
-                        pixel[2] = static_cast<std::uint16_t>(std::clamp(r * 65535.0F, 0.0F, 65535.0F));
-                    }
-                }
-            });
-            std::vector<int> write_params;
-            if (canonical_format == "tiff") {
-                write_params = {
+            const cv::Mat output_mat = quantize_srgb_bgr(rendered, eight_bit_output);
+            bool written = false;
+            if (canonical_format == "jpeg") {
+                written = write_bytes_file(temporary_output, encode_jpeg(output_mat, request.jpeg_quality));
+            } else if (canonical_format == "png8" || canonical_format == "png16") {
+                written = write_bytes_file(temporary_output, encode_png(output_mat));
+            } else {
+                const std::vector<int> tiff_params = {
                     cv::IMWRITE_TIFF_COMPRESSION,
                     cv::IMWRITE_TIFF_COMPRESSION_NONE,
                     cv::IMWRITE_TIFF_RESUNIT,
@@ -4219,19 +4198,15 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     cv::IMWRITE_TIFF_YDPI,
                     std::clamp(request.export_dpi, 1, 65535),
                 };
-            } else if (canonical_format == "jpeg") {
-                write_params = {
-                    cv::IMWRITE_JPEG_QUALITY,
-                    std::clamp(request.jpeg_quality, 1, 100),
-                };
+                written = cv::imwrite(temporary_output.string(), output_mat, tiff_params);
             }
             trace_mem(project_root_, "after_output_encode_write");
-            if (!cv::imwrite(temporary_output.string(), output_mat, write_params)) {
+            if (!written) {
                 response.status = "error";
                 response.error = {
                     .code = "EXPORT_WRITE_FAILED",
                     .user_message = "The native export could not be written to disk.",
-                    .detail = "cv::imwrite returned false for " + temporary_output.string(),
+                    .detail = "the encoder or file write failed for " + temporary_output.string(),
                 };
                 finalize_engine_metadata(response.engine);
                 return response;

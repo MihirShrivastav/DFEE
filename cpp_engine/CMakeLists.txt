@@ -37,6 +37,7 @@ add_library(dfee_core STATIC
     src/dcp_developer.cpp
     src/export_memory_budget.cpp
     src/export_size.cpp
+    src/export_encode.cpp
     src/film_density.cpp
     src/film_density_output.cpp
     src/independent_material.cpp
