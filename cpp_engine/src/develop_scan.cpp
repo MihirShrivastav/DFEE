@@ -162,7 +162,18 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
                                     const std::optional<std::array<float, 2>>& scene_balance) {
     ScanBaseline out;
     const std::size_t n = film_rgb_linear.pixel_count();
-    if (!p.auto_scan || n == 0) return out;
+    // Black point / White point ride on Auto's levels (none without Auto), within the
+    // film's own black and white and the slider's full range.
+    const auto apply_levels = [&p](ScanBaseline& b) {
+        const float black = std::clamp(b.auto_black_l / kScanLevelRange + p.black, 0.0F, 1.0F);
+        const float white = std::clamp((1.0F - b.auto_white_l) / kScanLevelRange + p.white, 0.0F, 1.0F);
+        b.black_l = p.black == 0.0F ? b.auto_black_l : black * kScanLevelRange;
+        b.white_l = p.white == 0.0F ? b.auto_white_l : 1.0F - white * kScanLevelRange;
+    };
+    if (!p.auto_scan || n == 0) {
+        apply_levels(out);
+        return out;
+    }
     constexpr int kBins = 4096;
     constexpr float kMaxL = 1.5F;
     constexpr float kStrength = 0.35F;   // designer's call: keep each stock's toe and latitude
@@ -182,8 +193,9 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
         }
         return kMaxL;
     };
-    out.black_l = kStrength * std::clamp(percentile(0.001), 0.0F, 0.15F);
-    out.white_l = 1.0F - kStrength * std::clamp(1.0F - percentile(0.999), 0.0F, 0.15F);
+    out.auto_black_l = kStrength * std::clamp(percentile(0.001), 0.0F, 0.15F);
+    out.auto_white_l = 1.0F - kStrength * std::clamp(1.0F - percentile(0.999), 0.0F, 0.15F);
+    apply_levels(out);
     const auto balance = (scene_balance && !p.monochrome) ? *scene_balance : grey_balance(film_rgb_linear, p);
     out.balance_a = balance[0];
     out.balance_b = balance[1];
@@ -193,7 +205,7 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
 bool develop_scan_is_identity(const DevelopScanParams& p) {
     return !p.auto_scan && p.punch == 0.0F && p.highlights == 0.0F && p.shadows == 0.0F &&
            p.fade == 0.0F && p.color == 0.0F && p.palette == 0.0F && p.balance_warmth == 0.0F &&
-           p.balance_tint == 0.0F;
+           p.balance_tint == 0.0F && p.black == 0.0F && p.white == 0.0F;
 }
 
 ScanTone scan_tone(float L, const DevelopScanParams& p, const ScanBaseline& base) {

@@ -343,6 +343,8 @@ DevelopScanParams develop_scan_plan(const SolverControls& controls, const FilmSt
     p.palette = unit(controls.scan_palette, -100.0F);
     p.balance_warmth = unit(controls.scan_balance_warmth, -100.0F);
     p.balance_tint = unit(controls.scan_balance_tint, -100.0F);
+    p.black = unit(controls.scan_black, -100.0F);
+    p.white = unit(controls.scan_white, -100.0F);
     FadeColor color = FadeColor::Stock;
     if (controls.scan_fade_color == "neutral") color = FadeColor::Neutral;
     else if (controls.scan_fade_color == "warm") color = FadeColor::Warm;

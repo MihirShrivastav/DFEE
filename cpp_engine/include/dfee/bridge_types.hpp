@@ -301,6 +301,7 @@ struct NativePreviewRenderRequest {
     std::string scan_fade_color = "stock";                                   // stock | neutral | warm | cool
     float scan_color = 0.0F, scan_palette = 0.0F;                            // -100..100
     float scan_balance_warmth = 0.0F, scan_balance_tint = 0.0F;              // -100..100
+    float scan_black = 0.0F, scan_white = 0.0F;                              // -100..100, on Auto's levels
     // Master stock-tone control. 100 = the profile's authored baseline.
     float profile_strength = 100.0F;
     // Rendered-input (TIFF) handling: how much to trust the TIFF's baked exposure/tone
@@ -349,6 +350,9 @@ struct NativeScanAutoBalance {
     bool measured = false;
     float warmth = 0.0F;
     float tint = 0.0F;
+    float black = 0.0F;          // Auto's Black point, slider units 0..100
+    float white = 0.0F;          // Auto's White point, slider units 0..100
+    float print_back_ev = 0.0F;  // stops Auto prints an over/under negative back toward normal
 };
 
 struct NativePreviewRenderResponse {

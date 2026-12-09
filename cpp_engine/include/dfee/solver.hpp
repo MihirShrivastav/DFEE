@@ -67,6 +67,7 @@ struct SolverControls {
     std::string scan_fade_color = "stock";                                   // stock | neutral | warm | cool
     float scan_color = 0.0F, scan_palette = 0.0F;                            // -100..100
     float scan_balance_warmth = 0.0F, scan_balance_tint = 0.0F;              // -100..100
+    float scan_black = 0.0F, scan_white = 0.0F;                              // -100..100, on Auto's levels
     float profile_strength = 100.0F;
     bool adaptive = true;              // scene-referred steering on/off
     float film_exposure_ev = 0.0F;        // Film Exposure slider value (stops); used for curve placement

@@ -342,6 +342,41 @@ void test_baseline_levels_partial() {
     std::cout << "test_baseline_levels_partial passed\n";
 }
 
+// Black point / White point: slider offsets on Auto scan's levels. 100 = 0.06 L. The
+// applied level stays within the film's own black and white (never lifts black).
+void test_baseline_manual_levels_without_auto() {
+    const auto img = lab_image(701, 3, [](int x, int) { return std::array<float, 3>{0.10F + 0.001F * x, 0.0F, 0.0F}; });
+    dfee::DevelopScanParams p;
+    p.black = 0.5F;
+    p.white = 0.5F;
+    check(!dfee::develop_scan_is_identity(p), "a black or white point is not the identity");
+    const auto b = dfee::estimate_scan_baseline(img, p);
+    check(std::abs(b.black_l - 0.03F) < 1e-5F, "Black point 50 without Auto is 0.03 L (" + std::to_string(b.black_l) + ")");
+    check(std::abs(b.white_l - 0.97F) < 1e-5F, "White point 50 without Auto is 0.97 L (" + std::to_string(b.white_l) + ")");
+    check(b.auto_black_l == 0.0F && b.auto_white_l == 1.0F, "no Auto levels without Auto scan");
+    p.black = -0.5F;
+    p.white = -0.5F;
+    const auto floor = dfee::estimate_scan_baseline(img, p);
+    check(floor.black_l == 0.0F && floor.white_l == 1.0F, "levels never pass the film's own black and white");
+    std::cout << "test_baseline_manual_levels_without_auto passed\n";
+}
+
+void test_baseline_manual_levels_offset_auto() {
+    const auto img = lab_image(701, 3, [](int x, int) { return std::array<float, 3>{0.10F + 0.001F * x, 0.0F, 0.0F}; });
+    const auto a = dfee::estimate_scan_baseline(img, auto_on());
+    check(a.auto_black_l == a.black_l && a.auto_white_l == a.white_l, "Auto alone applies its own levels");
+    auto p = auto_on();
+    p.black = 0.2F;
+    p.white = 1.0F;
+    const auto b = dfee::estimate_scan_baseline(img, p);
+    check(std::abs(b.black_l - (a.black_l + 0.012F)) < 1e-5F, "Black point +20 deepens Auto's black by 0.012 L");
+    check(std::abs(b.white_l - 0.94F) < 1e-5F, "White point is capped at 100 (0.94 L)");
+    check(b.auto_black_l == a.auto_black_l && b.auto_white_l == a.auto_white_l, "offsets do not move Auto's levels");
+    p.black = -1.0F;
+    check(dfee::estimate_scan_baseline(img, p).black_l == 0.0F, "pulling below Auto stops at the film's black");
+    std::cout << "test_baseline_manual_levels_offset_auto passed\n";
+}
+
 void test_baseline_balance() {
     const auto img = lab_image(32, 32, [](int, int) { return std::array<float, 3>{0.55F, 0.01F, 0.0F}; });
     const auto b = dfee::estimate_scan_baseline(img, auto_on());
@@ -545,6 +580,8 @@ int main() {
         test_extreme_inputs_stay_finite();
         test_baseline_off_is_identity();
         test_baseline_levels_partial();
+        test_baseline_manual_levels_without_auto();
+        test_baseline_manual_levels_offset_auto();
         test_baseline_balance();
         test_baseline_balance_clamped();
         test_balance_ignores_pale_sky();

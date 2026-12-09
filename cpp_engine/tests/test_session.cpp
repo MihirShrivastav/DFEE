@@ -837,6 +837,17 @@ void test_scan_auto_balance_reported() {
     const auto manual = session.render_preview(request);
     expect(std::abs(manual.scan_auto_balance.warmth - on.scan_auto_balance.warmth) < 1e-4F,
            "the manual Scan color does not move the Auto point");
+    // Auto's levels in Black point / White point units (0..100), unmoved by the offsets.
+    expect(on.scan_auto_balance.black >= 0.0F && on.scan_auto_balance.black <= 100.0F &&
+               on.scan_auto_balance.white >= 0.0F && on.scan_auto_balance.white <= 100.0F,
+           "Auto's black and white points are reported in slider units");
+    request.scan_black = 30.0F;
+    request.scan_white = -20.0F;
+    const auto levels = session.render_preview(request);
+    expect(levels.ok && std::abs(levels.scan_auto_balance.black - on.scan_auto_balance.black) < 1e-4F &&
+               std::abs(levels.scan_auto_balance.white - on.scan_auto_balance.white) < 1e-4F,
+           "Black point / White point do not move Auto's levels");
+    expect(levels.jpeg_bytes != on.jpeg_bytes, "Black point / White point change the picture");
     std::filesystem::remove(file);
     std::cout << "test_scan_auto_balance_reported passed\n";
 }

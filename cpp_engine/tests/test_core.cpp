@@ -4706,9 +4706,12 @@ static void test_solver_develop_scan_plan() {
     controls.scan_fade = 30.0F;
     controls.scan_fade_color = "warm";
     controls.scan_balance_warmth = -40.0F;
+    controls.scan_black = 25.0F;
+    controls.scan_white = -150.0F;
     const auto plan = solver.solve(input, portra, controls).develop_scan;
     check(std::abs(plan.punch - 0.5F) < 1e-6F && std::abs(plan.fade - 0.3F) < 1e-6F, "sliders are normalised");
     check(std::abs(plan.balance_warmth + 0.4F) < 1e-6F, "balance warmth is normalised");
+    check(std::abs(plan.black - 0.25F) < 1e-6F && plan.white == -1.0F, "Black point / White point are normalised and clamped");
     check(std::abs(plan.fade_tint_ab[0] - 0.010F) < 1e-7F && std::abs(plan.fade_tint_ab[1] - 0.030F) < 1e-7F, "warm fade tint");
     check(!plan.monochrome, "Portra is colour");
     controls.scan_punch = 250.0F;

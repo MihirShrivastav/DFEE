@@ -1054,6 +1054,8 @@ SolverControls build_solver_controls(const NativePreviewRenderRequest& request) 
     controls.scan_palette = request.scan_palette;
     controls.scan_balance_warmth = request.scan_balance_warmth;
     controls.scan_balance_tint = request.scan_balance_tint;
+    controls.scan_black = request.scan_black;
+    controls.scan_white = request.scan_white;
     controls.profile_strength = request.profile_strength;
     controls.adaptive = request.adaptive;
     controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
@@ -2953,6 +2955,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
         controls.scan_palette = request.scan_palette;
         controls.scan_balance_warmth = request.scan_balance_warmth;
         controls.scan_balance_tint = request.scan_balance_tint;
+        controls.scan_black = request.scan_black;
+        controls.scan_white = request.scan_white;
         controls.profile_strength = request.profile_strength;
         controls.adaptive = request.adaptive;
         controls.subtractive_pipeline = is_subtractive_effect_pipeline_impl(request.effect_pipeline_version);
@@ -3176,6 +3180,9 @@ std::optional<Image> EngineSession::run_film_pipeline(
                 .measured = true,
                 .warmth = -scan_base.balance_b / 0.03F * 100.0F,
                 .tint = -scan_base.balance_a / 0.03F * 100.0F,
+                .black = scan_base.auto_black_l / kScanLevelRange * 100.0F,
+                .white = (1.0F - scan_base.auto_white_l) / kScanLevelRange * 100.0F,
+                .print_back_ev = render_plan.film_response.recentre_ref_ev,
             };
         }
         if (options.include_grain && !grain_on_negative) {
