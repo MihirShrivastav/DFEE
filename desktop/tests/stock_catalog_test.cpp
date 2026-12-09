@@ -45,6 +45,7 @@ private slots:
         QVERIFY(catalog.value("ektar_100").upgraded);
         QVERIFY(catalog.value("pro_400h").upgraded);
         QVERIFY(catalog.value("vision3_500t").upgraded);
+        QVERIFY(catalog.value("fuji_eterna_250d").upgraded);
         QVERIFY(!catalog.value("velvia_50").upgraded);
     }
 

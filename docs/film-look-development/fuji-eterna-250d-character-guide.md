@@ -1,6 +1,6 @@
 # Fuji Eterna 250D: Character Guide And V2 Profile
 
-Date: 2026-12-09. Status: **V2 candidate, awaiting photographic review.** This
+Date: 2026-12-09. Status: **V2, approved after photographic review on 2026-12-09.** This
 guide applies the common [technical axes](stock-character-axes-v1.md) to
 Fujifilm ETERNA 250D (35 mm 8563 / 16 mm 8663). The descriptors are evidence-led
 directions, and the profile values are authored, not measurements of film.

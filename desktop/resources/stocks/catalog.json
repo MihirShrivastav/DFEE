@@ -16,7 +16,7 @@
     "superia_400":       {"group": "negative", "iso": 400,  "blurb": "Cool greens and crisp consumer Fuji color", "upgraded": true},
     "fujicolor_c200":    {"group": "negative", "iso": 200,  "blurb": "Soft, slightly cool everyday Fuji look"},
     "pro_400h":          {"group": "negative", "iso": 400,  "blurb": "Airy wedding look: mint greens, cool whites", "upgraded": true},
-    "fuji_eterna_250d":  {"group": "negative", "iso": 250,  "blurb": "Muted, low-contrast cinema color"},
+    "fuji_eterna_250d":  {"group": "negative", "iso": 250,  "blurb": "Soft cinema color: teal greens, crimson reds", "upgraded": true},
     "ektachrome_100":    {"group": "slide",    "iso": 100,  "blurb": "Clean, cool slide color with bright blues"},
     "kodachrome_64":     {"group": "slide",    "iso": 64,   "blurb": "Rich reds and deep contrast of the classic slide", "upgraded": true},
     "velvia_50":         {"group": "slide",    "iso": 50,   "blurb": "Intense saturation and deep blacks"},

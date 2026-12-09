@@ -84,7 +84,7 @@ points to investigate**, not guaranteed similarities or profile dependencies.
 | `ektachrome_100` | Slide; ? curve | Clean/cool, blue emphasis hypothesis | ? | Provia for neutral slide; K64 for independent contrast |
 | `ektar_100` | Punchy; E-4046 toe about 4 stops under, no shoulder to about +6.6 | Deepest blues, crimson reds, quieter greens; see [guide](ektar-100-character-guide.md) | Finest colour negative (PGI under 25) | Gold, UltraMax and Portra 400 gallery anchors; Velvia for vivid colour, but not the same positive response |
 | `fujicolor_c200` | Soft | Slightly cool hypothesis | ? | Superia for Fuji-like colors; independent palette review |
-| `fuji_eterna_250d` | Low contrast | Muted cinema hypothesis | ? | 250D for daylight cinema; distinct stock target |
+| `fuji_eterna_250d` | Lowest contrast of the V2 negatives; high toe, flatter red record (8563) | Daylight; teal-fresh greens, crimson reds, mint highlights, faintly warm shadows; see [guide](fuji-eterna-250d-character-guide.md) | Just coarser than 250D; rem-jet, near-zero halation | Distinct from Vision3 250D (greens, reds, neutral split), not a muted copy of it |
 | `gold_200` | ? | Warm yellow/gold hypothesis | ? | Superia for consumer color; Portra for warm color response |
 | `kodachrome_64` | Dense, contrasty slide target | Rich reds and deep color target; exposure response still under review | Fine-grain target; correlated comparison pending | Reviewed anchor; not a universal slide template |
 | `portra_160` | Soft | Natural warm-skin hypothesis | Fine-grain intent | Astia for gentle portrait appearance, not slide behavior |

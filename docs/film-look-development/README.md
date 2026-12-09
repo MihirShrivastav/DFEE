@@ -73,7 +73,9 @@ including its E-4046 curve and grain, and the
 [Pro 400H character guide](pro-400h-character-guide.md) for Fujifilm Pro 400H,
 including its AF3-176E data and gallery statistics, and the
 [Vision3 500T character guide](vision3-500t-character-guide.md) for Vision3
-500T, including its H-1-5219 data and the removal of its teal-orange grade.
+500T, including its H-1-5219 data and the removal of its teal-orange grade, and
+the [Fuji Eterna 250D character guide](fuji-eterna-250d-character-guide.md) for
+Eterna 250D, including its Fujifilm 8563 data and Flickr gallery statistics.
 [Kodak 2383 print guide](kodak-2383-print-guide.md) explains the density print
 model, its default warm timing, the measurements and what is not established;
 [2383 print data](kodak-2383-print-data.md) records where its curves come from.

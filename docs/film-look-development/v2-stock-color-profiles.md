@@ -126,6 +126,7 @@ Stored values (H hue, S saturation, D depth in EV):
 | ColorPlus 200 (added 2026-12-08) | H -3°, S +20%, D -0.30 | H -12°, S -8%, D -0.20 | S +16%, D +0.30 | H -7.5°, S +12% | S -14% | S +6%, D -0.03 | H +1.5°, S +13% | highlight blue S +16%, cyan S +6%; neutral midtone b +0.009 |
 | Pro 400H (added 2026-12-08) | H -4.5°, S +12%, D +0.6 | S -6% | – | H +1.5°, S +13% | H -9°, S -10% | H +7.5° | D +0.6 | shadow orange S -40%, yellow S -30%; highlight red S +35%, orange S +20%; neutral midtone b -0.004 |
 | Vision3 250D | H -4.5°, D -0.05 | – | D +0.04 | S -18%, D +0.04 | S -11%, D +0.04 | H +4.5°, S -6% | S -13%, D -0.04 | highlight cyan S +32%, blue S +26% |
+| Fuji Eterna 250D (added 2026-12-09) | H -9°, S +5%, D +0.03 | S +3%, D -0.03 | D -0.07 | H +6°, S +10%, D +0.07 | H -6°, S -6% | D +0.03 | H -4.5°, S +12% | highlight red S +15%, orange/cyan/blue S +10%; shadow red/orange/yellow S -25% |
 | Vision3 500T (added 2026-12-09) | S -4%, D -0.03 | – | D +0.03 | H +4.5°, S +5% | S +5% | S -10%, D -0.08 | S -5% | highlight cyan S +24%, blue S +24% |
 
 UltraMax 400 and Vision3 250D were added later the same day, with their own
@@ -144,6 +145,8 @@ Pro 400H was added on 2026-12-08: see the
 [Pro 400H guide](pro-400h-character-guide.md). Its depth values are in whole EV.
 Vision3 500T was added on 2026-12-09: see the
 [Vision3 500T guide](vision3-500t-character-guide.md).
+Fuji Eterna 250D was added on 2026-12-09: see the
+[Fuji Eterna 250D guide](fuji-eterna-250d-character-guide.md).
 
 Per-stock intent (also in each YAML):
 
