@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QVariantList>
 #include <QDebug>
+#include <QCryptographicHash>
 #include <algorithm>
 
 namespace {
@@ -331,6 +332,19 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
                               ? "render_look_proxy_total" : "render_preview_total"), 'f', 1)
                       << "detail_max_edge=" + QString::number(detailMaxEdge)
                       << "size=" + QString::number(img.width()) + "x" + QString::number(img.height());
+    if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+        if (!resp.jpeg_bytes.empty()) {
+            const QByteArray bytes(reinterpret_cast<const char*>(resp.jpeg_bytes.data()),
+                                   static_cast<qsizetype>(resp.jpeg_bytes.size()));
+            qInfo().noquote() << "DFEE preview sha256"
+                              << QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+        }
+        for (const auto& timing : resp.engine.timings) {
+            qInfo().noquote() << "DFEE preview stage"
+                              << QString::fromStdString(timing.stage)
+                              << "ms=" + QString::number(timing.milliseconds, 'f', 3);
+        }
+    }
 
     QMetaObject::invokeMethod(controller_, "onPreviewReady",
                               Qt::QueuedConnection);

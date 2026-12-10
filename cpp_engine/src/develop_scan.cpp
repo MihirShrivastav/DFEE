@@ -129,15 +129,33 @@ std::array<float, 2> grey_balance(const Image& rgb_linear, const DevelopScanPara
     const std::size_t n = rgb_linear.pixel_count();
     if (!p.auto_scan || p.monochrome || n == 0) return {0.0F, 0.0F};
     std::vector<std::array<float, 3>> candidates;   // a, b, chroma
-    for (std::size_t i = 0; i < n; ++i) {
+    const auto classify = [&](std::size_t i, std::array<float, 3>& result) {
         const float* px = &rgb_linear.pixels[i * 3U];
         const auto [L, a, b] = to_oklab(px[0], px[1], px[2]);
-        if (!(L >= 0.35F && L <= 0.75F)) continue;
+        if (!(L >= 0.35F && L <= 0.75F)) return false;
         const float c = std::hypot(a, b);
-        if (c >= 0.03F) continue;
+        if (c >= 0.03F) return false;
         const float hue = std::atan2(b, a) * 57.29578F;   // -180..180
         const bool sky = b < -0.005F && hue < -80.0F && hue > -160.0F;   // 200..280 degrees
-        if (!sky) candidates.push_back({a, b, c});
+        if (sky) return false;
+        result = {a, b, c};
+        return true;
+    };
+    const char* experiment = std::getenv("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE");
+    if (experiment && experiment[0] == '1' && experiment[1] == '\0') {
+        struct Sample { std::array<float, 3> value; bool valid = false; };
+        std::vector<Sample> samples(n);
+        parallel_for_index(static_cast<std::ptrdiff_t>(n), [&](std::ptrdiff_t index) {
+            auto& sample = samples[static_cast<std::size_t>(index)];
+            sample.valid = classify(static_cast<std::size_t>(index), sample.value);
+        });
+        for (const auto& sample : samples)
+            if (sample.valid) candidates.push_back(sample.value);
+    } else {
+        for (std::size_t i = 0; i < n; ++i) {
+            std::array<float, 3> value;
+            if (classify(i, value)) candidates.push_back(value);
+        }
     }
     if (candidates.empty() || static_cast<double>(candidates.size()) < 0.005 * static_cast<double>(n)) return {0.0F, 0.0F};
     std::vector<float> chroma;

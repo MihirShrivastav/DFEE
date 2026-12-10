@@ -3053,9 +3053,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
         }
         // Auto scan's grey balance is measured on the developed scene, before the stock acts,
         // so it removes the source cast and keeps the stock's own neutral cast.
-        const auto scan_scene_balance = render_plan.develop_scan.auto_scan
-            ? std::optional<std::array<float, 2>>(estimate_scan_balance(rendered, render_plan.develop_scan))
-            : std::nullopt;
+        std::optional<std::array<float, 2>> scan_scene_balance;
+        if (render_plan.develop_scan.auto_scan) {
+            ScopedStageTimer substage(engine, p + "_film_stage_auto_scan_balance");
+            scan_scene_balance = estimate_scan_balance(rendered, render_plan.develop_scan);
+        }
         if (render_plan.stock_type == "monochrome") {
             ScopedStageTimer substage(engine, p + "_film_stage_panchromatic");
             rendered = renderer.apply_panchromatic_conversion(rendered, render_plan.film_response);
@@ -3125,6 +3127,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
         if (options.dump_stages) dump_stage(rendered, "33_compression");
 #if DFEE_HAS_OPENCV
         if (render_plan.stock_type != "monochrome" && render_plan.film_response.exposure_referenced_zones) {
+            ScopedStageTimer substage(engine, p + "_film_stage_authored_character");
             rendered = apply_authored_stock_character(rendered, zone_masks.exposure_ev, stock_profile,
                 colour_stage_exposure_ev(render_plan.film_response), render_plan.film_response.profile_strength);
         }
