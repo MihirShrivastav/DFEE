@@ -100,7 +100,13 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
     try {
         dfee::NativeSelectRequest sel;
         sel.filename = request.filename;
-        session_->select_file(sel);
+        const auto selected = session_->select_file(sel);
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+            for (const auto& timing : selected.engine.timings) {
+                qInfo().noquote() << "DFEE open stage" << QString::fromStdString(timing.stage)
+                                  << "ms=" + QString::number(timing.milliseconds, 'f', 3);
+            }
+        }
 
         dfee::NativeRawDecodeRequest dec;
         dec.filename  = request.filename;

@@ -6,6 +6,8 @@ editing while preserving the approved film appearance and full-quality exports.
 
 - [Interactive rendering study](interactive-rendering-study.md): current system,
   external research, optimization options, risks and evaluation plan.
+- [Photo-switch baseline](photo-switch-baseline.md): A -> B -> A measurements
+  and the same-photo cache-hit opportunity ceiling.
 - [Initial desktop baseline](../research/2026-12-10-desktop-responsiveness-baseline.md):
   recorded workload, timings and reproduction.
 - [Parallel auto-scan candidate](../research/2026-12-10-parallel-scan-balance-candidate.md):

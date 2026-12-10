@@ -1,0 +1,12 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+wait:4000
+open:${SAMPLE_B}
+wait:5000
+open:${SAMPLE_A}
+wait:5000
+open:${SAMPLE_B}
+wait:5000
+open:${SAMPLE_A}
+wait:5000
+quit

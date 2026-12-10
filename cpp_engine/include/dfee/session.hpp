@@ -81,6 +81,17 @@ private:
         SpatialMasks spatial_masks;
     };
 
+    struct ResearchRecentPhoto {
+        std::string filename;
+        std::filesystem::file_time_type modified;
+        std::uintmax_t size = 0;
+        std::string color_space;
+        std::optional<CachedDecode> draft;
+        std::optional<CachedPreview> preview;
+        std::optional<CachedRawPreviewJpeg> raw_preview;
+        std::optional<CachedPreviewAnalysis> analysis;
+    };
+
     struct CachedExportAnalysis {
         std::string filename;
         SolverInput solver_input;
@@ -162,6 +173,10 @@ private:
     std::optional<CachedPreview> preview_cache_;
     std::optional<CachedRawPreviewJpeg> raw_preview_jpeg_cache_;
     std::optional<CachedPreviewAnalysis> preview_analysis_cache_;
+    std::optional<ResearchRecentPhoto> research_recent_photo_;
+    std::optional<std::filesystem::file_time_type> research_selected_modified_;
+    std::uintmax_t research_selected_size_ = 0;
+    std::string research_selected_color_space_;
     std::optional<CachedExportAnalysis> export_analysis_cache_;
     std::unordered_map<std::string, CachedProfile<FilmStockProfile>> film_profile_cache_;
     std::unordered_map<std::string, CachedProfile<PrintStockProfile>> print_profile_cache_;

@@ -2486,7 +2486,51 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
         {
             ScopedStageTimer stage(result.engine, "select_cache_session_state");
             if (selected_filename_ != request.filename) {
+                const char* enabled = std::getenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
+                const bool research = enabled && std::string(enabled) == "1";
+                std::error_code ec;
+                const auto incoming_time = std::filesystem::last_write_time(raw_path, ec);
+                const bool incoming_time_ok = !ec;
+                const auto incoming_size = incoming_time_ok ? std::filesystem::file_size(raw_path, ec) : 0;
+                std::optional<ResearchRecentPhoto> incoming;
+                if (research && incoming_time_ok && !ec && research_recent_photo_ &&
+                    research_recent_photo_->filename == request.filename &&
+                    research_recent_photo_->modified == incoming_time &&
+                    research_recent_photo_->size == incoming_size &&
+                    research_recent_photo_->color_space == request.color_space) {
+                    incoming = std::move(research_recent_photo_);
+                }
+                research_recent_photo_.reset();
+                if (research && research_selected_modified_ && draft_decode_cache_ && preview_cache_ &&
+                    preview_analysis_cache_ && !selected_filename_.empty()) {
+                    const auto previous_path = raw_dir_ / selected_filename_;
+                    std::error_code old_ec;
+                    const auto old_time = std::filesystem::last_write_time(previous_path, old_ec);
+                    const auto old_size = !old_ec ? std::filesystem::file_size(previous_path, old_ec) : 0;
+                    const auto bytes = decoded_raw_bytes(draft_decode_cache_->decoded) +
+                        image_bytes(preview_cache_->rgb_linear) + luminance_bytes(preview_cache_->luminance) +
+                        zone_masks_bytes(preview_analysis_cache_->zone_masks) +
+                        spatial_masks_bytes(preview_analysis_cache_->spatial_masks) +
+                        (raw_preview_jpeg_cache_ ? raw_preview_jpeg_cache_->jpeg_bytes.size() : 0);
+                    // Research-only: a single previous draft with a strict per-entry limit.
+                    if (!old_ec && old_time == *research_selected_modified_ && old_size == research_selected_size_ &&
+                        bytes <= 256ULL * 1024 * 1024 && !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
+                        research_recent_photo_ = ResearchRecentPhoto{selected_filename_, old_time, old_size,
+                            research_selected_color_space_, std::move(draft_decode_cache_), std::move(preview_cache_),
+                            std::move(raw_preview_jpeg_cache_), std::move(preview_analysis_cache_)};
+                    }
+                }
                 clear_decode_caches();
+                if (incoming) {
+                    draft_decode_cache_ = std::move(incoming->draft);
+                    preview_cache_ = std::move(incoming->preview);
+                    raw_preview_jpeg_cache_ = std::move(incoming->raw_preview);
+                    preview_analysis_cache_ = std::move(incoming->analysis);
+                }
+                research_selected_modified_ = research && incoming_time_ok && !ec
+                    ? std::optional(incoming_time) : std::nullopt;
+                research_selected_size_ = incoming_size;
+                research_selected_color_space_ = request.color_space;
             }
             selected_filename_ = request.filename;
         }
