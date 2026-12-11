@@ -1,6 +1,6 @@
 # Interactive Performance: Status and Open Work
 
-Last updated 2026-12-11, on branch `perf/interactive-rendering`.
+Last updated 2026-12-12, on branch `perf/interactive-rendering`.
 
 This is the current state of the interactive-latency work: what shipped, what was
 deliberately left alone, and what remains in priority order. The measurements,
@@ -34,6 +34,7 @@ scenarios were run once. Treat the numbers as observations, not guarantees.
 | 6a. Cancel the open of a photo the user already left | 31021378 | In rapid switching, the worker is free 190 ms after the last request instead of 990 ms | `DFEE_RESEARCH_CANCEL_OPEN` |
 | 6b. Prefetch the next photo while the user looks at this one | 5a799122, bd5bd03b | Next/previous photo shown in 260–350 ms instead of 1.3–1.4 s; on its own thread since the second commit, so edits no longer wait for it | `DFEE_RESEARCH_PREFETCH_NEXT` |
 | 9. Parallel developer conversion and faster preview analysis | a144e0e4 | Every new-photo open 460–690 ms faster; analysis ~0.53 s → ~0.22 s | none (bit-identical output) |
+| 10. Faster full-resolution export | 41c78a42, 98ff8c48 | 61 MP export 63.1 s → 36–38 s ([details](#full-resolution-export-fix-10-2026-12-12)) | none; scan balance keeps `DFEE_RESEARCH_PARALLEL_SCAN_BALANCE` (bit-identical output) |
 
 **Side fix with fix 4:** portrait RAW previews and library thumbnails were shown
 sideways. OpenCV applied the embedded JPEG's EXIF orientation and LibRaw's flip
@@ -171,6 +172,61 @@ switching back to a stock seen recently, and would hold ~82 MB per entry.
   cache or under `DFEE_NATIVE_CACHE_BUDGET_MB`. Measured session caches with current,
   recent and prefetched photos: 274 MB.
 
+## Full-Resolution Export (fix 10, 2026-12-12)
+
+The export of the 61 MP ARW (Portra 400, JPEG) fell from **63.1 s to 36–38 s**.
+Every change is bit-identical. `test_export_fingerprints` in `dfee_tests` exports a
+1.5 MP synthetic TIFF through the desktop's pipeline, once with defaults and once
+with the post-film edits on, and pins both hashes from the code before the work.
+
+| Stage | Before | After | Change |
+|---|---|---|---|
+| Full decode (`ensure_full_cache`) | 15.5–16.3 s | 7.8–8.5 s | LibRaw built with OpenMP (below) |
+| Scan balance | 7.1 s | 1.6 s | Per-block candidate lists, joined in order; parallel sort of equal-valued keys |
+| Scan baseline | 4.1 s | 0.6 s | Per-block histograms, summed |
+| Tonal cast | 2.9 s | 1.2 s | Parallel rows |
+| Acutance | 2.5 s | 1.7 s | Parallel rows for each of its four passes |
+| Stock character | 10.1 s | 7.5 s | Parallel input check; the per-pixel exposure the local map replaces is no longer computed |
+| Curves, HSL, colour grading, gamma | (with edits) | — | Parallel rows |
+
+**LibRaw with OpenMP.** At full size `dcraw_process` took 8.5 s on one core, almost
+all of it in the AHD demosaic. The vcpkg port's `openmp` feature is now on
+(`cpp_engine/vcpkg.json`, `desktop/vcpkg.json`), and `dcraw_process` takes 1.85 s.
+AHD works on independent tiles with their own buffers, so its output does not
+depend on the thread count. The overlay port carries one patch,
+`cpp_engine/vcpkg-overlays/libraw/openmp-qualified.patch`, which:
+- keeps the half-size copy (`copy_bayer`, `copy_fuji_uncropped`) serial. When it
+  shrinks, several same-colour X-Trans photosites write one pixel channel, and with
+  parallel rows the last writer changed from run to run. A Fuji RAF draft differed in
+  ~80% of its pixels between two decodes of the same file. Bayer sensors were
+  unaffected;
+- keeps the file decoders (CR3, compressed RAF, Nikon HE, Panasonic v8) serial, as
+  a precaution. They are a small part of the time (unpack is 1.7 s here) and were
+  not qualified on their own.
+
+The draft decode, the preview and the full decode matched the single-threaded LibRaw
+on all six cameras (ARW, CR3, DNG, NEF, RAF, RW2). Set `DFEE_TEST_RAW` and
+`DFEE_TEST_RAW_FULL=1` to print the full-decode hash. Half-size decodes (opens and
+prefetch) run no LibRaw OpenMP loop at all, so a prefetch cannot occupy every core.
+`vcomp140.dll` already ships with the app.
+
+**Side fix: thread stack.** `decode_raw_image_from_file`, `read_raw_metadata_from_file`
+and `extract_thumbnail_jpeg` each kept a whole `LibRaw` (~750 KB) on the stack. MSVC
+reserves that frame on entry, even for a TIFF, so these calls used three quarters of
+a 1 MB thread stack, the default on Windows for the main, render and prefetch
+threads. The prefetch work added a few KB elsewhere, which was enough to make
+`dfee_session_tests` overflow (0xC00000FD). The three instances now live on the heap,
+as `decode_developed_raw`'s already did, and each frame is under 4 KB (51237730).
+
+**Where the remaining time goes** (36–38 s):
+- full decode, 8 s: unpack 1.7 s, demosaic 1.9 s, `develop()` 1.9 s, conversions;
+- stock character, 7.5 s: double-precision colour maths for every pixel (twelve
+  hue-weight `exp(cos)` terms, three colour-space round trips). It is already
+  parallel. Making it cheaper changes output: a lookup table or single-precision
+  maths would need a visual sign-off.
+- about fifteen film stages at 1–2.4 s each, already parallel per pixel;
+- post-film stages and writing the file, ~2.5 s.
+
 ## Where an Open's Time Goes (re-measured 2026-12-11, after fix 9)
 
 `select_file` per new photo in the browse benchmark (`run.sh browse on`). LibRaw
@@ -229,11 +285,14 @@ These fail identically with every optimization off and predate this work:
 
 ## How to Re-measure
 
-- Benchmark scenarios: `tools/interactive-bench/run.sh <browse|browse_next|prefetch_yield|rapid|rotate|slider> <on|off> [tag]`.
+- Benchmark scenarios: `tools/interactive-bench/run.sh <browse|browse_next|export|prefetch_yield|rapid|rotate|slider> <on|off> [tag]`.
   - `browse_next` steps through E:/new_raws with the arrow keys (prefetch);
     `prefetch_yield` edits while a prefetch runs; `prefetch_navigation` steps to a
     photo while its build runs and steps again quickly. For a prefetch-only baseline,
     export `DFEE_RESEARCH_PREFETCH_NEXT=0` and run `on`.
+  - `export` exports the opened ARW at full size with Portra 400; set
+    `DFEE_EXPORT_DIR` to a scratch folder under `test-outputs`. Stage times are
+    logged as `DFEE export stage <name> ms=`.
   - `on` uses the shipped defaults.
   - `off` sets every `DFEE_RESEARCH_*` kill switch to 0.
 - Analysis:
