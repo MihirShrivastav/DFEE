@@ -4,6 +4,10 @@ This folder is the entry point for performance work on the
 `perf/interactive-rendering` branch. The goal is responsive photo navigation and
 editing while preserving the approved film appearance and full-quality exports.
 
+- **[Interactive performance: status and open work](interactive-performance-status.md):
+  start here.** What shipped (fixes 1–4 and 8), what was deliberately not done
+  and why (including keeping the current grain pattern), and the remaining fixes
+  in priority order.
 - [Interactive rendering study](interactive-rendering-study.md): current system,
   external research, optimization options, risks and evaluation plan.
 - [Photo-switch baseline](photo-switch-baseline.md): A -> B -> A measurements
@@ -34,6 +38,14 @@ kill switch: set it to `0` to return to the plain path.
 | Showing newer-than-shown frames during a drag (desktop) | `DFEE_RESEARCH_PUBLISH_INTERMEDIATE` |
 | Throttled preview dispatch instead of a 90 ms debounce (desktop) | `DFEE_RESEARCH_PREVIEW_THROTTLE` |
 | Holding film tiles until 800 ms after the last edit (desktop) | `DFEE_RESEARCH_TILE_HOLD` |
+
+Two later changes have no kill switch:
+- the embedded camera preview shown while a photo opens, which is display only;
+- the parallel grain-field build, whose grain is bit-identical and pinned by
+  `test_grain_field_fingerprint`. `DFEE_NATIVE_THREADS=1` restores the serial
+  build.
+
+See the [status page](interactive-performance-status.md).
 
 Setting `DFEE_NATIVE_CACHE_BUDGET_MB` still turns off all retained checkpoints and
 the recent-photo cache. Their memory counts toward the session cache estimate, and
