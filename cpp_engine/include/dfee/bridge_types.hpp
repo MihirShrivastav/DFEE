@@ -35,6 +35,7 @@ struct NativeStockSummary {
     std::string stock_type;
     std::filesystem::path path;
     float design_illuminant_k = 5500.0F;   // the light the stock is balanced for
+    float green_light_rejection = 0.0F;    // share of a green light's cast suppressed (fourth layer)
 };
 
 struct NativePrintStockSummary {

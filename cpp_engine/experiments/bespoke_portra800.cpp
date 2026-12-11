@@ -242,6 +242,11 @@ int main(int argc, char** argv) {
 
     dfee::EngineSession session(std::filesystem::path(DFEE_REPO_ROOT));
 
+    if (std::getenv("DFEE_PRINT_LIGHT")) {   // recorded shooting light only, no render
+        const auto sel = session.select_file({.filename = in_path});
+        std::printf("light %s %.0f K tint %.1f\n", argv[1], sel.metadata.scene_cct_k, sel.metadata.scene_tint);
+        return 0;
+    }
     dfee::NativePreviewRenderRequest req;      // defaults mirror the app's neutral controls
     req.filename = in_path;
     req.stock = stock;
@@ -264,7 +269,8 @@ int main(int argc, char** argv) {
     req.temp = temp;
     req.film_color_density = film_color_density;
     req.film_exposure_ev = film_exposure_ev;
-    req.crossover = env_f("DFEE_CROSSOVER", 100.0F);  // scale the stock's dye-layer crossover
+    req.crossover = env_f("DFEE_CROSSOVER", 100.0F);
+    req.light_character = env_f("DFEE_LIGHT_CHARACTER", 0.0F);  // 0..100, film keeps the shooting light  // scale the stock's dye-layer crossover
     // Develop tab (desktop defaults: analysis v2, Auto scan on). Env overrides for A/B.
     req.scene_analysis_version = env_i("DFEE_ANALYSIS", 1);
     req.develop_push = env_f("DFEE_PUSH", 0.0F);

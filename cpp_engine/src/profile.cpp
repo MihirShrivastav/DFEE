@@ -241,7 +241,7 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
     static const std::unordered_set<std::string> kNumericFields{
         "adaptation.base_iso", "adaptation.default_strength", "adaptation.camera_cast_compensation_sensitivity",
         "adaptation.highlight_stress_sensitivity", "adaptation.shadow_noise_sensitivity",
-        "adaptation.design_illuminant_k",
+        "adaptation.design_illuminant_k", "adaptation.green_light_rejection",
         "tone_response.toe_strength", "tone_response.toe_length", "tone_response.midtone_contrast",
         "tone_response.shoulder_strength", "tone_response.highlight_rolloff_start", "tone_response.black_density_floor",
         "tone_response.raw_baseline_strength",
@@ -306,6 +306,10 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
     if (illuminant != profile.numeric_values.end() &&
         !(illuminant->second >= 2000.0 && illuminant->second <= 10000.0)) {
         throw std::invalid_argument("Film stock adaptation.design_illuminant_k must be within 2000-10000 K");
+    }
+    const auto rejection = profile.numeric_values.find("adaptation.green_light_rejection");
+    if (rejection != profile.numeric_values.end() && !(rejection->second >= 0.0 && rejection->second <= 1.0)) {
+        throw std::invalid_argument("Film stock adaptation.green_light_rejection must be within 0-1");
     }
     if (const auto fade = profile.numeric_arrays.find("scan.fade_base_oklab"); fade != profile.numeric_arrays.end()) {
         if (fade->second.size() != 2 ||

@@ -1,0 +1,162 @@
+stock_id: natura_1600
+stock_name: Fujicolor Natura 1600
+stock_type: color_negative
+adaptation:
+  base_iso: 1600
+  default_strength: 0.90
+  camera_cast_compensation_sensitivity: 0.70
+  highlight_stress_sensitivity: 0.78
+  shadow_noise_sensitivity: 0.80
+  # Fourth colour layer (datasheet 013AR313B: cyan-sensitive layer for fluorescent-light
+  # rendition; Fuji IS&T PICS 1999; US20040063047A1): keeps 30% of a fluorescent/mercury green
+  # cast when the film sees the shooting light. Authored, not measured: Lomography scans of
+  # Natura are not less green on average (lab correction hides it), so this models the film.
+  green_light_rejection: 0.70
+tone_response:
+  toe_strength: 0.34
+  toe_length: 0.34
+  midtone_contrast: 1.0
+  shoulder_strength: 0.58
+  highlight_rolloff_start: 0.76
+  black_density_floor: 0.010
+  channel_toe_mult:
+  - 0.96
+  - 0.96
+  - 0.98
+  channel_shoulder_mult:
+  - 0.92
+  - 0.95
+  - 1.02
+  channel_midtone_mult:
+  - 1.0
+  - 1.0
+  - 0.98
+color_response:
+  shadow_bias_lab:
+  - 0.0
+  - 0.0
+  - 0.0
+  midtone_bias_lab:
+  - 0.0
+  - 0.10
+  - 0.45
+  highlight_bias_lab:
+  - 0.0
+  - 0.05
+  - 0.30
+  blue_cast_suppression: 0.20
+  green_magenta_stabilization: 0.40
+hue_saturation_response:
+  saturation_boost: 1.20
+  red_orange_midtone_compression: 0.20
+  yellow_green_muting: 0.12
+  cyan_blue_highlight_compression: 0.10
+  neon_compression: 0.74
+  highlight_desaturation: 0.36
+grain:
+  default_model: correlated
+  size: 0.55
+  strength: 0.28
+  granularity: 0.144
+  granularity_source: "Fujifilm 013AR313B Natura 1600 and AF3-145E Superia 1600: diffuse RMS granularity 7 (48 um aperture, D-min + 1.0), 1.75x Pro 400H's RMS 4 (G 0.082) on the same Fujifilm scale; scaled linearly, coarser than Portra 800 (0.098) and finer than CineStill 800T (0.22)."
+  chroma_strength: 0.10
+  peak_zone: lower_mid_to_mid
+  texture_masking: 0.70
+  family: consumer_color_negative
+  target_pgi_35mm_4x6: 50
+  clumpiness: 0.40
+  micro_grit: 0.20
+  layer_correlation: 0.80
+  shadow_response: 0.95
+  midtone_response: 0.86
+  highlight_response: 0.18
+  underexposure_coarsening: 0.32
+  overexposure_smoothing: 0.40
+halation:
+  # Conventional antihalation layer (013AR313B film structure). Reviews report no
+  # halation; a faint red-orange fringe around strong point lights only, like Pro 400H.
+  trigger: specular_only
+  strength: 0.26
+  threshold: 0.80
+  scene_response: 1
+  reference_v2: 0
+  exposure_gain: 1.3
+  core_weight: 0.70
+  fringe_weight: 1.40
+  radius_inner: 6
+  radius_outer: 24
+  warm_core:
+  - 1.0
+  - 0.18
+  - 0.03
+  red_fringe:
+  - 1.0
+  - 0.03
+  - 0.0
+chroma_coupling:
+  hi_rolloff_start: 0.76
+  hi_rolloff_rate: 1.30
+  hi_compression: 0.40
+  sh_rolloff_start: 0.16
+  sh_compression: 0.40
+  hi_hue_conv_rad: 0.30
+  hi_hue_conv_str: 0.18
+dye_contamination:
+  r_to_g: 0.026
+  g_to_r: 0.012
+  b_to_g: 0.010
+  b_to_r: 0.005
+  r_to_b: 0.0
+  g_to_b: 0.005
+color_character:
+  highlight_hold_sensitivity: 0.74
+  shadow_retention_sensitivity: 0.60
+  emulsion_density_sensitivity: 0.54
+  palette:
+    range_sensitivity: 0.50
+density:
+  strength: 0.46
+  low_luma_limit: 0.10
+compression:
+  strength: 0.50
+  threshold: 0.46
+  crosstalk: 0.22
+hue_chroma_gain:
+  green: 0.02
+  blue: 0.02
+crossover:
+  # Natura 1600: green shadows (Lomography gallery neutral-shadow a -0.007, the greenest
+  # of the anchors; two reviews), neutral highlights, faintly warm mids.
+  shadow_cast_a: -0.06
+  shadow_cast_b: -0.06
+  highlight_cast_a: 0.0
+  highlight_cast_b: 0.0
+  exposure_sensitivity: 0.45
+authored_character:
+  # Natura 1600 (natura-1600-character-guide.md): teal-leaning greens and green-leaning
+  # cyans (Lomography gallery: green +4.5, cyan -5.5 degrees against Portra 400/800),
+  # magentas toward red, calm blues, lighter reds and oranges, moderate saturation.
+  # Tuned on real renders, where the family edits move hues far less than on the probe;
+  # the crossover family offsets stack on the palette, and the orange offset keeps skin
+  # natural. Residuals: magenta about 8 degrees short, cyan about 3 degrees short.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-30.0,"chroma":0.1,"depth":0.3},"orange":{"hue":4.0,"depth":0.3},"yellow":{"hue":-6.0,"chroma":-0.1},"green":{"hue":30.0,"chroma":-0.2},"cyan":{"hue":-30.0,"chroma":0.25},"blue":{"hue":20.0,"chroma":-0.16},"magenta":{"hue":30.0,"chroma":-0.1}},"crossover":{"families":{"green":{"shadow":{"hue":20},"midtone":{"hue":20},"highlight":{"hue":20}},"cyan":{"shadow":{"hue":-20},"midtone":{"hue":-20},"highlight":{"hue":-20}},"red":{"shadow":{"hue":-6},"midtone":{"hue":-6},"highlight":{"hue":-6}},"orange":{"shadow":{"hue":6},"midtone":{"hue":6},"highlight":{"hue":6}}}}}'
+negative:
+  # Fujifilm 013AR313B / AF3-145E characteristic curves (Status M; 18% grey at red
+  # density 0.65-0.85, log H about -2.04): the toe starts about 1.5 stops under grey
+  # and the records stay straight past +7.5 stops, with no shoulder plotted.
+  toe_start: -1.5
+  toe_span: 1.7
+  shoulder_start: 7.0
+  shoulder_span: 3.0
+characteristic_curve:
+  # Straight-line gradients 0.71 / 0.74 / 0.79 (red / green / blue), steeper than the
+  # ISO 400 stocks; reviews call the contrast "very good" with true blacks.
+  gamma: 1.20
+  latitude_stops: 9.0
+  toe_onset: 3.4
+  toe_hardness: 0.74
+  shoulder_onset: 4.6
+  shoulder_hardness: 0.50
+  d_min: 0.040
+  d_max: 0.985
+  channel_gamma_mult: [1.0, 1.0, 1.0]

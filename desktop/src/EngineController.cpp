@@ -265,6 +265,7 @@ void EngineController::loadStocks()
                                  s.stock_type == "monochrome");
         reversalStocks_.insert(QString::fromStdString(s.stock_id), s.stock_type == "color_reversal");
         designIlluminants_.insert(QString::fromStdString(s.stock_id), s.design_illuminant_k);
+        greenLightRejection_.insert(QString::fromStdString(s.stock_id), s.green_light_rejection);
     }
     for (const auto& p : profiles.print_stocks) {
         printStockNames_ << QString::fromStdString(p.print_stock_name);
@@ -381,7 +382,8 @@ QVariantMap EngineController::shootingLight() const
     if (!kelvin.isValid()) return out;
     const auto wb = dfee::shooting_light_white_balance(
         kelvin.toFloat(), imageInfo_.value(QStringLiteral("sceneLightTint")).toFloat(),
-        static_cast<float>(designIlluminants_.value(stockId_)));
+        static_cast<float>(designIlluminants_.value(stockId_)),
+        static_cast<float>(greenLightRejection_.value(stockId_, 0.0)));
     if (!wb) return out;
     // Whole slider units, so the choice reads back exactly from the sliders.
     out.insert("available", true);

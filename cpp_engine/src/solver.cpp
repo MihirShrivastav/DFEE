@@ -861,7 +861,8 @@ RenderPlan RenderPlanSolver::solve(
         plan.film_response.light_cast_ab = light_character_cast(
             input.provenance.scene_cct_k, input.provenance.scene_tint,
             get_numeric(stock_profile.numeric_values, "adaptation.design_illuminant_k", 5500.0F),
-            controls.light_character);
+            controls.light_character,
+            get_numeric(stock_profile.numeric_values, "adaptation.green_light_rejection", 0.0F));
     }
 
     plan.develop_scan = develop_scan_plan(controls, stock_profile, plan.film_response.light_cast_ab);

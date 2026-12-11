@@ -2512,6 +2512,10 @@ NativeProfilesResponse EngineSession::list_profiles() const {
                         const auto it = stock.numeric_values.find("adaptation.design_illuminant_k");
                         return it == stock.numeric_values.end() ? 5500.0F : static_cast<float>(it->second);
                     }(),
+                    .green_light_rejection = [&stock]() {
+                        const auto it = stock.numeric_values.find("adaptation.green_light_rejection");
+                        return it == stock.numeric_values.end() ? 0.0F : static_cast<float>(it->second);
+                    }(),
                 });
             }
         }

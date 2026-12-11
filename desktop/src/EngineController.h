@@ -384,6 +384,7 @@ private:
     QHash<QString, bool> monochromeStocks_;
     QHash<QString, bool> reversalStocks_;          // slide films: Looks use their exposure offsets
     QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin
+    QHash<QString, double> greenLightRejection_; // stock id -> fourth-layer green rejection, 0..1
     QVariantMap scanAutoBalance_{{QStringLiteral("measured"), false}};
     QString stockId_ = "none";
 

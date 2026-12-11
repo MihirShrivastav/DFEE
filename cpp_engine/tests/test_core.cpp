@@ -4608,6 +4608,57 @@ static void test_shooting_light_white_balance() {
     std::printf("test_shooting_light_white_balance passed\n");
 }
 
+// DNG tint is the white-balance setting for the light: green light (fluorescent, mercury)
+// records a positive tint because the setting adds magenta. The film keeps the light's
+// own colour, so a positive tint must push the film green (OKLab a < 0).
+static void test_light_character_green_light_goes_green() {
+    const auto fluorescent = dfee::light_character_cast(3800.0F, 21.0F, 5500.0F, 100.0F);
+    check(fluorescent[0] < 0.0F, "green light (positive DNG tint) gives a green cast");
+    const auto magenta = dfee::light_character_cast(5500.0F, -15.0F, 5500.0F, 100.0F);
+    check(magenta[0] > 0.0F, "magenta light (negative DNG tint) gives a magenta cast");
+    // Same weight per unit of chromaticity as the warm/cool axis: DNG tint is 3000x the uv
+    // offset from the Planckian locus, which runs ~0.00035 uv per mired near daylight, so
+    // 10 tint units ~ 9.5 mired ~ 0.0028 OKLab. Fluorescent (+21) is about Tint -7.
+    check(fluorescent[0] < -0.0055F && fluorescent[0] > -0.0065F,
+          "fluorescent tint is weighted like the warm/cool axis per unit of chromaticity");
+    std::printf("test_light_character_green_light_goes_green passed\n");
+}
+
+// A fourth colour layer (Fuji's cyan-sensitive layer) suppresses the green spike of
+// fluorescent and mercury light: the stock keeps only (1 - rejection) of a green cast.
+static void test_light_character_fourth_layer_rejects_green() {
+    const auto plain = dfee::light_character_cast(3800.0F, 21.0F, 5500.0F, 100.0F);
+    const auto fourth = dfee::light_character_cast(3800.0F, 21.0F, 5500.0F, 100.0F, 0.7F);
+    check(std::fabs(fourth[0] - 0.3F * plain[0]) < 1e-6F, "rejection 0.7 keeps 30% of the green cast");
+    check(fourth[1] == plain[1], "rejection leaves the warm/cool axis alone");
+    const auto magenta = dfee::light_character_cast(5500.0F, -15.0F, 5500.0F, 100.0F);
+    const auto magenta_fourth = dfee::light_character_cast(5500.0F, -15.0F, 5500.0F, 100.0F, 0.7F);
+    check(magenta_fourth[0] == magenta[0], "rejection only applies to green light");
+    const auto wb = dfee::shooting_light_white_balance(3800.0F, 21.0F, 5500.0F);
+    const auto wb_fourth = dfee::shooting_light_white_balance(3800.0F, 21.0F, 5500.0F, 0.7F);
+    check(wb && wb_fourth && wb->tint < 0.0F && std::fabs(wb_fourth->tint - 0.3F * wb->tint) < 1e-3F,
+          "Shooting light tint follows the fourth layer");
+    std::printf("test_light_character_fourth_layer_rejects_green passed\n");
+}
+
+static void test_profile_green_light_rejection() {
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto natura = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "natura_1600.yaml");
+    const auto it = natura.numeric_values.find("adaptation.green_light_rejection");
+    check(it != natura.numeric_values.end() && it->second > 0.5 && it->second < 1.0,
+          "Natura 1600 declares its fourth-layer green-light rejection");
+    std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
+    std::string yaml((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string anchor = "  base_iso: 160";
+    yaml.replace(yaml.find(anchor), anchor.size(), anchor + "\n  green_light_rejection: 1.5");
+    const auto path = std::filesystem::temp_directory_path() / "dfee_green_light_rejection_bad.yaml";
+    std::ofstream(path) << yaml;
+    bool rejected = false;
+    try { (void)dfee::load_film_stock_profile(path); } catch (const std::exception&) { rejected = true; }
+    check(rejected, "green_light_rejection outside 0-1 is rejected");
+    std::printf("test_profile_green_light_rejection passed\n");
+}
+
 static void test_profile_design_illuminant_range() {
     const std::filesystem::path repo_root = DFEE_REPO_ROOT;
     std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
@@ -4893,6 +4944,31 @@ static void test_v2_stock_authored_character() {
     // Fujifilm AF3-176E: the toe starts about 3 stops under grey, shorter than Ektar's.
     check(number("pro_400h", "negative.toe_start") > number("ektar_100", "negative.toe_start"),
           "Pro 400H toe shorter than Ektar's");
+    // Fujicolor Natura 1600 (natura-1600-character-guide.md): teal-leaning greens, green-leaning
+    // cyans, magentas toward red, natural (not crimson) skin, calm blues, green shadows with
+    // neutral highlights, coarse colour grain, a short toe and a long straight line.
+    const auto natura = character("natura_1600");
+    check(natura.zones[kMid].hue_shift_degrees[kGreen] > 0.0, "Natura: greens lean teal");
+    check(natura.zones[kMid].hue_shift_degrees[kCyan] < 0.0, "Natura: cyans lean green");
+    check(natura.zones[kMid].hue_shift_degrees[kMagenta] > 0.0, "Natura: magentas lean red");
+    // Its reds lean crimson, but an orange offset keeps the skin sector within 2 degrees of
+    // Portra 800's (review renders: face hue between Portra 800's and Portra 400's).
+    check(natura.zones[kMid].hue_shift_degrees[kOrange] >
+              character("portra_800").zones[kMid].hue_shift_degrees[kOrange] - 2.0,
+          "Natura: skin is not pulled toward magenta");
+    check(natura.zones[kMid].hue_chroma_gain[kBlue] < 1.0, "Natura: calm blues");
+    check(number("natura_1600", "crossover.shadow_cast_a") < 0.0 &&
+              number("natura_1600", "crossover.shadow_cast_a") < number("portra_800", "crossover.shadow_cast_a"),
+          "Natura: green shadows");
+    check(cast_b("natura_1600") < cast_b("portra_400"), "Natura highlights more neutral than Portra 400's");
+    check(grain_model("natura_1600") == "correlated", "Natura uses the correlated grain model");
+    check(number("natura_1600", "grain.granularity") > number("portra_800", "grain.granularity") &&
+              number("natura_1600", "grain.granularity") > number("superia_400", "grain.granularity"),
+          "Natura grain (RMS 7) coarser than Portra 800's and Superia 400's");
+    // Fujifilm 013AR313B: the toe starts about 1.5 stops under grey; straight past +7 stops.
+    check(number("natura_1600", "negative.toe_start") > number("pro_400h", "negative.toe_start") &&
+              number("natura_1600", "negative.shoulder_start") >= 7.0,
+          "Natura: short toe, long straight line");
     // Vision3 500T (vision3-500t-character-guide.md): the ECN-2 scan of CineStill 800T's
     // emulsion. Quieter reds than 800T, teal-leaning greens, cyan and blue that keep their
     // colour as they brighten, dark blues; near-neutral greys (parallel dye curves).
@@ -6572,6 +6648,9 @@ int main() {
         test_light_character_cast_rejects_garbage();
         test_shooting_light_white_balance();
         test_profile_design_illuminant_range();
+        test_light_character_green_light_goes_green();
+        test_light_character_fourth_layer_rejects_green();
+        test_profile_green_light_rejection();
         test_solver_light_cast_requires_developed_raw();
         test_solver_auto_scan_keeps_white_balance();
         test_v2_stock_crossover_direction();

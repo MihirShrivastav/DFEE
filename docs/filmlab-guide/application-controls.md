@@ -81,6 +81,16 @@ the kept scene light, so a deliberate white balance is not undone.
 The engine's `light_character` field remains for older callers; the app no longer
 sets it (Scene light replaced it on 2026-12-04).
 
+Scene light's tint axis (fixed 2026-12-11). The RAW's DNG tint is the white-balance
+setting for the light, and raising Tint adds magenta, so a green light (fluorescent,
+mercury vapour) records a positive tint. Keep now turns that into a green film cast;
+before the fix it went magenta. The tint is also weighted like the warm/cool axis per
+unit of chromaticity: 10 tint units ≈ 0.0028 OKLab a, so fluorescent (+21) is about
+Tint −7. The old scale was 7× weaker. Stocks with a fourth colour layer declare
+`adaptation.green_light_rejection` (0–1), the share of a green light's cast they
+suppress. Natura 1600 has 0.70, so under fluorescent or mercury light it keeps 30% of
+the green that other stocks show. Magenta light is not affected.
+
 See the [pipeline page](emulation-pipeline.md#develop--scan-stage).
 
 ### Earlier adjustments
