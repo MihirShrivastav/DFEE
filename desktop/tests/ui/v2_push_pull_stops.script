@@ -1,0 +1,41 @@
+# Push/Pull moves in thirds of a stop: heavier notches at whole stops, light ones at
+# the thirds, the value read as a fraction, and no typed input.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+stock:portra_400
+wait:300
+click:inspectorTab_develop@0.5,0.5
+wait:150
+expect:ctl_develop_push.numberText=0
+expect:ctl_develop_push.typable=false
+expect:ctl_develop_push_value.enabled=false
+# -2..+2 in thirds: 12 notches besides the centre tick; whole stops at -2, -1, +1, +2.
+expect:slider_develop_push.notches.length=12
+expect:slider_develop_push_notch_major_0.visible=true
+expect:slider_develop_push_notch_minor_1.visible=true
+expect:slider_develop_push_notch_major_3.visible=true
+expect:slider_develop_push_notch_major_8.visible=true
+expect:slider_develop_push_notch_major_11.visible=true
+control:develop_push=0.3333333333333333
+wait:200
+expect:ctl_develop_push.numberText=⅓
+expect:engine.history.0.label=Push/Pull: Push ⅓
+expect:ctl_develop_push.wordText=Push
+shot:${TEMP}/push_third.png
+control:develop_push=1.6666666666666667
+wait:200
+expect:ctl_develop_push.numberText=1⅔
+shot:${TEMP}/push_one_two_thirds.png
+control:develop_push=-2
+wait:200
+expect:ctl_develop_push.numberText=2
+expect:ctl_develop_push.wordText=Pull
+control:develop_push=1
+wait:200
+expect:ctl_develop_push.numberText=1
+expect:engine.history.0.label=Push/Pull: Push 1
+shot:${TEMP}/push_one.png
+# Other sliders are untouched: still typable, no notches.
+expect:ctl_scan_punch.typable=true
+expect:slider_scan_punch.notches.length=0
+quit

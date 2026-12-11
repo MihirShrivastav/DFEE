@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force (Join-Path $work "exports") | Out-Null
 $env:DFEE_EXPORT_DIR = Join-Path $work "exports"
 $tempTiff = Join-Path $work "lr-working.tif"
 if (Test-Path $SampleTiff) { Copy-Item $SampleTiff $tempTiff }
-$body = (Get-Content $Script -Raw).Replace('${SAMPLE_A}', $SampleA).Replace('${SAMPLE_B}', $SampleB).
+$body = (Get-Content $Script -Raw -Encoding UTF8).Replace('${SAMPLE_A}', $SampleA).Replace('${SAMPLE_B}', $SampleB).
     Replace('${SAMPLE_TIFF}', ($tempTiff -replace '\\', '/')).Replace('${TEMP}', ($work -replace '\\', '/'))
 $scriptFile = Join-Path $work "script.txt"
 [IO.File]::WriteAllText($scriptFile, $body)

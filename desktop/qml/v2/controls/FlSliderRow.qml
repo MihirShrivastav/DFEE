@@ -34,12 +34,26 @@ Item {
     opacity: available ? 1.0 : 0.35
     readonly property bool edited: Math.abs(value - neutral) > 0.0001
     readonly property real delta: value - neutral
+    property real notchStep: 0               // FlSlider.notchStep / majorNotchStep
+    property real majorNotchStep: 0
+    // Optional function(value) -> text for the number, e.g. stops as fractions. With
+    // direction words it receives the distance from neutral.
+    property var formatNumber: null
+    // Clicking the number types an exact value; off for controls that only take steps.
+    property bool typable: true
+    // A typed value between steps shows the places it needs; one on a step uses
+    // `decimals` (1/3 is a step, not 0.3333).
+    readonly property bool onStep: stepSize > 0
+        && Math.abs((value - from) / stepSize - Math.round((value - from) / stepSize)) < 1e-4
     readonly property int displayDecimals: {
         let places = decimals
+        if (onStep) return places
         while (places < 4 && Math.abs(value - Number(value.toFixed(places))) > 0.000001) ++places
         return places
     }
     readonly property string numberText: {
+        if (row.formatNumber)
+            return row.formatNumber(row.words && row.delta !== 0 ? Math.abs(row.delta) : row.value) + row.suffix;
         if (row.words && row.delta !== 0)
             return Math.abs(row.delta).toFixed(row.displayDecimals) + row.suffix;
         return (row.bipolar && row.value > 0 ? "+" : "") + row.value.toFixed(row.displayDecimals) + row.suffix;
@@ -59,6 +73,8 @@ Item {
         bipolar: row.bipolar
         wash: row.wash
         marker: row.marker
+        notchStep: row.notchStep
+        majorNotchStep: row.majorNotchStep
         onValueMoved: (v) => row.moved(v)
     }
     Text {
@@ -100,10 +116,10 @@ Item {
     MouseArea {
         objectName: row.objectName.length ? row.objectName + "_value" : ""
         anchors.fill: valueRow
-        enabled: row.available && !row.autoText.length && !valueEditor.visible
+        enabled: row.typable && row.available && !row.autoText.length && !valueEditor.visible
         cursorShape: Qt.IBeamCursor
         onClicked: {
-            valueEditor.text = String(row.value)
+            valueEditor.text = String(Number(row.value.toFixed(4)))
             valueEditor.visible = true
             valueEditor.forceActiveFocus()
             valueEditor.selectAll()

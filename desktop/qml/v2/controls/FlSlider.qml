@@ -18,6 +18,24 @@ Slider {
     // NaN draws none.
     property real marker: NaN
     readonly property real markerPos: Math.max(0, Math.min(1, (marker - from) / Math.max(0.0001, to - from)))
+    // Bar form: notches showing where a stepped slider stops. Every `notchStep` from
+    // `neutral` gets a light notch, every `majorNotchStep` a heavier one; 0 draws none.
+    property real notchStep: 0
+    property real majorNotchStep: 0
+    readonly property var notches: {
+        const out = [];
+        if (!(notchStep > 0)) return out;
+        const first = Math.ceil((from - neutral) / notchStep - 1e-6);
+        const last = Math.floor((to - neutral) / notchStep + 1e-6);
+        for (let k = first; k <= last; ++k) {
+            if (k === 0 && bipolar) continue;                 // the centre tick marks neutral
+            const v = neutral + k * notchStep;
+            const ratio = majorNotchStep > 0 ? Math.abs(k * notchStep / majorNotchStep) : 0.5;
+            out.push({ pos: (v - from) / Math.max(0.0001, to - from),
+                       major: majorNotchStep > 0 && Math.abs(ratio - Math.round(ratio)) < 1e-6 });
+        }
+        return out;
+    }
     // Not `moved`: Slider already declares a parameterless moved() signal.
     signal valueMoved(real value)
     implicitHeight: bar ? Theme.barHeight : 18
@@ -98,6 +116,21 @@ Slider {
                 width: 1
                 height: parent.height - 22
                 color: Theme.centreTick
+            }
+            Repeater {                                // stop notches: a ruler on the bottom edge, below the text
+                model: control.bar ? control.notches : []
+                Rectangle {
+                    required property var modelData
+                    required property int index
+                    objectName: control.objectName.length
+                        ? control.objectName + (modelData.major ? "_notch_major_" : "_notch_minor_") + index : ""
+                    x: Math.max(6, Math.min(control.width - 6, modelData.pos * control.width)) - width / 2
+                    width: modelData.major ? 2 : 1
+                    height: modelData.major ? 6 : 3
+                    y: parent.height - 3 - height
+                    radius: width / 2
+                    color: modelData.major ? Theme.stopNotch : Theme.stopNotchMinor
+                }
             }
             Rectangle {                               // marker tick, under the handle
                 objectName: control.objectName.length ? control.objectName + "_marker" : ""

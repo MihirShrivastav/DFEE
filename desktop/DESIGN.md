@@ -112,7 +112,10 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
   origin, brightest at the handle, no edges or outline; only corners that meet the
   bar's ends are rounded. The handle is a 2×12 capsule at the value, kept 6px from
   the ends. Two-way sliders have a
-  faint centre tick. Colour values read with a direction word ("Warm 32",
+  faint centre tick. A slider that only takes steps shows them as a ruler on the
+  bar's bottom edge, below the text (`notchStep`, `majorNotchStep`): 2×6 marks at
+  the main steps, 1×3 marks between, and no typed value. Push/Pull marks whole stops
+  and thirds and reads as a fraction ("Push 1⅔"), in History too. Colour values read with a direction word ("Warm 32",
   `Theme.directionWords`); tone values are signed ("+25"). No end labels under the
   bar; the tooltip (hover the label) says what each direction does. Click or drag
   sets the value at the pointer, modifiers give precision, double-click resets;

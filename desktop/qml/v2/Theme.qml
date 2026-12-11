@@ -36,6 +36,8 @@ QtObject {
     readonly property color knob: "#cfcfd4"
     readonly property color sliderKnob: "#e6e6ea"            // 14px light knob over a 5px track (2026-12-04 inspector)
     readonly property color centreTick: "#1affffff"          // rgba(255,255,255,.10): zero on two-way sliders
+    readonly property color stopNotch: "#40ffffff"           // rgba(255,255,255,.25): whole stops on stepped sliders
+    readonly property color stopNotchMinor: "#1affffff"      // rgba(255,255,255,.10): the steps between them
     // Bar sliders (2026-12-04 tablet inspector): a 30px well with the label and value
     // inside, a soft fill from the neutral point to a 2px handle at the value.
     readonly property color well: "#1a1a1d"

@@ -76,6 +76,16 @@ QString fmtControlValue(double v) {
     return QString::number(v, 'f', 2);
 }
 
+// Push/Pull for history labels, as the slider reads: "Push 1 2/3" (with the fraction glyph), "Normal".
+QString fmtPushStops(double v) {
+    const int thirds = static_cast<int>(std::lround(std::abs(v) * 3.0));
+    if (thirds == 0) return QStringLiteral("Normal");
+    static const QString parts[] = {QString(), QString(QChar(0x2153)), QString(QChar(0x2154))};
+    const int whole = thirds / 3;
+    return (v > 0 ? QStringLiteral("Push ") : QStringLiteral("Pull "))
+        + (whole > 0 ? QString::number(whole) : QString()) + parts[thirds % 3];
+}
+
 // A single filesystem-safe path component (preset or group name). The display
 // name is preserved inside the JSON; only the file/dir name is sanitized.
 QString sanitizeComponent(const QString& s) {
@@ -589,7 +599,9 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
     // Black point / White point store an offset on Auto scan's level: "Black point: Auto +12".
     const bool onAuto = (key == QLatin1String("scan_black") || key == QLatin1String("scan_white"))
                         && filmControls_.value(QStringLiteral("scan_auto")).toBool();
-    const QString valueText = onAuto
+    const QString valueText = key == QLatin1String("develop_push")
+        ? QStringLiteral(": ") + fmtPushStops(bounded)
+        : onAuto
         ? QStringLiteral(": Auto") + (bounded == 0.0 ? QString()
                                       : (bounded > 0.0 ? QStringLiteral(" +") : QStringLiteral(" ")) + fmtControlValue(bounded))
         : QStringLiteral(" ") + fmtControlValue(bounded);

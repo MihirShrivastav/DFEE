@@ -74,6 +74,14 @@ Column {
     FlFilmSlider {
         controlKey: "develop_push"; label: "Push / Pull"
         from: -2; to: 2; stepSize: 1 / 3; decimals: 1; bipolar: true; available: tab.hasFilm
+        notchStep: 1 / 3; majorNotchStep: 1; typable: false
+        // Stops as a darkroom says them: "Push ⅓", "Pull 1⅔".
+        formatNumber: (stops) => {
+            const thirds = Math.round(Math.abs(stops) * 3)
+            const whole = Math.floor(thirds / 3)
+            const part = ["", "⅓", "⅔"][thirds % 3]
+            return whole > 0 ? String(whole) + part : (part.length ? part : "0")
+        }
         neutralText: "Normal"
         fromLabel: "Pull"; toLabel: "Push"
         tip: "Develops the film longer or shorter. Push adds contrast, grain and saturation; Pull softens them, without changing midtone brightness."
