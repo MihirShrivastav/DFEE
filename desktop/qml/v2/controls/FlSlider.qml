@@ -32,16 +32,11 @@ Slider {
         return 1.0;
     }
     readonly property real step: stepSize > 0 ? stepSize : 1
-    function commit(v) {
-        const next = clampValue(Math.round(v / step) * step);
+    function commit(v, precision) {
+        const quantum = step * (precision || 1);
+        const next = clampValue(Math.round(v / quantum) * quantum);
         value = next;
         valueMoved(next);
-    }
-    function fromMouse(mouse, precise, startX, startValue) {
-        const span = to - from;
-        commit(precise
-            ? startValue + ((mouse.x - startX) / Math.max(1, width)) * span * modifierScale(mouse.modifiers)
-            : from + Math.max(0, Math.min(1, mouse.x / Math.max(1, width))) * span);
     }
     readonly property real neutralPos: Math.max(0, Math.min(1, (neutral - from) / Math.max(0.0001, to - from)))
 
@@ -201,21 +196,29 @@ Slider {
         anchors.bottomMargin: control.bar ? 0 : -6
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
-        property real startX: 0
-        property real startValue: 0
+        property real lastX: 0
+        property real dragValue: 0
         onPressed: (mouse) => {
             control.forceActiveFocus();
-            startX = mouse.x;
-            startValue = control.value;
-            control.fromMouse(mouse, mouse.modifiers !== Qt.NoModifier, startX, startValue);
+            lastX = mouse.x;
+            dragValue = control.value;
+            if (mouse.modifiers === Qt.NoModifier) {
+                dragValue = control.from + Math.max(0, Math.min(1, mouse.x / Math.max(1, width))) * (control.to - control.from);
+                control.commit(dragValue, false);
+                dragValue = control.value;
+            }
         }
         onPositionChanged: (mouse) => {
-            if (pressed) control.fromMouse(mouse, mouse.modifiers !== Qt.NoModifier, startX, startValue);
+            if (!pressed) return;
+            dragValue = control.clampValue(dragValue + (mouse.x - lastX) / Math.max(1, width)
+                                           * (control.to - control.from) * control.modifierScale(mouse.modifiers));
+            lastX = mouse.x;
+            control.commit(dragValue, control.modifierScale(mouse.modifiers));
         }
         onDoubleClicked: control.commit(control.neutral)
     }
-    Keys.onLeftPressed: (e) => { control.commit(control.value - control.step * control.modifierScale(e.modifiers)); e.accepted = true; }
-    Keys.onRightPressed: (e) => { control.commit(control.value + control.step * control.modifierScale(e.modifiers)); e.accepted = true; }
+    Keys.onLeftPressed: (e) => { control.commit(control.value - control.step * control.modifierScale(e.modifiers), control.modifierScale(e.modifiers)); e.accepted = true; }
+    Keys.onRightPressed: (e) => { control.commit(control.value + control.step * control.modifierScale(e.modifiers), control.modifierScale(e.modifiers)); e.accepted = true; }
     // Esc gives the arrow keys back to photo navigation.
     Keys.onEscapePressed: (e) => {
         const w = control.Window.window;

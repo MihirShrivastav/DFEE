@@ -71,6 +71,8 @@ Item {
             HoverHandler { id: straightenHover }
         }
         Text {
+            id: straightenValue
+            objectName: "straightenValue"
             visible: !bar.compact
             width: 44
             anchors.verticalCenter: parent.verticalCenter
@@ -78,6 +80,41 @@ Item {
             color: Math.abs(bar.straighten) > 0.001 ? Theme.text : Theme.textCaption
             font.pixelSize: Theme.fontLabel
             font.features: { "tnum": 1 }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.IBeamCursor
+                onClicked: {
+                    straightenEditor.text = String(bar.straighten)
+                    straightenEditor.visible = true
+                    straightenEditor.forceActiveFocus()
+                    straightenEditor.selectAll()
+                }
+            }
+            FlTextField {
+                id: straightenEditor
+                objectName: "straightenEditor"
+                anchors.centerIn: parent
+                width: 68
+                height: Theme.controlHeight
+                visible: false
+                horizontalAlignment: TextInput.AlignRight
+                Accessible.name: "Straighten angle in degrees"
+                validator: RegularExpressionValidator { regularExpression: /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)?/ }
+                onAccepted: {
+                    const v = Number(text)
+                    if (text.trim().length && Number.isFinite(v) && v >= -45 && v <= 45) {
+                        engine.setFilmControl("straighten_deg", v)
+                        visible = false
+                        straightenSlider.forceActiveFocus()
+                    }
+                }
+                onActiveFocusChanged: if (!activeFocus) visible = false
+                Keys.onEscapePressed: (event) => {
+                    visible = false
+                    straightenSlider.forceActiveFocus()
+                    event.accepted = true
+                }
+            }
         }
         Rectangle { width: 1; height: 22; color: "#1affffff"; anchors.verticalCenter: parent.verticalCenter }
         FlIconButton {

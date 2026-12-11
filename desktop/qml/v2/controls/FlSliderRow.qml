@@ -34,10 +34,15 @@ Item {
     opacity: available ? 1.0 : 0.35
     readonly property bool edited: Math.abs(value - neutral) > 0.0001
     readonly property real delta: value - neutral
+    readonly property int displayDecimals: {
+        let places = decimals
+        while (places < 4 && Math.abs(value - Number(value.toFixed(places))) > 0.000001) ++places
+        return places
+    }
     readonly property string numberText: {
         if (row.words && row.delta !== 0)
-            return Math.abs(row.delta).toFixed(row.decimals) + row.suffix;
-        return (row.bipolar && row.value > 0 ? "+" : "") + row.value.toFixed(row.decimals) + row.suffix;
+            return Math.abs(row.delta).toFixed(row.displayDecimals) + row.suffix;
+        return (row.bipolar && row.value > 0 ? "+" : "") + row.value.toFixed(row.displayDecimals) + row.suffix;
     }
     readonly property string wordText: row.words && row.edited && !row.autoText.length
         ? row.words[row.delta < 0 ? 0 : 1] : ""
@@ -84,11 +89,50 @@ Item {
         }
         Text {
             id: valueText
+            visible: !valueEditor.visible
             text: row.autoText.length ? row.autoText
                 : (!row.edited && row.neutralText.length ? row.neutralText : row.numberText)
             color: row.edited && !row.autoText.length ? Theme.text : Theme.textTertiary
             font.pixelSize: Theme.fontLabel
             font.features: { "tnum": 1 }
+        }
+    }
+    MouseArea {
+        objectName: row.objectName.length ? row.objectName + "_value" : ""
+        anchors.fill: valueRow
+        enabled: row.available && !row.autoText.length && !valueEditor.visible
+        cursorShape: Qt.IBeamCursor
+        onClicked: {
+            valueEditor.text = String(row.value)
+            valueEditor.visible = true
+            valueEditor.forceActiveFocus()
+            valueEditor.selectAll()
+        }
+    }
+    FlTextField {
+        id: valueEditor
+        objectName: row.objectName.length ? row.objectName + "_editor" : ""
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(86, row.width / 2)
+        height: parent.height
+        visible: false
+        horizontalAlignment: TextInput.AlignRight
+        Accessible.name: row.label + " value"
+        validator: RegularExpressionValidator { regularExpression: /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)?/ }
+        onAccepted: {
+            const v = Number(text)
+            if (text.trim().length && Number.isFinite(v) && v >= row.from && v <= row.to) {
+                row.moved(v)
+                visible = false
+                s.forceActiveFocus()
+            }
+        }
+        onActiveFocusChanged: if (!activeFocus) visible = false
+        Keys.onEscapePressed: (event) => {
+            visible = false
+            s.forceActiveFocus()
+            event.accepted = true
         }
     }
     FlTip { visible: labelHover.hovered && row.tip.length > 0 && !s.pressed; text: row.tip }
