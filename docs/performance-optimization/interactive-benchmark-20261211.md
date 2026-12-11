@@ -358,3 +358,38 @@ It is largest for slow files and for skips early in an open.
 
 Our own share of every open is as large as LibRaw's. It is the next profiling
 target; see the status page.
+
+## Fix 9: Our Share of an Open (2026-12-11)
+
+**Profile.** Temporary timers inside the developer, the decode fill and the
+analysis, on six cameras. The largest costs of our own were `analyze_color`
+(232–267 ms, mostly a full sort per percentile), the clip statistics
+(103–116 ms), the camera-float conversion (79–200 ms), `analyze_spatial`
+(112–130 ms) and `analyze_tonal` (70–83 ms). DCP lookup and preset loading were
+~10 ms in total, not the ~150 ms estimated earlier.
+
+**Changes, all exact.**
+- Camera-float conversion and clip statistics: parallel by rows through
+  `dfee/parallel.hpp`; per-row integer counts and min/max combined in order.
+- `analyze_color`: per-pixel lightness, chroma, hue and EV maps computed in
+  parallel, then accumulated serially in the original order.
+- `percentile()` and `analyze_tonal`: `std::nth_element` selection instead of a
+  full sort.
+- `generate_zone_masks`: parallel.
+
+**Exactness.** Decode and Portra 400 preview hashes identical before and after on
+RW2, NEF, CR3, RAF, ARW and DNG; pinned synthetic analysis and TIFF fingerprints
+in `test_open_path_fingerprints`.
+
+**Browse benchmark** (`run.sh browse on`), `select_file` per new photo:
+
+| Photo | Before | After |
+|---|---|---|
+| RW2 | 3331 ms | 2815 ms |
+| NEF | 2163 ms | 1596 ms |
+| CR3 | 2153 ms | 1692 ms |
+| RAF | 2012 ms | 1547 ms |
+| ARW | 3596 ms | 2906 ms |
+| DNG | 4377 ms | 3817 ms |
+
+Analysis per open fell from ~0.53 s to ~0.22 s. Revisits are unchanged (~0.2 s).

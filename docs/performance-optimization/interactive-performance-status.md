@@ -32,17 +32,25 @@ scenarios were run once. Treat the numbers as observations, not guarantees.
 | 4. Embedded camera preview while a photo opens | 1c049e83 | First pixels in 40–290 ms; the film frame follows 2–4 s later | none (display only) |
 | 8. Grain field tiles shaped in parallel | 37af5a1c | Grain field 1.65 s → 0.72–0.87 s; stock switch 1.4–2.0 s | none (bit-identical output) |
 | 6a. Cancel the open of a photo the user already left | 31021378 | In rapid switching, the worker is free 190 ms after the last request instead of 990 ms | `DFEE_RESEARCH_CANCEL_OPEN` |
+| 9. Parallel developer conversion and faster preview analysis | (this commit) | Every new-photo open 460–690 ms faster; analysis ~0.53 s → ~0.22 s | none (bit-identical output) |
 
 **Side fix with fix 4:** portrait RAW previews and library thumbnails were shown
 sideways. OpenCV applied the embedded JPEG's EXIF orientation and LibRaw's flip
 then rotated it again. The thumbnail cache key is versioned (`v2|`), so old
 sideways thumbnails regenerate.
 
-**Why fixes 4 and 8 have no kill switch.**
+**Why fixes 4, 8 and 9 have no kill switch.**
 - Fix 4 only adds a provisional image to the canvas; the render path is untouched.
 - Fix 8 produces bit-identical grain. `test_grain_field_fingerprint` in
   `dfee_spatial_tests` pins hashes of the full 61 MP field, recorded from the
   serial builder. The serial path is still reachable with `DFEE_NATIVE_THREADS=1`.
+- Fix 9 produces bit-identical decodes, analysis and previews. Per-pixel work is
+  parallel; every sum is still accumulated serially in the original order, and the
+  parallel reductions are only integer counts, minimum and maximum. Percentiles use
+  `std::nth_element`, which returns exactly the value a full sort would.
+  `test_open_path_fingerprints` in `dfee_tests` pins a synthetic analysis and a
+  TIFF decode; with `DFEE_TEST_RAW` set it also prints decode and preview hashes,
+  which matched on six cameras (RW2, NEF, CR3, RAF, ARW, DNG) before and after.
 
 ## Deliberately Not Done
 
@@ -113,38 +121,45 @@ switching back to a stock seen recently, and would hold ~82 MB per entry.
   - The UI script `v2_cancel_open` checks that the next photo opens, with no
     error message.
 
-## Where an Open's Time Goes (measured 2026-12-11)
+## Where an Open's Time Goes (re-measured 2026-12-11, after fix 9)
 
-`select_file` per new photo. The LibRaw columns are from timers inside the DCP
-developer; the developer column is the rest of `select_decode_draft`.
+`select_file` per new photo in the browse benchmark (`run.sh browse on`). LibRaw
+unpack and process are third-party and unchanged; the rest is our code.
 
-| Photo | Session bookkeeping | LibRaw unpack | LibRaw process | Our developer after LibRaw | Analysis |
-|---|---|---|---|---|---|
-| RW2 | 248 ms | 991 ms | 620 ms | ~920 ms | 539 ms |
-| NEF | 159 ms | 584 ms | 193 ms | ~670 ms | 542 ms |
-| CR3 | 176 ms | 478 ms | 236 ms | ~720 ms | 531 ms |
-| RAF | 187 ms | 133 ms | 325 ms | ~830 ms | 516 ms |
-| ARW | 190 ms | 1491 ms | 416 ms | ~925 ms | 563 ms |
-| DNG | 175 ms | 1895 ms | 549 ms | ~1230 ms | 512 ms |
+| Photo | `select_file` before fix 9 | After | Of which analysis (before → after) |
+|---|---|---|---|
+| RW2 | 3331 ms | 2815 ms | ~540 → 226 ms |
+| NEF | 2163 ms | 1596 ms | ~540 → 215 ms |
+| CR3 | 2153 ms | 1692 ms | ~530 → 217 ms |
+| RAF | 2012 ms | 1547 ms | ~520 → 211 ms |
+| ARW | 3596 ms | 2906 ms | ~560 → 227 ms |
+| DNG | 4377 ms | 3817 ms | ~510 → 217 ms |
 
-The work after LibRaw is our own code, roughly 1.2–1.7 s per open including the
-analysis, and it runs on every new photo:
-- DCP profile lookup, which enumerates every installed Adobe DCP (~150 ms);
-- `develop()`;
-- the sRGB conversion;
-- the analysis.
+Step-by-step profile of our share (temporary timers, removed after measuring):
 
-It has not been profiled step by step yet.
+| Step | Before | After | Notes |
+|---|---|---|---|
+| Camera-float conversion after `dcraw_make_mem_image` | 79–200 ms | 22–79 ms | now parallel by rows |
+| Clip statistics in `fill_decoded_image_from_float_rgb` | 103–116 ms | 19–84 ms | now parallel by rows |
+| `analyze_color` | 232–267 ms | 66–75 ms | parallel per-pixel maps; percentiles by selection, not a full sort |
+| `analyze_tonal` | 70–83 ms | ~30 ms | selects only the needed ranks |
+| `generate_zone_masks` | 41–81 ms | ~16 ms | parallel |
+| `analyze_spatial` | 112–130 ms | 75–91 ms | unchanged code; less contention |
+| `develop()` | 160–470 ms | same | already parallel |
+| `dcraw_make_mem_image` (LibRaw) | 28–98 ms | same | third-party |
+| sRGB conversion and resize to 2048 | ~30 ms | same | |
+| DCP lookup, DCP load, exposure table, Adobe Color preset | ~10 ms total | same | not ~150 ms as estimated earlier |
+| Session bookkeeping (`select_cache_session_state`) | 160–250 ms | same | fix 5 |
+
+What remains in an open is mostly LibRaw (unpack plus process: 0.5–2.4 s
+depending on the format), `develop()`, the session bookkeeping and
+`analyze_spatial`. Prefetching (fix 6b) is the way to hide the LibRaw part.
 
 ## Open Work, in Priority Order
 
-1. **Fix 6b: prefetch the next photo**, or first **speed up our developer and
-   analysis** (see "Where an Open's Time Goes").
-   *Recommended next: profile the developer and analysis first.*
-   - Speeding them up helps every open, including the first open of a photo and
-     opens in any order.
-   - Prefetch helps only sequential browsing, but hides the whole decode.
-   - **Problem.** A new photo still takes 2–4 s before the film frame appears.
+1. **Fix 6b: prefetch the next photo.** Fix 9 trimmed our own share of every
+   open; what is left is mostly LibRaw, which only prefetching can hide.
+   - **Problem.** A new photo still takes 1.5–3.8 s before the film frame appears.
      Fix 4 hides the blank canvas, but not the wait.
    - **Prefetch (6b).** Decode the next photo in the roll while the user edits
      the current one, so a sequential "next" opens like a revisit (~0.3 s). It can

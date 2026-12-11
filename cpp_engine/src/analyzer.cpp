@@ -1,4 +1,5 @@
 #include "dfee/analyzer.hpp"
+#include "dfee/parallel.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,9 +26,22 @@ namespace {
     return values[lower] * (1.0F - fraction) + values[upper] * fraction;
 }
 
+// Same value as percentile_sorted on the fully sorted vector: nth_element puts the
+// lower-ranked value in place and the next one is the minimum of the upper part.
+// A selection is O(n) where the sort was O(n log n) (~70 ms per call at 1 MP).
 [[nodiscard]] float percentile(std::vector<float> values, const float pct) {
-    std::ranges::sort(values);
-    return percentile_sorted(values, pct);
+    if (values.empty()) {
+        return 0.0F;
+    }
+    const float position = (pct / 100.0F) * static_cast<float>(values.size() - 1);
+    const auto lower = static_cast<size_t>(std::floor(position));
+    const auto upper = static_cast<size_t>(std::ceil(position));
+    const float fraction = position - static_cast<float>(lower);
+    const auto lower_it = values.begin() + static_cast<std::ptrdiff_t>(lower);
+    std::nth_element(values.begin(), lower_it, values.end());
+    const float low = *lower_it;
+    const float high = upper == lower ? low : *std::min_element(lower_it + 1, values.end());
+    return low * (1.0F - fraction) + high * fraction;
 }
 
 [[nodiscard]] float max_clip_ratio(const std::unordered_map<std::string, float>& ratios) {
@@ -323,7 +337,26 @@ TonalDistribution ImageStateAnalyzer::analyze_tonal(
         })) {
         throw std::invalid_argument("analyze_tonal expects finite non-negative luminance");
     }
-    std::ranges::sort(values);
+    // Only the ranks percentile_sorted reads need their sorted values: select them in
+    // increasing order, each nth_element on the part above the previous rank, so every
+    // read position holds exactly what a full sort would put there.
+    {
+        constexpr std::array<float, 9> kPercentiles{1.0F, 5.0F, 25.0F, 50.0F, 75.0F, 95.0F, 98.0F, 99.0F, 99.5F};
+        std::vector<std::size_t> ranks;
+        for (const float pct : kPercentiles) {
+            const float position = (pct / 100.0F) * static_cast<float>(values.size() - 1);
+            ranks.push_back(static_cast<std::size_t>(std::floor(position)));
+            ranks.push_back(static_cast<std::size_t>(std::ceil(position)));
+        }
+        std::ranges::sort(ranks);
+        std::size_t start = 0;
+        for (const std::size_t rank : ranks) {
+            if (rank < start) continue;  // duplicate rank, already in place
+            std::nth_element(values.begin() + static_cast<std::ptrdiff_t>(start),
+                values.begin() + static_cast<std::ptrdiff_t>(rank), values.end());
+            start = rank + 1;
+        }
+    }
 
     TonalDistribution result;
     result.luma_p01 = percentile_sorted(values, 1.0F);
@@ -377,7 +410,9 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
     }
 
     const float anchor = std::max(midtone_anchor, 1.0e-10F);
-    for (size_t i = 0; i < luminance.values.size(); ++i) {
+    // Each pixel's weights are independent: parallel and bit-identical.
+    parallel_for_index(static_cast<std::ptrdiff_t>(luminance.values.size()), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
         const float y = std::max(luminance.values[i], 1.0e-10F);
         masks.exposure_ev.values[i] = std::log2(y / 0.18F);
         const float ev = std::log2(y / anchor);
@@ -398,7 +433,7 @@ ZoneMasks ImageStateAnalyzer::generate_zone_masks(const LuminanceImage& luminanc
         for (size_t zone = 0; zone < centers.size(); ++zone) {
             masks.zones[zone].values[i] = weights[zone] / sum;
         }
-    }
+    });
     return masks;
 }
 
@@ -459,10 +494,28 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
         }
     }
 
-    std::vector<float> chroma_values;
-    chroma_values.reserve(rgb_linear.pixel_count());
-    std::vector<float> relative_chroma_values;
-    relative_chroma_values.reserve(rgb_linear.pixel_count());
+    // Per-pixel colour maths (Oklch, log2) runs in parallel into arrays; the sums and
+    // bins below then accumulate them serially in pixel order, exactly as before, so
+    // the result is bit-identical (test_open_path_fingerprints).
+    const std::size_t count = rgb_linear.pixel_count();
+    std::vector<float> lightness_values(count);
+    std::vector<float> chroma_values(count);
+    std::vector<float> relative_chroma_values(count);
+    std::vector<float> hue_values(count);
+    std::vector<float> ev_values(count);
+    parallel_for_index(static_cast<std::ptrdiff_t>(count), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
+        const std::array<float, 3> source{rgb_linear.pixels[i * 3], rgb_linear.pixels[i * 3 + 1], rgb_linear.pixels[i * 3 + 2]};
+        const auto color = working_rgb_to_linear_srgb(source, space);
+        const auto oklch = rgb_to_oklch_pixel(color[0], color[1], color[2], space != WorkingRgbSpace::LinearSrgb);
+        lightness_values[i] = oklch[0];
+        chroma_values[i] = oklch[1];
+        relative_chroma_values[i] = oklch[0] > 0 ? oklch[1] / std::max(oklch[0], 1.0e-6F) : 0;
+        hue_values[i] = oklch[2];
+        const float luminance = working_rgb_luminance(source, space);
+        ev_values[i] = std::log2(std::max(luminance, 1.0e-10F) / 0.18F);
+    });
+
     ColorAnalysis result;
     double relative_chroma_sum = 0.0;
     std::size_t neutral_pixels = 0;
@@ -480,22 +533,17 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
     std::size_t neon_pixels = 0;
     std::array<float, 12> hue_counts{};
 
-    for (std::size_t i = 0; i < rgb_linear.pixel_count(); ++i) {
-        const std::array<float, 3> source{rgb_linear.pixels[i * 3], rgb_linear.pixels[i * 3 + 1], rgb_linear.pixels[i * 3 + 2]};
-        const auto color = working_rgb_to_linear_srgb(source, space);
-        const auto oklch = rgb_to_oklch_pixel(color[0], color[1], color[2], space != WorkingRgbSpace::LinearSrgb);
-
-        const float chroma = oklch[1];
-        const float relative_chroma = oklch[0] > 0 ? chroma / std::max(oklch[0], 1.0e-6F) : 0;
-        nonpositive_lightness_pixels += oklch[0] <= 0;
-        relative_chroma_values.push_back(relative_chroma);
+    for (std::size_t i = 0; i < count; ++i) {
+        const float lightness = lightness_values[i];
+        const float chroma = chroma_values[i];
+        const float relative_chroma = relative_chroma_values[i];
+        nonpositive_lightness_pixels += lightness <= 0;
         relative_chroma_sum += relative_chroma;
-        const bool neutral = oklch[0] > 0 && relative_chroma <= 0.025F;
-        const bool unreliable = neutral || oklch[0] < 0.01F;
+        const bool neutral = lightness > 0 && relative_chroma <= 0.025F;
+        const bool unreliable = neutral || lightness < 0.01F;
         neutral_pixels += neutral ? 1U : 0U;
         unreliable_pixels += unreliable ? 1U : 0U;
         high_chroma_pixels += !unreliable && relative_chroma > 0.30F ? 1U : 0U;
-        chroma_values.push_back(chroma);
         chroma_sum += chroma;
         neon_pixels += chroma > 0.18F ? 1U : 0U;
 
@@ -509,7 +557,7 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
         mid_chroma_sum += chroma * mid_weight;
         highlight_chroma_sum += chroma * highlight_weight;
 
-        const float hue_deg = oklch[2] * (180.0F / std::numbers::pi_v<float>);
+        const float hue_deg = hue_values[i] * (180.0F / std::numbers::pi_v<float>);
         int bin = static_cast<int>(std::floor(hue_deg / 30.0F));
         if (bin < 0) {
             bin = 0;
@@ -519,8 +567,7 @@ ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const Z
         const float hue_reliability = unreliable ? 0.0F
             : clamp01((relative_chroma - 0.025F) / 0.025F);
         hue_counts[static_cast<std::size_t>(bin)] += hue_reliability;
-        const float luminance = working_rgb_luminance(source, space);
-        const float ev = std::log2(std::max(luminance, 1.0e-10F) / 0.18F);
+        const float ev = ev_values[i];
         const int exposure_bin = std::clamp(static_cast<int>(std::floor(ev - ColorAnalysis::exposure_min_ev)),
             0, ColorAnalysis::exposure_bins - 1);
         const int chroma_bin = std::clamp(static_cast<int>(std::min(relative_chroma / ColorAnalysis::chroma_max, 1.0F)

@@ -2890,6 +2890,32 @@ void test_input_kind_classification() {
         expect(!cancelled_select.ok && cancelled_select.status == "cancelled", "a cancelled select reports cancelled");
         const auto reselected = session.select_file({.filename = test_raw});
         expect(reselected.ok, "after a cancelled select the session opens the photo");
+
+        // Exactness fingerprint for open-path speed work: the developed draft decode
+        // (pixels, luminance, clip masks, summary) and a Portra 400 preview rendered from
+        // it, which covers the analysis. Compare the printed values before and after a
+        // change to the decode, developer or analysis; they must not move.
+        std::uint64_t decode_hash = 1469598103934665603ULL;
+        const auto mix_bytes = [](std::uint64_t& hash, const void* data, std::size_t size) {
+            const auto* bytes = static_cast<const unsigned char*>(data);
+            for (std::size_t i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * 1099511628211ULL;
+        };
+        const auto& d = developed_decode.decoded;
+        mix_bytes(decode_hash, d.rgb_linear.pixels.data(), d.rgb_linear.pixels.size() * sizeof(float));
+        mix_bytes(decode_hash, d.luminance.values.data(), d.luminance.values.size() * sizeof(float));
+        mix_bytes(decode_hash, d.clipping_masks.red.data(), d.clipping_masks.red.size());
+        mix_bytes(decode_hash, d.clipping_masks.green.data(), d.clipping_masks.green.size());
+        mix_bytes(decode_hash, d.clipping_masks.blue.data(), d.clipping_masks.blue.size());
+        mix_bytes(decode_hash, d.summary.summary_json.data(), d.summary.summary_json.size());
+        dfee::NativePreviewRenderRequest render_request;
+        render_request.filename = test_raw;
+        render_request.stock = "portra_400";
+        const auto preview = session.render_preview(render_request);
+        expect(preview.ok, "fingerprint preview renders");
+        std::uint64_t preview_hash = 1469598103934665603ULL;
+        mix_bytes(preview_hash, preview.jpeg_bytes.data(), preview.jpeg_bytes.size());
+        std::cout << "  open fingerprint: decode=0x" << std::hex << decode_hash << " preview=0x" << preview_hash
+                  << std::dec << '\n';
     }
 
     const auto legacy_decode = dfee::decode_raw_image_from_file({
@@ -2902,6 +2928,80 @@ void test_input_kind_classification() {
     expect(!dfee::is_rendered_input(legacy_decode.decoded.metadata), "!dfee::is_rendered_input(legacy_decode.decoded.metadata)");
     std::cout << "  developed RAW: " << developed_decode.decoded.metadata.developer_profile << "\n";
 #endif
+}
+
+// Pins the open path's derived data, recorded from the serial implementation, so
+// speed work on it (parallel loops) must stay bit-identical:
+//  - analysis of a synthetic 1024 x 683 photo (tonal, zone masks, colour);
+//  - a synthetic 16-bit TIFF decode (pixels, luminance, clip masks, summary).
+// Recorded with this MSVC build; another toolchain may need its own values.
+void test_open_path_fingerprints() {
+    const auto check = [](const bool ok, const std::string& what) {
+        if (!ok) throw std::runtime_error("open path fingerprint: " + what);
+    };
+    const auto mix = [](std::uint64_t& hash, const void* data, std::size_t size) {
+        const auto* bytes = static_cast<const unsigned char*>(data);
+        for (std::size_t i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * 1099511628211ULL;
+    };
+    std::uint32_t lcg = 12345U;
+    const auto next = [&lcg] { lcg = lcg * 1664525U + 1013904223U; return static_cast<float>(lcg >> 8) / 16777216.0F; };
+
+    dfee::Image rgb(1024, 683, 3);
+    for (int y = 0; y < rgb.height; ++y)
+        for (int x = 0; x < rgb.width; ++x) {
+            const float exposure = std::exp2(-9.0F + 10.0F * static_cast<float>(x) / rgb.width);
+            const float hue = static_cast<float>(y) / rgb.height * 6.2831853F;
+            for (int c = 0; c < 3; ++c) {
+                const float tint = 0.5F + 0.45F * std::cos(hue + 2.0943951F * static_cast<float>(c));
+                rgb.at(x, y, c) = std::min(1.0F, exposure * tint * (0.8F + 0.4F * next()));
+            }
+        }
+    const auto luminance = dfee::compute_luminance(rgb);
+    dfee::ImageStateAnalyzer analyzer;
+    const auto tonal = analyzer.analyze_tonal(luminance, {{"R", 0.002F}, {"G", 0.0F}, {"B", 0.0F}});
+    const auto zones = analyzer.generate_zone_masks(luminance, tonal.midtone_anchor);
+    const auto colour = analyzer.analyze_color(rgb, zones);
+    std::uint64_t analysis = 1469598103934665603ULL;
+    for (const float v : {tonal.luma_p01, tonal.luma_p05, tonal.luma_p25, tonal.luma_p50, tonal.luma_p75,
+                          tonal.luma_p95, tonal.luma_p98, tonal.luma_p99, tonal.luma_p995, tonal.midtone_anchor})
+        mix(analysis, &v, sizeof v);
+    mix(analysis, zones.exposure_ev.values.data(), zones.exposure_ev.values.size() * sizeof(float));
+    for (const auto& zone : zones.zones) mix(analysis, zone.values.data(), zone.values.size() * sizeof(float));
+    for (const float v : {colour.sat_shadow_mean, colour.sat_mid_mean, colour.sat_highlight_mean, colour.sat_p95,
+                          colour.neon_risk, colour.hue_entropy, colour.red_orange_density, colour.green_yellow_density,
+                          colour.warm_cool_ratio, colour.cyan_blue_ratio, colour.mean_chroma,
+                          colour.relative_chroma_mean, colour.relative_chroma_p95, colour.neutral_ratio,
+                          colour.unreliable_hue_ratio, colour.nonpositive_lightness_ratio, colour.high_chroma_ratio})
+        mix(analysis, &v, sizeof v);
+    for (const auto& bin : colour.dominant_hue_bins) mix(analysis, bin.data(), bin.size());
+    mix(analysis, colour.reliable_hue_distribution.data(), colour.reliable_hue_distribution.size() * sizeof(float));
+    mix(analysis, colour.exposure_hue_chroma.data(), colour.exposure_hue_chroma.size() * sizeof(float));
+
+    std::uint64_t tiff = 1469598103934665603ULL;
+#if DFEE_HAS_OPENCV
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto fixture = repo_root / "raw_files" / "native_core_test_open_fingerprint.tif";
+    cv::Mat image(400, 600, CV_16UC3);
+    for (int y = 0; y < image.rows; ++y)
+        for (int x = 0; x < image.cols; ++x)
+            for (int c = 0; c < 3; ++c)
+                image.at<cv::Vec3w>(y, x)[c] = static_cast<std::uint16_t>(std::min(65535.0F,
+                    70000.0F * static_cast<float>(x + y * (c + 1) % 97) / 700.0F * next()));
+    check(cv::imwrite(fixture.string(), image), "write TIFF fixture");
+    const auto decoded = dfee::decode_raw_image_from_file({.filename = fixture.string(), .draft_mode = true});
+    std::filesystem::remove(fixture);
+    check(decoded.ok, "TIFF fixture decodes");
+    const auto& d = decoded.decoded;
+    mix(tiff, d.rgb_linear.pixels.data(), d.rgb_linear.pixels.size() * sizeof(float));
+    mix(tiff, d.luminance.values.data(), d.luminance.values.size() * sizeof(float));
+    mix(tiff, d.clipping_masks.red.data(), d.clipping_masks.red.size());
+    mix(tiff, d.clipping_masks.green.data(), d.clipping_masks.green.size());
+    mix(tiff, d.clipping_masks.blue.data(), d.clipping_masks.blue.size());
+    mix(tiff, d.summary.summary_json.data(), d.summary.summary_json.size());
+#endif
+    std::cout << "open path fingerprints: analysis=0x" << std::hex << analysis << " tiff=0x" << tiff << std::dec << '\n';
+    check(analysis == 0x740f31d39d2e9eeaULL, "analysis changed");
+    check(tiff == 0x93dc4575b63bf469ULL, "TIFF decode changed");
 }
 
 void test_cancel_token() {
@@ -6692,6 +6792,7 @@ int main() {
 #if DFEE_HAS_OPENCV
         test_input_kind_classification();
         test_cancel_token();
+        test_open_path_fingerprints();
         test_tiff_ingestion();
 #endif
         test_raw_failure_paths();

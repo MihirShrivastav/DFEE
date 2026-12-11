@@ -183,28 +183,46 @@ void fill_decoded_image_from_float_rgb(
     decoded.summary.image_height = height;
     decoded.summary.channels = channels;
 
+    const std::size_t pixel_count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    // Rows run in parallel; min, max and integer counts combine to exactly the serial
+    // result (a NaN is never selected, as before: each row starts from the same limit).
+    struct RowStats {
+        float min_value = std::numeric_limits<float>::max();
+        float max_value = std::numeric_limits<float>::lowest();
+        std::size_t clip_r = 0, clip_g = 0, clip_b = 0;
+    };
+    std::vector<RowStats> rows(static_cast<std::size_t>(height));
+    parallel_for_rows(height, [&](const int y) {
+        RowStats& row = rows[static_cast<std::size_t>(y)];
+        const std::size_t begin = static_cast<std::size_t>(y) * static_cast<std::size_t>(width);
+        for (std::size_t i = begin; i < begin + static_cast<std::size_t>(width); ++i) {
+            const float r = image_pixels[i * 3 + 0];
+            const float g = image_pixels[i * 3 + 1];
+            const float b = image_pixels[i * 3 + 2];
+            row.min_value = std::min({row.min_value, r, g, b});
+            row.max_value = std::max({row.max_value, r, g, b});
+            const std::uint8_t is_clip_r = r >= 0.99F ? 1 : 0;
+            const std::uint8_t is_clip_g = g >= 0.99F ? 1 : 0;
+            const std::uint8_t is_clip_b = b >= 0.99F ? 1 : 0;
+            decoded.clipping_masks.red[i] = is_clip_r;
+            decoded.clipping_masks.green[i] = is_clip_g;
+            decoded.clipping_masks.blue[i] = is_clip_b;
+            row.clip_r += is_clip_r;
+            row.clip_g += is_clip_g;
+            row.clip_b += is_clip_b;
+        }
+    });
     float min_value = std::numeric_limits<float>::max();
     float max_value = std::numeric_limits<float>::lowest();
     std::size_t clip_r = 0;
     std::size_t clip_g = 0;
     std::size_t clip_b = 0;
-    const std::size_t pixel_count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-
-    for (std::size_t i = 0; i < pixel_count; ++i) {
-        const float r = image_pixels[i * 3 + 0];
-        const float g = image_pixels[i * 3 + 1];
-        const float b = image_pixels[i * 3 + 2];
-        min_value = std::min({min_value, r, g, b});
-        max_value = std::max({max_value, r, g, b});
-        const std::uint8_t is_clip_r = r >= 0.99F ? 1 : 0;
-        const std::uint8_t is_clip_g = g >= 0.99F ? 1 : 0;
-        const std::uint8_t is_clip_b = b >= 0.99F ? 1 : 0;
-        decoded.clipping_masks.red[i] = is_clip_r;
-        decoded.clipping_masks.green[i] = is_clip_g;
-        decoded.clipping_masks.blue[i] = is_clip_b;
-        clip_r += is_clip_r;
-        clip_g += is_clip_g;
-        clip_b += is_clip_b;
+    for (const RowStats& row : rows) {
+        min_value = std::min(min_value, row.min_value);
+        max_value = std::max(max_value, row.max_value);
+        clip_r += row.clip_r;
+        clip_g += row.clip_g;
+        clip_b += row.clip_b;
     }
 
     decoded.summary.min_value = std::isfinite(min_value) ? min_value : 0.0F;

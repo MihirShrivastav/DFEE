@@ -5,6 +5,7 @@
 // Copyright 2006-2012 Adobe Systems Incorporated. Used under the Adobe DNG SDK license.
 
 #include "dfee/dcp_developer.hpp"
+#include "dfee/parallel.hpp"
 
 // Needs LibRaw (camera-RGB decode) and OpenCV (image buffers); compiled out otherwise.
 #if DFEE_HAS_LIBRAW && DFEE_HAS_OPENCV
@@ -1248,8 +1249,13 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         for (int c = 0; c < 3; ++c)
           channel_scale[c] =
               1 / (mosaic->codes_per_balanced_unit * audit.gains[c]);
-      for (int y = 0; y < img->height; ++y) {
+      // Rows convert in parallel; the per-row code counts are integers, so their sum
+      // is exactly the serial one.
+      std::vector<std::array<std::uint64_t, 6>> row_codes(static_cast<std::size_t>(img->height));
+      parallel_for_rows(img->height, [&](const int y) {
         auto *row = out.camera.ptr<cv::Vec3f>(y);
+        auto &codes = row_codes[static_cast<std::size_t>(y)];
+        codes.fill(0);
         for (int x = 0; x < img->width; ++x) {
           const std::size_t i =
               (static_cast<std::size_t>(y) * img->width + x) * 3;
@@ -1259,11 +1265,16 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
                     ? reinterpret_cast<const std::uint16_t *>(img->data)[i + c]
                     : img->data[i + c];
             row[x][c] = static_cast<float>(v * channel_scale[c]);
-            zero_codes[c] += v == 0;
-            maximum_codes[c] += v == (img->bits == 16 ? 65535 : 255);
+            codes[c] += v == 0;
+            codes[3 + c] += v == (img->bits == 16 ? 65535 : 255);
           }
         }
-      }
+      });
+      for (const auto &codes : row_codes)
+        for (int c = 0; c < 3; ++c) {
+          zero_codes[c] += codes[c];
+          maximum_codes[c] += codes[3 + c];
+        }
       LibRaw::dcraw_clear_mem(img);
       if (mosaic &&
           std::any_of(maximum_codes.begin(), maximum_codes.end(),
