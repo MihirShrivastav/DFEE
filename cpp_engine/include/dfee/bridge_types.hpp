@@ -124,6 +124,17 @@ struct NativeSelectResponse {
     NativeSelectDiagnostics diagnostics;
     NativeError error;
     NativeEngineMetadata engine;
+    bool from_prefetch = false;  // opened from EngineSession::prefetch_file's work
+};
+
+// EngineSession::prefetch_file. status: prefetched | recent (already held) | current
+// (the open photo) | cancelled | over_budget | disabled | error.
+struct NativePrefetchResponse {
+    bool ok = false;
+    std::string filename;
+    std::string status;
+    NativeError error;
+    NativeEngineMetadata engine;
 };
 
 struct NativeRawPreviewRequest {
@@ -201,6 +212,8 @@ struct NativeSessionCacheState {
     std::size_t export_analysis_bytes = 0;
     std::size_t total_estimated_bytes = 0;
     std::size_t cache_budget_bytes = 0;
+    std::string prefetched_filename;      // photo decoded ahead of time, empty if none
+    std::size_t prefetched_bytes = 0;
     std::size_t profile_cache_entries = 0;  // parsed stock + print profiles held
     std::size_t profile_loads = 0;          // YAML parses since the session started
     bool proxy_source_cached = false;

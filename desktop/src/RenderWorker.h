@@ -37,6 +37,9 @@ public slots:
     // Resolves Auto grain through the same native solver without rendering.
     void resolveAutoGrain(const dfee::NativePreviewRenderRequest& request);
 
+    // Decodes and analyses the likely next photo ahead of time (fix 6b).
+    void prefetch(const QString& file);
+
     // A small render of the open photo in another stock (a Films tile).
     void renderLookProxy(const dfee::NativeLookProxyRequest& request, const QString& stockId, qulonglong epoch);
 

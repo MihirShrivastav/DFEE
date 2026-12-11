@@ -10,6 +10,7 @@
 #include <QImage>
 #include <QMetaObject>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QVariantList>
 #include <QDebug>
 #include <QCryptographicHash>
@@ -106,6 +107,7 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
                 qInfo().noquote() << "DFEE open stage" << QString::fromStdString(timing.stage)
                                   << "ms=" + QString::number(timing.milliseconds, 'f', 3);
             }
+            if (selected.from_prefetch) qInfo().noquote() << "DFEE open from_prefetch=1";
         }
         if (selected.status == "cancelled") {
             // The user moved to another photo (EngineController::openFile cancelled
@@ -190,6 +192,31 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
         return;
     }
     doRender(request, detailMaxEdge, revision);
+}
+
+void RenderWorker::prefetch(const QString& file)
+{
+    QElapsedTimer clock;
+    clock.start();
+    QString status;
+    try {
+        dfee::NativeSelectRequest request;
+        request.filename = file.toStdString();
+        status = QString::fromStdString(session_->prefetch_file(request).status);
+    } catch (const std::exception& error) {
+        status = QStringLiteral("error");
+        qWarning().noquote() << "DFEE prefetch failed" << error.what();
+    }
+    if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+        const auto cache = session_->cache_state().cache;
+        qInfo().noquote() << "DFEE prefetch status=" + status << "ms=" + QString::number(clock.elapsed())
+                          << "file=" + QFileInfo(file).fileName()
+                          << "session_mb=" + QString::number(cache.total_estimated_bytes / (1024 * 1024));
+    }
+    QMetaObject::invokeMethod(controller_, "onPrefetchDone", Qt::QueuedConnection,
+                              Q_ARG(QString, file), Q_ARG(QString, status));
+    QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
+                              Qt::QueuedConnection, Q_ARG(bool, false));
 }
 
 void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision)

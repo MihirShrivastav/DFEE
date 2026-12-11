@@ -43,6 +43,15 @@ public:
     // the user has already moved to another photo. The session stays usable; the next
     // select_file starts uncancelled.
     void cancel_pending_open() noexcept { open_cancel_.cancel(); }
+    // Decodes and analyses a photo ahead of time (the likely next one) so that
+    // select_file can open it without decoding. Runs on the session's thread like any
+    // other call; it keeps one prefetched photo and never changes the open one.
+    [[nodiscard]] NativePrefetchResponse prefetch_file(const NativeSelectRequest& request);
+    // Thread-safe. allow_prefetch arms the prefetch token before a prefetch is queued;
+    // cancel_prefetch stops a queued or running prefetch (status "cancelled") so that
+    // user work never waits for it.
+    void allow_prefetch() noexcept { prefetch_cancel_.reset(); }
+    void cancel_prefetch() noexcept { prefetch_cancel_.cancel(); }
     [[nodiscard]] NativeRawMetadataResponse read_raw_metadata(const NativeRawMetadataRequest& request) const;
     [[nodiscard]] NativeRawDecodeResponse decode_raw(const NativeRawDecodeRequest& request);
     [[nodiscard]] NativeRawPreviewResponse raw_preview(const NativeRawPreviewRequest& request);
@@ -160,6 +169,12 @@ private:
     [[nodiscard]] std::uint64_t estimated_session_cache_bytes() const;
     void clear_decode_caches();
     void refresh_preview_cache_from_draft();
+    [[nodiscard]] static CachedPreview make_preview_cache(const CachedDecode& draft);
+    [[nodiscard]] static CachedPreviewAnalysis analyze_preview_caches(
+        const std::string& filename, const CachedDecode& draft, const CachedPreview& preview);
+    [[nodiscard]] static NativeRawPreviewResponse encode_preview_cache(
+        const CachedPreview& preview, const std::string& filename, int max_edge);
+    [[nodiscard]] static std::uint64_t recent_photo_bytes(const ResearchRecentPhoto& photo);
     // Parsed profiles, cached by id and re-read when the YAML's mtime changes.
     [[nodiscard]] FilmStockProfile film_profile(const std::string& stock_id);
     [[nodiscard]] PrintStockProfile print_profile(const std::string& print_stock_id);
@@ -227,6 +242,11 @@ private:
     };
     std::optional<DeveloperIdentityReading> developer_identity_reading_;
     CancelToken open_cancel_;
+    // Fix 6b: one photo decoded ahead of time; consumed by select_file when it matches.
+    std::optional<ResearchRecentPhoto> prefetched_photo_;
+    // All session caches together, prefetched photo included; above it the prefetch is dropped.
+    static constexpr std::uint64_t kPrefetchSessionLimitBytes = 512ULL * 1024 * 1024;
+    CancelToken prefetch_cancel_;
     [[nodiscard]] std::optional<std::string> developer_identity_for(const std::filesystem::path& source);
     std::string research_selected_color_space_;
     std::optional<CachedExportAnalysis> export_analysis_cache_;

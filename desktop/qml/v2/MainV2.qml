@@ -87,7 +87,24 @@ ApplicationWindow {
         if (engine.lightroomRoundTrip) engine.exportImage();
         else exportSheet.open();
     }
+    // Browsing direction; the neighbour that way is decoded ahead of time (fix 6b).
+    property int lastNavStep: 1
+    function prefetchNeighbour() {
+        const files = library.files;
+        if (!files || files.length === 0 || engine.currentFile.length === 0) { engine.setPrefetchHint(""); return; }
+        const cur = engine.currentFile.toLowerCase();
+        for (let i = 0; i < files.length; ++i) {
+            if (files[i].path.toLowerCase() !== cur) continue;
+            const n = i + root.lastNavStep;
+            engine.setPrefetchHint(n >= 0 && n < files.length ? Qt.resolvedUrl("file:///" + files[n].path) : "");
+            return;
+        }
+        engine.setPrefetchHint("");
+    }
+    Connections { target: engine; function onCurrentFileChanged() { root.prefetchNeighbour(); } }
+    Connections { target: library; function onFilesChanged() { root.prefetchNeighbour(); } }
     function navigatePhoto(step) {
+        root.lastNavStep = step > 0 ? 1 : -1;
         const files = library.files;
         if (files.length === 0) return;
         const cur = engine.currentFile.toLowerCase();

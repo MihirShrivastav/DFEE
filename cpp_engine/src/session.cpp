@@ -2622,6 +2622,18 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                     incoming = std::move(research_recent_photo_);
                 }
                 research_recent_photo_.reset();
+                if (!incoming && research && incoming_time_ok && !ec && incoming_identity && incoming_developer &&
+                    prefetched_photo_ && prefetched_photo_->filename == request.filename) {
+                    if (prefetched_photo_->file_identity == *incoming_identity &&
+                        prefetched_photo_->developer_identity == *incoming_developer &&
+                        prefetched_photo_->modified == incoming_time &&
+                        prefetched_photo_->size == incoming_size &&
+                        prefetched_photo_->color_space == request.color_space) {
+                        incoming = std::move(prefetched_photo_);
+                        result.from_prefetch = true;
+                    }
+                    prefetched_photo_.reset();   // used, or stale: never kept for this file
+                }
                 if (research && research_selected_modified_ && research_selected_identity_ &&
                     research_selected_developer_identity_ && draft_decode_cache_ && preview_cache_ &&
                     preview_analysis_cache_ && !selected_filename_.empty()) {
@@ -2662,7 +2674,10 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                 research_selected_developer_identity_ = incoming_developer;
                 research_selected_color_space_ = request.color_space;
             }
-            if (!research) research_recent_photo_.reset();
+            if (!research) {
+                research_recent_photo_.reset();
+                prefetched_photo_.reset();
+            }
             selected_filename_ = request.filename;
         }
         {
@@ -4823,6 +4838,10 @@ NativeSessionCacheStateResponse EngineSession::cache_state() const {
             spatial_masks_bytes(export_analysis_cache_->spatial_masks);
     }
     response.cache.total_estimated_bytes = estimated_session_cache_bytes();
+    if (prefetched_photo_) {
+        response.cache.prefetched_filename = prefetched_photo_->filename;
+        response.cache.prefetched_bytes = recent_photo_bytes(*prefetched_photo_);
+    }
     if (const auto cache_budget = parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
         response.cache.cache_budget_bytes = static_cast<std::size_t>(*cache_budget);
     }
@@ -4873,9 +4892,17 @@ void EngineSession::populate_preview_analysis_cache(
         return;
     }
 
-    const auto& preview = *preview_cache_;
-    const auto& draft = *draft_decode_cache_;
+    preview_analysis_cache_ = analyze_preview_caches(filename, *draft_decode_cache_, *preview_cache_);
+    solver_input = preview_analysis_cache_->solver_input;
+    zone_masks = preview_analysis_cache_->zone_masks;
+    spatial_masks = preview_analysis_cache_->spatial_masks;
+}
 
+EngineSession::CachedPreviewAnalysis EngineSession::analyze_preview_caches(
+    const std::string& filename, const CachedDecode& draft, const CachedPreview& preview) {
+    SolverInput solver_input;
+    ZoneMasks zone_masks;
+    SpatialMasks spatial_masks;
     ImageStateAnalyzer analyzer;
     solver_input.provenance = analysis_provenance(draft.decoded.metadata, preview.rgb_linear.width, preview.rgb_linear.height);
     solver_input.clipping_ratios = {
@@ -4908,11 +4935,11 @@ void EngineSession::populate_preview_analysis_cache(
         solver_input.raw_iso = draft.decoded.metadata.iso;
     }
 
-    preview_analysis_cache_ = CachedPreviewAnalysis{
+    return CachedPreviewAnalysis{
         .filename = filename,
-        .solver_input = solver_input,
-        .zone_masks = zone_masks,
-        .spatial_masks = spatial_masks,
+        .solver_input = std::move(solver_input),
+        .zone_masks = std::move(zone_masks),
+        .spatial_masks = std::move(spatial_masks),
     };
 }
 
@@ -4949,16 +4976,18 @@ std::uint64_t EngineSession::estimated_session_cache_bytes() const {
     if (research_geometry_checkpoint_) total += image_bytes(research_geometry_checkpoint_->image);
     if (research_post_film_checkpoint_) total += image_bytes(research_post_film_checkpoint_->image);
     if (research_proxy_geometry_checkpoint_) total += image_bytes(research_proxy_geometry_checkpoint_->image);
-    if (research_recent_photo_) {
-        const auto& recent = *research_recent_photo_;
-        if (recent.draft) total += decoded_raw_bytes(recent.draft->decoded);
-        if (recent.preview) {
-            total += image_bytes(recent.preview->rgb_linear) + luminance_bytes(recent.preview->luminance);
-        }
-        if (recent.raw_preview) total += recent.raw_preview->jpeg_bytes.size();
-        if (recent.analysis) {
-            total += zone_masks_bytes(recent.analysis->zone_masks) + spatial_masks_bytes(recent.analysis->spatial_masks);
-        }
+    if (research_recent_photo_) total += recent_photo_bytes(*research_recent_photo_);
+    if (prefetched_photo_) total += recent_photo_bytes(*prefetched_photo_);
+    return total;
+}
+
+std::uint64_t EngineSession::recent_photo_bytes(const ResearchRecentPhoto& photo) {
+    std::uint64_t total = 0;
+    if (photo.draft) total += decoded_raw_bytes(photo.draft->decoded);
+    if (photo.preview) total += image_bytes(photo.preview->rgb_linear) + luminance_bytes(photo.preview->luminance);
+    if (photo.raw_preview) total += photo.raw_preview->jpeg_bytes.size();
+    if (photo.analysis) {
+        total += zone_masks_bytes(photo.analysis->zone_masks) + spatial_masks_bytes(photo.analysis->spatial_masks);
     }
     return total;
 }
@@ -4967,6 +4996,10 @@ void EngineSession::enforce_session_cache_budget() {
     const auto cache_budget = parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
     if (!cache_budget) {
         // The research recent-photo cache shares its limit with all session caches.
+        // A prefetched photo is a guess, so it goes first.
+        if (prefetched_photo_ && estimated_session_cache_bytes() > kPrefetchSessionLimitBytes) {
+            prefetched_photo_.reset();
+        }
         if (research_recent_photo_ && estimated_session_cache_bytes() > 256ULL * 1024 * 1024) {
             research_recent_photo_.reset();
         }
@@ -4978,6 +5011,7 @@ void EngineSession::enforce_session_cache_budget() {
     research_post_film_checkpoint_.reset();
     research_proxy_geometry_checkpoint_.reset();
     research_recent_photo_.reset();
+    prefetched_photo_.reset();
 
     const auto over_budget = [this, &cache_budget]() {
         return estimated_session_cache_bytes() > *cache_budget;
@@ -5045,16 +5079,20 @@ void EngineSession::refresh_preview_cache_from_draft() {
         return;
     }
 
-    CachedPreview preview;
-    preview.filename = draft_decode_cache_->filename;
-    preview.source_width = draft_decode_cache_->decoded.source_width;
-    preview.source_height = draft_decode_cache_->decoded.source_height;
-    preview.rgb_linear = resize_image_to_max_edge(draft_decode_cache_->decoded.rgb_linear, 1024);
-    preview.luminance = compute_luminance(preview.rgb_linear);
-    preview.rendered_input = is_rendered_input(draft_decode_cache_->decoded.metadata);
-    preview_cache_ = std::move(preview);
+    preview_cache_ = make_preview_cache(*draft_decode_cache_);
     raw_preview_jpeg_cache_.reset();
     preview_analysis_cache_.reset();
+}
+
+EngineSession::CachedPreview EngineSession::make_preview_cache(const CachedDecode& draft) {
+    CachedPreview preview;
+    preview.filename = draft.filename;
+    preview.source_width = draft.decoded.source_width;
+    preview.source_height = draft.decoded.source_height;
+    preview.rgb_linear = resize_image_to_max_edge(draft.decoded.rgb_linear, 1024);
+    preview.luminance = compute_luminance(preview.rgb_linear);
+    preview.rendered_input = is_rendered_input(draft.decoded.metadata);
+    return preview;
 }
 
 NativeRawPreviewResponse EngineSession::encode_raw_preview(const std::string& filename, const int max_edge) const {
@@ -5080,9 +5118,23 @@ NativeRawPreviewResponse EngineSession::encode_raw_preview(const std::string& fi
         return response;
     }
 
-    const Image preview_rgb = (max_edge > 0 && std::max(preview_cache_->rgb_linear.width, preview_cache_->rgb_linear.height) > max_edge)
-        ? resize_image_to_max_edge(preview_cache_->rgb_linear, max_edge)
-        : preview_cache_->rgb_linear;
+    return encode_preview_cache(*preview_cache_, filename, max_edge);
+#endif
+}
+
+NativeRawPreviewResponse EngineSession::encode_preview_cache(
+    const CachedPreview& preview, const std::string& filename, const int max_edge) {
+    NativeRawPreviewResponse response;
+    response.filename = filename;
+#if !DFEE_HAS_OPENCV
+    (void)preview;
+    (void)max_edge;
+    response.status = "unavailable";
+    return response;
+#else
+    const Image preview_rgb = (max_edge > 0 && std::max(preview.rgb_linear.width, preview.rgb_linear.height) > max_edge)
+        ? resize_image_to_max_edge(preview.rgb_linear, max_edge)
+        : preview.rgb_linear;
 
     response = encode_preview_jpeg_bytes(preview_rgb, filename);
     if (!response.ok && response.error.code == "PREVIEW_RENDER_ENCODE_FAILED") {
@@ -5091,6 +5143,85 @@ NativeRawPreviewResponse EngineSession::encode_raw_preview(const std::string& fi
     }
     return response;
 #endif
+}
+
+NativePrefetchResponse EngineSession::prefetch_file(const NativeSelectRequest& request) {
+    NativePrefetchResponse response;
+    response.filename = request.filename;
+    response.engine = build_engine_metadata();
+    const auto finish = [&response](const bool ok, std::string status) {
+        response.ok = ok;
+        response.status = std::move(status);
+        finalize_engine_metadata(response.engine);
+        return response;
+    };
+    if (!optimization_enabled("DFEE_RESEARCH_PREFETCH_NEXT") ||
+        !optimization_enabled("DFEE_RESEARCH_RECENT_PHOTO_CACHE") ||
+        parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
+        prefetched_photo_.reset();
+        return finish(false, "disabled");
+    }
+    if (request.filename.empty() || request.filename == selected_filename_) return finish(true, "current");
+
+    try {
+        const auto raw_path = raw_dir_ / request.filename;
+        std::error_code ec;
+        const auto modified = std::filesystem::last_write_time(raw_path, ec);
+        const auto size = !ec ? std::filesystem::file_size(raw_path, ec) : 0;
+        const auto identity = !ec ? research_file_identity(raw_path) : std::nullopt;
+        const auto developer = identity ? developer_identity_for(raw_path) : std::nullopt;
+        if (ec || !identity || !developer) return finish(false, "error");
+        const auto matches = [&](const std::optional<ResearchRecentPhoto>& photo) {
+            return photo && photo->filename == request.filename && photo->file_identity == *identity &&
+                photo->developer_identity == *developer && photo->modified == modified &&
+                photo->size == size && photo->color_space == request.color_space;
+        };
+        if (matches(prefetched_photo_)) return finish(true, "prefetched");
+        if (matches(research_recent_photo_)) return finish(true, "recent");
+        prefetched_photo_.reset();
+        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+
+        auto decoded = decode_raw_image_from_file({
+            .filename = raw_path.string(),
+            .draft_mode = true,
+            .color_space = request.color_space,
+            .raw_profiles_dir = (project_root_ / "profiles" / "raw").string(),
+            .cancel = &prefetch_cancel_,
+        });
+        if (decoded.status == "cancelled" || prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        if (!decoded.ok) {
+            response.error = decoded.error;
+            return finish(false, "error");
+        }
+        CachedDecode draft{.filename = request.filename, .draft_mode = true, .decoded = std::move(decoded.decoded)};
+        CachedPreview preview = make_preview_cache(draft);
+        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        const auto encoded = encode_preview_cache(preview, request.filename, 1024);
+        if (!encoded.ok) {
+            response.error = encoded.error;
+            return finish(false, "error");
+        }
+        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        auto analysis = analyze_preview_caches(request.filename, draft, preview);
+
+        ResearchRecentPhoto photo{request.filename, modified, size, *identity, *developer, request.color_space,
+            std::move(draft), std::move(preview),
+            CachedRawPreviewJpeg{.filename = request.filename, .max_edge = 1024, .jpeg_bytes = encoded.jpeg_bytes},
+            std::move(analysis)};
+        if (estimated_session_cache_bytes() + recent_photo_bytes(photo) > kPrefetchSessionLimitBytes) {
+            return finish(false, "over_budget");
+        }
+        prefetched_photo_ = std::move(photo);
+    } catch (const NativeException& error) {
+        response.error = error.error();
+        prefetched_photo_.reset();
+        return finish(false, "error");
+    } catch (const std::exception& error) {
+        response.error = {.code = "PREFETCH_FAILED", .user_message = "", .detail = error.what()};
+        prefetched_photo_.reset();
+        return finish(false, "error");
+    }
+    return finish(true, "prefetched");
 }
 
 }  // namespace dfee

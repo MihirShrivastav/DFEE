@@ -393,3 +393,33 @@ in `test_open_path_fingerprints`.
 | DNG | 4377 ms | 3817 ms |
 
 Analysis per open fell from ~0.53 s to ~0.22 s. Revisits are unchanged (~0.2 s).
+
+## Fix 6b: Prefetching the Next Photo (2026-12-11)
+
+`run.sh browse_next`: open 0481027099.dng, pause 7 s, step Right three times and
+Left once through E:/new_raws (CR3 files). Baseline: shipped defaults with only
+`DFEE_RESEARCH_PREFETCH_NEXT=0`.
+
+| Step | Prefetch off | Prefetch on |
+|---|---|---|
+| Next photo 1 | 1227 ms | 274 ms (from prefetch) |
+| Next photo 2 | 1124 ms | 256 ms (from prefetch) |
+| Next photo 3 | 1427 ms | 255 ms (from prefetch) |
+| Back one photo | 229 ms | 261 ms (recent-photo cache) |
+
+Each prefetch took 0.9–1.2 s and started ~1.7 s after the photo was shown. Session
+caches peaked at 274 MB.
+
+**Cost: an edit during a running prefetch** (`run.sh prefetch_yield`: a sweep starts
+2.1 s after the photo is shown, inside the prefetch):
+
+| Sweep | Prefetch off: first frame | Prefetch on: first frame |
+|---|---|---|
+| Saturation | 91 ms | 207 ms |
+| Exposure | 67 ms | 181 ms |
+
+The prefetch was cancelled after 487–544 ms of work and finished at the next quiet
+moment. The extra ~110 ms is LibRaw reaching a cancel point in the CR3 decoder; for
+RW2 it can be up to ~1 s. Moving the decode off the worker thread is listed as the
+follow-up. Random-order opens (`run.sh browse`) are unchanged: no library folder is
+selected there, so nothing is prefetched.

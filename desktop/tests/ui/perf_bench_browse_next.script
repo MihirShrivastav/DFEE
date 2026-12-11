@@ -1,0 +1,25 @@
+# Sequential browsing (fix 6b): open a photo, pause like a user looking at it, then
+# step to the next photo with the arrow key (16777236 Right, 16777234 Left). With
+# prefetch on, each next photo was decoded during the pause; the log shows
+# "DFEE open from_prefetch=1" for it.
+call:library.selectFolder=E:/new_raws
+open:E:/new_raws/0481027099.dng
+waitfor:engine.hasImage=true,60000
+wait:7000
+key:16777236
+waitfor:engine.currentFile=E:/new_raws/069A9190.CR3,5000
+waitfor:engine.hasImage=true,60000
+wait:7000
+key:16777236
+waitfor:engine.currentFile=E:/new_raws/069A9362.CR3,5000
+waitfor:engine.hasImage=true,60000
+wait:7000
+key:16777236
+waitfor:engine.currentFile=E:/new_raws/069A9468.CR3,5000
+waitfor:engine.hasImage=true,60000
+wait:7000
+key:16777234
+waitfor:engine.currentFile=E:/new_raws/069A9362.CR3,5000
+waitfor:engine.hasImage=true,60000
+wait:2500
+quit

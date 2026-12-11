@@ -153,6 +153,9 @@ public:
     }
 
     Q_INVOKABLE void openFile(const QUrl& url);
+    // The photo the user is likely to open next (QML: the neighbour in the browsing
+    // direction). Decoded ahead of time once the worker is idle (fix 6b).
+    Q_INVOKABLE void setPrefetchHint(const QUrl& url);
     Q_INVOKABLE void setPreviewDetail(int maxEdge);
     Q_INVOKABLE void requestExposureComparison();
     Q_INVOKABLE void selectExposureComparison(int index);
@@ -300,6 +303,7 @@ public:
     // cannot re-trigger it, and show the reason.
     Q_INVOKABLE void onOpenFailed(const QString& msg);
     Q_INVOKABLE void onWorkerBusyChanged(bool busy);
+    Q_INVOKABLE void onPrefetchDone(const QString& file, const QString& status);
     Q_INVOKABLE void onExportDone(const QString& msg);
     Q_INVOKABLE void onAutoGrainResolved(bool ok, double strength, double size,
                                          double roughness, const QString& error);
@@ -414,6 +418,18 @@ private:
     bool throttlePreviews_ = true;
     bool holdTilesWhileEditing_ = true;
     bool cancelOpens_ = true;  // cancel an open the user has already left (DFEE_RESEARCH_CANCEL_OPEN)
+    // Fix 6b: decode the likely next photo while the user looks at this one
+    // (DFEE_RESEARCH_PREFETCH_NEXT). Lowest priority: after renders and film tiles,
+    // after a quiet period, and cancelled by any request that needs the worker.
+    void maybeSchedulePrefetch();
+    void startPrefetch();
+    void yieldPrefetch();
+    bool prefetchNext_ = true;
+    bool prefetching_ = false;
+    QString prefetchHint_;
+    QString prefetchInFlight_;
+    QString prefetchAttempted_;   // "<current>\n<hint>" already prefetched (or failed) once
+    QTimer prefetchTimer_;
     QElapsedTimer lastEditClock_;                  // since the last edit; holds the film tiles
     QTimer tileHoldTimer_;
     bool exposureComparisonReady_ = false;

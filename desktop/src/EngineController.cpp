@@ -119,6 +119,9 @@ EngineController::EngineController(PreviewImageProvider* provider,
     throttlePreviews_ = qgetenv("DFEE_RESEARCH_PREVIEW_THROTTLE") != "0";
     holdTilesWhileEditing_ = qgetenv("DFEE_RESEARCH_TILE_HOLD") != "0";
     cancelOpens_ = qgetenv("DFEE_RESEARCH_CANCEL_OPEN") != "0";
+    prefetchNext_ = qgetenv("DFEE_RESEARCH_PREFETCH_NEXT") != "0";
+    prefetchTimer_.setSingleShot(true);
+    connect(&prefetchTimer_, &QTimer::timeout, this, &EngineController::startPrefetch);
     tileHoldTimer_.setSingleShot(true);
     connect(&tileHoldTimer_, &QTimer::timeout, this, &EngineController::pumpLookTiles);
     connect(&previewDebounceTimer_, &QTimer::timeout,
@@ -981,6 +984,7 @@ void EngineController::openFile(const QUrl& url)
     }
 
     const QString file = url.toLocalFile();
+    prefetchTimer_.stop();
     ++requestedOpenRevision_;
     logPreviewRevision("request", ++requestedPreviewRevision_);
     // Frames of the photo being left are older than this and are never shown again.
@@ -1007,6 +1011,8 @@ void EngineController::openFile(const QUrl& url)
         // shown. Thread-safe; if the worker is rendering instead, the next open
         // resets the flag unused.
         if (file != currentFile_ && cancelOpens_) session_->cancel_pending_open();
+        // A prefetch of this very photo is the open's own work: let it finish.
+        if (file != prefetchInFlight_) yieldPrefetch();
         // Latch the latest file for the pending open; mark it as an open (not
         // a plain re-render) so onWorkerBusyChanged posts openAndRender, which
         // runs select_file + decode_raw before rendering.
@@ -1053,6 +1059,7 @@ void EngineController::scheduleRender(bool fastGeometry)
     lastEditClock_.start();
 
     if (workerBusy_) {
+        yieldPrefetch();
         dirty_ = true;
         dirtyFastGeometry_ = fastGeometry;
         return;
@@ -1075,6 +1082,7 @@ void EngineController::requestExposureComparison()
 {
     if (!hasImage_ || currentFile_.isEmpty() || exporting_ || exposureComparisonPending_ || !peekStock_.isEmpty()) return;
     if (workerBusy_ || previewDebounceTimer_.isActive()) {
+        yieldPrefetch();
         status_ = QStringLiteral("Wait for the current preview before comparing exposure.");
         emit statusChanged();
         return;
@@ -1145,6 +1153,7 @@ void EngineController::dispatchScheduledRender()
     if (currentFile_.isEmpty() || exporting_) return;
 
     if (workerBusy_) {
+        yieldPrefetch();
         dirty_ = true;
         return;
     }
@@ -1447,6 +1456,7 @@ void EngineController::exportImage()
         : "Exporting full resolution...";
     emit statusChanged();
     const dfee::NativeExportRequest request = buildExportRequest();
+    yieldPrefetch();                      // the export queues behind a running prefetch
     QMetaObject::invokeMethod(worker_, [worker = worker_, request]() {
         worker->exportImage(request);
     }, Qt::QueuedConnection);
@@ -1539,6 +1549,10 @@ void EngineController::onOpenFailed(const QString& msg)
 void EngineController::onWorkerBusyChanged(bool busy)
 {
     workerBusy_ = busy;
+    if (!busy) {
+        prefetching_ = false;
+        prefetchInFlight_.clear();
+    }
     if (!busy && dirty_) {
         dirty_ = false;
 
@@ -1576,7 +1590,62 @@ void EngineController::onWorkerBusyChanged(bool busy)
         }
     } else if (!busy) {
         pumpLookTiles();
+        if (!workerBusy_) maybeSchedulePrefetch();
     }
+}
+
+// ── Prefetch (fix 6b) ───────────────────────────────────────────────────
+
+namespace {
+constexpr int kPrefetchQuietMs = 1000;   // after the worker went idle and after the last edit
+}
+
+void EngineController::setPrefetchHint(const QUrl& url)
+{
+    prefetchHint_ = url.isEmpty() ? QString() : url.toLocalFile();
+    if (!workerBusy_) maybeSchedulePrefetch();
+}
+
+void EngineController::maybeSchedulePrefetch()
+{
+    if (!prefetchNext_ || prefetchHint_.isEmpty() || prefetchHint_ == currentFile_ || !hasImage_) return;
+    if (currentFile_ + QLatin1Char('\n') + prefetchHint_ == prefetchAttempted_) return;
+    prefetchTimer_.start(kPrefetchQuietMs);
+}
+
+void EngineController::startPrefetch()
+{
+    if (!prefetchNext_ || workerBusy_ || dirty_ || exporting_ || grainResolving_ || !hasImage_ ||
+        exposureComparisonPending_ || !peekStock_.isEmpty() || previewDebounceTimer_.isActive() ||
+        !tileQueue_.isEmpty() || prefetchHint_.isEmpty() || prefetchHint_ == currentFile_) {
+        return;   // the next idle moment schedules it again
+    }
+    if (lastEditClock_.isValid() && lastEditClock_.elapsed() < kPrefetchQuietMs) {
+        prefetchTimer_.start(static_cast<int>(kPrefetchQuietMs - lastEditClock_.elapsed()));
+        return;
+    }
+    const QString key = currentFile_ + QLatin1Char('\n') + prefetchHint_;
+    if (key == prefetchAttempted_) return;
+    prefetchAttempted_ = key;
+    prefetching_ = true;
+    prefetchInFlight_ = prefetchHint_;
+    workerBusy_ = true;
+    session_->allow_prefetch();           // armed before queueing: a cancel from now on sticks
+    const QString file = prefetchHint_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, file]() { worker->prefetch(file); },
+                              Qt::QueuedConnection);
+}
+
+void EngineController::yieldPrefetch()
+{
+    if (prefetching_) session_->cancel_prefetch();
+}
+
+void EngineController::onPrefetchDone(const QString& file, const QString& status)
+{
+    Q_UNUSED(file);
+    // Cancelled by the user's own work: try again at the next idle moment.
+    if (status == QLatin1String("cancelled")) prefetchAttempted_.clear();
 }
 
 // ── Peek ────────────────────────────────────────────────────────────────

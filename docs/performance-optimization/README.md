@@ -39,6 +39,7 @@ kill switch: set it to `0` to return to the plain path.
 | Throttled preview dispatch instead of a 90 ms debounce (desktop) | `DFEE_RESEARCH_PREVIEW_THROTTLE` |
 | Holding film tiles until 800 ms after the last edit (desktop) | `DFEE_RESEARCH_TILE_HOLD` |
 | Cancelling the open of a photo the user already left (desktop) | `DFEE_RESEARCH_CANCEL_OPEN` |
+| Prefetching the next photo in the library (engine and desktop) | `DFEE_RESEARCH_PREFETCH_NEXT` |
 
 Two later changes have no kill switch:
 - the embedded camera preview shown while a photo opens, which is display only;

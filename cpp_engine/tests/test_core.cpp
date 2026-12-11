@@ -3004,6 +3004,116 @@ void test_open_path_fingerprints() {
     check(tiff == 0x93dc4575b63bf469ULL, "TIFF decode changed");
 }
 
+#if DFEE_HAS_OPENCV
+// Fix 6b: the next photo is decoded and analysed ahead of time, then opened from that
+// work. The prefetched open must render exactly what a fresh open renders.
+void test_prefetch_next_photo() {
+    const auto check = [](const bool ok, const std::string& what) {
+        if (!ok) throw std::runtime_error("prefetch: " + what);
+    };
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto raw_dir = repo_root / "raw_files";
+    const std::string name_a = "native_core_test_prefetch_a.tif";
+    const std::string name_b = "native_core_test_prefetch_b.tif";
+    const auto write_fixture = [&](const std::string& name, const int seed) {
+        cv::Mat image(400, 600, CV_16UC3);
+        for (int y = 0; y < image.rows; ++y)
+            for (int x = 0; x < image.cols; ++x)
+                for (int c = 0; c < 3; ++c)
+                    image.at<cv::Vec3w>(y, x)[c] = static_cast<std::uint16_t>(
+                        (x * (37 + seed) + y * (c + 3) * (11 + seed)) % 60000 + 2000);
+        check(cv::imwrite((raw_dir / name).string(), image), "write " + name);
+    };
+    struct Cleanup {
+        std::filesystem::path a, b;
+        ~Cleanup() { std::filesystem::remove(a); std::filesystem::remove(b); }
+    } cleanup{raw_dir / name_a, raw_dir / name_b};
+    write_fixture(name_a, 0);
+    write_fixture(name_b, 5);
+
+    const auto render_hash = [](dfee::EngineSession& session, const std::string& name) {
+        dfee::NativePreviewRenderRequest request;
+        request.filename = name;
+        request.stock = "portra_400";
+        const auto preview = session.render_preview(request);
+        if (!preview.ok) throw std::runtime_error("prefetch: render " + name);
+        std::uint64_t hash = 1469598103934665603ULL;
+        for (const auto byte : preview.jpeg_bytes) hash = (hash ^ byte) * 1099511628211ULL;
+        return hash;
+    };
+    std::uint64_t reference = 0;
+    {
+        dfee::EngineSession fresh(repo_root);
+        check(fresh.select_file({.filename = name_b}).ok, "fresh open of B");
+        reference = render_hash(fresh, name_b);
+    }
+
+    {
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A");
+        const auto current = session.prefetch_file({.filename = name_a});
+        check(current.status == "current", "prefetching the open photo does nothing, got " + current.status);
+        session.allow_prefetch();
+        const auto ahead = session.prefetch_file({.filename = name_b});
+        check(ahead.ok && ahead.status == "prefetched", "prefetch B, got " + ahead.status);
+        check(session.cache_state().cache.prefetched_filename == name_b, "B is held as the prefetched photo");
+        check(session.cache_state().cache.prefetched_bytes > 0, "prefetched bytes are counted");
+        check(session.cache_state().cache.selected_filename == name_a, "A stays the open photo");
+        const auto opened = session.select_file({.filename = name_b});
+        check(opened.ok && opened.from_prefetch, "opening B uses the prefetched work");
+        check(session.cache_state().cache.prefetched_filename.empty(), "the prefetched slot is consumed");
+        check(render_hash(session, name_b) == reference, "prefetched open renders exactly like a fresh open");
+    }
+
+    {
+        // A cancel requested before the worker reaches the prefetch still stops it.
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A (cancel)");
+        session.allow_prefetch();
+        session.cancel_prefetch();
+        const auto cancelled = session.prefetch_file({.filename = name_b});
+        check(!cancelled.ok && cancelled.status == "cancelled", "cancelled prefetch, got " + cancelled.status);
+        check(session.cache_state().cache.prefetched_filename.empty(), "a cancelled prefetch keeps nothing");
+        check(session.cache_state().cache.selected_filename == name_a, "cancel leaves A open");
+    }
+
+    {
+        // A file changed after its prefetch is decoded again, never shown stale.
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A (stale)");
+        session.allow_prefetch();
+        check(session.prefetch_file({.filename = name_b}).ok, "prefetch B (stale)");
+        write_fixture(name_b, 9);
+        std::filesystem::last_write_time(raw_dir / name_b,
+            std::filesystem::last_write_time(raw_dir / name_b) + std::chrono::seconds(5));
+        const auto opened = session.select_file({.filename = name_b});
+        check(opened.ok && !opened.from_prefetch, "a changed file is not opened from its prefetch");
+        dfee::EngineSession fresh(repo_root);
+        check(fresh.select_file({.filename = name_b}).ok, "fresh open of changed B");
+        check(render_hash(session, name_b) == render_hash(fresh, name_b), "changed B renders like a fresh open");
+        write_fixture(name_b, 5);
+    }
+
+    {
+#if defined(_WIN32)
+        _putenv_s("DFEE_RESEARCH_PREFETCH_NEXT", "0");
+#else
+        setenv("DFEE_RESEARCH_PREFETCH_NEXT", "0", 1);
+#endif
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A (disabled)");
+        session.allow_prefetch();
+        const auto disabled = session.prefetch_file({.filename = name_b});
+#if defined(_WIN32)
+        _putenv_s("DFEE_RESEARCH_PREFETCH_NEXT", "");
+#else
+        unsetenv("DFEE_RESEARCH_PREFETCH_NEXT");
+#endif
+        check(disabled.status == "disabled", "kill switch disables prefetch, got " + disabled.status);
+    }
+}
+#endif
+
 void test_cancel_token() {
     const auto check = [](const bool ok, const char* what) {
         if (!ok) throw std::runtime_error(std::string("cancel token: ") + what);
@@ -6793,6 +6903,7 @@ int main() {
         test_input_kind_classification();
         test_cancel_token();
         test_open_path_fingerprints();
+        test_prefetch_next_photo();
         test_tiff_ingestion();
 #endif
         test_raw_failure_paths();
