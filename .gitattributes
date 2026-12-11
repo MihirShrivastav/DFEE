@@ -9,3 +9,6 @@
 /cpp_engine/experiments/requirements-clarabel-qp-win-py313.txt text eol=lf
 /cpp_engine/experiments/requirements-spectral-qp-win-py313.txt text eol=lf
 /cpp_engine/tests/fixtures/portra_400_sensitivity_v0.json text eol=lf
+
+# Applied byte-for-byte by vcpkg; parts of the LibRaw source use CRLF.
+/cpp_engine/vcpkg-overlays/libraw/openmp-qualified.patch -text
