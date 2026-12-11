@@ -1548,6 +1548,15 @@ void test_post_film_checkpoint(const std::filesystem::path& dir, const std::file
             request.contrast = static_cast<float>((3 - i) * 12);
             compare("rapid_slider_sequence", true);
         }
+        // The Films strip renders look-proxy tiles between edits. A tile must not discard
+        // the preview's checkpoint, or no downstream edit after it can hit.
+        set_flag("1");
+        dfee::NativeLookProxyRequest tile;
+        tile.look = request;
+        tile.look.stock = "gold_200";
+        tile.max_edge = 256;
+        expect(candidate.render_look_proxy(tile).ok, "film tile between edits");
+        request.saturation = 5.0F; compare("after_film_tile", true);
         const auto other = std::filesystem::absolute(dir / "second_photo.tif");
         expect(cv::imwrite(other.string(), make_scene(0, 1024, 683)), "write second checkpoint fixture");
         request.filename = other.string(); compare("switch_photo", false);

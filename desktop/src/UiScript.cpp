@@ -19,6 +19,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
 #include <memory>
 
 namespace {
@@ -242,6 +243,22 @@ void runNext(std::shared_ptr<ScriptState> s)
         QMetaObject::invokeMethod(engine, "setFilmControl",
             Q_ARG(QString, arg.section('=', 0, 0)),
             Q_ARG(QVariant, parseValue(arg.section('=', 1))));
+    } else if (verb == QLatin1String("sweep")) {
+        // sweep:<control>=<from>,<to>,<steps>,<interval ms>: a slider drag, one value per
+        // interval (16 ms is a 60 Hz pointer). The next step starts after the last value.
+        const QString key = arg.section('=', 0, 0);
+        const QStringList v = arg.section('=', 1).split(',');
+        const double from = v.value(0).toDouble();
+        const double to = v.value(1).toDouble();
+        const int steps = std::max(1, v.value(2).toInt());
+        const int interval = std::max(1, v.value(3).toInt());
+        for (int i = 1; i <= steps; ++i) {
+            const double value = from + (to - from) * i / steps;
+            QTimer::singleShot(interval * (i - 1), engine, [engine, key, value]() {
+                QMetaObject::invokeMethod(engine, "setFilmControl", Q_ARG(QString, key), Q_ARG(QVariant, value));
+            });
+        }
+        delay = interval * steps;
     } else if (verb == QLatin1String("character") || verb == QLatin1String("character-reject")) {
         const QJsonDocument json = QJsonDocument::fromJson(arg.toUtf8());
         bool accepted = false;

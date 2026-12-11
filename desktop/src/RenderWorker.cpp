@@ -111,7 +111,11 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
         dfee::NativeRawDecodeRequest dec;
         dec.filename  = request.filename;
         dec.draft_mode = true;
+        QElapsedTimer decodeClock;
+        decodeClock.start();
         const dfee::NativeRawDecodeResponse decoded = session_->decode_raw(dec);
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+            qInfo().noquote() << "DFEE open decode_raw ms=" + QString::number(decodeClock.elapsed());
         if (!decoded.ok) {
             // e.g. an unsupported camera or a Nikon HE* RAW: the engine's user_message
             // explains what to do, so show it rather than a later render failure.
@@ -145,7 +149,11 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
         dfee::NativeRawPreviewRequest rp;
         rp.filename = request.filename;
         rp.max_edge = 1600;
+        QElapsedTimer beforeClock;
+        beforeClock.start();
         const dfee::NativeRawPreviewResponse before = session_->raw_preview(rp);
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+            qInfo().noquote() << "DFEE open before_preview ms=" + QString::number(beforeClock.elapsed());
         QImage bimg;
         if (before.ok && !before.jpeg_bytes.empty()) {
             bimg.loadFromData(before.jpeg_bytes.data(),
@@ -373,7 +381,7 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
 
     QMetaObject::invokeMethod(controller_, [controller = controller_, provider = provider_, revision,
                                                img, autoBalance, hasAutoBalance, hr, hg, hb, scope]() {
-            if (!controller->isCurrentPreviewRevision(revision)) {
+            if (!controller->shouldPublishPreview(revision)) {
                 if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
                     qInfo().noquote() << "DFEE preview revision discarded revision=" + QString::number(revision);
                 return;
@@ -394,8 +402,13 @@ void RenderWorker::renderLookProxy(const dfee::NativeLookProxyRequest& request,
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                               Qt::QueuedConnection, Q_ARG(bool, true));
     QImage image;
+    QElapsedTimer tileClock;
+    tileClock.start();
     try {
         const dfee::NativeLookProxyResponse proxy = session_->render_look_proxy(request);
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+            qInfo().noquote() << "DFEE look tile" << stockId << "ms=" + QString::number(tileClock.elapsed())
+                              << "monotonic_ms=" + QString::number(tileClock.msecsSinceReference());
         if (proxy.ok && proxy.width > 0 && proxy.height > 0) {
             image = QImage(proxy.rgb8.data(), proxy.width, proxy.height, proxy.width * 3,
                            QImage::Format_RGB888).copy();   // own the pixels

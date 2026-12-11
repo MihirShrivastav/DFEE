@@ -19,6 +19,8 @@
 #include <atomic>
 
 #include "dfee/bridge_types.hpp"
+#include "PreviewScheduling.h"
+#include <QElapsedTimer>
 #include "EditStore.h"
 #include "ExportNaming.h"
 
@@ -278,6 +280,13 @@ public:
     bool isCurrentPreviewRevision(quint64 revision) const {
         return revision == requestedPreviewRevision_.load(std::memory_order_relaxed);
     }
+    // A finished preview may be shown if it belongs to the current photo and is newer
+    // than the frame on screen (DFEE_RESEARCH_PUBLISH_INTERMEDIATE=0: only the latest).
+    bool shouldPublishPreview(quint64 revision) const {
+        if (!publishIntermediate_) return isCurrentPreviewRevision(revision);
+        return preview_scheduling::shouldPublish(
+            revision, photoFirstRevision_.load(std::memory_order_relaxed), shownPreviewRevision_);
+    }
     bool isCurrentOpenRevision(quint64 revision) const {
         return revision == requestedOpenRevision_.load(std::memory_order_relaxed);
     }
@@ -399,6 +408,13 @@ private:
     int previewRevision_ = 0;
     std::atomic<quint64> requestedPreviewRevision_{0};
     std::atomic<quint64> requestedOpenRevision_{0};
+    std::atomic<quint64> photoFirstRevision_{0};   // first preview revision of the current photo
+    quint64 shownPreviewRevision_ = 0;             // revision of the frame on screen (GUI thread)
+    bool publishIntermediate_ = true;
+    bool throttlePreviews_ = true;
+    bool holdTilesWhileEditing_ = true;
+    QElapsedTimer lastEditClock_;                  // since the last edit; holds the film tiles
+    QTimer tileHoldTimer_;
     bool exposureComparisonReady_ = false;
     bool exposureComparisonPending_ = false;
     int exposureComparisonRevision_ = 0;

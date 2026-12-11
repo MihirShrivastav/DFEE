@@ -1,0 +1,13 @@
+open:E:/new_raws/P1000486.RW2
+waitfor:engine.hasImage=true,60000
+wait:4000
+open:E:/new_raws/8194916651.nef
+wait:250
+open:E:/new_raws/3176300982.cr3
+wait:250
+open:E:/new_raws/1357382037.raf
+wait:250
+open:E:/new_raws/3183888274.arw
+waitfor:engine.hasImage=true,60000
+wait:4000
+quit

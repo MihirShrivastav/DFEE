@@ -1,0 +1,11 @@
+open:E:/new_raws/3071874357.arw
+waitfor:engine.hasImage=true,60000
+stock:portra_400
+wait:6000
+sweep:straighten_deg=0,8,60,16
+wait:3000
+sweep:straighten_deg=8,-4,60,33
+wait:3000
+sweep:straighten_deg=-4,0,30,16
+wait:3000
+quit

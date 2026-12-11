@@ -1,0 +1,221 @@
+# Interactive Latency Benchmark (2026-12-11)
+
+Status: diagnosis, then fixes 1–3 applied the same day (see "Fixes Applied" at the
+end). Fixes 4–8 are not implemented.
+
+## Method
+
+- Desktop Release build (`perf/interactive-rendering`, after 62857fe4), offscreen v2 UI,
+  `DFEE_PREVIEW_TIMINGS=1`, AMD Ryzen 5 7535HS. The Films strip is visible, as in
+  the default layout, so its 19 film tiles render as they would for a user.
+- **Drags are simulated at pointer rate.** A new UI-script step,
+  `sweep:<control>=<from>,<to>,<steps>,<interval ms>`, sends one value per interval
+  (16 ms = 60 Hz) through `setFilmControl`, the same entry point as the sliders.
+  The older performance scripts sent one value every 150 ms or more, which cannot
+  show how a drag behaves.
+- **Latency** is the log clock from an input (`preview revision request`) to the
+  preview that reflects it being accepted for display (`preview revision ready`).
+  Actual screen presentation is not captured offscreen; add one frame.
+- **Variants:** "on" is the shipping defaults; "off" sets every `DFEE_RESEARCH_*`
+  kill switch to 0. One run per scenario and variant: differences under ~20% are
+  noise.
+- **Reproduce:** `tools/interactive-bench/run.sh <browse|rapid|rotate|slider> <on|off>`,
+  then `python tools/interactive-bench/analyse.py <desktop.log>` and
+  `opens.py` for photo switches. The scripts are `desktop/tests/ui/perf_bench_*.script`.
+  Logs from this run are in `test-outputs/perfb-<scenario>-<variant>/`.
+
+New opt-in instrumentation (only with `DFEE_PREVIEW_TIMINGS`): draft decode and
+before-preview time on open, and each film tile's render time.
+
+## Results
+
+### Slider drags: no feedback while dragging
+
+One-second drags (60 values at 16 ms) on a Sony ARW with Portra 400:
+
+| Control | Frames shown during drag | Last input to final frame (on / off) | Engine ms per render (on / off) |
+|---|---|---|---|
+| Film exposure | **0** | 1068 / 807 | 925 / 685 |
+| Scan punch | **0** | 1121 / 793 | 999 / 681 |
+| Saturation (post-film) | **0** | 912 / 733 | 808 / 618 |
+| Exposure (post-film) | **0** | ~830 / ~1000 | 712 / 929 |
+
+- **Cause:** `EngineController::scheduleRender` restarts a 90 ms single-shot debounce
+  on every input. At pointer rate the timer never fires until the pointer stops, so
+  exactly one render runs, after the drag. The user sees the old image for the whole
+  drag and then waits a further 0.7–1.1 s.
+- **The post-film checkpoint never hit.** Saturation and exposure should have reused
+  the developed film image (270–330 ms in its candidate study) but ran full renders.
+  Every render that misses the checkpoint resets it (`session.cpp`, the
+  `research_post_film_checkpoint_.reset()` in `run_film_pipeline`), and the film-tile
+  renders go through the same function and always miss. After each edit, 19 tiles
+  render and wipe the checkpoint before the next edit arrives.
+- The on/off engine differences for these controls are single samples and within
+  noise; no optimization measurably helped slider edits in this workload.
+
+### Rotation (straighten) drags: frames rendered, then thrown away
+
+| Drag | Variant | Renders | Shown during drag | Discarded | Engine ms per render | Last input to final frame |
+|---|---|---|---|---|---|---|
+| 0→8°, 60 Hz, 1 s | on | 4 | **0** | 3 | 55 | 64 ms |
+| 8→−4°, 30 Hz, 2 s | on | 21 | **0** | 20 | 60 | 72 ms |
+| −4→0°, 60 Hz, 0.5 s | on | 6 | **0** | 5 | 55 | 63 ms |
+| 0→8°, 60 Hz, 1 s | off | 1 | 0 | 0 | 641 | 748 ms |
+| 8→−4°, 30 Hz, 2 s | off | 1 | 0 | 0 | 688 | 794 ms |
+
+- **The geometry checkpoint works:** rotation renders take ~55–60 ms instead of
+  ~650 ms, and the frame after release arrives in ~65 ms instead of ~750 ms.
+- **But no frame is shown during the drag.** Fast dispatch renders continuously, yet
+  `RenderWorker::doRender` only publishes a result whose revision equals the
+  *latest* requested revision (`EngineController::isCurrentPreviewRevision`). During
+  a drag a newer value always arrives while the previous one renders, so 28 of 31
+  completed frames were discarded. The image freezes, then jumps on release. This is
+  the reported rotation lag.
+- At 60 Hz, only 4 renders ran in 1 s, because film tiles take the idle worker in the
+  16 ms gaps between inputs (50–140 ms each) and the next rotation render waits.
+
+### Photo switching
+
+Open to first film preview, browsing six RAWs with 2.5 s pauses:
+
+| Photo | Open → shown (on) | Draft decode | Preview analysis | Recent-cache bookkeeping |
+|---|---|---|---|---|
+| Panasonic RW2 | 3880 ms | 2895 | 607 | 236 |
+| Nikon NEF | 2640 | 1662 | 610 | 231 |
+| Canon CR3 | 2873 | 1866 | 619 | 240 |
+| Fuji RAF | 2476 | 1527 | 595 | 210 |
+| Sony ARW | 4144 | 3194 | 633 | 212 |
+| Leica DNG | 5429 | 4442 | 627 | 217 |
+| Back to ARW (recent) | **338** | 0 | 10 | 202 |
+| Back to DNG (recent) | **343** | 0 | 10 | 202 |
+| Back to RAF (not recent) | 2435 | 1482 | 602 | 212 |
+
+With every optimization off, new photos took the same 2.4–5.3 s, and the two
+revisits took 4.2 and 5.4 s.
+
+- **Every new photo costs 2.4–5.4 s, with or without the optimizations.** The draft
+  RAW decode is 60–80% of it; [raw-open-stage-screen.md](raw-open-stage-screen.md)
+  shows that is LibRaw's single-threaded unpack. Preview analysis adds ~0.6 s.
+  Nothing is shown during that time.
+- **The recent-photo cache works for returning to the previous photo** (~340 ms
+  instead of 4–5 s), and only for that one photo.
+- **It costs ~200–260 ms on every new photo** (`select_cache_session_state`, against
+  5–8 ms with it off), so forward browsing through new photos is slightly slower.
+- **Rapid switching waits on abandoned work.** Opening four photos 250 ms apart, the
+  last one appeared after 4.6 s, against ~3.2 s for its own open: the decode of a
+  photo the user had already left ran to completion first. Skip-obsolete-open only
+  skips that photo's render, not its decode or analysis.
+- After every open, 19 film tiles render (~1 s of worker time); a new open waits for
+  the tile in flight (16–26 ms measured here).
+
+### Film switches
+
+Selecting Portra 400 took 2.2–2.8 s; Gold 200, 2.5 s. 1.65 s of the Portra render
+was `grain_source_field`: the grain field is generated at the photo's full source
+resolution, and its seed includes the stock, so every first visit to a stock builds
+a new one.
+
+## Diagnosis Summary
+
+| Symptom | Main cause | Evidence |
+|---|---|---|
+| Sliders feel dead while dragging | Trailing debounce restarts on every input | 0 frames during 1 s drags |
+| Slider edits slow to settle | Full 0.7–1.0 s render; post-film checkpoint wiped by tile renders | No checkpoint hits logged |
+| Rotation laggy | Completed intermediate frames discarded as "stale" | 28 of 31 rotation frames discarded |
+| Photo switch slow | Single-threaded RAW unpack + analysis, nothing shown meanwhile | 2.4–5.4 s per new photo |
+| Rapid switching slower still | In-flight decode of an abandoned photo is not cancelled | 4.6 s vs 3.2 s |
+| Film switch slow | Full-resolution grain field per stock | 1.65 s of 2.4 s |
+
+## Candidate Fixes (ranked by benefit for effort)
+
+1. **Publish newer-than-shown frames.** Accept a completed preview when it belongs
+   to the current open and is newer than the last frame shown, instead of only the
+   latest request. The final request still renders and replaces it. Desktop only.
+   Expected: rotation shows ~10–15 frames/s during the drag, using the checkpoint
+   that already works.
+2. **Throttle instead of debounce.** Dispatch the first input of a drag at once and
+   keep latest-wins coalescing (`dirty_`) while the worker is busy. Expected: slider
+   feedback at the render rate during a drag, and no added 90 ms on the first input.
+3. **Hold film tiles while the user is editing**, for example until ~1 s after the
+   last input, and **reset the post-film checkpoint only on preview misses**, not on
+   tile or proxy renders. Expected: the post-film checkpoint starts hitting, and
+   drag renders stop queuing behind tiles.
+4. **Show something at once on open.** Display the embedded JPEG or the library
+   thumbnail scaled up while the RAW decodes, the way Lightroom and darktable show
+   embedded previews. This hides most of the 2.4–5.4 s without touching the decoder.
+5. **Make the recent-photo bookkeeping cheap** (move rather than copy the outgoing
+   photo's buffers); it now taxes every new photo by ~200 ms.
+6. **Cancel abandoned opens.** LibRaw supports cancellation via the progress callback
+   or `setCancelFlag()`; which unpackers check it mid-decode must be qualified per
+   format. Prefetching the next photo in the strip is a larger follow-up with its own
+   memory budget.
+7. **Drag-time preview resolution** for film-stage controls (render at a reduced edge
+   during a drag, full 1024 on release) if 0.7–1.0 s renders are still too slow after
+   1–3. This changes the image during the drag and needs its own fidelity check.
+8. **Grain field per stock:** investigate caching or preview-resolution generation;
+   it must keep grain identical in the final preview and export.
+
+Fixes 1–3 are desktop scheduling changes with no effect on the rendered pixels.
+
+## Limits
+
+- One run per scenario and variant on one laptop. The large effects (0 frames
+  during drags, 28 of 31 frames discarded, 2.4–5.4 s opens, ~340 ms revisits) are far
+  outside run-to-run noise; small on/off differences are not.
+- Offscreen: QML paint and the compositor are not measured.
+- The sweep step calls the engine's control setter directly, as a slider drag does,
+  but does not go through the slider's own event handling.
+
+## Fixes Applied (2026-12-11)
+
+| Fix | Change | Kill switch |
+|---|---|---|
+| 1 | A finished preview is shown when it belongs to the current photo and is newer than the frame on screen (`PreviewScheduling.h`) | `DFEE_RESEARCH_PUBLISH_INTERMEDIATE` |
+| 2 | Previews dispatch on the next event-loop turn instead of after a restarting 90 ms debounce; a busy worker keeps only the latest request | `DFEE_RESEARCH_PREVIEW_THROTTLE` |
+| 3a | Film tiles wait until 800 ms after the last edit | `DFEE_RESEARCH_TILE_HOLD` |
+| 3b | Only a checkpoint-eligible preview resets the post-film checkpoint; tiles and other look proxies leave it | (with `DFEE_RESEARCH_POST_FILM_CHECKPOINT`) |
+| — | The RAW developer identity (an enumeration of every Adobe Standard DCP, ~150 ms) is reused for 2 s within a session | none |
+
+The last row was needed by 3b. Once the post-film checkpoint survived, every preview
+re-validated it, and that validation enumerated Adobe's camera profiles on each
+render (~150 ms), which slowed rotation frames from ~55 to ~180 ms. The same
+enumeration already ran inside every eligible film render and twice on each photo
+open. A change to Adobe's profiles is now noticed within 2 seconds instead of on the
+next render; the source file's identity is still checked on every render.
+
+Results, same scripts and machine, shipping defaults (`test-outputs/perfb-fix2-*`,
+`perfb-fix3-browse-on`):
+
+| Interaction | Before | After |
+|---|---|---|
+| Rotation 2 s drag at 30 Hz: frames shown during drag | 0 of 21 (20 discarded) | 20 of 22 (0 discarded), ~10 frames/s |
+| Rotation 1 s drag at 60 Hz: frames shown | 0 | 6 |
+| Rotation: last input to final frame | 63–72 ms | 54–253 ms |
+| Saturation 1 s drag: frames shown / settle after last input | 0 / 912 ms | 4 / 98 ms |
+| Exposure (post-film) 1 s drag: frames shown | 0 | 4 |
+| Saturation render, engine | 808 ms (checkpoint never hit) | 77–80 ms typical (hits) |
+| Film exposure 1 s drag: frames shown / settle | 0 / 1068 ms | 0 / 682 ms |
+| Scan punch 1 s drag: frames shown / settle | 0 / 1121 ms | 0 / 673 ms |
+| New photo open → shown | 2.4–5.4 s | 2.0–4.2 s (decode varies run to run; not claimed) |
+| Return to previous photo | 338–343 ms | 329–348 ms |
+
+- **Film-stage controls** (film exposure, scan punch) still show no frame during a
+  1 s drag: a full film render takes 650–970 ms, so the first frame lands after the
+  drag. They settle ~0.4 s sooner because nothing waits behind tiles or a debounce.
+  Fix 7 (drag-time preview resolution) is the next step for them.
+- **Settling** can take up to one extra render: the final value waits for the render
+  in flight. For rotation that is ~55–250 ms.
+- One browse run had two opens at 21 s and 29 s with every stage 5–7× slower,
+  followed by unusually fast opens; a repeat run was normal. It was treated as
+  transient machine load, not attributed to the change.
+
+Verification: `preview_scheduling_tests` (new, 6 cases); the post-film session test
+gained "film tile between edits, then an edit still hits, with exact JPEG parity"
+(failed before 3b, passes after); `dfee_session_tests` optimization exactness tests
+pass; desktop CTest 9/9; UI scripts `performance_*`, `smoke`, `v2_canvas`, `v2_crop`,
+`v2_crop_mode`, `v2_films_live`, `v2_looks`, `v2_tray`, `v2_develop_looks`, `v2_peek`,
+`v2_tray_scene_light`, `v2_exposure_compare`, `v2_grain_loupe`, `v2_develop_scan`,
+`v2_boot` and `gallery` pass. `v2_inspector` fails on a film card label (it expects
+the name without the "  V2" badge), which predates this change. The engine's
+pre-existing failures (scene_input, scene_linear, the session halation check,
+spatial_session) are unchanged.

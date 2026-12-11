@@ -230,6 +230,14 @@ target_link_libraries(stock_catalog_tests PRIVATE Qt6::Core Qt6::Test)
 target_compile_definitions(stock_catalog_tests PRIVATE DFEE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME stock_catalog_tests COMMAND stock_catalog_tests)
 
+qt_add_executable(preview_scheduling_tests
+    tests/preview_scheduling_test.cpp
+    src/PreviewScheduling.h
+)
+target_include_directories(preview_scheduling_tests PRIVATE src)
+target_link_libraries(preview_scheduling_tests PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME preview_scheduling_tests COMMAND preview_scheduling_tests)
+
 qt_add_executable(export_tests
     tests/export_test.cpp
     src/ExportNaming.cpp

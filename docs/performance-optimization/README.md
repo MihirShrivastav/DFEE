@@ -10,6 +10,7 @@ editing while preserving the approved film appearance and full-quality exports.
   and the same-photo cache-hit opportunity ceiling.
 - [Core optimization roadmap](core-optimization-roadmap.md): work order,
   measurement rules and release gates.
+- [Interactive latency benchmark, 2026-12-11](interactive-benchmark-20261211.md): drag, rotation and photo-switch latency at pointer rate; why rotation and sliders show no frames while dragging.
 - [Post-film checkpoint candidate](post-film-checkpoint-candidate.md): reuse of the developed film image for downstream tone and colour edits.
 - [Initial desktop baseline](../research/2026-12-10-desktop-responsiveness-baseline.md):
   recorded workload, timings and reproduction.
@@ -30,6 +31,9 @@ kill switch: set it to `0` to return to the plain path.
 | Parallel auto-scan balance | `DFEE_RESEARCH_PARALLEL_SCAN_BALANCE` |
 | Parallel preview sRGB encoding | `DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING` |
 | Skipping the render of a photo the user already left (desktop) | `DFEE_RESEARCH_SKIP_OBSOLETE_OPEN` |
+| Showing newer-than-shown frames during a drag (desktop) | `DFEE_RESEARCH_PUBLISH_INTERMEDIATE` |
+| Throttled preview dispatch instead of a 90 ms debounce (desktop) | `DFEE_RESEARCH_PREVIEW_THROTTLE` |
+| Holding film tiles until 800 ms after the last edit (desktop) | `DFEE_RESEARCH_TILE_HOLD` |
 
 Setting `DFEE_NATIVE_CACHE_BUDGET_MB` still turns off all retained checkpoints and
 the recent-photo cache. Their memory counts toward the session cache estimate, and

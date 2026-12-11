@@ -1,0 +1,15 @@
+open:E:/new_raws/3071874357.arw
+waitfor:engine.hasImage=true,60000
+stock:portra_400
+wait:6000
+sweep:film_exposure_ev=0,1,60,16
+wait:3000
+sweep:scan_punch=0,40,60,16
+wait:3000
+sweep:saturation=0,30,60,16
+wait:3000
+sweep:exposure=0,0.5,60,16
+wait:3000
+stock:gold_200
+wait:4000
+quit

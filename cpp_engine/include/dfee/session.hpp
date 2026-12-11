@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -213,6 +214,14 @@ private:
     std::uintmax_t research_selected_size_ = 0;
     std::optional<std::string> research_selected_identity_;
     std::optional<std::string> research_selected_developer_identity_;
+    // The RAW developer identity enumerates every Adobe Standard DCP (~150 ms). Profiles
+    // change only when Adobe updates them, so one reading serves for a short time.
+    struct DeveloperIdentityReading {
+        std::optional<std::string> identity;
+        std::chrono::steady_clock::time_point read_at;
+    };
+    std::optional<DeveloperIdentityReading> developer_identity_reading_;
+    [[nodiscard]] std::optional<std::string> developer_identity_for(const std::filesystem::path& source);
     std::string research_selected_color_space_;
     std::optional<CachedExportAnalysis> export_analysis_cache_;
     std::unordered_map<std::string, CachedProfile<FilmStockProfile>> film_profile_cache_;

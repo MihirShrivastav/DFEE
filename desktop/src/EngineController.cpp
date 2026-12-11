@@ -112,6 +112,12 @@ EngineController::EngineController(PreviewImageProvider* provider,
     connect(this, &EngineController::stockChanged, this, &EngineController::shootingLightChanged);
     previewDebounceTimer_.setSingleShot(true);
     previewDebounceTimer_.setInterval(90);
+    // Interactive scheduling (interactive-benchmark-20261211.md); each has a kill switch.
+    publishIntermediate_ = qgetenv("DFEE_RESEARCH_PUBLISH_INTERMEDIATE") != "0";
+    throttlePreviews_ = qgetenv("DFEE_RESEARCH_PREVIEW_THROTTLE") != "0";
+    holdTilesWhileEditing_ = qgetenv("DFEE_RESEARCH_TILE_HOLD") != "0";
+    tileHoldTimer_.setSingleShot(true);
+    connect(&tileHoldTimer_, &QTimer::timeout, this, &EngineController::pumpLookTiles);
     connect(&previewDebounceTimer_, &QTimer::timeout,
             this, &EngineController::dispatchScheduledRender);
     saveTimer_.setSingleShot(true);
@@ -974,6 +980,8 @@ void EngineController::openFile(const QUrl& url)
     const QString file = url.toLocalFile();
     ++requestedOpenRevision_;
     logPreviewRevision("request", ++requestedPreviewRevision_);
+    // Frames of the photo being left are older than this and are never shown again.
+    photoFirstRevision_.store(requestedPreviewRevision_.load());
     setColorPickerActive(false);
     ++exposureComparisonEpoch_;
     if (exposureComparisonReady_) {
@@ -1034,6 +1042,7 @@ void EngineController::scheduleRender(bool fastGeometry)
     }
     if (currentFile_.isEmpty() || exporting_) return;
     logPreviewRevision("request", ++requestedPreviewRevision_);
+    lastEditClock_.start();
 
     if (workerBusy_) {
         dirty_ = true;
@@ -1044,9 +1053,13 @@ void EngineController::scheduleRender(bool fastGeometry)
     // Coalesce high-frequency slider updates before taking the worker. This
     // keeps the GUI responsive and prevents an early drag value from starting
     // an expensive render that will immediately be superseded.
-    const bool fast = fastGeometry && previewDetailMaxEdge_ <= 1024 && stockId_ != QLatin1String("none") &&
+    // Throttle, not debounce: an idle worker starts on the next event-loop turn (which
+    // still coalesces values that arrive together), and a busy worker keeps only the
+    // latest request (dirty_). A restarting 90 ms debounce never fired during a drag.
+    const bool fast = throttlePreviews_ || (fastGeometry && previewDetailMaxEdge_ <= 1024 &&
+        stockId_ != QLatin1String("none") &&
         qgetenv("DFEE_RESEARCH_GEOMETRY_FAST_DISPATCH") != "0" &&
-        qgetenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") != "0";
+        qgetenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") != "0");
     previewDebounceTimer_.start(fast ? 0 : 90);
 }
 
@@ -1355,6 +1368,7 @@ void EngineController::onScanAutoBalance(const QVariantMap& balance)
 void EngineController::onPreviewReady(quint64 revision)
 {
     logPreviewRevision("ready", revision);
+    shownPreviewRevision_ = revision;
     if (pendingSeed_) {
         pendingSeed_ = false;
         seedHistory(QStringLiteral("Import"));
@@ -1641,6 +1655,14 @@ void EngineController::pumpLookTiles()
     if (workerBusy_ || dirty_ || exporting_ || grainResolving_ || !hasImage_ || !lookProvider_ ||
         currentFile_.isEmpty() || previewDebounceTimer_.isActive() || tileQueue_.isEmpty()) {
         return;
+    }
+    if (holdTilesWhileEditing_) {
+        const int hold = preview_scheduling::tileHoldRemainingMs(
+            lastEditClock_.isValid() ? lastEditClock_.elapsed() : -1);
+        if (hold > 0) {
+            tileHoldTimer_.start(hold);
+            return;
+        }
     }
     const QString stock = tileQueue_.takeFirst();
     tileInFlight_ = stock;

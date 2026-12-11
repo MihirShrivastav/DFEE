@@ -2593,7 +2593,7 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
             const bool incoming_time_ok = !ec;
             const auto incoming_size = incoming_time_ok ? std::filesystem::file_size(raw_path, ec) : 0;
             const auto incoming_identity = research ? research_file_identity(raw_path) : std::nullopt;
-            const auto incoming_developer = research ? research_developer_identity(project_root_, raw_path) : std::nullopt;
+            const auto incoming_developer = research ? developer_identity_for(raw_path) : std::nullopt;
             const bool active_changed = research && selected_filename_ == request.filename &&
                 (!research_selected_modified_ || !research_selected_identity_ || !incoming_identity ||
                  !research_selected_developer_identity_ || !incoming_developer ||
@@ -2622,7 +2622,7 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                     const auto old_size = !old_ec ? std::filesystem::file_size(previous_path, old_ec) : 0;
                     const auto old_identity = research_file_identity(previous_path);
                     const auto old_developer = is_tiff_filename(previous_path.string()) == is_tiff_filename(raw_path.string())
-                        ? incoming_developer : research_developer_identity(project_root_, previous_path);
+                        ? incoming_developer : developer_identity_for(previous_path);
                     const auto bytes = decoded_raw_bytes(draft_decode_cache_->decoded) +
                         image_bytes(preview_cache_->rgb_linear) + luminance_bytes(preview_cache_->luminance) +
                         zone_masks_bytes(preview_analysis_cache_->zone_masks) +
@@ -3196,7 +3196,7 @@ std::optional<Image> EngineSession::run_film_pipeline(
     };
     const auto developer_identity = post_checkpoint_enabled
         ? (options.research_developer_identity ? options.research_developer_identity
-            : research_developer_identity(project_root_, raw_dir_ / filename)) : std::nullopt;
+            : developer_identity_for(raw_dir_ / filename)) : std::nullopt;
     const bool post_identities_ok = post_checkpoint_enabled && developer_identity &&
         (options.research_source_identity
             ? (post_identities.push_back(*options.research_source_identity), true)
@@ -3213,7 +3213,9 @@ std::optional<Image> EngineSession::run_film_pipeline(
         render_plan = research_post_film_checkpoint_->render_plan;
         *options.scan_auto_out = research_post_film_checkpoint_->scan_auto_balance;
     } else {
-    research_post_film_checkpoint_.reset();
+    // Only a checkpoint-eligible preview replaces the checkpoint. Look proxies (Films strip
+    // tiles, the detail view) run between edits and must not discard it.
+    if (post_checkpoint_enabled) research_post_film_checkpoint_.reset();
     {
         ScopedStageTimer stage(engine, p + "_apply_pre_film_sliders");
         if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(*source.rgb_linear, "00_source");
@@ -3776,7 +3778,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             if (research_post_film_checkpoint_ &&
                 research_post_film_checkpoint_->request.filename == response.filename) {
                 checked_source_identity = research_file_identity(raw_dir_ / response.filename);
-                checked_developer_identity = research_developer_identity(project_root_, raw_dir_ / response.filename);
+                checked_developer_identity = developer_identity_for(raw_dir_ / response.filename);
                 const auto& identities = research_post_film_checkpoint_->identities;
                 if (!checked_source_identity || !checked_developer_identity || identities.size() < 2 ||
                     identities.front() != *checked_source_identity || identities.back() != *checked_developer_identity) {
@@ -4899,6 +4901,17 @@ void EngineSession::populate_preview_analysis_cache(
         .zone_masks = zone_masks,
         .spatial_masks = spatial_masks,
     };
+}
+
+std::optional<std::string> EngineSession::developer_identity_for(const std::filesystem::path& source) {
+    // TIFFs have no RAW developer; the identity does not depend on which RAW it is.
+    if (is_tiff_filename(source.string())) return research_developer_identity(project_root_, source);
+    constexpr auto kReuse = std::chrono::seconds(2);
+    const auto now = std::chrono::steady_clock::now();
+    if (!developer_identity_reading_ || now - developer_identity_reading_->read_at >= kReuse) {
+        developer_identity_reading_ = DeveloperIdentityReading{research_developer_identity(project_root_, source), now};
+    }
+    return developer_identity_reading_->identity;
 }
 
 std::uint64_t EngineSession::estimated_session_cache_bytes() const {
