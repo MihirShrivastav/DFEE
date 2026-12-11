@@ -32,7 +32,7 @@ scenarios were run once. Treat the numbers as observations, not guarantees.
 | 4. Embedded camera preview while a photo opens | 1c049e83 | First pixels in 40–290 ms; the film frame follows 2–4 s later | none (display only) |
 | 8. Grain field tiles shaped in parallel | 37af5a1c | Grain field 1.65 s → 0.72–0.87 s; stock switch 1.4–2.0 s | none (bit-identical output) |
 | 6a. Cancel the open of a photo the user already left | 31021378 | In rapid switching, the worker is free 190 ms after the last request instead of 990 ms | `DFEE_RESEARCH_CANCEL_OPEN` |
-| 9. Parallel developer conversion and faster preview analysis | (this commit) | Every new-photo open 460–690 ms faster; analysis ~0.53 s → ~0.22 s | none (bit-identical output) |
+| 9. Parallel developer conversion and faster preview analysis | a144e0e4 | Every new-photo open 460–690 ms faster; analysis ~0.53 s → ~0.22 s | none (bit-identical output) |
 
 **Side fix with fix 4:** portrait RAW previews and library thumbnails were shown
 sideways. OpenCV applied the embedded JPEG's EXIF orientation and LibRaw's flip
