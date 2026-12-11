@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "dfee/cancel.hpp"
 #include "dfee/bridge_types.hpp"
 #include "dfee/cuda_runtime.hpp"
 #include "dfee/raw_decode.hpp"
@@ -38,6 +39,10 @@ public:
     [[nodiscard]] const std::filesystem::path& project_root() const noexcept;
     [[nodiscard]] NativeProfilesResponse list_profiles() const;
     [[nodiscard]] NativeSelectResponse select_file(const NativeSelectRequest& request);
+    // Thread-safe: stops the select_file in progress (status "cancelled"), e.g. when
+    // the user has already moved to another photo. The session stays usable; the next
+    // select_file starts uncancelled.
+    void cancel_pending_open() noexcept { open_cancel_.cancel(); }
     [[nodiscard]] NativeRawMetadataResponse read_raw_metadata(const NativeRawMetadataRequest& request) const;
     [[nodiscard]] NativeRawDecodeResponse decode_raw(const NativeRawDecodeRequest& request);
     [[nodiscard]] NativeRawPreviewResponse raw_preview(const NativeRawPreviewRequest& request);
@@ -221,6 +226,7 @@ private:
         std::chrono::steady_clock::time_point read_at;
     };
     std::optional<DeveloperIdentityReading> developer_identity_reading_;
+    CancelToken open_cancel_;
     [[nodiscard]] std::optional<std::string> developer_identity_for(const std::filesystem::path& source);
     std::string research_selected_color_space_;
     std::optional<CachedExportAnalysis> export_analysis_cache_;

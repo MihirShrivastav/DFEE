@@ -28,6 +28,8 @@
 
 #include <opencv2/core.hpp>
 
+#include "dfee/cancel.hpp"
+
 namespace dfee::dcp {
 
 using Mat3 = std::array<double, 9>;  // row-major 3x3
@@ -203,7 +205,12 @@ inline constexpr float kDefaultProprietaryBaselineExposure = 0.28F;
 struct DeveloperSettings {
     std::filesystem::path exposure_table;  // profiles/raw/baseline_exposure.yaml; empty => built-in default
     bool adobe_color = true;               // apply Lightroom's Adobe Color look when installed
+    // Optional: another thread may stop the develop; it then fails with kCancelledError.
+    const CancelToken* cancel = nullptr;
 };
+
+// The error develop_raw_file reports when its CancelToken was cancelled.
+inline constexpr const char* kCancelledError = "cancelled";
 
 struct DevelopedRaw {
     cv::Mat srgb;                // CV_32FC3 BGR, sRGB-encoded, [0,1] -- like a Lightroom sRGB export

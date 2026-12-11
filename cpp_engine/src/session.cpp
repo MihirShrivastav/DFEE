@@ -2555,6 +2555,15 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
 
     {
         ScopedStageTimer total(result.engine, "select_file_total");
+        // A cancel requested for an earlier open must not stop this one.
+        open_cancel_.reset();
+        const auto cancelled = [&] {
+            if (!open_cancel_.cancelled()) return false;
+            result.status = "cancelled";
+            result.message = "Opening the photo was cancelled.";
+            finalize_engine_metadata(result.engine);
+            return true;
+        };
         const std::filesystem::path raw_path = raw_dir_ / request.filename;
         {
             ScopedStageTimer stage(result.engine, "select_validate_request");
@@ -2664,6 +2673,7 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                     .draft_mode = true,
                     .color_space = request.color_space,
                     .raw_profiles_dir = (project_root_ / "profiles" / "raw").string(),
+                    .cancel = &open_cancel_,
                 });
                 if (!file_response.ok) {
                     result.status = file_response.status;
@@ -2680,6 +2690,8 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                 refresh_preview_cache_from_draft();
             }
         }
+        // A completed draft decode stays cached (it is valid); only later stages stop.
+        if (cancelled()) return result;
         {
             ScopedStageTimer stage(result.engine, "select_prepare_raw_preview");
             if (!raw_preview_jpeg_cache_.has_value() ||
@@ -2700,6 +2712,7 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                 };
             }
         }
+        if (cancelled()) return result;
         {
             ScopedStageTimer stage(result.engine, "select_analyze_preview");
             SolverInput solver_input;

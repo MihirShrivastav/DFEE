@@ -1,0 +1,9 @@
+# Moving to another photo while one is still opening cancels the first open: the
+# second photo opens normally, with no error message.
+open:${SAMPLE_A}
+wait:300
+open:${SAMPLE_B}
+waitfor:engine.hasImage=true,60000
+expect:engine.currentFile=${SAMPLE_B}
+expect:engine.status=
+quit

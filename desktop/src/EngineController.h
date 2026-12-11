@@ -413,6 +413,7 @@ private:
     bool publishIntermediate_ = true;
     bool throttlePreviews_ = true;
     bool holdTilesWhileEditing_ = true;
+    bool cancelOpens_ = true;  // cancel an open the user has already left (DFEE_RESEARCH_CANCEL_OPEN)
     QElapsedTimer lastEditClock_;                  // since the last edit; holds the film tiles
     QTimer tileHoldTimer_;
     bool exposureComparisonReady_ = false;

@@ -325,3 +325,36 @@ Verification:
 - desktop CTest 9/9;
 - UI scripts `v2_grain_controls`, `v2_correlated_grain`, `v2_grain_loupe`,
   `v2_grain_detail`, `v2_films_live` and `smoke`.
+
+## Fix 6a: Cancelling the Open of a Photo Already Left (2026-12-11)
+
+How it works, where cancellation is noticed, and the per-format limits are on the
+[status page](interactive-performance-status.md#how-cancelling-an-open-works-fix-6a).
+
+`perf_bench_rapid` (one run each) opens four photos 400 ms apart after the first
+photo. The second run only sets `DFEE_RESEARCH_CANCEL_OPEN=0`; every other default
+is on.
+
+| | Cancel on | Cancel off |
+|---|---|---|
+| Worker free after the last request | 190 ms | 990 ms (finished the NEF open: 2.2 s) |
+| Abandoned opens | 3 cancelled after 403–557 ms of work | 1 ran to the end; its render was skipped |
+| Last photo shown after its request | 3.90 s | 4.64 s |
+
+The saving per skipped photo is the remaining decode of the photo the user left.
+It is largest for slow files and for skips early in an open.
+
+**Measured on the way: where an open's time goes.** Unpack and process are LibRaw;
+"developer" is our own work after LibRaw. Analysis is ~0.5 s on every format.
+
+| Photo | Unpack | Process | Developer |
+|---|---|---|---|
+| RW2 | 991 ms | 620 ms | ~920 ms |
+| NEF | 584 ms | 193 ms | ~670 ms |
+| CR3 | 478 ms | 236 ms | ~720 ms |
+| RAF | 133 ms | 325 ms | ~830 ms |
+| ARW | 1491 ms | 416 ms | ~925 ms |
+| DNG | 1895 ms | 549 ms | ~1230 ms |
+
+Our own share of every open is as large as LibRaw's. It is the next profiling
+target; see the status page.

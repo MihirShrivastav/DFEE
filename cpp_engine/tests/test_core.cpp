@@ -3,6 +3,7 @@
 #include <cstring>
 #include "dfee/bias.hpp"
 #include "dfee/bridge_utils.hpp"
+#include "dfee/cancel.hpp"
 #include "dfee/characteristic_curve.hpp"
 #include "dfee/color_spaces.hpp"
 #include "dfee/curve_mapping.hpp"
@@ -36,6 +37,7 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #if DFEE_HAS_OPENCV
 #include "dfee/film_character.hpp"
@@ -2840,6 +2842,56 @@ void test_input_kind_classification() {
     expect((thumb.width > thumb.height) == developed_landscape,
            "embedded preview orientation matches the developed frame");
 
+    // Cancelling an open (the user moved on to another photo). A pre-cancelled decode
+    // and a decode cancelled from another thread both stop with status "cancelled";
+    // the same token, reset, then gives a complete decode identical to an uncancelled one.
+    {
+        dfee::CancelToken token;
+        dfee::NativeRawDecodeRequest request{
+            .filename = test_raw,
+            .draft_mode = true,
+            .raw_profiles_dir = (repo_root / "profiles" / "raw").string(),
+        };
+        request.cancel = &token;
+        token.cancel();
+        const auto pre = dfee::decode_raw_image_from_file(request);
+        expect(!pre.ok && pre.status == "cancelled", "a pre-cancelled decode reports cancelled");
+
+        token.reset();
+        const auto full_start = std::chrono::steady_clock::now();
+        const auto full = dfee::decode_raw_image_from_file(request);
+        const double full_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - full_start).count();
+        expect(full.ok, "a reset token decodes completely");
+        expect(full.decoded.rgb_linear.pixels == developed_decode.decoded.rgb_linear.pixels,
+               "a decode after a cancel is identical to an uncancelled decode");
+
+        token.reset();
+        const auto mid_start = std::chrono::steady_clock::now();
+        std::thread canceller([&token] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            token.cancel();
+        });
+        const auto mid = dfee::decode_raw_image_from_file(request);
+        canceller.join();
+        const double mid_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - mid_start).count();
+        std::cout << "  cancel: full decode " << static_cast<int>(full_ms) << " ms, cancelled at 150 ms -> returned after "
+                  << static_cast<int>(mid_ms) << " ms\n";
+        expect(!mid.ok && mid.status == "cancelled", "a decode cancelled from another thread reports cancelled");
+        expect(mid_ms < 0.75 * full_ms, "a cancelled decode returns well before a full decode would");
+
+        // The session: a cancelled select leaves it able to open the photo again.
+        dfee::EngineSession session(repo_root);
+        std::thread session_canceller([&session] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            session.cancel_pending_open();
+        });
+        const auto cancelled_select = session.select_file({.filename = test_raw});
+        session_canceller.join();
+        expect(!cancelled_select.ok && cancelled_select.status == "cancelled", "a cancelled select reports cancelled");
+        const auto reselected = session.select_file({.filename = test_raw});
+        expect(reselected.ok, "after a cancelled select the session opens the photo");
+    }
+
     const auto legacy_decode = dfee::decode_raw_image_from_file({
         .filename = test_raw,
         .draft_mode = true,
@@ -2850,6 +2902,33 @@ void test_input_kind_classification() {
     expect(!dfee::is_rendered_input(legacy_decode.decoded.metadata), "!dfee::is_rendered_input(legacy_decode.decoded.metadata)");
     std::cout << "  developed RAW: " << developed_decode.decoded.metadata.developer_profile << "\n";
 #endif
+}
+
+void test_cancel_token() {
+    const auto check = [](const bool ok, const char* what) {
+        if (!ok) throw std::runtime_error(std::string("cancel token: ") + what);
+    };
+    dfee::CancelToken token;
+    check(!token.cancelled(), "starts clear");
+    int calls = 0;
+    {
+        const auto attached = token.attach([&calls] { ++calls; });
+        check(calls == 0, "attaching does not cancel");
+        token.cancel();
+        check(token.cancelled() && calls == 1, "cancel reaches the attached canceller");
+    }
+    token.cancel();
+    check(calls == 1, "a detached canceller is never called");
+    {
+        // A cancel that lands before the library call starts still reaches it.
+        const auto attached = token.attach([&calls] { ++calls; });
+        check(calls == 2, "attaching to a cancelled token cancels at once");
+    }
+    token.reset();
+    check(!token.cancelled(), "reset clears the token");
+    std::thread other([&token] { token.cancel(); });
+    other.join();
+    check(token.cancelled(), "cancel works from another thread");
 }
 
 void test_tiff_ingestion() {
@@ -6612,6 +6691,7 @@ int main() {
         test_profile_loading();
 #if DFEE_HAS_OPENCV
         test_input_kind_classification();
+        test_cancel_token();
         test_tiff_ingestion();
 #endif
         test_raw_failure_paths();

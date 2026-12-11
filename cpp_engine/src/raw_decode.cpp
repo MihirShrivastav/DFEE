@@ -445,8 +445,18 @@ void fill_from_rendered_bgr(cv::Mat bgr, const std::string& space, const bool dr
     if (!request.raw_profiles_dir.empty()) {
         settings.exposure_table = std::filesystem::path(request.raw_profiles_dir) / "baseline_exposure.yaml";
     }
+    settings.cancel = request.cancel;
     std::string error;
     auto developed = dcp::develop_raw_file(request.filename, settings, request.draft_mode, error);
+    if (!developed && error == dcp::kCancelledError) {
+        response.status = "cancelled";
+        response.error = {
+            .code = "CANCELLED",
+            .user_message = "Opening the photo was cancelled.",
+            .detail = "decode cancelled (" + request.filename + ")",
+        };
+        return response;
+    }
     if (!developed) {
         response.status = "error";
         response.error = {

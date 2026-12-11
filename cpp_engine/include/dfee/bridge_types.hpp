@@ -15,6 +15,8 @@
 
 namespace dfee {
 
+class CancelToken;  // dfee/cancel.hpp
+
 struct NativeStageTiming {
     std::string stage;
     double milliseconds = 0.0;
@@ -150,6 +152,8 @@ struct NativeRawDecodeRequest {
     // follows the rendered-image path; "legacy" is the scene-linear LibRaw decode.
     std::string raw_developer = "adobe";
     std::string raw_profiles_dir;     // holds baseline_exposure.yaml; empty => built-in default
+    // Optional: lets another thread stop the developed-RAW decode (status "cancelled").
+    const CancelToken* cancel = nullptr;
 };
 
 struct NativeRawDecodeSummary {

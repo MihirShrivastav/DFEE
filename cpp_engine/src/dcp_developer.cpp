@@ -759,7 +759,13 @@ std::unique_ptr<LibRaw> open_authored_bayer(std::span<const std::uint16_t> codes
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
     bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode,
     unsigned synthetic_white = 0, const HighlightReference* highlight = nullptr,
-    const MosaicReference* mosaic = nullptr, const FloatMosaicReference* floating = nullptr);
+    const MosaicReference* mosaic = nullptr, const FloatMosaicReference* floating = nullptr,
+    const CancelToken* cancel = nullptr);
+
+// LibRaw progress callback for a cancellable dcraw_process: non-zero stops it.
+int cancel_progress(void* data, enum LibRaw_progress, int, int) {
+    return static_cast<const CancelToken*>(data)->cancelled() ? 1 : 0;
+}
 }
 
 std::optional<RawInput> decode_raw(const fs::path& path, bool half_size, std::string& error) {
@@ -855,7 +861,8 @@ std::optional<RawInput> decode_bayer_float_reference(std::span<const std::uint16
 namespace {
 std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs::path& path,
     bool half_size, std::string& error, bool audit_normalization, RawReferenceMode mode, unsigned synthetic_white,
-    const HighlightReference* highlight, const MosaicReference* mosaic, const FloatMosaicReference* floating) {
+    const HighlightReference* highlight, const MosaicReference* mosaic, const FloatMosaicReference* floating,
+    const CancelToken* cancel) {
     const bool fixed = mode != RawReferenceMode::Existing;
     const bool deferred = mode == RawReferenceMode::DeferredNormalizationV1;
     if (mode != RawReferenceMode::Existing && mode != RawReferenceMode::FixedScaledV1 && !deferred) {
@@ -936,8 +943,20 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         }
     }
     const auto unpack_start = std::chrono::steady_clock::now();
-    const int unpack_result = proc->unpack();
+    int unpack_result = LIBRAW_SUCCESS;
+    if (cancel) {
+        // Most decoders poll LibRaw's cancel flag per row (not CR3's crx or compressed
+        // RAF, which finish their unpack); the attachment ends before proc does.
+        const auto attached = cancel->attach([decoder = proc.get()] { decoder->setCancelFlag(); });
+        unpack_result = proc->unpack();
+    } else {
+        unpack_result = proc->unpack();
+    }
     const double unpack_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - unpack_start).count();
+    if (cancel && cancel->cancelled()) {
+        error = kCancelledError;
+        return std::nullopt;
+    }
     if (unpack_result != LIBRAW_SUCCESS) {
         error = "LibRaw unpack failed";
         return std::nullopt;
@@ -1142,10 +1161,17 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
     if (audit_normalization) {
         audit.stages["after_unpack"] = LevelAudit::levels(*proc);
         proc->set_progress_handler(LevelAudit::observe, &audit);
+    } else if (cancel) {
+        // dcraw_process does not poll the cancel flag; its progress callback can stop it.
+        proc->set_progress_handler(cancel_progress, const_cast<CancelToken*>(cancel));
     }
     const auto process_start = std::chrono::steady_clock::now();
     const int process_result = proc->dcraw_process();
     const double process_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - process_start).count();
+    if (cancel && cancel->cancelled()) {
+        error = kCancelledError;
+        return std::nullopt;
+    }
     const bool intentional_stop = floating && audit.float_completed && audit.failure.empty()
         && process_result == LIBRAW_CANCELLED_BY_CALLBACK;
     if (process_result != LIBRAW_SUCCESS && !intentional_stop) {
@@ -1727,8 +1753,21 @@ std::optional<fs::path> find_adobe_color_xmp() {
 
 std::optional<DevelopedRaw> develop_raw_file(const fs::path& path, const DeveloperSettings& settings, bool half_size,
                                              std::string& error) {
-    auto raw = decode_raw(path, half_size, error);
-    if (!raw) return std::nullopt;
+    const CancelToken* cancel = settings.cancel;
+    const auto cancelled = [&] {
+        if (!cancel || !cancel->cancelled()) return false;
+        error = kCancelledError;
+        return true;
+    };
+    if (cancelled()) return std::nullopt;
+    auto proc = std::make_unique<LibRaw>();
+    if (proc->open_file(path.string().c_str()) != LIBRAW_SUCCESS) {
+        error = "LibRaw cannot open file";
+        return std::nullopt;
+    }
+    auto raw = decode_opened_raw(std::move(proc), path, half_size, error, false, RawReferenceMode::Existing,
+        0, nullptr, nullptr, nullptr, cancel);
+    if (!raw || cancelled()) return std::nullopt;
 
     // Lightroom defaults cameras that have a revised profile to it ("Adobe Standard v2").
     std::string camera;
@@ -1769,6 +1808,7 @@ std::optional<DevelopedRaw> develop_raw_file(const fs::path& path, const Develop
         out.profile_source += " + " + preset->name;
     }
     out.exposure_ev = options.exposure_bias + raw->baseline_exposure + profile->baseline_exposure_offset;
+    if (cancelled()) return std::nullopt;
     out.srgb = develop(*raw, *profile, options);
     const XY white = neutral_to_xy(make_spec(*profile), raw->neutral);
     const TemperatureTint light = xy_to_temperature_tint(white.x, white.y);

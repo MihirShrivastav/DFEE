@@ -107,6 +107,15 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
                                   << "ms=" + QString::number(timing.milliseconds, 'f', 3);
             }
         }
+        if (selected.status == "cancelled") {
+            // The user moved to another photo (EngineController::openFile cancelled
+            // this open); that photo's open is already latched and runs next.
+            if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+                qInfo().noquote() << "DFEE open cancelled revision=" + QString::number(revision);
+            QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
+                                      Qt::QueuedConnection, Q_ARG(bool, false));
+            return;
+        }
 
         dfee::NativeRawDecodeRequest dec;
         dec.filename  = request.filename;

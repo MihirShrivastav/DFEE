@@ -31,6 +31,7 @@ scenarios were run once. Treat the numbers as observations, not guarantees.
 | 3b. Tiles keep the post-film checkpoint; developer identity reused for 2 s | ed2fc4ce | Tone and colour edits render in ~80 ms instead of ~800 ms | (part of `DFEE_RESEARCH_POST_FILM_CHECKPOINT`) |
 | 4. Embedded camera preview while a photo opens | 1c049e83 | First pixels in 40–290 ms; the film frame follows 2–4 s later | none (display only) |
 | 8. Grain field tiles shaped in parallel | 37af5a1c | Grain field 1.65 s → 0.72–0.87 s; stock switch 1.4–2.0 s | none (bit-identical output) |
+| 6a. Cancel the open of a photo the user already left | see git log | In rapid switching, the worker is free 190 ms after the last request instead of 990 ms | `DFEE_RESEARCH_CANCEL_OPEN` |
 
 **Side fix with fix 4:** portrait RAW previews and library thumbnails were shown
 sideways. OpenCV applied the embedded JPEG's EXIF orientation and LibRaw's flip
@@ -71,21 +72,85 @@ Each stock's grain seed includes the stock name and its grain shape, so one
 stock's field can never serve another. A multi-entry cache would only help
 switching back to a stock seen recently, and would hold ~82 MB per entry.
 
+## How Cancelling an Open Works (fix 6a)
+
+- **Trigger.** `EngineController::openFile` calls the thread-safe
+  `EngineSession::cancel_pending_open()` when a different photo is requested while
+  the worker is busy.
+- **Where the cancel is noticed.** The session's `CancelToken` reaches every stage
+  of `select_file`:
+  - LibRaw `unpack()`, through `setCancelFlag`;
+  - `dcraw_process()`, through its progress callback;
+  - the DCP developer, between its steps;
+  - the session, between the decode, the raw preview and the analysis.
+- **Result.** A cancelled `select_file` returns status `"cancelled"`. The worker
+  then stops without an error message, and the latched photo opens next.
+- **No stale cancels.** The token is reset at the start of every `select_file`.
+- **Session state.** A draft decode that completed before the cancel stays cached,
+  because it is valid.
+- **Not stoppable mid-unpack.** In the LibRaw build we use (0.23), Canon CR3
+  (`crx.cpp`) and compressed Fuji RAF (`fuji_compressed.cpp`) never poll the
+  cancel flag. Our Panasonic RW2 sample also ran its unpack to the end (~1 s), so
+  its decoder variant does not poll either. These stop at the next check after
+  unpack. LibRaw's documentation does not say where the flag is polled; this
+  comes from its source.
+- **Tests.**
+  - `test_cancel_token` (dfee_tests) covers the token.
+  - The `DFEE_TEST_RAW` block covers the decode: pre-cancelled; cancelled from
+    another thread at 150 ms; and identical pixels after a reset.
+  - The same block covers a cancelled then repeated `select_file`.
+  - Cancel at 150 ms → returned after:
+
+    | Sample | Returned after | Full decode |
+    |---|---|---|
+    | ARW | 164 ms | 2.3 s |
+    | NEF | 165 ms | 1.2 s |
+    | DNG | 159–195 ms | 3.0 s |
+    | CR3 | 422 ms | 1.3 s |
+    | RAF | 330 ms | 1.2 s |
+    | RW2 | 974 ms | 2.3 s |
+
+  - The UI script `v2_cancel_open` checks that the next photo opens, with no
+    error message.
+
+## Where an Open's Time Goes (measured 2026-12-11)
+
+`select_file` per new photo. The LibRaw columns are from timers inside the DCP
+developer; the developer column is the rest of `select_decode_draft`.
+
+| Photo | Session bookkeeping | LibRaw unpack | LibRaw process | Our developer after LibRaw | Analysis |
+|---|---|---|---|---|---|
+| RW2 | 248 ms | 991 ms | 620 ms | ~920 ms | 539 ms |
+| NEF | 159 ms | 584 ms | 193 ms | ~670 ms | 542 ms |
+| CR3 | 176 ms | 478 ms | 236 ms | ~720 ms | 531 ms |
+| RAF | 187 ms | 133 ms | 325 ms | ~830 ms | 516 ms |
+| ARW | 190 ms | 1491 ms | 416 ms | ~925 ms | 563 ms |
+| DNG | 175 ms | 1895 ms | 549 ms | ~1230 ms | 512 ms |
+
+The work after LibRaw is our own code, roughly 1.2–1.7 s per open including the
+analysis, and it runs on every new photo:
+- DCP profile lookup, which enumerates every installed Adobe DCP (~150 ms);
+- `develop()`;
+- the sRGB conversion;
+- the analysis.
+
+It has not been profiled step by step yet.
+
 ## Open Work, in Priority Order
 
-1. **Fix 6: cancel abandoned opens, then prefetch the next photo.**
-   *Recommended next.*
-   - **Problem.** Opening a new photo still takes 2–4 s before the film frame
-     appears (draft decode 1.5–4.4 s, analysis ~0.6 s). Fix 4 hides the blank
-     canvas but not the wait. Rapid switching also waits for the decode of a photo
-     already left: 4.6 s against 3.2 s.
-   - **Step 1: cancellation.** Stop an abandoned decode through LibRaw's progress
-     callback or cancel flag. Before relying on it, check which unpackers actually
-     honour it mid-decode.
-   - **Step 2: prefetch.** Decode the next photo in the roll while the user edits
-     the current one, so a sequential "next" opens like a revisit (~0.3 s).
-   - **Risks.** Extra CPU and memory while editing; it pays off only when the next
-     photo is guessed correctly; it must yield to interactive renders.
+1. **Fix 6b: prefetch the next photo**, or first **speed up our developer and
+   analysis** (see "Where an Open's Time Goes").
+   *Recommended next: profile the developer and analysis first.*
+   - Speeding them up helps every open, including the first open of a photo and
+     opens in any order.
+   - Prefetch helps only sequential browsing, but hides the whole decode.
+   - **Problem.** A new photo still takes 2–4 s before the film frame appears.
+     Fix 4 hides the blank canvas, but not the wait.
+   - **Prefetch (6b).** Decode the next photo in the roll while the user edits
+     the current one, so a sequential "next" opens like a revisit (~0.3 s). It can
+     reuse the 6a cancel token, so an interactive open always stops the prefetch.
+   - **Prefetch risks.** Extra CPU and memory while editing; it pays off only when
+     the next photo is guessed correctly; it must yield to interactive renders.
 2. **Fix 7: lower resolution while dragging film-stage controls.** Film exposure
    and scan punch still show no frame during a 1 s drag, because one render takes
    650–970 ms. Rendering at reduced size during the drag, then full size on

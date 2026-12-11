@@ -118,6 +118,7 @@ EngineController::EngineController(PreviewImageProvider* provider,
     publishIntermediate_ = qgetenv("DFEE_RESEARCH_PUBLISH_INTERMEDIATE") != "0";
     throttlePreviews_ = qgetenv("DFEE_RESEARCH_PREVIEW_THROTTLE") != "0";
     holdTilesWhileEditing_ = qgetenv("DFEE_RESEARCH_TILE_HOLD") != "0";
+    cancelOpens_ = qgetenv("DFEE_RESEARCH_CANCEL_OPEN") != "0";
     tileHoldTimer_.setSingleShot(true);
     connect(&tileHoldTimer_, &QTimer::timeout, this, &EngineController::pumpLookTiles);
     connect(&previewDebounceTimer_, &QTimer::timeout,
@@ -1002,6 +1003,10 @@ void EngineController::openFile(const QUrl& url)
     // that photo's history just before it is saved.
 
     if (workerBusy_) {
+        // Stop an open of another photo still decoding: its result would never be
+        // shown. Thread-safe; if the worker is rendering instead, the next open
+        // resets the flag unused.
+        if (file != currentFile_ && cancelOpens_) session_->cancel_pending_open();
         // Latch the latest file for the pending open; mark it as an open (not
         // a plain re-render) so onWorkerBusyChanged posts openAndRender, which
         // runs select_file + decode_raw before rendering.
