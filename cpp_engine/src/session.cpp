@@ -700,8 +700,8 @@ Image cv32fc3_to_image(const cv::Mat& mat) {
 
 cv::Mat gamma_encode_image_22(const Image& image) {
     cv::Mat mat(image.height, image.width, CV_32FC3);
-    const float* src = image.pixels.data();
-    for (int y = 0; y < image.height; ++y) {
+    parallel_for_rows(image.height, [&](const int y) {
+        const float* src = image.pixels.data() + static_cast<std::size_t>(y) * image.width * 3;
         auto* row = mat.ptr<cv::Vec3f>(y);
         for (int x = 0; x < image.width; ++x) {
             auto& pixel = row[x];
@@ -710,14 +710,14 @@ cv::Mat gamma_encode_image_22(const Image& image) {
             pixel[2] = gamma_encode_22(src[2]);
             src += 3;
         }
-    }
+    });
     return mat;
 }
 
 Image gamma_decode_mat_22(const cv::Mat& mat) {
     Image image(mat.cols, mat.rows, 3);
-    float* dst = image.pixels.data();
-    for (int y = 0; y < mat.rows; ++y) {
+    parallel_for_rows(mat.rows, [&](const int y) {
+        float* dst = image.pixels.data() + static_cast<std::size_t>(y) * mat.cols * 3;
         const auto* row = mat.ptr<cv::Vec3f>(y);
         for (int x = 0; x < mat.cols; ++x) {
             const auto& pixel = row[x];
@@ -726,7 +726,7 @@ Image gamma_decode_mat_22(const cv::Mat& mat) {
             dst[2] = gamma_decode_22(pixel[2]);
             dst += 3;
         }
-    }
+    });
     return image;
 }
 
@@ -1575,7 +1575,7 @@ Image apply_curves(
 
     cv::Mat gamma = gamma_encode_image_22(rendered);
     cv::Mat curved(gamma.rows, gamma.cols, CV_32FC3);
-    for (int y = 0; y < gamma.rows; ++y) {
+    parallel_for_rows(gamma.rows, [&](const int y) {
         for (int x = 0; x < gamma.cols; ++x) {
             const auto& src = gamma.at<cv::Vec3f>(y, x);
             auto& dst = curved.at<cv::Vec3f>(y, x);
@@ -1584,7 +1584,7 @@ Image apply_curves(
                 dst[c] = lut[static_cast<std::size_t>(index)];
             }
         }
-    }
+    });
     return gamma_decode_mat_22(curved);
 }
 
@@ -1648,7 +1648,8 @@ Image apply_hsl(
     Image rotated = rendered;                       // hue-rotated colors (linear sRGB)
     std::vector<float> chroma_scale(count, 1.0F);
     std::vector<float> light_delta(count, 0.0F);
-    for (std::size_t i = 0; i < count; ++i) {
+    parallel_for_index(static_cast<std::ptrdiff_t>(count), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
         const float r = linear_to_srgb_channel(rendered.pixels[i * 3 + 0]);
         const float g = linear_to_srgb_channel(rendered.pixels[i * 3 + 1]);
         const float b = linear_to_srgb_channel(rendered.pixels[i * 3 + 2]);
@@ -1656,7 +1657,7 @@ Image apply_hsl(
         const float mn = std::min({r, g, b});
         const float delta = mx - mn;
         if (delta <= 1e-5F || mx <= 0.0F) {
-            continue;                               // grey: no band applies
+            return;                                 // grey: no band applies
         }
         float hue = 0.0F;
         if (mx == r) hue = 60.0F * std::fmod((g - b) / delta + 6.0F, 6.0F);
@@ -1704,17 +1705,18 @@ Image apply_hsl(
             rotated.pixels[i * 3 + 1] = to_linear(gg + mn);
             rotated.pixels[i * 3 + 2] = to_linear(bb + mn);
         }
-    }
+    });
 
     // Lightness comes from the original (a hue move keeps brightness), color from the
     // rotated pixel, then chroma and lightness are adjusted per band.
     const Image original_lab = rgb_to_oklab(rendered);
     Image lab = rgb_to_oklab(rotated);
-    for (std::size_t i = 0; i < count; ++i) {
+    parallel_for_index(static_cast<std::ptrdiff_t>(count), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
         lab.pixels[i * 3 + 0] = std::clamp(original_lab.pixels[i * 3 + 0] + light_delta[i], 0.0F, 1.0F);
         lab.pixels[i * 3 + 1] *= chroma_scale[i];
         lab.pixels[i * 3 + 2] *= chroma_scale[i];
-    }
+    });
     return oklab_to_rgb(lab);
 }
 
@@ -2417,7 +2419,8 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
     };
 
     Image oklab = rgb_to_oklab(rendered);
-    for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
+    parallel_for_index(static_cast<std::ptrdiff_t>(oklab.pixel_count()), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
         float shadow_exposure_gain = sh_exp_gain, highlight_exposure_gain = hi_exp_gain;
         if (params.exposure_referenced && has_cross) {
             const float local_key = std::clamp(exposure->at(
@@ -2437,7 +2440,7 @@ void apply_color_grading(Image& rendered, const ColorGradeParams& params, const 
         oklab.pixels[i * 3 + 0] = std::clamp(l + ws * lum_sh + wm * lum_mid + wh * lum_hi + lum_g, 0.0F, 1.0F);
         oklab.pixels[i * 3 + 1] = a;
         oklab.pixels[i * 3 + 2] = b;
-    }
+    });
     rendered = oklab_to_rgb(oklab);
 }
 
@@ -2460,7 +2463,8 @@ void apply_stock_tonal_cast(Image& rendered, const ColorGradeParams& params, con
     };
     const float key = std::clamp(params.scene_exposure_key, -1.0F, 1.0F);
     Image oklab = rgb_to_oklab(rendered);
-    for (std::size_t i = 0; i < oklab.pixel_count(); ++i) {
+    parallel_for_index(static_cast<std::ptrdiff_t>(oklab.pixel_count()), [&](const std::ptrdiff_t index) {
+        const auto i = static_cast<std::size_t>(index);
         float k = key;
         if (exposure.has_value())
             k = std::clamp(exposure->at(static_cast<int>(i % rendered.width), static_cast<int>(i / rendered.width)), -1.0F, 1.0F);
@@ -2470,7 +2474,7 @@ void apply_stock_tonal_cast(Image& rendered, const ColorGradeParams& params, con
         const float ws = gauss(l, 0.25F) * sh_gain, wh = gauss(l, 0.75F) * hi_gain;
         oklab.pixels[i * 3 + 1] += kCrossover * xover * (ws * cs_a + wh * ch_a);
         oklab.pixels[i * 3 + 2] += kCrossover * xover * (ws * cs_b + wh * ch_b);
-    }
+    });
     rendered = oklab_to_rgb(oklab);
 }
 
@@ -4316,6 +4320,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                     // it through the rendered-input control.
                     if (!rendered_input &&
                         is_subtractive_effect_pipeline_impl(request.effect_pipeline_version)) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_raw_baseline_develop");
                         rendered = apply_raw_baseline_develop(rendered);
                     }
                     if (request.stock != "none" && is_filmic_effect_pipeline(request.effect_pipeline_version) &&
@@ -4340,9 +4345,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                             working_zone_masks, working_spatial_masks, effects);
                     }
                     // Auto scan's grey balance: measured on the developed scene (see the preview path).
-                    const auto scan_scene_balance = request.stock != "none" && render_plan->develop_scan.auto_scan
-                        ? std::optional<std::array<float, 2>>(estimate_scan_balance(rendered, render_plan->develop_scan))
-                        : std::nullopt;
+                    std::optional<std::array<float, 2>> scan_scene_balance;
+                    if (request.stock != "none" && render_plan->develop_scan.auto_scan) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_scan_balance");
+                        scan_scene_balance = estimate_scan_balance(rendered, render_plan->develop_scan);
+                    }
                     if (request.stock != "none" && render_plan->stock_type == "monochrome") {
                         ScopedStageTimer film_stage(response.engine, "export_image_render_stage_panchromatic");
                         rendered = renderer.apply_panchromatic_conversion(rendered, render_plan->film_response);
@@ -4402,6 +4409,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
 #if DFEE_HAS_OPENCV
                     if (stock_profile.has_value() && render_plan->stock_type != "monochrome" &&
                         render_plan->film_response.exposure_referenced_zones) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_stock_character");
                         rendered = apply_authored_stock_character(rendered, working_zone_masks.exposure_ev, *stock_profile,
                             colour_stage_exposure_ev(render_plan->film_response), render_plan->film_response.profile_strength);
                     }
@@ -4442,8 +4450,11 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                                 render_plan->material_effects);
                     }
                     const bool develop_scan = request.stock != "none" && !develop_scan_is_identity(render_plan->develop_scan);
-                    const ScanBaseline scan_base = develop_scan
-                        ? estimate_scan_baseline(rendered, render_plan->develop_scan, scan_scene_balance) : ScanBaseline{};
+                    ScanBaseline scan_base{};
+                    if (develop_scan) {
+                        ScopedStageTimer film_stage(response.engine, "export_image_render_stage_scan_baseline");
+                        scan_base = estimate_scan_baseline(rendered, render_plan->develop_scan, scan_scene_balance);
+                    }
                     if (render_plan->film_response.exposure_referenced_zones)
                         grading_exposure = std::move(working_zone_masks.exposure_ev);
                     LuminanceImage scan_exposure;   // Palette's exposure proxy when grading has none

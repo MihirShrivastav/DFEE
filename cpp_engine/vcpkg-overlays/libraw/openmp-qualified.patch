@@ -1,0 +1,72 @@
+--- a/src/decoders/crx.cpp
++++ b/src/decoders/crx.cpp
+@@ -17,6 +17,9 @@
+  */
+ 
+ #include "../../internal/libraw_cxx_defs.h"
++// DFEE: decoders stay single-threaded (conservative; only demosaicing and
++// postprocessing are qualified bit-identical with OpenMP, 2026-12-12).
++#undef LIBRAW_USE_OPENMP
+ 
+ #ifdef _abs
+ #undef _abs
+--- a/src/decoders/fuji_compressed.cpp
++++ b/src/decoders/fuji_compressed.cpp
+@@ -18,6 +18,9 @@
+  */
+ 
+ #include "../../internal/libraw_cxx_defs.h"
++// DFEE: decoders stay single-threaded (conservative; only demosaicing and
++// postprocessing are qualified bit-identical with OpenMP, 2026-12-12).
++#undef LIBRAW_USE_OPENMP
+ 
+ #ifdef _abs
+ #undef _abs
+--- a/src/decoders/nikonhe.cpp
++++ b/src/decoders/nikonhe.cpp
+@@ -31,6 +31,9 @@
+ #include <stdlib.h>
+ #include <string>
+ #include <vector>
++// DFEE: decoders stay single-threaded (conservative; only demosaicing and
++// postprocessing are qualified bit-identical with OpenMP, 2026-12-12).
++#undef LIBRAW_USE_OPENMP
+ 
+ #if !defined(_WIN32)
+ #if LibRawBigEndian
+--- a/src/decoders/pana8.cpp
++++ b/src/decoders/pana8.cpp
+@@ -17,6 +17,9 @@
+ 
+ #include "../../internal/libraw_cxx_defs.h"
+ #include <vector>
++// DFEE: decoders stay single-threaded (conservative; only demosaicing and
++// postprocessing are qualified bit-identical with OpenMP, 2026-12-12).
++#undef LIBRAW_USE_OPENMP
+ 
+  // in 8-byte words, 800kb
+ #define PANA8_BUFSIZE 102400
+--- a/src/preprocessing/raw2image.cpp
++++ b/src/preprocessing/raw2image.cpp
+@@ -220,7 +220,9 @@
+                                  unsigned short *dmaxp)
+ {
+ #if defined(LIBRAW_USE_OPENMP)
+-#pragma omp parallel for schedule(dynamic) default(none) firstprivate(cblack) shared(dmaxp)
++// DFEE: serial when shrinking (half size). Several same-colour photosites of an
++// X-Trans 2x2 block write one pixel channel; parallel rows made the winner random.
++#pragma omp parallel for schedule(dynamic) default(none) firstprivate(cblack) shared(dmaxp) if (!IO.shrink)
+ #endif
+   for (int row = 0; row < int(S.raw_height) - int(S.top_margin) * 2; row++)
+   {
+@@ -275,7 +277,9 @@
+   // Both cropped and uncropped
+   int maxHeight = MIN(int(S.height),int(S.raw_height)-int(S.top_margin));
+ #if defined(LIBRAW_USE_OPENMP)
+-#pragma omp parallel for schedule(dynamic) default(none) shared(dmaxp) firstprivate(cblack, maxHeight)
++// DFEE: serial when shrinking (half size). Several same-colour photosites of an
++// X-Trans 2x2 block write one pixel channel; parallel rows made the winner random.
++#pragma omp parallel for schedule(dynamic) default(none) shared(dmaxp) firstprivate(cblack, maxHeight) if (!IO.shrink)
+ #endif
+   for (int row = 0; row < maxHeight ; row++)
+   {

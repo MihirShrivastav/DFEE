@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Interactive latency benchmark: runs one desktop UI script offscreen with preview timings.
-# Usage: tools/interactive-bench/run.sh <browse|browse_next|rapid|rotate|slider> <on|off> [tag]
+# Usage: tools/interactive-bench/run.sh <browse|browse_next|export|rapid|rotate|slider> <on|off> [tag]
 #   on  = shipping defaults; off = every DFEE_RESEARCH_* optimization kill switch set to 0.
 # Writes test-outputs/perfb-<tag>-<name>-<variant>/desktop.log; analyse with
 #   python tools/interactive-bench/analyse.py <desktop.log>   (phase latencies)

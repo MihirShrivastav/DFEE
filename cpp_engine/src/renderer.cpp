@@ -2100,11 +2100,11 @@ Image FilmRenderer::apply_acutance_shaping(
 
     Image oklab = rgb_to_oklab(rgb_linear);
     cv::Mat lightness(oklab.height, oklab.width, CV_32F);
-    for (int y = 0; y < oklab.height; ++y) {
+    parallel_for_rows(oklab.height, [&](const int y) {
         for (int x = 0; x < oklab.width; ++x) {
             lightness.at<float>(y, x) = oklab.at(x, y, 0);
         }
-    }
+    });
 
     const int short_edge = std::min(oklab.width, oklab.height);
     // Kernels are tuned for the ~1024 px preview; a smaller render (a look proxy)
@@ -2122,7 +2122,7 @@ Image FilmRenderer::apply_acutance_shaping(
     }
 
     cv::Mat processed(lightness.rows, lightness.cols, CV_32F);
-    for (int y = 0; y < lightness.rows; ++y) {
+    parallel_for_rows(lightness.rows, [&](const int y) {
         for (int x = 0; x < lightness.cols; ++x) {
             const float l = lightness.at<float>(y, x);
             const float l_low = low_blur.at<float>(y, x);
@@ -2130,7 +2130,7 @@ Image FilmRenderer::apply_acutance_shaping(
             const float l_high = l - mid_blur.at<float>(y, x);
             processed.at<float>(y, x) = clamp01(l_low + l_mid * 1.05F + l_high * (1.0F - effects.edge_softening));
         }
-    }
+    });
 
     if (effects.sharpness > 0.0F) {
         cv::Mat padded;
@@ -2141,7 +2141,7 @@ Image FilmRenderer::apply_acutance_shaping(
         const float sharp_val = clampf(sharpness, 0.0F, 1.0F);
         const float peak = 8.0F - 3.0F * sharp_val;
 
-        for (int y = 0; y < processed.rows; ++y) {
+        parallel_for_rows(processed.rows, [&](const int y) {
             for (int x = 0; x < processed.cols; ++x) {
                 const int py = y + 1;
                 const int px = x + 1;
@@ -2172,15 +2172,15 @@ Image FilmRenderer::apply_acutance_shaping(
                     (1.0F - std::pow(std::sin(std::numbers::pi_v<float> * e), 2.0F));
                 sharpened.at<float>(y, x) = clamp01(e + (l_sharp - e) * luma_mask * sharpness);
             }
-        }
+        });
         processed = std::move(sharpened);
     }
 
-    for (int y = 0; y < oklab.height; ++y) {
+    parallel_for_rows(oklab.height, [&](const int y) {
         for (int x = 0; x < oklab.width; ++x) {
             oklab.at(x, y, 0) = processed.at<float>(y, x);
         }
-    }
+    });
     return oklab_to_rgb(oklab);
 }
 

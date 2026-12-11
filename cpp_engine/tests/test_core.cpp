@@ -2920,6 +2920,20 @@ void test_input_kind_classification() {
         mix_bytes(preview_hash, preview.jpeg_bytes.data(), preview.jpeg_bytes.size());
         std::cout << "  open fingerprint: decode=0x" << std::hex << decode_hash << " preview=0x" << preview_hash
                   << std::dec << '\n';
+        // The draft skips demosaicing (half-size); the export's full decode does not.
+        // Opt-in because it takes several seconds per camera.
+        if (std::getenv("DFEE_TEST_RAW_FULL")) {
+            const auto full = dfee::decode_raw_image_from_file({
+                .filename = test_raw,
+                .draft_mode = false,
+                .raw_profiles_dir = (repo_root / "profiles" / "raw").string(),
+            });
+            expect(full.ok, "full.ok");
+            std::uint64_t full_hash = 1469598103934665603ULL;
+            mix_bytes(full_hash, full.decoded.rgb_linear.pixels.data(),
+                      full.decoded.rgb_linear.pixels.size() * sizeof(float));
+            std::cout << "  full decode fingerprint: 0x" << std::hex << full_hash << std::dec << '\n';
+        }
     }
 
     const auto legacy_decode = dfee::decode_raw_image_from_file({
@@ -3009,6 +3023,85 @@ void test_open_path_fingerprints() {
 }
 
 #if DFEE_HAS_OPENCV
+// Exactness guard for export speed work: a 1.5 MP synthetic TIFF exported as 16-bit TIFF
+// through the desktop's pipeline (filmic_v5, scene analysis v2, Auto scan, Portra 400),
+// once with defaults and once with the post-film edits on. Large enough (> 1 M pixels)
+// to take the full-size code paths. Pinned from the code before the speed work.
+void test_export_fingerprints() {
+    const auto check = [](const bool ok, const std::string& what) {
+        if (!ok) throw std::runtime_error("export fingerprint: " + what);
+    };
+    const std::filesystem::path repo_root = DFEE_REPO_ROOT;
+    const auto raw_dir = repo_root / "raw_files";
+    const std::string name = "native_core_test_export_fp.tif";
+    cv::Mat image(1000, 1500, CV_16UC3);
+    for (int y = 0; y < image.rows; ++y)
+        for (int x = 0; x < image.cols; ++x) {
+            const double exposure = std::exp2(-8.0 + 9.0 * x / image.cols);
+            const double hue = 6.2831853 * y / image.rows;
+            for (int c = 0; c < 3; ++c) {
+                const double tint = 0.55 + 0.45 * std::cos(hue + 2.0943951 * c);
+                const double grey = (y / 40) % 3 == 0 ? 1.0 : 0.0;   // neutral bands for Auto scan
+                const double v = exposure * (grey * 0.5 + (1.0 - grey) * tint);
+                image.at<cv::Vec3w>(y, x)[2 - c] = static_cast<std::uint16_t>(std::clamp(v, 0.0, 1.0) * 65535.0);
+            }
+        }
+    check(cv::imwrite((raw_dir / name).string(), image), "write fixture");
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() { std::filesystem::remove(path); }
+    } cleanup{raw_dir / name};
+
+    const auto export_hash = [&](const bool edits) {
+        dfee::EngineSession session(repo_root);
+        dfee::NativeExportRequest request;
+        request.filename = name;
+        request.stock = "portra_400";
+        request.effect_pipeline_version = "filmic_v5";
+        request.scene_analysis_version = 2;
+        request.scan_auto = true;
+        request.export_format = "tiff";
+        if (edits) {
+            request.curves = "[[0,0],[0.25,0.2],[0.75,0.82],[1,1]]";
+            request.saturation = 10.0F;
+            request.vibrance = 12.0F;
+            request.hsl_orange_h = 8.0F;
+            request.hsl_blue_s = -20.0F;
+            request.hsl_green_l = 10.0F;
+            request.cg_shadow_hue = 220.0F;
+            request.cg_shadow_sat = 20.0F;
+            request.cg_highlight_hue = 45.0F;
+            request.cg_highlight_sat = 15.0F;
+            request.clarity = 20.0F;
+            request.texture = 15.0F;
+            request.dehaze = 10.0F;
+            request.sharpness = 30.0F;
+            request.scan_punch = 20.0F;
+            request.scan_palette = 30.0F;
+            request.scan_fade = 10.0F;
+        }
+        const auto clock = std::chrono::steady_clock::now();
+        const auto result = session.export_image(request);
+        const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - clock).count();
+        check(result.ok, "export " + result.error.code + " " + result.error.detail);
+        const cv::Mat written = cv::imread(result.output_path.string(), cv::IMREAD_UNCHANGED);
+        std::filesystem::remove(result.output_path);
+        check(!written.empty() && written.depth() == CV_16U, "read export");
+        std::uint64_t hash = 1469598103934665603ULL;
+        for (int y = 0; y < written.rows; ++y) {
+            const auto* row = written.ptr<unsigned char>(y);
+            for (std::size_t i = 0; i < written.cols * written.elemSize(); ++i) hash = (hash ^ row[i]) * 1099511628211ULL;
+        }
+        std::cout << "export fingerprint " << (edits ? "edits" : "defaults") << ": 0x" << std::hex << hash << std::dec
+                  << " ms=" << static_cast<int>(ms) << '\n';
+        return hash;
+    };
+    const auto defaults = export_hash(false);
+    const auto edited = export_hash(true);
+    check(defaults == 0x4325bea39179ba7cULL, "default export changed");
+    check(edited == 0xfd17728a8f52cd3eULL, "edited export changed");
+}
+
 // Fix 6b: the next photo is decoded and analysed ahead of time, then opened from that
 // work. The prefetched open must render exactly what a fresh open renders.
 void test_prefetch_next_photo() {
@@ -6990,6 +7083,7 @@ int main() {
         test_parallel_thread_budget();
         test_open_path_fingerprints();
         test_prefetch_next_photo();
+        test_export_fingerprints();
         test_tiff_ingestion();
 #endif
         test_raw_failure_paths();

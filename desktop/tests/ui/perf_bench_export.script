@@ -1,0 +1,14 @@
+# Export latency: one full-resolution JPEG export of a 61 MP ARW in Portra 400 with the
+# shipped export settings. Run with DFEE_EXPORT_DIR set to a scratch folder; the log
+# shows "DFEE export stage <name> ms=" and "DFEE export complete ... elapsed_ms=".
+open:E:/new_raws/3071874357.arw
+waitfor:engine.hasImage=true,60000
+stock:portra_400
+wait:4000
+click:exportButton@0.5,0.5
+waitfor:exportSheet.visible=true,5000
+click:exportConfirm@0.5,0.5
+waitfor:engine.exporting=true,5000
+waitfor:engine.exporting=false,600000
+wait:1000
+quit

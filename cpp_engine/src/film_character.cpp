@@ -4,6 +4,7 @@
 #include "dfee/emulation_analysis.hpp"
 #include "dfee/parallel.hpp"
 
+#include <atomic>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -103,11 +104,9 @@ std::array<double, 3> evaluate_character(const std::array<float, 3>& pixel, cons
     finite_color(output);
     if (trace) trace->exposed = trace->toned = trace->chroma_mapped = trace->density_mapped = output;
     if (c.identity) return output;
-    auto features = analyze_scene_color_sample(pixel);
-    if (exposure_ev && features.exposure_ev) {
-        features.exposure_ev = *exposure_ev;
-        features.exposure_weights = exposure_zone_weights(static_cast<float>(*exposure_ev));
-    }
+    // A local exposure replaces the sample's own, and only where it has one.
+    const auto features = exposure_ev ? analyze_scene_color_sample_at_exposure(pixel, *exposure_ev)
+                                      : analyze_scene_color_sample(pixel);
     auto lab = character_scene_to_oklab(output);
     if (!features.exposure_ev || lab[0] <= 0) {
         bypass = true;
@@ -343,9 +342,17 @@ std::array<float, 3> character_developed_sample(const std::array<float, 3>& line
 
 Image apply_developed_character(const Image& input, const LuminanceImage& proxy,
     const CharacterProfile& profile, float material_exposure_ev) {
-    if (input.channels != 3 || input.empty() || input.pixels.size() != input.pixel_count() * 3 ||
-        !std::all_of(input.pixels.begin(), input.pixels.end(), [](float v) { return std::isfinite(v) && std::abs(v) <= 1e10F; }))
+    if (input.channels != 3 || input.empty() || input.pixels.size() != input.pixel_count() * 3)
         throw std::invalid_argument("Invalid developed character input");
+    // Every value is checked; rows in parallel (a full-size export has ~180 M values).
+    std::atomic<bool> invalid{false};
+    parallel_for_rows(input.height, [&](const int y) {
+        const auto row = input.pixels.begin() + static_cast<std::ptrdiff_t>(y) * input.width * 3;
+        if (!std::all_of(row, row + static_cast<std::ptrdiff_t>(input.width) * 3,
+                [](float v) { return std::isfinite(v) && std::abs(v) <= 1e10F; }))
+            invalid.store(true, std::memory_order_relaxed);
+    });
+    if (invalid.load()) throw std::invalid_argument("Invalid developed character input");
     const EmulationExposureV2 exposure(proxy, input.width, input.height, material_exposure_ev);
     const CompiledCharacter compiled(profile);
     if (compiled.identity) return input;

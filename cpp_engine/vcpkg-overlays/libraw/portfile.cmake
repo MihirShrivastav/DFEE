@@ -4,6 +4,10 @@ vcpkg_from_github(
     REF 4ebe3c74767b979d35736d8de029a9ccf594acd3
     SHA512 237b2760754da8d9af707ff1bab10e5904c1fc363da9f9b685ac2d16a222ce99852408dcbd3ec3b6f50d78ea7596df15c4804819d2784da861807dedaaf1e183
     HEAD_REF master
+    PATCHES
+        # With the openmp feature, only demosaicing and postprocessing run in
+        # parallel; decoders and half-size copies stay serial (see the patch).
+        openmp-qualified.patch
 )
 
 vcpkg_from_github(

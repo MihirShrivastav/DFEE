@@ -254,6 +254,12 @@ void RenderWorker::exportImage(const dfee::NativeExportRequest& request)
     elapsed.start();
     try {
         const dfee::NativeExportResponse resp = session_->export_image(request);
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+            for (const auto& timing : resp.engine.timings) {
+                qInfo().noquote() << "DFEE export stage" << QString::fromStdString(timing.stage)
+                                  << "ms=" + QString::number(timing.milliseconds, 'f', 1);
+            }
+        }
         if (resp.ok) {
             msg = "Exported: " + QString::fromStdString(resp.output_path.string());
             // e.g. the JPEG size limit could not be met.

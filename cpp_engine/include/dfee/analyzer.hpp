@@ -73,6 +73,10 @@ struct SceneColorSample {
 // Same local color features in a declared working space. Developed sRGB values
 // describe the app input, not recovered scene radiance.
 [[nodiscard]] SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space);
+// analyze_scene_color_sample, then a local exposure in place of the sample's own (only
+// where the sample has one, signed_y > 0). Skips computing the replaced values.
+[[nodiscard]] SceneColorSample analyze_scene_color_sample_at_exposure(const std::array<float, 3>& rgb,
+                                                                      double exposure_ev);
 
 struct ColorAnalysis {
     float sat_shadow_mean = 0.0F;

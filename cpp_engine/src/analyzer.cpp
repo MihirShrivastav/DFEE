@@ -456,7 +456,9 @@ SceneColorSample analyze_scene_color_sample(const std::array<float, 3>& rgb) {
     return analyze_working_color_sample(rgb, WorkingRgbSpace::LinearProphotoD50);
 }
 
-SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space) {
+namespace {
+SceneColorSample working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space,
+                                      const double* exposure_ev) {
     if (std::ranges::any_of(rgb, [](float v) { return !std::isfinite(v) || std::abs(v) > 1.0e20F; }))
         throw std::invalid_argument("Invalid technical scene color sample");
     SceneColorSample result;
@@ -468,12 +470,21 @@ SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, W
     if (result.oklch[0] > 0)
         result.relative_chroma = result.oklch[1] / std::max(result.oklch[0], 1.0e-6F);
     if (result.signed_y > 0) {
-        result.exposure_ev = std::log2(result.signed_y / .18);
+        result.exposure_ev = exposure_ev ? *exposure_ev : std::log2(result.signed_y / .18);
         result.exposure_weights = exposure_zone_weights(static_cast<float>(*result.exposure_ev));
         if (result.oklch[0] >= .01F)
             result.hue_reliability = clamp01((result.relative_chroma - .025F) / .025F);
     }
     return result;
+}
+}  // namespace
+
+SceneColorSample analyze_working_color_sample(const std::array<float, 3>& rgb, WorkingRgbSpace space) {
+    return working_color_sample(rgb, space, nullptr);
+}
+
+SceneColorSample analyze_scene_color_sample_at_exposure(const std::array<float, 3>& rgb, double exposure_ev) {
+    return working_color_sample(rgb, WorkingRgbSpace::LinearProphotoD50, &exposure_ev);
 }
 
 ColorAnalysis ImageStateAnalyzer::analyze_color(const Image& rgb_linear, const ZoneMasks& zone_masks, WorkingRgbSpace space) const {

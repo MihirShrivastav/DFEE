@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <execution>
 #include <vector>
 #include <stdexcept>
 
@@ -118,8 +119,13 @@ namespace {
 // about 1.5x the largest camera white-balance error in the 2026-12-06 review set.
 constexpr float kBalanceCap = 0.012F;
 
+// Pixels per block of the parallel scans below. Blocks are combined in index order, so
+// results match the serial scan exactly.
+constexpr std::size_t kScanBlock = std::size_t{1} << 18;
+
 float trimmed_mean(std::vector<float>& v) {
-    std::sort(v.begin(), v.end());
+    // Sorting equal values in any order gives the same sequence, so the sum is unchanged.
+    std::sort(std::execution::par, v.begin(), v.end());
     const std::size_t cut = v.size() / 10;
     double sum = 0.0;
     for (std::size_t i = cut; i < v.size() - cut; ++i) sum += v[i];
@@ -142,17 +148,24 @@ std::array<float, 2> grey_balance(const Image& rgb_linear, const DevelopScanPara
         result = {a, b, c};
         return true;
     };
-    struct Sample { std::array<float, 3> value; bool valid = false; };
-    constexpr std::size_t kMaxParallelSampleBytes = 16U * 1024U * 1024U;
-    if (optimization_enabled("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE") &&
-        n <= kMaxParallelSampleBytes / sizeof(Sample)) {
-        std::vector<Sample> samples(n);
-        parallel_for_index(static_cast<std::ptrdiff_t>(n), [&](std::ptrdiff_t index) {
-            auto& sample = samples[static_cast<std::size_t>(index)];
-            sample.valid = classify(static_cast<std::size_t>(index), sample.value);
+    if (optimization_enabled("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE")) {
+        // Each block keeps its candidates in pixel order; blocks are joined in order, so
+        // the list is the serial one. Memory stays proportional to the candidates.
+        const std::size_t blocks = (n + kScanBlock - 1) / kScanBlock;
+        std::vector<std::vector<std::array<float, 3>>> parts(blocks);
+        parallel_for_index(static_cast<std::ptrdiff_t>(blocks), [&](std::ptrdiff_t block) {
+            const std::size_t begin = static_cast<std::size_t>(block) * kScanBlock;
+            const std::size_t end = std::min(n, begin + kScanBlock);
+            auto& part = parts[static_cast<std::size_t>(block)];
+            for (std::size_t i = begin; i < end; ++i) {
+                std::array<float, 3> value;
+                if (classify(i, value)) part.push_back(value);
+            }
         });
-        for (const auto& sample : samples)
-            if (sample.valid) candidates.push_back(sample.value);
+        std::size_t total = 0;
+        for (const auto& part : parts) total += part.size();
+        candidates.reserve(total);
+        for (const auto& part : parts) candidates.insert(candidates.end(), part.begin(), part.end());
     } else {
         for (std::size_t i = 0; i < n; ++i) {
             std::array<float, 3> value;
@@ -197,13 +210,23 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
     constexpr int kBins = 4096;
     constexpr float kMaxL = 1.5F;
     constexpr float kStrength = 0.35F;   // designer's call: keep each stock's toe and latitude
+    // Per-block integer histograms, summed: counts do not depend on order.
+    const std::size_t blocks = (n + kScanBlock - 1) / kScanBlock;
+    std::vector<std::vector<std::uint32_t>> parts(blocks, std::vector<std::uint32_t>(kBins, 0));
+    parallel_for_index(static_cast<std::ptrdiff_t>(blocks), [&](std::ptrdiff_t block) {
+        const std::size_t begin = static_cast<std::size_t>(block) * kScanBlock;
+        const std::size_t end = std::min(n, begin + kScanBlock);
+        auto& part = parts[static_cast<std::size_t>(block)];
+        for (std::size_t i = begin; i < end; ++i) {
+            const float* px = &film_rgb_linear.pixels[i * 3U];
+            const float L = to_oklab(px[0], px[1], px[2])[0];
+            const float clamped = std::isfinite(L) ? std::clamp(L, 0.0F, kMaxL) : 0.0F;
+            ++part[static_cast<std::size_t>(std::min(kBins - 1, static_cast<int>(clamped / kMaxL * kBins)))];
+        }
+    });
     std::vector<std::uint32_t> histogram(kBins, 0);
-    for (std::size_t i = 0; i < n; ++i) {
-        const float* px = &film_rgb_linear.pixels[i * 3U];
-        const float L = to_oklab(px[0], px[1], px[2])[0];
-        const float clamped = std::isfinite(L) ? std::clamp(L, 0.0F, kMaxL) : 0.0F;
-        ++histogram[static_cast<std::size_t>(std::min(kBins - 1, static_cast<int>(clamped / kMaxL * kBins)))];
-    }
+    for (const auto& part : parts)
+        for (int bin = 0; bin < kBins; ++bin) histogram[static_cast<std::size_t>(bin)] += part[static_cast<std::size_t>(bin)];
     const auto percentile = [&](double q) {
         const double target = q * static_cast<double>(n);
         double seen = 0.0;
