@@ -8,6 +8,10 @@ editing while preserving the approved film appearance and full-quality exports.
   external research, optimization options, risks and evaluation plan.
 - [Photo-switch baseline](photo-switch-baseline.md): A -> B -> A measurements
   and the same-photo cache-hit opportunity ceiling.
+- [Core optimization roadmap](core-optimization-roadmap.md): work order,
+  measurement rules and release gates.
+- [Post-film checkpoint candidate](post-film-checkpoint-candidate.md): opt-in
+  reuse of the developed film image for downstream tone and colour edits.
 - [Initial desktop baseline](../research/2026-12-10-desktop-responsiveness-baseline.md):
   recorded workload, timings and reproduction.
 - [Parallel auto-scan candidate](../research/2026-12-10-parallel-scan-balance-candidate.md):

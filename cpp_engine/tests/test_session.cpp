@@ -1470,6 +1470,158 @@ void test_geometry_checkpoint(const std::filesystem::path& dir) {
 #endif
 }
 
+void test_post_film_checkpoint(const std::filesystem::path& dir, const std::filesystem::path& source = {}) {
+    std::filesystem::create_directories(dir);
+    const auto file = std::filesystem::absolute(source.empty() ? dir / "post_film.tif" : source);
+    if (source.empty()) expect(cv::imwrite(file.string(), make_scene(1, 1024, 683)), "write post-film fixture");
+    dfee::EngineSession baseline(kRepoRoot), candidate(kRepoRoot);
+    auto request = base_request(file, "portra_160");
+    request.effect_pipeline_version = "filmic_v5";
+    request.scan_auto = true;
+    std::ofstream report(dir / "timings.csv");
+    report << "setting,baseline_ms,candidate_ms,hit,matching_jpeg\n";
+    const auto set_flag = [](const char* value) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_POST_FILM_CHECKPOINT", value);
+#else
+        if (*value) setenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT", value, 1);
+        else unsetenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT");
+#endif
+    };
+    const auto compare = [&](const char* name, bool expected_hit) {
+        const auto start = std::chrono::steady_clock::now();
+        set_flag("0");
+        const auto expected = baseline.render_preview(request);
+        const auto middle = std::chrono::steady_clock::now();
+        set_flag("1");
+        const auto actual = candidate.render_preview(request);
+        const auto end = std::chrono::steady_clock::now();
+        expect(expected.ok && actual.ok, std::string("post-film renders: ") + name);
+        const bool matches = expected.jpeg_bytes == actual.jpeg_bytes;
+        const bool hit = std::any_of(actual.engine.timings.begin(), actual.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_preview_research_post_film_checkpoint_hit";
+        });
+        report << name << ',' << std::chrono::duration<double, std::milli>(middle - start).count() << ','
+               << std::chrono::duration<double, std::milli>(end - middle).count() << ',' << hit << ',' << matches << '\n';
+        expect(matches, std::string("post-film exact JPEG parity: ") + name);
+        expect(hit == expected_hit, std::string("post-film hit state: ") + name);
+        expect(expected.scan_auto_balance.measured == actual.scan_auto_balance.measured &&
+               expected.scan_auto_balance.warmth == actual.scan_auto_balance.warmth &&
+               expected.scan_auto_balance.tint == actual.scan_auto_balance.tint &&
+               expected.scan_auto_balance.black == actual.scan_auto_balance.black &&
+               expected.scan_auto_balance.white == actual.scan_auto_balance.white &&
+               expected.scan_auto_balance.print_back_ev == actual.scan_auto_balance.print_back_ev,
+               std::string("post-film scan metadata parity: ") + name);
+    };
+    compare("initial", false);
+    request.saturation = 30.0F; compare("saturation_up", true);
+    request.saturation = -30.0F; compare("saturation_down", true);
+    request.vibrance = 35.0F; compare("vibrance_up", true);
+    request.vibrance = -35.0F; compare("vibrance_down", true);
+    request.exposure = 0.75F; compare("brightness", true);
+    request.contrast = 35.0F; compare("contrast", true);
+    request.highlights = -35.0F; compare("highlights", true);
+    request.shadows = 35.0F; compare("shadows", true);
+    request.whites = -35.0F; compare("whites", true);
+    request.blacks = 35.0F; compare("blacks", true);
+    request.midtones = -35.0F; compare("midtones", true);
+    request.film_exposure_ev = 1.0F; compare("film_exposure", false);
+    request.saturation = 10.0F; compare("after_exposure", true);
+    request.stock = "gold_200"; compare("stock_change", false);
+    request.vibrance = 10.0F; compare("gold_vibrance", true);
+    request.grain_strength += 10.0F; compare("grain_change", false);
+    request.contrast = -20.0F; compare("after_grain", true);
+    request.scan_auto = false; compare("scan_change", false);
+    request.shadows = -20.0F; compare("after_scan", true);
+    request.effect_pipeline_version = "filmic_v4"; compare("pipeline_v4", false);
+    request.vibrance = 20.0F; compare("v4_vibrance", true);
+    request.effect_pipeline_version = "filmic_v2"; compare("legacy_pipeline", false);
+    request.vibrance = -20.0F; compare("legacy_vibrance", false);
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "1");
+#else
+    setenv("DFEE_NATIVE_CACHE_BUDGET_MB", "1", 1);
+#endif
+    request.effect_pipeline_version = "filmic_v5"; compare("budget_enabled", false);
+    request.saturation = 20.0F; compare("budget_remains_enabled", false);
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "");
+#else
+    unsetenv("DFEE_NATIVE_CACHE_BUDGET_MB");
+#endif
+    compare("budget_removed", false);
+    request.saturation = 25.0F; compare("after_budget_removed", true);
+    if (source.empty()) {
+        for (int i = 0; i < 6; ++i) {
+            request.saturation = static_cast<float>((i - 3) * 15);
+            request.contrast = static_cast<float>((3 - i) * 12);
+            compare("rapid_slider_sequence", true);
+        }
+        const auto other = std::filesystem::absolute(dir / "second_photo.tif");
+        expect(cv::imwrite(other.string(), make_scene(0, 1024, 683)), "write second checkpoint fixture");
+        request.filename = other.string(); compare("switch_photo", false);
+        request.vibrance = 15.0F; compare("second_photo_hit", true);
+        request.filename = file.string(); compare("switch_back", false);
+        request.vibrance = 20.0F; compare("original_photo_hit", true);
+
+        const auto isolated_root = std::filesystem::absolute(dir / "profile_root");
+        const auto isolated_stocks = isolated_root / "profiles" / "stocks";
+        std::filesystem::create_directories(isolated_stocks);
+        const auto profile_path = isolated_stocks / "portra_160.yaml";
+        std::filesystem::copy_file(kRepoRoot / "profiles" / "stocks" / "portra_160.yaml", profile_path);
+        dfee::EngineSession isolated(isolated_root);
+        auto isolated_uncached = std::make_unique<dfee::EngineSession>(isolated_root);
+        auto profile_request = base_request(file, "portra_160");
+        profile_request.effect_pipeline_version = "filmic_v5";
+        set_flag("0");
+        expect(isolated_uncached->render_preview(profile_request).ok, "uncached profile initial render");
+        set_flag("1");
+        expect(isolated.render_preview(profile_request).ok, "isolated profile initial render");
+        profile_request.saturation = 10.0F;
+        const auto warm_profile = isolated.render_preview(profile_request);
+        expect(warm_profile.ok, "isolated profile warm render");
+        const auto profile_time = std::filesystem::last_write_time(profile_path);
+        {
+            auto profile_data = YAML::LoadFile(profile_path.string());
+            profile_data["tone_response"]["midtone_contrast"] = 0.45F;
+            profile_data["hue_saturation_response"]["saturation_boost"] = 0.1F;
+            std::ofstream profile(profile_path, std::ios::trunc);
+            profile << profile_data;
+            expect(profile.good(), "modify isolated profile");
+        }
+        std::filesystem::last_write_time(profile_path, profile_time);
+        const auto changed_profile = isolated.render_preview(profile_request);
+        dfee::EngineSession fresh_profile(isolated_root);
+        set_flag("0");
+        const auto expected_profile = fresh_profile.render_preview(profile_request);
+        const auto changed_uncached = isolated_uncached->render_preview(profile_request);
+        const bool profile_hit = std::any_of(changed_profile.engine.timings.begin(), changed_profile.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_preview_research_post_film_checkpoint_hit";
+        });
+        expect(changed_profile.ok && expected_profile.ok && !profile_hit &&
+               changed_profile.jpeg_bytes == expected_profile.jpeg_bytes &&
+               changed_profile.jpeg_bytes != warm_profile.jpeg_bytes, "profile change matches fresh session");
+        expect(changed_uncached.ok && changed_uncached.jpeg_bytes == expected_profile.jpeg_bytes,
+               "ordinary profile cache refreshes when timestamp is restored");
+
+        const auto old_time = std::filesystem::last_write_time(file);
+        expect(cv::imwrite(file.string(), make_scene(2, 1024, 683)), "replace checkpoint source");
+        std::filesystem::last_write_time(file, old_time);
+        set_flag("1");
+        const auto changed = candidate.render_preview(request);
+        dfee::EngineSession fresh(kRepoRoot);
+        set_flag("0");
+        const auto expected = fresh.render_preview(request);
+        expect(changed.ok && expected.ok && changed.jpeg_bytes == expected.jpeg_bytes,
+               "changed source matches fresh session");
+        const bool hit = std::any_of(changed.engine.timings.begin(), changed.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_preview_research_post_film_checkpoint_hit";
+        });
+        expect(!hit, "changed source invalidates checkpoint");
+    }
+    set_flag("");
+}
+
 void test_recent_photo_cache(const std::filesystem::path& dir) {
     std::filesystem::create_directories(dir);
     const auto a = std::filesystem::absolute(dir / "recent_a.tif");
@@ -1674,6 +1826,16 @@ void benchmark_raw_open(const std::filesystem::path& output, const std::filesyst
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string(argv[1]) == "--post-film-checkpoint") {
+            test_post_film_checkpoint(argv[2]);
+            std::cout << "Post-film checkpoint tests passed\n";
+            return 0;
+        }
+        if (argc == 4 && std::string(argv[1]) == "--post-film-checkpoint") {
+            test_post_film_checkpoint(argv[2], argv[3]);
+            std::cout << "Post-film checkpoint tests passed\n";
+            return 0;
+        }
 #if DFEE_HAS_LIBRAW
         if (argc == 4 && std::string(argv[1]) == "--recent-raw-profile") {
             test_recent_raw_profile_change(argv[2], argv[3]);

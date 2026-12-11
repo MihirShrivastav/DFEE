@@ -1,0 +1,17 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:portra_160
+wait:4000
+control:saturation=15
+control:saturation=30
+control:contrast=20
+control:contrast=-20
+control:saturation=-15
+control:saturation=25
+wait:5000
+expect:engine.filmControls.saturation=25
+expect:engine.filmControls.contrast=-20
+open:${SAMPLE_B}
+open:${SAMPLE_A}
+wait:8000
+quit

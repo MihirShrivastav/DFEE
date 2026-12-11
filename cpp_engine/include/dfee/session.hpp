@@ -88,6 +88,14 @@ private:
         std::vector<std::pair<std::filesystem::file_time_type, std::uintmax_t>> stamps;
     };
 
+    struct ResearchPostFilmCheckpoint {
+        NativePreviewRenderRequest request;
+        Image image;
+        RenderPlan render_plan;
+        NativeScanAutoBalance scan_auto_balance;
+        std::vector<std::string> identities;
+    };
+
     struct ResearchProxyGeometryCheckpoint {
         NativePreviewRenderRequest request;
         Image image;
@@ -132,6 +140,7 @@ private:
     struct CachedProfile {
         std::filesystem::file_time_type mtime;
         Profile profile;
+        std::optional<std::string> identity;
     };
 
     [[nodiscard]] std::string resolve_filename(const std::string& filename) const;
@@ -165,6 +174,8 @@ private:
         bool dump_stages = true;                       // DFEE_STAGE_DUMP debugging
         float pixel_scale = 1.0F;                      // render size / preview size
         NativeScanAutoBalance* scan_auto_out = nullptr; // receives Auto scan's balance
+        std::optional<std::string> research_source_identity;
+        std::optional<std::string> research_developer_identity;
     };
     // The film look: profiles -> plan -> film stages -> post -> geometry. Returns the
     // final scene-linear image, or nullopt with `error` set when a profile cannot load.
@@ -195,6 +206,7 @@ private:
     std::optional<CachedRawPreviewJpeg> raw_preview_jpeg_cache_;
     std::optional<CachedPreviewAnalysis> preview_analysis_cache_;
     std::optional<ResearchGeometryCheckpoint> research_geometry_checkpoint_;
+    std::optional<ResearchPostFilmCheckpoint> research_post_film_checkpoint_;
     std::optional<ResearchProxyGeometryCheckpoint> research_proxy_geometry_checkpoint_;
     std::optional<ResearchRecentPhoto> research_recent_photo_;
     std::optional<std::filesystem::file_time_type> research_selected_modified_;

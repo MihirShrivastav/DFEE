@@ -3163,6 +3163,51 @@ std::optional<Image> EngineSession::run_film_pipeline(
     FilmRenderer renderer;
     FilmicHalationSource halation_source;
     bool research_early_halation = false;
+    const char* post_experiment = std::getenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT");
+    bool post_checkpoint_enabled = post_experiment && std::string(post_experiment) == "1" &&
+        p == "render_preview" && options.include_grain && options.apply_geometry && options.pixel_scale == 1.0F &&
+        options.scan_auto_out && is_subtractive_effect_pipeline_impl(request.effect_pipeline_version) &&
+        !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
+    for (const char* name : {"DFEE_STAGE_DUMP", "DFEE_STAGE_FLOAT_TRACE", "DFEE_HALATION_AUDIT_DIR",
+             "DFEE_RESEARCH_GEOMETRY_CHECKPOINT", "DFEE_RESEARCH_HALATION_EARLY",
+             "DFEE_RESEARCH_HALATION_LUMINANCE", "DFEE_RESEARCH_HALATION_SOURCE_GAIN",
+             "DFEE_RESEARCH_HALATION_SOFT_CONTRAST", "DFEE_RESEARCH_HALATION_BRIGHT_RESPONSE",
+             "DFEE_RESEARCH_HALATION_TIGHT", "DFEE_RESEARCH_HALATION_MULTISCALE",
+             "DFEE_RESEARCH_PARALLEL_SCAN_BALANCE"}) {
+        if (std::getenv(name)) post_checkpoint_enabled = false;
+    }
+    NativePreviewRenderRequest post_key = request;
+    post_key.filename = filename;
+    post_key.saturation = post_key.vibrance = 0.0F;
+    post_key.exposure = post_key.contrast = post_key.highlights = post_key.shadows = 0.0F;
+    post_key.whites = post_key.blacks = post_key.midtones = 0.0F;
+    std::vector<std::string> post_identities;
+    const auto add_post_identity = [&](const std::filesystem::path& path) {
+        const auto identity = research_file_identity(path);
+        if (!identity) return false;
+        post_identities.push_back(*identity);
+        return true;
+    };
+    const auto developer_identity = post_checkpoint_enabled
+        ? (options.research_developer_identity ? options.research_developer_identity
+            : research_developer_identity(project_root_, raw_dir_ / filename)) : std::nullopt;
+    const bool post_identities_ok = post_checkpoint_enabled && developer_identity &&
+        (options.research_source_identity
+            ? (post_identities.push_back(*options.research_source_identity), true)
+            : add_post_identity(raw_dir_ / filename)) && add_post_identity(stocks_dir_ / (request.stock + ".yaml")) &&
+        (request.print_stock == "none" || add_post_identity(print_stocks_dir_ / (request.print_stock + ".yaml"))) &&
+        (request.paper_finish == "none" || add_post_identity(paper_finishes_dir_ / (request.paper_finish + ".yaml")));
+    if (post_identities_ok) post_identities.push_back(*developer_identity);
+    const bool post_hit = post_identities_ok && research_post_film_checkpoint_ &&
+        research_post_film_checkpoint_->request == post_key &&
+        research_post_film_checkpoint_->identities == post_identities;
+    if (post_hit) {
+        ScopedStageTimer stage(engine, p + "_research_post_film_checkpoint_hit");
+        rendered = research_post_film_checkpoint_->image;
+        render_plan = research_post_film_checkpoint_->render_plan;
+        *options.scan_auto_out = research_post_film_checkpoint_->scan_auto_balance;
+    } else {
+    research_post_film_checkpoint_.reset();
     {
         ScopedStageTimer stage(engine, p + "_apply_pre_film_sliders");
         if (options.dump_stages && std::getenv("DFEE_STAGE_FLOAT_TRACE")) dump_stage(*source.rgb_linear, "00_source");
@@ -3387,6 +3432,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
             ScopedStageTimer substage(engine, p + "_film_stage_paper_finish");
             rendered = renderer.apply_print_finish(rendered, *render_plan.paper_finish);
         }
+    }
+    if (post_identities_ok && image_bytes(rendered) <= 16ULL * 1024 * 1024) {
+        research_post_film_checkpoint_ = ResearchPostFilmCheckpoint{
+            std::move(post_key), rendered, render_plan, *options.scan_auto_out, std::move(post_identities)};
+    }
     }
     if (options.dump_stages) dump_stage(rendered, "34_material_end");
     {
@@ -3714,8 +3764,20 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             return response;
         }
 
+        std::optional<std::string> checked_source_identity;
+        std::optional<std::string> checked_developer_identity;
         {
             ScopedStageTimer stage(response.engine, "render_preview_ensure_preview_cache");
+            if (research_post_film_checkpoint_ &&
+                research_post_film_checkpoint_->request.filename == response.filename) {
+                checked_source_identity = research_file_identity(raw_dir_ / response.filename);
+                checked_developer_identity = research_developer_identity(project_root_, raw_dir_ / response.filename);
+                const auto& identities = research_post_film_checkpoint_->identities;
+                if (!checked_source_identity || !checked_developer_identity || identities.size() < 2 ||
+                    identities.front() != *checked_source_identity || identities.back() != *checked_developer_identity) {
+                    clear_decode_caches();
+                }
+            }
             if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != response.filename ||
                 !preview_cache_.has_value() || preview_cache_->filename != response.filename) {
                 const auto decode = decode_raw_impl({
@@ -3751,6 +3813,8 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
         NativeError pipeline_error;
         PipelineOptions pipeline_options;
         pipeline_options.scan_auto_out = &response.scan_auto_balance;
+        pipeline_options.research_source_identity = std::move(checked_source_identity);
+        pipeline_options.research_developer_identity = std::move(checked_developer_identity);
         const char* geometry_experiment = std::getenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT");
         const bool checkpoint_enabled = geometry_experiment && std::string(geometry_experiment) == "1" &&
             !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB") &&
@@ -4647,11 +4711,17 @@ FilmStockProfile EngineSession::film_profile(const std::string& stock_id) {
     const auto path = stocks_dir_ / (stock_id + ".yaml");
     const auto mtime = std::filesystem::last_write_time(path);  // throws when missing, like the loader
     auto it = film_profile_cache_.find(stock_id);
-    if (it == film_profile_cache_.end() || it->second.mtime != mtime) {
+    const auto identity = research_file_identity(path);
+    if (it == film_profile_cache_.end() || it->second.mtime != mtime ||
+        (identity && it->second.identity != identity)
+#ifdef _WIN32
+        || !identity
+#endif
+    ) {
         auto profile = load_film_stock_profile(path);
         ++profile_loads_;
         it = film_profile_cache_.insert_or_assign(
-            stock_id, CachedProfile<FilmStockProfile>{mtime, std::move(profile)}).first;
+            stock_id, CachedProfile<FilmStockProfile>{mtime, std::move(profile), identity}).first;
     }
     return it->second.profile;
 }
@@ -4660,11 +4730,17 @@ PrintStockProfile EngineSession::paper_profile(const std::string& paper_finish_i
     const auto path = paper_finishes_dir_ / (paper_finish_id + ".yaml");
     const auto mtime = std::filesystem::last_write_time(path);
     auto it = paper_profile_cache_.find(paper_finish_id);
-    if (it == paper_profile_cache_.end() || it->second.mtime != mtime) {
+    const auto identity = research_file_identity(path);
+    if (it == paper_profile_cache_.end() || it->second.mtime != mtime ||
+        (identity && it->second.identity != identity)
+#ifdef _WIN32
+        || !identity
+#endif
+    ) {
         auto profile = load_print_stock_profile(path);
         ++profile_loads_;
         it = paper_profile_cache_.insert_or_assign(
-            paper_finish_id, CachedProfile<PrintStockProfile>{mtime, std::move(profile)}).first;
+            paper_finish_id, CachedProfile<PrintStockProfile>{mtime, std::move(profile), identity}).first;
     }
     return it->second.profile;
 }
@@ -4673,11 +4749,17 @@ PrintStockProfile EngineSession::print_profile(const std::string& print_stock_id
     const auto path = print_stocks_dir_ / (print_stock_id + ".yaml");
     const auto mtime = std::filesystem::last_write_time(path);
     auto it = print_profile_cache_.find(print_stock_id);
-    if (it == print_profile_cache_.end() || it->second.mtime != mtime) {
+    const auto identity = research_file_identity(path);
+    if (it == print_profile_cache_.end() || it->second.mtime != mtime ||
+        (identity && it->second.identity != identity)
+#ifdef _WIN32
+        || !identity
+#endif
+    ) {
         auto profile = load_print_stock_profile(path);
         ++profile_loads_;
         it = print_profile_cache_.insert_or_assign(
-            print_stock_id, CachedProfile<PrintStockProfile>{mtime, std::move(profile)}).first;
+            print_stock_id, CachedProfile<PrintStockProfile>{mtime, std::move(profile), identity}).first;
     }
     return it->second.profile;
 }
@@ -4835,6 +4917,7 @@ std::uint64_t EngineSession::estimated_session_cache_bytes() const {
         total += spatial_masks_bytes(proxy_source_cache_->spatial_masks);
     }
     if (research_geometry_checkpoint_) total += image_bytes(research_geometry_checkpoint_->image);
+    if (research_post_film_checkpoint_) total += image_bytes(research_post_film_checkpoint_->image);
     if (research_proxy_geometry_checkpoint_) total += image_bytes(research_proxy_geometry_checkpoint_->image);
     if (research_recent_photo_) {
         const auto& recent = *research_recent_photo_;
@@ -4862,6 +4945,7 @@ void EngineSession::enforce_session_cache_budget() {
 
     // Research caches are disabled under an explicit session budget.
     research_geometry_checkpoint_.reset();
+    research_post_film_checkpoint_.reset();
     research_proxy_geometry_checkpoint_.reset();
     research_recent_photo_.reset();
 
@@ -4908,6 +4992,7 @@ void EngineSession::enforce_session_cache_budget() {
 
 void EngineSession::clear_decode_caches() {
     research_geometry_checkpoint_.reset();
+    research_post_film_checkpoint_.reset();
     research_proxy_geometry_checkpoint_.reset();
     draft_decode_cache_.reset();
     full_decode_cache_.reset();
@@ -4919,6 +5004,7 @@ void EngineSession::clear_decode_caches() {
 }
 
 void EngineSession::refresh_preview_cache_from_draft() {
+    research_post_film_checkpoint_.reset();
     // Proxies are a downscale of the preview source: never outlive it (a re-decode of
     // the same file after an export or eviction may carry new pixels).
     proxy_source_cache_.reset();
