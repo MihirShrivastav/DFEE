@@ -1,16 +1,16 @@
-# Fix 6b worst case: an edit lands while the next photo is being prefetched (it starts
-# ~1.7 s after a photo is shown and runs ~1 s). The prefetch must give way: compare the
-# sweep's first-frame latency with DFEE_RESEARCH_PREFETCH_NEXT on and off.
+# Fix 6b worst case: an edit lands while the next photo is being prefetched (a build
+# starts 0.3 s after a photo is shown and runs ~2 s). Compare the
+# sweep's first-frame and settle latency with DFEE_RESEARCH_PREFETCH_NEXT on and off.
 call:library.selectFolder=E:/new_raws
 open:E:/new_raws/0481027099.dng
 waitfor:engine.hasImage=true,60000
-wait:2100
+wait:900
 sweep:saturation=0,30,60,16
 wait:4000
 key:16777236
 waitfor:engine.currentFile=E:/new_raws/069A9190.CR3,5000
 waitfor:engine.hasImage=true,60000
-wait:2100
+wait:900
 sweep:exposure=0,0.5,60,16
 wait:4000
 quit

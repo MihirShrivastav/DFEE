@@ -6,6 +6,8 @@
 #include <QVariantList>
 
 #include "dfee/bridge_types.hpp"
+#include "dfee/session.hpp"
+#include <memory>
 
 namespace dfee { class EngineSession; }
 class EngineController;
@@ -37,8 +39,9 @@ public slots:
     // Resolves Auto grain through the same native solver without rendering.
     void resolveAutoGrain(const dfee::NativePreviewRenderRequest& request);
 
-    // Decodes and analyses the likely next photo ahead of time (fix 6b).
-    void prefetch(const QString& file);
+    // Stores a prefetch built on the prefetch thread into the session (fix 6b).
+    void installPrefetch(const std::shared_ptr<dfee::EngineSession::PrefetchBuild>& build,
+                         const QString& file, const QString& buildStatus, qint64 buildMs);
 
     // A small render of the open photo in another stock (a Films tile).
     void renderLookProxy(const dfee::NativeLookProxyRequest& request, const QString& stockId, qulonglong epoch);

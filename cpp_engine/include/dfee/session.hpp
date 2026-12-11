@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -47,6 +48,16 @@ public:
     // select_file can open it without decoding. Runs on the session's thread like any
     // other call; it keeps one prefetched photo and never changes the open one.
     [[nodiscard]] NativePrefetchResponse prefetch_file(const NativeSelectRequest& request);
+    // prefetch_file in two halves, so the heavy part can run on its own thread:
+    // - build_prefetch is thread-safe. It reads only the session's fixed paths and the
+    //   prefetch token, and decodes, previews and analyses into a standalone result. It
+    //   may run while the session renders on another thread.
+    // - install_prefetch stores the result. Call it on the session's thread.
+    class PrefetchBuild;
+    [[nodiscard]] std::shared_ptr<PrefetchBuild> build_prefetch(const NativeSelectRequest& request) const;
+    NativePrefetchResponse install_prefetch(std::shared_ptr<PrefetchBuild> build);
+    // built | cancelled | disabled | error
+    [[nodiscard]] static const std::string& prefetch_build_status(const PrefetchBuild& build);
     // Thread-safe. allow_prefetch arms the prefetch token before a prefetch is queued;
     // cancel_prefetch stops a queued or running prefetch (status "cancelled") so that
     // user work never waits for it.
@@ -134,6 +145,17 @@ private:
         std::optional<CachedPreviewAnalysis> analysis;
     };
 
+public:
+    class PrefetchBuild {
+    public:
+        std::string filename;
+        std::string color_space;
+        std::string status;
+        NativeError error;
+        std::optional<ResearchRecentPhoto> photo;
+    };
+
+private:
     struct CachedExportAnalysis {
         std::string filename;
         SolverInput solver_input;

@@ -1517,8 +1517,8 @@ cv::Mat develop(const RawInput& raw, const Profile& profile, const DevelopOption
 
     cv::Mat out(raw.camera.size(), CV_32FC3);
     const bool look = options.look && look_table.valid();
-    cv::parallel_for_(cv::Range(0, raw.camera.rows), [&](const cv::Range& range) {
-        for (int y = range.start; y < range.end; ++y) {
+    parallel_for_rows(raw.camera.rows, [&](const int y) {
+        {
             const auto* src = raw.camera.ptr<cv::Vec3f>(y);
             auto* dst = out.ptr<cv::Vec3f>(y);
             for (int x = 0; x < raw.camera.cols; ++x) {
@@ -1632,8 +1632,8 @@ SceneLinearRaw develop_scene_linear(const RawInput& raw, const Profile& profile,
     validate_matrix(output.camera_to_working);
     output.camera_to_working = scaled(output.camera_to_working, std::exp2(exposure_ev));
     output.rgb.create(raw.camera.size(), CV_32FC3);
-    cv::parallel_for_(cv::Range(0, raw.camera.rows), [&](const cv::Range& range) {
-        for (int y = range.start; y < range.end; ++y) {
+    parallel_for_rows(raw.camera.rows, [&](const int y) {
+        {
             const auto* source = raw.camera.ptr<cv::Vec3f>(y);
             auto* target = output.rgb.ptr<cv::Vec3f>(y);
             for (int x = 0; x < raw.camera.cols; ++x) {

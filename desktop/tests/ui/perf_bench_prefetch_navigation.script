@@ -1,0 +1,25 @@
+# Fix 6b navigation while a prefetch build runs (needs the E:/new_raws collection; run
+# with tools/interactive-bench/run.sh prefetch_navigation on). Stepping to the photo being built waits for the build instead of
+# decoding it twice; stepping again quickly cancels the stale guess; both must end on
+# the right photo with no error.
+call:library.selectFolder=E:/new_raws
+open:E:/new_raws/0481027099.dng
+waitfor:engine.hasImage=true,60000
+wait:900
+key:16777236
+waitfor:engine.currentFile=E:/new_raws/069A9190.CR3,5000
+waitfor:engine.hasImage=true,60000
+expect:engine.status=
+wait:900
+key:16777236
+wait:150
+key:16777236
+waitfor:engine.currentFile=E:/new_raws/069A9468.CR3,5000
+waitfor:engine.hasImage=true,60000
+expect:engine.status=
+wait:900
+key:16777234
+waitfor:engine.currentFile=E:/new_raws/069A9362.CR3,5000
+waitfor:engine.hasImage=true,60000
+expect:engine.status=
+quit

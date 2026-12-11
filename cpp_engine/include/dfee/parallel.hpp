@@ -50,6 +50,37 @@ inline void set_thread_count(const int threads) {
 #endif
 }
 
+// Per-thread cap on the team size of parallel loops started from the calling thread
+// (0 = no cap). Used by the background prefetch so it leaves most cores to rendering.
+// Applied through the num_threads clause, so it holds on any OpenMP runtime and never
+// affects loops started from other threads. Team size does not change results: maps
+// write disjoint outputs and reductions are serial-order.
+[[nodiscard]] inline int& thread_budget_cap() noexcept {
+    thread_local int cap = 0;
+    return cap;
+}
+
+class ScopedThreadBudget {
+public:
+    explicit ScopedThreadBudget(const int threads) noexcept : previous_(thread_budget_cap()) {
+        thread_budget_cap() = std::max(1, threads);
+    }
+    ~ScopedThreadBudget() { thread_budget_cap() = previous_; }
+    ScopedThreadBudget(const ScopedThreadBudget&) = delete;
+    ScopedThreadBudget& operator=(const ScopedThreadBudget&) = delete;
+
+private:
+    int previous_;
+};
+
+#if DFEE_HAS_OPENMP
+[[nodiscard]] inline int loop_team_size() noexcept {
+    const int cap = thread_budget_cap();
+    const int available = omp_get_max_threads();
+    return cap > 0 ? std::min(cap, available) : available;
+}
+#endif
+
 // Invoke fn(y) for every row y in [0, height). Parallel across rows when OpenMP is
 // enabled (and the runtime thread count > 1); serial otherwise. fn MUST be safe to run
 // concurrently for distinct y: it may read shared read-only state (LUTs, plan) but must
@@ -58,7 +89,7 @@ inline void set_thread_count(const int threads) {
 template <class Fn>
 inline void parallel_for_rows(const int height, Fn&& fn) {
 #if DFEE_HAS_OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) num_threads(loop_team_size())
     for (int y = 0; y < height; ++y) {
         fn(y);
     }
@@ -75,7 +106,7 @@ inline void parallel_for_rows(const int height, Fn&& fn) {
 template <class Fn>
 inline void parallel_for_index(const std::ptrdiff_t count, Fn&& fn) {
 #if DFEE_HAS_OPENMP
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) num_threads(loop_team_size())
     for (std::ptrdiff_t i = 0; i < count; ++i) {
         fn(i);
     }

@@ -38,6 +38,10 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <atomic>
+#include <mutex>
+#include <set>
+#include "dfee/parallel.hpp"
 
 #if DFEE_HAS_OPENCV
 #include "dfee/film_character.hpp"
@@ -3066,6 +3070,45 @@ void test_prefetch_next_photo() {
     }
 
     {
+        // The heavy half runs on its own thread, with a core budget, while the session
+        // keeps rendering the open photo; neither disturbs the other.
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A (threaded)");
+        const auto a_alone = render_hash(session, name_a);
+        session.allow_prefetch();
+        std::shared_ptr<dfee::EngineSession::PrefetchBuild> built;
+        std::thread builder([&] {
+            const dfee::ScopedThreadBudget budget(2);
+            built = session.build_prefetch({.filename = name_b});
+        });
+        std::vector<std::uint64_t> during;
+        for (int i = 0; i < 4; ++i) during.push_back(render_hash(session, name_a));
+        builder.join();
+        check(built != nullptr, "build returns a result");
+        check(dfee::EngineSession::prefetch_build_status(*built) == "built",
+              "threaded build, got " + dfee::EngineSession::prefetch_build_status(*built));
+        for (const auto hash : during) check(hash == a_alone, "renders during the build are unchanged");
+        check(session.cache_state().cache.prefetched_filename.empty(), "a build alone stores nothing");
+        const auto installed = session.install_prefetch(built);
+        check(installed.ok && installed.status == "prefetched", "install, got " + installed.status);
+        const auto opened = session.select_file({.filename = name_b});
+        check(opened.ok && opened.from_prefetch, "threaded prefetch is used by the open");
+        check(render_hash(session, name_b) == reference, "threaded prefetch renders exactly like a fresh open");
+    }
+
+    {
+        // The user opened the photo before its build was installed: keep nothing.
+        dfee::EngineSession session(repo_root);
+        check(session.select_file({.filename = name_a}).ok, "open A (late install)");
+        session.allow_prefetch();
+        auto built = session.build_prefetch({.filename = name_b});
+        check(session.select_file({.filename = name_b}).ok, "open B directly");
+        const auto late = session.install_prefetch(built);
+        check(late.status == "current", "late install of the open photo, got " + late.status);
+        check(session.cache_state().cache.prefetched_filename.empty(), "late install keeps nothing");
+    }
+
+    {
         // A cancel requested before the worker reaches the prefetch still stops it.
         dfee::EngineSession session(repo_root);
         check(session.select_file({.filename = name_a}).ok, "open A (cancel)");
@@ -3113,6 +3156,48 @@ void test_prefetch_next_photo() {
     }
 }
 #endif
+
+// Prefetch runs beside the render thread with a small core budget. The budget must
+// apply to loops started from that thread only, whatever the OpenMP runtime does with
+// omp_set_num_threads, and must not shrink loops started from other threads.
+void test_parallel_thread_budget() {
+    const auto check = [](const bool ok, const std::string& what) {
+        if (!ok) throw std::runtime_error("thread budget: " + what);
+    };
+    const auto team_size = [] {
+        std::mutex lock;
+        std::set<std::thread::id> ids;
+        dfee::parallel_for_index(4096, [&](std::ptrdiff_t) {
+            volatile double sink = 0;
+            for (int k = 0; k < 2000; ++k) sink = sink + k;
+            std::lock_guard<std::mutex> guard(lock);
+            ids.insert(std::this_thread::get_id());
+        });
+        return static_cast<int>(ids.size());
+    };
+    const int full = team_size();
+    int budgeted = 0;
+    int budgeted_rows = 0;
+    std::thread prefetch([&] {
+        const dfee::ScopedThreadBudget budget(2);
+        budgeted = team_size();
+        std::mutex lock;
+        std::set<std::thread::id> ids;
+        dfee::parallel_for_rows(512, [&](int) {
+            volatile double sink = 0;
+            for (int k = 0; k < 20000; ++k) sink = sink + k;
+            std::lock_guard<std::mutex> guard(lock);
+            ids.insert(std::this_thread::get_id());
+        });
+        budgeted_rows = static_cast<int>(ids.size());
+    });
+    prefetch.join();
+    const int after = team_size();
+    std::cout << "thread budget: full=" << full << " budgeted=" << budgeted << "/" << budgeted_rows
+              << " after=" << after << '\n';
+    check(budgeted >= 1 && budgeted <= 2 && budgeted_rows <= 2, "a budget of 2 caps loops on its thread");
+    check(after == full, "other threads keep their full team");
+}
 
 void test_cancel_token() {
     const auto check = [](const bool ok, const char* what) {
@@ -6902,6 +6987,7 @@ int main() {
 #if DFEE_HAS_OPENCV
         test_input_kind_classification();
         test_cancel_token();
+        test_parallel_thread_budget();
         test_open_path_fingerprints();
         test_prefetch_next_photo();
         test_tiff_ingestion();

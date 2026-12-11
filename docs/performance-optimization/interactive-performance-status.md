@@ -32,7 +32,7 @@ scenarios were run once. Treat the numbers as observations, not guarantees.
 | 4. Embedded camera preview while a photo opens | 1c049e83 | First pixels in 40–290 ms; the film frame follows 2–4 s later | none (display only) |
 | 8. Grain field tiles shaped in parallel | 37af5a1c | Grain field 1.65 s → 0.72–0.87 s; stock switch 1.4–2.0 s | none (bit-identical output) |
 | 6a. Cancel the open of a photo the user already left | 31021378 | In rapid switching, the worker is free 190 ms after the last request instead of 990 ms | `DFEE_RESEARCH_CANCEL_OPEN` |
-| 6b. Prefetch the next photo while the user looks at this one | 5a799122 | Next/previous photo shown in 255–274 ms instead of 1.1–1.4 s | `DFEE_RESEARCH_PREFETCH_NEXT` |
+| 6b. Prefetch the next photo while the user looks at this one | 5a799122, (this commit) | Next/previous photo shown in 260–350 ms instead of 1.3–1.4 s; on its own thread since the second commit, so edits no longer wait for it | `DFEE_RESEARCH_PREFETCH_NEXT` |
 | 9. Parallel developer conversion and faster preview analysis | a144e0e4 | Every new-photo open 460–690 ms faster; analysis ~0.53 s → ~0.22 s | none (bit-identical output) |
 
 **Side fix with fix 4:** portrait RAW previews and library thumbnails were shown
@@ -128,22 +128,44 @@ switching back to a stock seen recently, and would hold ~82 MB per entry.
   photo in the library, in the direction the user last stepped (Right by default),
   through `EngineController::setPrefetchHint`. With no library folder selected there
   is no hint and no prefetch.
-- **When.** Lowest priority on the single render worker: only when the worker is
-  idle, no render, export, exposure comparison or peek is pending, every film tile
-  is done, and 1 s has passed since the worker went idle and since the last edit.
-  In practice it starts ~1.7 s after a photo is shown and runs ~1 s. Each
-  (open photo, neighbour) pair is tried once, unless cancelled.
-- **What.** `EngineSession::prefetch_file` decodes the draft, builds the preview,
-  the 1024 px JPEG and the analysis with the same functions an open uses, into a
-  separate slot (`prefetched_photo_`). The open photo and its caches are untouched.
-  `select_file` takes the slot when the file name, size, modification time, file
-  identity, developer identity and colour space all match; otherwise it is dropped.
-  The prefetched open renders bit-identically to a fresh one (`test_prefetch_next_photo`).
-- **Giving way.** Every request that needs the worker (open, render, exposure
-  comparison, export) calls `cancel_prefetch()`, which uses its own `CancelToken`,
-  armed by `allow_prefetch()` before the prefetch is queued so an early cancel is
-  never lost. Opening the very photo being prefetched does not cancel it: the open
-  then uses its result. A cancelled prefetch is retried at the next quiet moment.
+- **Where it runs.** On its own thread (`prefetchThread_`, `QThread::LowPriority`),
+  never on the render worker, so edits, renders and film tiles run beside it. It
+  starts 300 ms after a photo is shown; each (open photo, neighbour) pair is tried
+  once, unless cancelled.
+- **Core budget.** A build caps its parallel loops at a third of the cores, between 1
+  and 4 (`DFEE_PREFETCH_THREADS` overrides). The cap is per thread
+  (`dfee::ScopedThreadBudget`, applied through OpenMP's `num_threads` clause), so it
+  holds on MSVC's OpenMP 2.0 runtime and never shrinks the render thread's loops
+  (`test_parallel_thread_budget`). `develop()`'s two row loops moved from
+  `cv::parallel_for_` to `parallel_for_rows` for this, because OpenCV's thread count is
+  process-wide; output is bit-identical on all six test cameras. LibRaw here is
+  single-threaded. OpenCV's own small internal parallel calls (resize, colour
+  conversion) are not capped.
+- **Thread safety.** The work is split in two halves:
+  - `EngineSession::build_prefetch` is thread-safe. It reads only the session's fixed
+    paths and the prefetch token, and produces a standalone result: decode, preview,
+    1024 px JPEG and analysis, through the same functions an open uses.
+  - `install_prefetch` stores the result into `prefetched_photo_` and runs on the
+    render worker, the session's thread.
+
+  The decode, developer and analysis code holds no mutable static state (audited).
+  The linked LibRaw is the thread-safe `raw_r`; per its documentation, parallel
+  decodes are safe when each LibRaw object stays on one thread, which ours do.
+  `test_prefetch_next_photo` builds on another thread while the session renders the
+  open photo, and checks that both outputs are unchanged.
+- **Opening the photo being built.** The open waits for the build instead of
+  decoding it a second time beside it (`postOpenToWorker`, `deferredOpen_`), then uses
+  it. If the user moves on again meanwhile, the waiting open is dropped.
+- **Cancelling.** Opening a different photo cancels a build of a now-wrong guess; an
+  export cancels any build, which is retried after the export. Edits do not cancel:
+  they run beside the build. `allow_prefetch()` arms the token only while no build
+  runs, so a cancel is never undone. On quit, the build is cancelled and its thread
+  joined before the render worker stops.
+- **Matching.** `select_file` takes the slot only when the file name, size,
+  modification time, file identity, developer identity and colour space all match;
+  otherwise the slot is dropped. A photo that is already open by the time its build
+  is installed is discarded. The prefetched open renders bit-identically to a fresh
+  one.
 - **Memory.** One prefetched photo (~90 MB for a 61 MP RAW). It is dropped first
   when all session caches exceed 512 MB, and it is disabled with the recent-photo
   cache or under `DFEE_NATIVE_CACHE_BUDGET_MB`. Measured session caches with current,
@@ -185,22 +207,15 @@ depending on the format), `develop()`, the session bookkeeping and
 
 ## Open Work, in Priority Order
 
-1. **Prefetch decode off the worker thread (follow-up to 6b).** A prefetch runs on
-   the render worker, so an edit or open that arrives during it waits until LibRaw
-   reaches a cancel point: ~110 ms measured for CR3, up to ~1 s for RW2 (see fix 6a
-   stop times). The decode, preview, JPEG and analysis steps are now pure functions
-   (`make_preview_cache`, `encode_preview_cache`, `analyze_preview_caches`), so they
-   could run on their own thread, with only the identity check and the slot on the
-   worker. Cost: CPU contention with renders instead of waiting.
-2. **Fix 7: lower resolution while dragging film-stage controls.** Film exposure
+1. **Fix 7: lower resolution while dragging film-stage controls.** Film exposure
    and scan punch still show no frame during a 1 s drag, because one render takes
    650–970 ms. Rendering at reduced size during the drag, then full size on
    release, would give a few frames per second. It does not shorten the settle
    time.
-3. **Stock-switch remainder.** `ensure_preview_cache` (~120 ms) and the grain area
+2. **Stock-switch remainder.** `ensure_preview_cache` (~120 ms) and the grain area
    projection (~100 ms) on every stock switch. These are small; investigate only
    after 6 and 7.
-4. **Fix 5: cheaper recent-photo cache bookkeeping.** 140–250 ms on every new
+3. **Fix 5: cheaper recent-photo cache bookkeeping.** 140–250 ms on every new
    photo. The developer-identity check is not the cause (measured after 3b); the
    cause is not yet identified.
 
@@ -216,7 +231,8 @@ These fail identically with every optimization off and predate this work:
 
 - Benchmark scenarios: `tools/interactive-bench/run.sh <browse|browse_next|prefetch_yield|rapid|rotate|slider> <on|off> [tag]`.
   - `browse_next` steps through E:/new_raws with the arrow keys (prefetch);
-    `prefetch_yield` edits while a prefetch runs. For a prefetch-only baseline,
+    `prefetch_yield` edits while a prefetch runs; `prefetch_navigation` steps to a
+    photo while its build runs and steps again quickly. For a prefetch-only baseline,
     export `DFEE_RESEARCH_PREFETCH_NEXT=0` and run `on`.
   - `on` uses the shipped defaults.
   - `off` sets every `DFEE_RESEARCH_*` kill switch to 0.

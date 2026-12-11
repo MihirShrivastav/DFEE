@@ -194,29 +194,22 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
     doRender(request, detailMaxEdge, revision);
 }
 
-void RenderWorker::prefetch(const QString& file)
+void RenderWorker::installPrefetch(const std::shared_ptr<dfee::EngineSession::PrefetchBuild>& build,
+                                   const QString& file, const QString& buildStatus, const qint64 buildMs)
 {
-    QElapsedTimer clock;
-    clock.start();
-    QString status;
+    QString status = buildStatus;
     try {
-        dfee::NativeSelectRequest request;
-        request.filename = file.toStdString();
-        status = QString::fromStdString(session_->prefetch_file(request).status);
+        if (build) status = QString::fromStdString(session_->install_prefetch(build).status);
     } catch (const std::exception& error) {
         status = QStringLiteral("error");
-        qWarning().noquote() << "DFEE prefetch failed" << error.what();
+        qWarning().noquote() << "DFEE prefetch install failed" << error.what();
     }
     if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
         const auto cache = session_->cache_state().cache;
-        qInfo().noquote() << "DFEE prefetch status=" + status << "ms=" + QString::number(clock.elapsed())
-                          << "file=" + QFileInfo(file).fileName()
+        qInfo().noquote() << "DFEE prefetch status=" + status << "build=" + buildStatus
+                          << "ms=" + QString::number(buildMs) << "file=" + QFileInfo(file).fileName()
                           << "session_mb=" + QString::number(cache.total_estimated_bytes / (1024 * 1024));
     }
-    QMetaObject::invokeMethod(controller_, "onPrefetchDone", Qt::QueuedConnection,
-                              Q_ARG(QString, file), Q_ARG(QString, status));
-    QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
-                              Qt::QueuedConnection, Q_ARG(bool, false));
 }
 
 void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision)

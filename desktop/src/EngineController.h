@@ -19,6 +19,8 @@
 #include <atomic>
 
 #include "dfee/bridge_types.hpp"
+#include "dfee/session.hpp"
+#include <memory>
 #include "PreviewScheduling.h"
 #include <QElapsedTimer>
 #include "EditStore.h"
@@ -303,7 +305,6 @@ public:
     // cannot re-trigger it, and show the reason.
     Q_INVOKABLE void onOpenFailed(const QString& msg);
     Q_INVOKABLE void onWorkerBusyChanged(bool busy);
-    Q_INVOKABLE void onPrefetchDone(const QString& file, const QString& status);
     Q_INVOKABLE void onExportDone(const QString& msg);
     Q_INVOKABLE void onAutoGrainResolved(bool ok, double strength, double size,
                                          double roughness, const QString& error);
@@ -423,13 +424,21 @@ private:
     // after a quiet period, and cancelled by any request that needs the worker.
     void maybeSchedulePrefetch();
     void startPrefetch();
-    void yieldPrefetch();
+    void cancelPrefetchUnless(const QString& keep);
+    void onPrefetchBuilt(const QString& file, const std::shared_ptr<dfee::EngineSession::PrefetchBuild>& build,
+                         qint64 ms);
+    void postOpenToWorker();
+    void stopPrefetchThread();
     bool prefetchNext_ = true;
-    bool prefetching_ = false;
+    bool prefetchRunning_ = false;  // a build is on the prefetch thread (GUI-thread state)
+    bool deferredOpen_ = false;     // the open of currentFile_ waits for its running build
+    int prefetchThreads_ = 1;       // core budget of a build (DFEE_PREFETCH_THREADS)
     QString prefetchHint_;
     QString prefetchInFlight_;
     QString prefetchAttempted_;   // "<current>\n<hint>" already prefetched (or failed) once
     QTimer prefetchTimer_;
+    QThread prefetchThread_;      // low priority; builds only, never touches session state
+    QObject prefetchContext_;     // lives on prefetchThread_; target of queued builds
     QElapsedTimer lastEditClock_;                  // since the last edit; holds the film tiles
     QTimer tileHoldTimer_;
     bool exposureComparisonReady_ = false;

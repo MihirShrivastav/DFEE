@@ -423,3 +423,37 @@ moment. The extra ~110 ms is LibRaw reaching a cancel point in the CR3 decoder; 
 RW2 it can be up to ~1 s. Moving the decode off the worker thread is listed as the
 follow-up. Random-order opens (`run.sh browse`) are unchanged: no library folder is
 selected there, so nothing is prefetched.
+
+### Fix 6b, second commit: the prefetch on its own thread
+
+The first version ran on the render worker, so an edit during it waited for LibRaw
+to reach a cancel point. The build now runs on a low-priority thread with a per-thread
+core budget; only the install runs on the render worker.
+
+`run.sh prefetch_yield` with the sweep 0.9 s after the photo is shown, inside the
+build (a build starts at 0.3 s and runs ~1.8–3 s). First-frame latency of the sweep:
+
+| Configuration | Saturation | Exposure | Build time |
+|---|---|---|---|
+| Prefetch off | 93–98 ms | 83–85 ms | |
+| On the render worker (first commit, sweep at 2.1 s) | 207 ms | 181 ms | ~1.0 s |
+| Own thread, 2 cores | 127–139 ms | 128–202 ms | 2.0–3.3 s |
+| Own thread, 4 cores (default on 12 cores) | 96–113 ms | 80–83 ms | ~1.8 s |
+
+Settle times (`first_input_to_final_shown`) were unchanged in every configuration
+(saturation 5.2–5.3 s with prefetch, 6.2–6.3 s without; exposure 1.03–1.11 s). With
+2 cores the build lasts longer, so it overlaps the edit for longer; 4 cores was
+better on both counts. The default is a third of the cores, between 1 and 4.
+
+`run.sh browse_next` (4 cores): next photo shown in 278–337 ms from the prefetch,
+against 1346–1420 ms with only `DFEE_RESEARCH_PREFETCH_NEXT=0`.
+
+`run.sh prefetch_navigation`:
+- **Right 0.9 s after a photo is shown, while its neighbour is still building.** The
+  open waited for the build and used it (`select_file` 147 ms; shown after 1.48 s,
+  about what a fresh decode takes). No second decode ran beside it.
+- **Right twice 150 ms apart.** The stale build was cancelled and stopped ~100 ms
+  later; the waiting open was dropped and the second photo opened.
+- **Left during a build.** The wrong guess was cancelled; the photo opened normally.
+
+All steps ended on the expected photo with an empty status.

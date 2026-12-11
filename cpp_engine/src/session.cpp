@@ -5145,41 +5145,54 @@ NativeRawPreviewResponse EngineSession::encode_preview_cache(
 #endif
 }
 
+namespace {
+bool prefetch_enabled() {
+    return optimization_enabled("DFEE_RESEARCH_PREFETCH_NEXT") &&
+        optimization_enabled("DFEE_RESEARCH_RECENT_PHOTO_CACHE") &&
+        !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
+}
+}  // namespace
+
 NativePrefetchResponse EngineSession::prefetch_file(const NativeSelectRequest& request) {
-    NativePrefetchResponse response;
-    response.filename = request.filename;
-    response.engine = build_engine_metadata();
-    const auto finish = [&response](const bool ok, std::string status) {
-        response.ok = ok;
-        response.status = std::move(status);
+    if (prefetch_enabled() && (request.filename.empty() || request.filename == selected_filename_)) {
+        NativePrefetchResponse response;
+        response.filename = request.filename;
+        response.engine = build_engine_metadata();
+        response.ok = true;
+        response.status = "current";
         finalize_engine_metadata(response.engine);
         return response;
-    };
-    if (!optimization_enabled("DFEE_RESEARCH_PREFETCH_NEXT") ||
-        !optimization_enabled("DFEE_RESEARCH_RECENT_PHOTO_CACHE") ||
-        parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
-        prefetched_photo_.reset();
-        return finish(false, "disabled");
     }
-    if (request.filename.empty() || request.filename == selected_filename_) return finish(true, "current");
+    return install_prefetch(build_prefetch(request));
+}
 
+const std::string& EngineSession::prefetch_build_status(const PrefetchBuild& build) {
+    return build.status;
+}
+
+// Thread-safe: touches no mutable session state. raw_dir_ and project_root_ are fixed
+// at construction; prefetch_cancel_ is a thread-safe token; the decode, developer and
+// analysis functions keep no shared mutable state.
+std::shared_ptr<EngineSession::PrefetchBuild> EngineSession::build_prefetch(const NativeSelectRequest& request) const {
+    auto build = std::make_shared<PrefetchBuild>();
+    build->filename = request.filename;
+    build->color_space = request.color_space;
+    const auto fail = [&build](std::string status) {
+        build->status = std::move(status);
+        build->photo.reset();
+        return build;
+    };
+    if (!prefetch_enabled()) return fail("disabled");
+    if (request.filename.empty()) return fail("error");
     try {
         const auto raw_path = raw_dir_ / request.filename;
         std::error_code ec;
         const auto modified = std::filesystem::last_write_time(raw_path, ec);
         const auto size = !ec ? std::filesystem::file_size(raw_path, ec) : 0;
         const auto identity = !ec ? research_file_identity(raw_path) : std::nullopt;
-        const auto developer = identity ? developer_identity_for(raw_path) : std::nullopt;
-        if (ec || !identity || !developer) return finish(false, "error");
-        const auto matches = [&](const std::optional<ResearchRecentPhoto>& photo) {
-            return photo && photo->filename == request.filename && photo->file_identity == *identity &&
-                photo->developer_identity == *developer && photo->modified == modified &&
-                photo->size == size && photo->color_space == request.color_space;
-        };
-        if (matches(prefetched_photo_)) return finish(true, "prefetched");
-        if (matches(research_recent_photo_)) return finish(true, "recent");
-        prefetched_photo_.reset();
-        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        const auto developer = identity ? research_developer_identity(project_root_, raw_path) : std::nullopt;
+        if (ec || !identity || !developer) return fail("error");
+        if (prefetch_cancel_.cancelled()) return fail("cancelled");
 
         auto decoded = decode_raw_image_from_file({
             .filename = raw_path.string(),
@@ -5188,39 +5201,68 @@ NativePrefetchResponse EngineSession::prefetch_file(const NativeSelectRequest& r
             .raw_profiles_dir = (project_root_ / "profiles" / "raw").string(),
             .cancel = &prefetch_cancel_,
         });
-        if (decoded.status == "cancelled" || prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        if (decoded.status == "cancelled" || prefetch_cancel_.cancelled()) return fail("cancelled");
         if (!decoded.ok) {
-            response.error = decoded.error;
-            return finish(false, "error");
+            build->error = decoded.error;
+            return fail("error");
         }
         CachedDecode draft{.filename = request.filename, .draft_mode = true, .decoded = std::move(decoded.decoded)};
         CachedPreview preview = make_preview_cache(draft);
-        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
-        const auto encoded = encode_preview_cache(preview, request.filename, 1024);
+        if (prefetch_cancel_.cancelled()) return fail("cancelled");
+        auto encoded = encode_preview_cache(preview, request.filename, 1024);
         if (!encoded.ok) {
-            response.error = encoded.error;
-            return finish(false, "error");
+            build->error = encoded.error;
+            return fail("error");
         }
-        if (prefetch_cancel_.cancelled()) return finish(false, "cancelled");
+        if (prefetch_cancel_.cancelled()) return fail("cancelled");
         auto analysis = analyze_preview_caches(request.filename, draft, preview);
-
-        ResearchRecentPhoto photo{request.filename, modified, size, *identity, *developer, request.color_space,
+        build->photo = ResearchRecentPhoto{request.filename, modified, size, *identity, *developer, request.color_space,
             std::move(draft), std::move(preview),
-            CachedRawPreviewJpeg{.filename = request.filename, .max_edge = 1024, .jpeg_bytes = encoded.jpeg_bytes},
+            CachedRawPreviewJpeg{.filename = request.filename, .max_edge = 1024, .jpeg_bytes = std::move(encoded.jpeg_bytes)},
             std::move(analysis)};
-        if (estimated_session_cache_bytes() + recent_photo_bytes(photo) > kPrefetchSessionLimitBytes) {
-            return finish(false, "over_budget");
-        }
-        prefetched_photo_ = std::move(photo);
+        build->status = "built";
     } catch (const NativeException& error) {
-        response.error = error.error();
-        prefetched_photo_.reset();
-        return finish(false, "error");
+        build->error = error.error();
+        return fail("error");
     } catch (const std::exception& error) {
-        response.error = {.code = "PREFETCH_FAILED", .user_message = "", .detail = error.what()};
-        prefetched_photo_.reset();
-        return finish(false, "error");
+        build->error = {.code = "PREFETCH_FAILED", .user_message = "", .detail = error.what()};
+        return fail("error");
     }
+    return build;
+}
+
+NativePrefetchResponse EngineSession::install_prefetch(std::shared_ptr<PrefetchBuild> build) {
+    NativePrefetchResponse response;
+    response.engine = build_engine_metadata();
+    const auto finish = [&response](const bool ok, std::string status) {
+        response.ok = ok;
+        response.status = std::move(status);
+        finalize_engine_metadata(response.engine);
+        return response;
+    };
+    if (!build) return finish(false, "error");
+    response.filename = build->filename;
+    response.error = build->error;
+    if (build->status != "built" || !build->photo) return finish(false, build->status);
+    if (!prefetch_enabled()) {
+        prefetched_photo_.reset();
+        return finish(false, "disabled");
+    }
+    // The user opened it while it was being built: the open decoded it already.
+    if (build->filename == selected_filename_) return finish(true, "current");
+    const auto& photo = *build->photo;
+    const auto same = [&photo](const std::optional<ResearchRecentPhoto>& held) {
+        return held && held->filename == photo.filename && held->file_identity == photo.file_identity &&
+            held->developer_identity == photo.developer_identity && held->modified == photo.modified &&
+            held->size == photo.size && held->color_space == photo.color_space;
+    };
+    if (same(research_recent_photo_)) return finish(true, "recent");
+    prefetched_photo_.reset();
+    if (estimated_session_cache_bytes() + recent_photo_bytes(photo) > kPrefetchSessionLimitBytes) {
+        return finish(false, "over_budget");
+    }
+    prefetched_photo_ = std::move(build->photo);
+    build->photo.reset();
     return finish(true, "prefetched");
 }
 
