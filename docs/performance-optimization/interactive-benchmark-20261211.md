@@ -270,3 +270,58 @@ Verification:
 - desktop CTest 9/9;
 - UI scripts `smoke`, `v2_canvas`, `v2_crop`, `v2_crop_mode`, `v2_boot` and
   `gallery`.
+
+## Fix 8: Grain Field Build on Film Switches (2026-12-11)
+
+A film switch rebuilds the grain field. The field's seed includes the stock and its
+grain shape, so no stock can reuse another stock's field. On large frames the field
+is not full-resolution: it is six repeating noise tiles (three at 2048 px, three at
+1728 px) that are drawn, filtered to the grain cell, and shaped. Profiled at
+6336 × 9504, a colour stock's field took ~1.2 s:
+
+- ~0.45 s drawing the noise (one serial random stream);
+- ~0.7 s filtering the six tiles (each `filter2D` with a 21 × 21 kernel runs on one core);
+- the rest normalising and mixing.
+
+**Change:** every tile's noise is drawn first, in the original stream order, and the
+six tiles are then filtered and shaped in parallel through `parallel_for_index`,
+which honours `DFEE_NATIVE_THREADS`. Each tile goes through exactly the same
+arithmetic, so the grain is bit-identical.
+
+- **Exactness test.** `test_grain_field_fingerprint` (dfee_spatial_tests) pins
+  hashes of the full 61 MP field for three cases: colour, B&W, and colour with
+  correlated grain on the negative (including the coarse plane). The hashes were
+  recorded from the serial builder and pass unchanged on the parallel one.
+- **Memory.** All six tiles are drawn before shaping, which adds up to ~100 MB of
+  transient memory during the build. The retained field is unchanged.
+
+| 61 MP field (test, 12 cores) | Before | After |
+|---|---|---|
+| Colour stock | 1017 ms | 599–671 ms |
+| Colour, correlated, on-negative | 1100 ms | 617–626 ms |
+| B&W stock (two tiles) | 329 ms | 275–321 ms |
+
+The app was timed on the ILCE-7CR ARW at a 1024 px preview, one run:
+
+| Switch | Grain field | Whole stock switch |
+|---|---|---|
+| → Portra 400 | 870 ms | 2040 ms |
+| → Gold 200 | 763 ms | 1688 ms |
+| → Reala 100 | 715 ms | 1442 ms |
+
+Before this change the benchmark measured 1.65 s for the field and 2.2–2.8 s for a
+switch, on a different run.
+
+**What remains.** The grain field is still about half of a stock switch, and most
+of it is the serial noise draw. Speeding up the draw would change the random
+stream, and with it the grain pattern of every photo and export; that is a product
+decision, not a free optimisation. The next costs are `ensure_preview_cache`
+(~120 ms) and the grain area projection (~100 ms).
+
+Verification:
+- `dfee_spatial_tests`, including the new fingerprint test;
+- engine CTest, where the four known failures (scene_input, scene_linear, the
+  session halation check, spatial_session) are unchanged;
+- desktop CTest 9/9;
+- UI scripts `v2_grain_controls`, `v2_correlated_grain`, `v2_grain_loupe`,
+  `v2_grain_detail`, `v2_films_live` and `smoke`.

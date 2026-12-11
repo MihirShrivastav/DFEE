@@ -2,6 +2,7 @@
 #include "dfee/solver.hpp"
 #include "dfee/raw_development.hpp"
 
+#include <cstring>
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -396,6 +397,63 @@ template <class F> void rejects(F&& operation) {
     require(rejected, "invalid grain geometry/identity/shape must be rejected");
 }
 
+// Pins the exact full-frame field of a 61 MP frame (both tiled octaves and the
+// filmic_v5 coarse plane). Values recorded from the serial builder: a faster build
+// must reproduce them bit for bit, so preview, tiles and exports keep their grain.
+// (Recorded with this MSVC standard library and OpenCV; another toolchain's
+// std::normal_distribution would need its own values.)
+void test_grain_field_fingerprint() {
+    const dfee::FilmRenderer renderer;
+    const auto fingerprint = [](const dfee::GrainField& field) {
+        std::uint64_t hash = 1469598103934665603ULL;
+        const auto mix = [&](float value) {
+            std::uint32_t bits = 0;
+            std::memcpy(&bits, &value, sizeof bits);
+            hash = (hash ^ bits) * 1099511628211ULL;
+        };
+        // x, y < 2048 covers every texel of the 2048 octave and the 1728 octave.
+        for (int y = 0; y < 2048; ++y)
+            for (int x = 0; x < 2048; ++x)
+                for (const float v : field.sample(x, y)) mix(v);
+        for (int y = 0; y < 2048; y += 4)
+            for (int x = 0; x < 2048; x += 4) mix(field.sample_coarse(float(x), float(y)));
+        return hash;
+    };
+    struct Case { const char* name; float chroma; bool correlated; bool on_negative; std::uint64_t expected; };
+    const Case cases[] = {
+        {"colour", 0.18F, false, false, 0xdaeb74d2b253550dULL},
+        {"mono", 0.0F, false, false, 0x15b0a5a3470438eeULL},
+        {"colour correlated on-negative", 0.18F, true, true, 0x1be7bd6da5ef26dULL},
+    };
+    for (const auto& c : cases) {
+        dfee::MaterialEffectsPlan effects;
+        effects.grain_strength = 0.6F;
+        effects.grain_size = 0.55F;
+        effects.grain_roughness = 0.4F;
+        effects.grain_chroma_strength = c.chroma;
+        effects.grain_layer_correlation = 0.7F;
+        effects.grain_correlated = c.correlated;
+        effects.grain_on_negative = c.on_negative;
+        // main() pins one thread; build with all cores so the parallel shaping is what
+        // the fingerprint checks.
+#if DFEE_HAS_OPENMP
+        omp_set_num_threads(omp_get_num_procs());
+#endif
+        const auto started = std::chrono::steady_clock::now();
+        const auto field = renderer.prepare_filmic_grain_field(6336, 9504,
+            {dfee::GrainIdentityPolicy::Legacy, 424242U, 0}, effects);
+        const double build_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+#if DFEE_HAS_OPENMP
+        omp_set_num_threads(1);
+#endif
+        std::cout << "grain field build " << c.name << " ms=" << static_cast<int>(build_ms) << '\n';
+        require(!field.info().cache_hit, "fingerprint fields are built, not cached");
+        const std::uint64_t actual = fingerprint(field);
+        std::cout << "grain field fingerprint " << c.name << " = 0x" << std::hex << actual << std::dec << "ULL\n";
+        require(actual == c.expected, (std::string("grain field changed: ") + c.name).c_str());
+    }
+}
+
 void test_grain_field() {
     const dfee::FilmRenderer renderer;
     const dfee::SpatialMasks masks;
@@ -702,6 +760,7 @@ int main(int argc, char** argv) {
         test_halation_color_controls();
         test_scene_halation_response();
 #if DFEE_ENABLE_GRAIN_FIELD_EXPERIMENT
+        test_grain_field_fingerprint();
         test_grain_field();
         test_grain_projection();
 #if DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT

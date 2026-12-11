@@ -186,8 +186,10 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
         // Generate one grain tile: white noise convolved with the disc kernel. On the tiled
         // path the convolution is wrap-padded so the tile stays periodic; otherwise it runs
         // across the whole frame. Roughness then sharpens the particle edges further.
-        auto make_tile = [&](std::mt19937_64& r, const int th, const int tw) {
-            cv::Mat m = make_standard_normal_mat(th, tw, r);
+        // Shapes a drawn white-noise tile in place; reads only shared constants, so
+        // distinct tiles can be shaped concurrently.
+        const auto shape_tile = [&](cv::Mat& m) {
+            const int tw = m.cols, th = m.rows;
             if (grain_tiled) {
                 // Wrap-pad by the kernel radius so the tile stays periodic; filter2D does
                 // NOT support BORDER_WRAP (it asserts), but the padded margin already holds
@@ -231,7 +233,6 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
                 normalize_zero_mean_unit_variance(m);
             }
 #endif
-            return m;
         };
 
         // Most colour-grain structure is shared between dye layers. Independent
@@ -256,20 +257,24 @@ GrainField FilmRenderer::prepare_filmic_grain_field(
             }
         };
 
-        // Octave A (primary tile). Draw order matches the original exactly on the non-tiled
-        // path (mono, ind_r, ind_b) so preview output stays byte-identical.
-        cv::Mat mono = make_tile(rng, gen_h, gen_w);
-        cv::Mat ind_r = is_mono ? cv::Mat() : make_tile(rng, gen_h, gen_w);
-        cv::Mat ind_b = is_mono ? cv::Mat() : make_tile(rng, gen_h, gen_w);
-        assemble(noise_r, noise_g, noise_b, mono, ind_r, ind_b);
-
-        // Octave B (detiling): only on the tiled path, at the coprime period.
-        if (grain_tiled) {
-            cv::Mat mono2 = make_tile(rng, gen_h2, gen_w2);
-            cv::Mat ind_r2 = is_mono ? cv::Mat() : make_tile(rng, gen_h2, gen_w2);
-            cv::Mat ind_b2 = is_mono ? cv::Mat() : make_tile(rng, gen_h2, gen_w2);
-            assemble(noise_r2, noise_g2, noise_b2, mono2, ind_r2, ind_b2);
-        }
+        // Draw every tile's white noise first, in the original stream order: octave A
+        // (mono, ind_r, ind_b), then octave B (detiling, tiled path only, coprime period).
+        // The draws are one serial RNG stream; the shaping is independent per tile and
+        // was the larger cost (one single-threaded filter2D each, ~0.7 of ~1.2 s at
+        // 61 MP), so it runs in parallel. Every tile gets the same arithmetic as before,
+        // so the field is bit-identical (test_grain_field_fingerprint).
+        const int per_octave = is_mono ? 1 : 3;
+        std::vector<cv::Mat> tiles;
+        for (int i = 0; i < per_octave; ++i) tiles.push_back(make_standard_normal_mat(gen_h, gen_w, rng));
+        if (grain_tiled)
+            for (int i = 0; i < per_octave; ++i) tiles.push_back(make_standard_normal_mat(gen_h2, gen_w2, rng));
+        parallel_for_index(static_cast<std::ptrdiff_t>(tiles.size()),
+            [&](const std::ptrdiff_t i) { shape_tile(tiles[static_cast<std::size_t>(i)]); });
+        const auto tile = [&](const int octave, const int index) {
+            return index < per_octave ? tiles[static_cast<std::size_t>(octave * per_octave + index)] : cv::Mat();
+        };
+        assemble(noise_r, noise_g, noise_b, tile(0, 0), tile(0, 1), tile(0, 2));
+        if (grain_tiled) assemble(noise_r2, noise_g2, noise_b2, tile(1, 0), tile(1, 1), tile(1, 2));
 
         // filmic_v5 coarse plane: drawn last so the fine planes keep their draws. Quarter
         // resolution, a kernel at 3x the grain size, unit variance; periodic on the tiled path.
