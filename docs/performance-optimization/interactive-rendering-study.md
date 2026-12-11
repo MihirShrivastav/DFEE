@@ -34,6 +34,12 @@ The RAW path uses draft/half-size processing and the ordinary editor preview is
 work relative to full-resolution output. RAW development, color conversion,
 resize and analysis may still be expensive and need separate open-stage timers.
 
+Follow-up inspection: the default developed-RAW path opens the source for
+metadata in `decode_developed_raw`, then `develop_raw_file` invokes its own RAW
+decode. This is a potential duplicate-open cost, not a measured bottleneck;
+the second path also performs the necessary unpack and development. Measure the
+individual operations before changing metadata ownership or decoder behavior.
+
 On the first desktop baseline, repeated exposure and scan-contrast edits took
 approximately 433-592 ms in the worker; two stock changes took 1.25-1.35 s.
 These totals include native rendering and desktop postprocessing, but not the

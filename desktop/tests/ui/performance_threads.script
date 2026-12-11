@@ -1,0 +1,13 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:portra_160
+wait:4000
+control:film_exposure_ev=0.5
+wait:2000
+control:film_exposure_ev=-0.5
+wait:2000
+control:scan_punch=25
+wait:2000
+control:scan_punch=-25
+wait:2000
+quit

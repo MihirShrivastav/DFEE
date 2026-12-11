@@ -1,0 +1,14 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:portra_160
+wait:4000
+control:straighten_deg=2
+control:straighten_deg=4
+control:straighten_deg=6
+control:straighten_deg=8
+control:straighten_deg=10
+wait:4000
+expect:engine.filmControls.straighten_deg=10
+control:straighten_deg=0
+wait:4000
+quit

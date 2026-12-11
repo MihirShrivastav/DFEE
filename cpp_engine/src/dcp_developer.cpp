@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -679,31 +680,24 @@ std::optional<LookPreset> load_look_preset(const fs::path& xmp_path, std::string
 std::optional<fs::path> find_adobe_standard(const std::string& unique_camera_model, const std::string& make,
                                             const std::string& model, std::string* matched_name,
                                             const std::string& version) {
-    static std::mutex mu;
     // normalised camera + "|" + version ("" or "v2") -> (path, camera)
-    static std::map<std::string, std::pair<fs::path, std::string>> index;
-    {
-        std::lock_guard<std::mutex> lock(mu);
-        if (index.empty()) {
-            std::vector<fs::path> roots;
-            if (const char* pd = std::getenv("ProgramData")) roots.emplace_back(fs::path(pd) / "Adobe/CameraRaw/CameraProfiles/Adobe Standard");
-            if (const char* ad = std::getenv("APPDATA")) roots.emplace_back(fs::path(ad) / "Adobe/CameraRaw/CameraProfiles/Adobe Standard");
-            for (const auto& root : roots) {
-                std::error_code ec;
-                if (!fs::is_directory(root, ec)) continue;
-                for (const auto& e : fs::directory_iterator(root, ec)) {
-                    if (e.path().extension() != ".dcp") continue;
-                    // Cheap: take the camera and profile version from the file name
-                    // ("<camera> Adobe Standard[ v2].dcp", occasionally "Adobe_Standard_v2").
-                    std::string stem = e.path().stem().string();
-                    std::replace(stem.begin(), stem.end(), '_', ' ');
-                    const auto pos = stem.rfind(" Adobe Standard");
-                    const std::string cam = pos == std::string::npos ? stem : stem.substr(0, pos);
-                    std::string ver = pos == std::string::npos ? "" : stem.substr(pos + 15);
-                    ver.erase(0, ver.find_first_not_of(' '));
-                    index.emplace(normalise(cam) + "|" + normalise(ver), std::make_pair(e.path(), cam));
-                }
-            }
+    std::map<std::string, std::pair<fs::path, std::string>> index;
+    std::vector<fs::path> roots;
+    if (const char* pd = std::getenv("ProgramData")) roots.emplace_back(fs::path(pd) / "Adobe/CameraRaw/CameraProfiles/Adobe Standard");
+    if (const char* ad = std::getenv("APPDATA")) roots.emplace_back(fs::path(ad) / "Adobe/CameraRaw/CameraProfiles/Adobe Standard");
+    for (const auto& root : roots) {
+        std::error_code ec;
+        if (!fs::is_directory(root, ec)) continue;
+        for (const auto& e : fs::directory_iterator(root, ec)) {
+            if (e.path().extension() != ".dcp") continue;
+            // Take the camera and profile version from the Adobe file name.
+            std::string stem = e.path().stem().string();
+            std::replace(stem.begin(), stem.end(), '_', ' ');
+            const auto pos = stem.rfind(" Adobe Standard");
+            const std::string cam = pos == std::string::npos ? stem : stem.substr(0, pos);
+            std::string ver = pos == std::string::npos ? "" : stem.substr(pos + 15);
+            ver.erase(0, ver.find_first_not_of(' '));
+            index.emplace(normalise(cam) + "|" + normalise(ver), std::make_pair(e.path(), cam));
         }
     }
     // A requested version (e.g. "v2") falls back to the base profile when not installed.
@@ -941,7 +935,10 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
             }
         }
     }
-    if (proc->unpack() != LIBRAW_SUCCESS) {
+    const auto unpack_start = std::chrono::steady_clock::now();
+    const int unpack_result = proc->unpack();
+    const double unpack_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - unpack_start).count();
+    if (unpack_result != LIBRAW_SUCCESS) {
         error = "LibRaw unpack failed";
         return std::nullopt;
     }
@@ -1146,7 +1143,9 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         audit.stages["after_unpack"] = LevelAudit::levels(*proc);
         proc->set_progress_handler(LevelAudit::observe, &audit);
     }
+    const auto process_start = std::chrono::steady_clock::now();
     const int process_result = proc->dcraw_process();
+    const double process_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - process_start).count();
     const bool intentional_stop = floating && audit.float_completed && audit.failure.empty()
         && process_result == LIBRAW_CANCELLED_BY_CALLBACK;
     if (process_result != LIBRAW_SUCCESS && !intentional_stop) {
@@ -1176,6 +1175,8 @@ std::optional<RawInput> decode_opened_raw(std::unique_ptr<LibRaw> proc, const fs
         return std::nullopt;
     }
     RawInput out;
+    out.unpack_ms = unpack_ms;
+    out.process_ms = process_ms;
     int decoded_bits = 0;
     std::uint64_t lut_mismatches = 0;
     std::array<std::uint64_t, 3> zero_codes{}, maximum_codes{};
@@ -1744,32 +1745,20 @@ std::optional<DevelopedRaw> develop_raw_file(const fs::path& path, const Develop
         return std::nullopt;
     }
 
-    // Cached per process: the table and preset are small and do not change while running.
-    static std::mutex mu;
-    static std::map<std::string, ExposureTable> tables;
-    static std::optional<std::optional<LookPreset>> adobe_color;
-    const ExposureTable* table = nullptr;
-    const LookPreset* preset = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(mu);
-        const std::string key = settings.exposure_table.string();
-        auto it = tables.find(key);
-        if (it == tables.end()) it = tables.emplace(key, load_exposure_table(settings.exposure_table)).first;
-        table = &it->second;
-        if (!adobe_color) {
-            std::string preset_error;
-            const auto xmp = find_adobe_color_xmp();
-            adobe_color = xmp ? load_look_preset(*xmp, preset_error) : std::nullopt;
-        }
-        if (settings.adobe_color && *adobe_color) preset = &**adobe_color;
+    const ExposureTable table = load_exposure_table(settings.exposure_table);
+    std::optional<LookPreset> adobe_color;
+    if (settings.adobe_color) {
+        std::string preset_error;
+        if (const auto xmp = find_adobe_color_xmp()) adobe_color = load_look_preset(*xmp, preset_error);
     }
+    const LookPreset* preset = adobe_color ? &*adobe_color : nullptr;
 
     DevelopOptions options;
     // DNGs carry their BaselineExposure; for proprietary RAWs it is Adobe's hidden
     // per-camera value, measured into profiles/raw/baseline_exposure.yaml.
     if (!raw->has_baseline_exposure) {
-        const auto it = table->cameras.find(camera);
-        options.exposure_bias = it != table->cameras.end() ? it->second : table->default_proprietary;
+        const auto it = table.cameras.find(camera);
+        options.exposure_bias = it != table.cameras.end() ? it->second : table.default_proprietary;
     }
     // Adobe Color: its look table applies on top of the DCP look; its point curve is left
     // off (measured against Lightroom exports, 2026-09-27).

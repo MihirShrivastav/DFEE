@@ -1,5 +1,18 @@
 # Photo Switching: Initial Cache Opportunity
 
+## Current Status
+
+As of 2026-12-11, stale preview publication is guarded in the desktop app,
+and fresh RAW decodes reload their development profiles. The recent-photo
+cache remains **off by default** and is only available for research with
+`DFEE_RESEARCH_RECENT_PHOTO_CACHE=1`. It is not approved as a production cache:
+filesystem checks are not atomic snapshots, several profile and camera cases
+remain untested, and its memory limit is not a process peak-memory limit.
+
+The measurements below use local, uncommitted `test-outputs` artifacts and
+read-only photos, which are not included in the repository. They are worker
+completion times from scripted tests, not verified on-screen latency.
+
 ## Workload
 
 Desktop Release build on AMD Ryzen 5 7535HS, offscreen UI, 1024-edge neutral
@@ -75,10 +88,53 @@ Do not state these opportunity ceilings as delivered performance.
 `DFEE_RESEARCH_RECENT_PHOTO_CACHE=1` enables an experimental single-previous-photo
 cache. It stores draft decode, preview, analysis and cached raw preview by move,
 and checks source file modification time, size and requested color space before
-reuse. A 256 MiB per-entry limit applies, and the experiment is disabled when an
-explicit `DFEE_NATIVE_CACHE_BUDGET_MB` is set. This is not a complete production
-memory-management or invalidation policy: active plus retained data are not yet
-accounted together, and changes to developer/profile assets are not detected.
+reuse. The experiment is disabled when an explicit `DFEE_NATIVE_CACHE_BUDGET_MB`
+is set. As of 2026-12-11, retained session buffers are accounted together and
+the recent photo is dropped when their estimated total exceeds 256 MiB. This
+is not a peak-process-memory limit: temporary buffers, allocator overhead and
+thread-local grain fields are excluded. The experiment remains opt-in.
+
+The experimental Windows path now also checks volume/file ID and filesystem
+change time, and fails closed when those attributes cannot be obtained. Tests
+cover cached and active TIFFs rewritten to the same size with their previous
+last-write time restored. Other platforms currently do not retain a previous
+photo through this experiment. These filesystem attributes are not a content
+hash or an atomic snapshot: unusual filesystems, deliberately modified file
+metadata, and concurrent writes remain limitations. See Microsoft's
+[file identity](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information)
+and [file change-time](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_basic_info)
+documentation.
+
+Profile freshness: the DCP developer now reloads its profile index, exposure
+table and Adobe Color preset for fresh decodes. The experimental recent-photo
+cache compares Windows file identity and change time for the exposure table,
+Adobe Color files and discovered DCP files, including additions/removals. A
+real-Sony-RAW regression changes an isolated exposure table while the photo is
+cached and while active; both outputs match fresh sessions. It also checks DCP
+profile discovery after adding/removing a test file. Evidence:
+`test-outputs/recent-profile-discovery-20261211`. These checks are metadata-based,
+not a cryptographic or atomic snapshot; concurrent changes and exceptional
+filesystem behavior remain unqualified. Other developer configuration changes,
+different cameras and XMP/DCP content changes require further coverage.
+
+Desktop preview publication now checks the latest edit revision before
+updating the image and its analysis. Photo opens have a separate revision for
+metadata, before images and open errors. Scripted rapid switching with an
+invalid intervening file and rapid edits passed with the cache off; with the
+cache on an obsolete preview was discarded before the newest was published.
+Evidence: `test-outputs/default-guard-switch-20261211`,
+`test-outputs/default-guard-edits-20261211`, and
+`test-outputs/recent-guarded-switch-20261211`. These are scripted UI checks,
+not exhaustive concurrency or physical-display verification.
+
+With profile checks enabled, the initial two-scan implementation spent
+315-409 ms per revisit in `select_cache_session_state` on the Sony/Nikon pair.
+Reusing the same dependency snapshot for both RAWs reduced that stage to
+127-217 ms in a separate run; scripted-open-to-worker-completion revisits were
+364-482 ms. All five preview hashes matched the earlier baseline. These are
+single, non-interleaved runs, not controlled speedup or p95 estimates. Evidence:
+`test-outputs/profile-guard-recent-20261211` and
+`test-outputs/profile-guard-single-scan-20261211`.
 
 One candidate A -> B -> A -> B -> A run on the same input pair produced:
 
@@ -94,5 +150,15 @@ JPEG SHA-256 hashes matched the earlier baseline run. Candidate evidence:
 `test-outputs/switch-candidate-20261210/`. These are one non-interleaved trial,
 neutral previews and worker completion times, not measured display latency or
 results across a broad corpus. Peak memory and actual edited-stock behavior are
-not measured. The candidate must stay opt-in until the requirements above and
-profile/developer invalidation have been implemented and verified.
+not measured. The candidate must stay opt-in until the remaining validation
+requirements above, including profile changes and concurrency, have been met.
+
+After aggregate accounting was added, another A-B-A-B-A run on the same Sony
+and Nikon files had three revisit intervals of 264, 258 and 217 ms from scripted
+open to worker completion. All five JPEG hashes matched the earlier baseline;
+the script completed without failures. Evidence:
+`test-outputs/recent-accounting-raw-20261211/desktop.log`. This is one more
+non-interleaved run of neutral previews, not a p95, physical display latency,
+edited-stock or peak-memory result. A focused synthetic test checks that the
+reported total includes the retained photo and that an explicit budget clears
+research caches: `test-outputs/recent-accounting-fixed-20261211`.

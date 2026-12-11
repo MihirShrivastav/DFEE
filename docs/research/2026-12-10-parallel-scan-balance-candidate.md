@@ -12,8 +12,9 @@ sorting and trimmed-mean reduction. The arithmetic and candidate order are
 intended to match the serial path; JPEG hashes below verify only the tested
 scenarios. A temporary `Sample` per source pixel is allocated (typically 16
 bytes including padding, about 10.7 MiB at 683 x 1024); peak resident memory and
-allocator overhead were not measured. Large/full-resolution uses need explicit
-memory bounds and a serial fallback before production use.
+allocator overhead were not measured. As of 2026-12-11 the temporary sample
+buffer is capped at 16 MiB; larger inputs use the unchanged serial classifier.
+This does not cap the candidate vectors or overall working memory.
 
 ## Paired Desktop Experiments
 
@@ -50,13 +51,14 @@ these tests; not every desktop test necessarily exercises the native classifier.
 
 ## Remaining Gates
 
-- Compare the actual intermediate auto-balance floats and raw rendered pixels,
-  not just JPEG, including neutral, clipped, monochrome, empty/no-candidate and
-  extreme inputs; test determinism at multiple thread counts.
+- Direct tests compare balance floats exactly for mixed/clipped colors,
+  no-candidate inputs and a 1025 x 1025 serial-fallback image. The develop-scan
+  suite passes with OMP_NUM_THREADS=1 and 4. Additional neutral, monochrome,
+  empty, extreme and raw full-pipeline pixel comparisons remain necessary.
 - Measure repeated alternating trials, actual input-to-present latency and
   p95, plus 2048-edge and large export time and peak memory. Establish whether
   parallel overhead or memory pressure hurts smaller images or slower CPUs.
-- Replace the unbounded experimental allocation with a bounded strategy or
-  limit its use and verify serial fallback. Do not enable it by default yet.
+- Measure peak memory and prove the fallback path with explicit instrumentation;
+  do not enable the experiment by default yet.
 - Address authored character and upstream stage reuse independently. This small
   optimization alone cannot meet the overall responsiveness target.

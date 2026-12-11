@@ -35,6 +35,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <sstream>
@@ -61,6 +62,80 @@
 
 namespace dfee {
 namespace {
+
+// File identity and change time detect ordinary replacements even when mtime is restored.
+// Unsupported platforms or filesystems fail closed for the experimental cache.
+[[nodiscard]] std::optional<std::string> research_file_identity(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    const HANDLE handle = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return std::nullopt;
+    BY_HANDLE_FILE_INFORMATION info{};
+    FILE_BASIC_INFO basic{};
+    const bool ok = GetFileInformationByHandle(handle, &info) &&
+        GetFileInformationByHandleEx(handle, FileBasicInfo, &basic, sizeof(basic));
+    CloseHandle(handle);
+    if (!ok || (info.nFileIndexHigh == 0 && info.nFileIndexLow == 0)) return std::nullopt;
+    std::ostringstream identity;
+    identity << info.dwVolumeSerialNumber << ':' << info.nFileIndexHigh << ':' << info.nFileIndexLow
+             << ':' << info.nFileSizeHigh << ':' << info.nFileSizeLow << ':'
+             << basic.LastWriteTime.QuadPart << ':' << basic.ChangeTime.QuadPart;
+    return identity.str();
+#else
+    (void)path;
+    return std::nullopt;
+#endif
+}
+
+[[nodiscard]] std::optional<std::string> research_developer_identity(
+    const std::filesystem::path& project_root, const std::filesystem::path& source) {
+    if (is_tiff_filename(source.string())) return std::string("rendered-input");
+    std::vector<std::string> entries;
+    const auto add_file = [&](const std::filesystem::path& path) {
+        std::error_code ec;
+        const bool exists = std::filesystem::exists(path, ec);
+        if (ec) return false;
+        std::ostringstream entry;
+        entry << std::quoted(path.string()) << ':';
+        if (exists) {
+            const auto identity = research_file_identity(path);
+            if (!identity) return false;
+            entry << *identity;
+        } else {
+            entry << "missing";
+        }
+        entries.push_back(entry.str());
+        return true;
+    };
+    if (!add_file(project_root / "profiles" / "raw" / "baseline_exposure.yaml")) return std::nullopt;
+    for (const char* name : {"ProgramData", "APPDATA"}) {
+        const char* root = std::getenv(name);
+        if (!root) {
+            entries.emplace_back(std::string(name) + ":unset");
+            continue;
+        }
+        const std::filesystem::path base(root);
+        if (!add_file(base / "Adobe/CameraRaw/Settings/Adobe/Profiles/Adobe Raw/Adobe Color.xmp")) return std::nullopt;
+        const auto directory = base / "Adobe/CameraRaw/CameraProfiles/Adobe Standard";
+        std::error_code ec;
+        const bool exists = std::filesystem::exists(directory, ec);
+        if (ec) return std::nullopt;
+        entries.push_back(directory.string() + (exists ? ":present" : ":missing"));
+        if (!exists) continue;
+        std::filesystem::directory_iterator it(directory, ec), end;
+        if (ec) return std::nullopt;
+        for (; it != end; it.increment(ec)) {
+            if (ec) return std::nullopt;
+            if (it->path().extension() == ".dcp" && !add_file(it->path())) return std::nullopt;
+        }
+        if (ec) return std::nullopt;
+    }
+    std::sort(entries.begin(), entries.end());
+    std::ostringstream signature;
+    for (const auto& entry : entries) signature << std::quoted(entry);
+    return signature.str();
+}
 
 constexpr const char* kDefaultEffectPipelineVersion = "parity_v1";
 constexpr const char* kFilmicEffectPipelineVersion = "filmic_v2";
@@ -886,37 +961,60 @@ LuminanceImage resize_luminance_area(const LuminanceImage& source, int width, in
 // Scene-linear -> packed sRGB RGB8, the same transfer and rounding as the preview JPEG.
 std::vector<std::uint8_t> to_srgb8_rgb(const Image& image) {
     std::vector<std::uint8_t> out(static_cast<std::size_t>(image.width) * image.height * 3);
-    std::size_t i = 0;
-    for (int y = 0; y < image.height; ++y) {
+    const auto convert_row = [&](int y) {
+        std::size_t i = static_cast<std::size_t>(y) * image.width * 3;
         for (int x = 0; x < image.width; ++x) {
             for (int c = 0; c < 3; ++c) {
                 out[i++] = static_cast<std::uint8_t>(std::clamp(linear_to_srgb_channel(image.at(x, y, c)) * 255.0F, 0.0F, 255.0F));
             }
         }
+    };
+    const char* parallel_encoding = std::getenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
+    if (parallel_encoding && std::string(parallel_encoding) == "1") {
+        parallel_for_rows(image.height, convert_row);
+    } else {
+        for (int y = 0; y < image.height; ++y) convert_row(y);
     }
     return out;
 }
 #endif
 
-NativeRawPreviewResponse encode_preview_jpeg_bytes(const Image& preview_rgb, const std::string& filename) {
+NativeRawPreviewResponse encode_preview_jpeg_bytes(const Image& preview_rgb, const std::string& filename,
+                                                    NativeEngineMetadata* timings = nullptr) {
     NativeRawPreviewResponse response;
     response.filename = filename;
 
     cv::Mat rgb_u8(preview_rgb.height, preview_rgb.width, CV_8UC3);
-    for (int y = 0; y < preview_rgb.height; ++y) {
-        for (int x = 0; x < preview_rgb.width; ++x) {
-            const float r = linear_to_srgb_channel(preview_rgb.at(x, y, 0));
-            const float g = linear_to_srgb_channel(preview_rgb.at(x, y, 1));
-            const float b = linear_to_srgb_channel(preview_rgb.at(x, y, 2));
-            auto& pixel = rgb_u8.at<cv::Vec3b>(y, x);
-            pixel[0] = static_cast<std::uint8_t>(std::clamp(b * 255.0F, 0.0F, 255.0F));
-            pixel[1] = static_cast<std::uint8_t>(std::clamp(g * 255.0F, 0.0F, 255.0F));
-            pixel[2] = static_cast<std::uint8_t>(std::clamp(r * 255.0F, 0.0F, 255.0F));
+    {
+        std::optional<ScopedStageTimer> conversion_timer;
+        if (timings) conversion_timer.emplace(*timings, "render_preview_encode_srgb8");
+        const auto convert_row = [&](int y) {
+            for (int x = 0; x < preview_rgb.width; ++x) {
+                const float r = linear_to_srgb_channel(preview_rgb.at(x, y, 0));
+                const float g = linear_to_srgb_channel(preview_rgb.at(x, y, 1));
+                const float b = linear_to_srgb_channel(preview_rgb.at(x, y, 2));
+                auto& pixel = rgb_u8.at<cv::Vec3b>(y, x);
+                pixel[0] = static_cast<std::uint8_t>(std::clamp(b * 255.0F, 0.0F, 255.0F));
+                pixel[1] = static_cast<std::uint8_t>(std::clamp(g * 255.0F, 0.0F, 255.0F));
+                pixel[2] = static_cast<std::uint8_t>(std::clamp(r * 255.0F, 0.0F, 255.0F));
+            }
+        };
+        const char* parallel_encoding = std::getenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
+        if (parallel_encoding && std::string(parallel_encoding) == "1") {
+            parallel_for_rows(preview_rgb.height, convert_row);
+        } else {
+            for (int y = 0; y < preview_rgb.height; ++y) convert_row(y);
         }
     }
 
     std::vector<std::uint8_t> jpeg_bytes;
-    if (!cv::imencode(".jpg", rgb_u8, jpeg_bytes)) {
+    bool encoded = false;
+    {
+        std::optional<ScopedStageTimer> jpeg_timer;
+        if (timings) jpeg_timer.emplace(*timings, "render_preview_encode_jpeg_compress");
+        encoded = cv::imencode(".jpg", rgb_u8, jpeg_bytes);
+    }
+    if (!encoded) {
         response.status = "error";
         response.error = {
             .code = "PREVIEW_RENDER_ENCODE_FAILED",
@@ -2485,38 +2583,57 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
         }
         {
             ScopedStageTimer stage(result.engine, "select_cache_session_state");
-            if (selected_filename_ != request.filename) {
-                const char* enabled = std::getenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
-                const bool research = enabled && std::string(enabled) == "1";
-                std::error_code ec;
-                const auto incoming_time = std::filesystem::last_write_time(raw_path, ec);
-                const bool incoming_time_ok = !ec;
-                const auto incoming_size = incoming_time_ok ? std::filesystem::file_size(raw_path, ec) : 0;
+            const char* enabled = std::getenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
+            const bool research = enabled && std::string(enabled) == "1" &&
+                !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
+            std::error_code ec;
+            const auto incoming_time = std::filesystem::last_write_time(raw_path, ec);
+            const bool incoming_time_ok = !ec;
+            const auto incoming_size = incoming_time_ok ? std::filesystem::file_size(raw_path, ec) : 0;
+            const auto incoming_identity = research ? research_file_identity(raw_path) : std::nullopt;
+            const auto incoming_developer = research ? research_developer_identity(project_root_, raw_path) : std::nullopt;
+            const bool active_changed = research && selected_filename_ == request.filename &&
+                (!research_selected_modified_ || !research_selected_identity_ || !incoming_identity ||
+                 !research_selected_developer_identity_ || !incoming_developer ||
+                 *research_selected_developer_identity_ != *incoming_developer ||
+                 *research_selected_identity_ != *incoming_identity || !incoming_time_ok || ec ||
+                 *research_selected_modified_ != incoming_time || research_selected_size_ != incoming_size ||
+                 research_selected_color_space_ != request.color_space);
+            if (selected_filename_ != request.filename || active_changed) {
                 std::optional<ResearchRecentPhoto> incoming;
-                if (research && incoming_time_ok && !ec && research_recent_photo_ &&
+                if (research && incoming_time_ok && !ec && incoming_identity && incoming_developer && research_recent_photo_ &&
                     research_recent_photo_->filename == request.filename &&
+                    research_recent_photo_->file_identity == *incoming_identity &&
+                    research_recent_photo_->developer_identity == *incoming_developer &&
                     research_recent_photo_->modified == incoming_time &&
                     research_recent_photo_->size == incoming_size &&
                     research_recent_photo_->color_space == request.color_space) {
                     incoming = std::move(research_recent_photo_);
                 }
                 research_recent_photo_.reset();
-                if (research && research_selected_modified_ && draft_decode_cache_ && preview_cache_ &&
+                if (research && research_selected_modified_ && research_selected_identity_ &&
+                    research_selected_developer_identity_ && draft_decode_cache_ && preview_cache_ &&
                     preview_analysis_cache_ && !selected_filename_.empty()) {
                     const auto previous_path = raw_dir_ / selected_filename_;
                     std::error_code old_ec;
                     const auto old_time = std::filesystem::last_write_time(previous_path, old_ec);
                     const auto old_size = !old_ec ? std::filesystem::file_size(previous_path, old_ec) : 0;
+                    const auto old_identity = research_file_identity(previous_path);
+                    const auto old_developer = is_tiff_filename(previous_path.string()) == is_tiff_filename(raw_path.string())
+                        ? incoming_developer : research_developer_identity(project_root_, previous_path);
                     const auto bytes = decoded_raw_bytes(draft_decode_cache_->decoded) +
                         image_bytes(preview_cache_->rgb_linear) + luminance_bytes(preview_cache_->luminance) +
                         zone_masks_bytes(preview_analysis_cache_->zone_masks) +
                         spatial_masks_bytes(preview_analysis_cache_->spatial_masks) +
                         (raw_preview_jpeg_cache_ ? raw_preview_jpeg_cache_->jpeg_bytes.size() : 0);
                     // Research-only: a single previous draft with a strict per-entry limit.
-                    if (!old_ec && old_time == *research_selected_modified_ && old_size == research_selected_size_ &&
-                        bytes <= 256ULL * 1024 * 1024 && !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
+                    if (!old_ec && old_identity && old_developer && *old_identity == *research_selected_identity_ &&
+                        *old_developer == *research_selected_developer_identity_ &&
+                        old_time == *research_selected_modified_ && old_size == research_selected_size_ &&
+                        bytes <= 256ULL * 1024 * 1024) {
                         research_recent_photo_ = ResearchRecentPhoto{selected_filename_, old_time, old_size,
-                            research_selected_color_space_, std::move(draft_decode_cache_), std::move(preview_cache_),
+                            *old_identity, *old_developer, research_selected_color_space_,
+                            std::move(draft_decode_cache_), std::move(preview_cache_),
                             std::move(raw_preview_jpeg_cache_), std::move(preview_analysis_cache_)};
                     }
                 }
@@ -2530,8 +2647,11 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
                 research_selected_modified_ = research && incoming_time_ok && !ec
                     ? std::optional(incoming_time) : std::nullopt;
                 research_selected_size_ = incoming_size;
+                research_selected_identity_ = incoming_identity;
+                research_selected_developer_identity_ = incoming_developer;
                 research_selected_color_space_ = request.color_space;
             }
+            if (!research) research_recent_photo_.reset();
             selected_filename_ = request.filename;
         }
         {
@@ -2624,6 +2744,10 @@ NativeRawMetadataResponse EngineSession::read_raw_metadata(const NativeRawMetada
 }
 
 NativeRawDecodeResponse EngineSession::decode_raw(const NativeRawDecodeRequest& request) {
+    return decode_raw_impl(request, false);
+}
+
+NativeRawDecodeResponse EngineSession::decode_raw_impl(const NativeRawDecodeRequest& request, bool defer_budget) {
     NativeRawDecodeResponse response;
     response.filename = resolve_filename(request.filename);
     response.engine = build_engine_metadata();
@@ -2647,10 +2771,14 @@ NativeRawDecodeResponse EngineSession::decode_raw(const NativeRawDecodeRequest& 
             ScopedStageTimer stage(response.engine, "decode_raw_cache_lookup");
             const auto& cache = request.draft_mode ? draft_decode_cache_ : full_decode_cache_;
             if (cache.has_value() && cache->filename == response.filename) {
+                if (request.draft_mode && (!preview_cache_ || preview_cache_->filename != response.filename)) {
+                    refresh_preview_cache_from_draft();
+                }
                 response.ok = true;
                 response.status = "cached";
                 response.summary = cache->decoded.summary;
                 response.metadata = cache->decoded.metadata;
+                if (!defer_budget) enforce_session_cache_budget();
                 finalize_engine_metadata(response.engine);
                 return response;
             }
@@ -2683,7 +2811,7 @@ NativeRawDecodeResponse EngineSession::decode_raw(const NativeRawDecodeRequest& 
                 } else {
                     full_decode_cache_ = std::move(cache_entry);
                 }
-                enforce_session_cache_budget();
+                if (!defer_budget) enforce_session_cache_budget();
             }
         }
         {
@@ -2754,6 +2882,8 @@ NativeRawPreviewResponse EngineSession::raw_preview(const NativeRawPreviewReques
 }
 
 NativeGrainResolutionResponse EngineSession::resolve_auto_grain(const NativePreviewRenderRequest& request) {
+    const auto cleanup = [this](EngineSession*) { enforce_session_cache_budget(); };
+    const std::unique_ptr<EngineSession, decltype(cleanup)> budget_guard(this, cleanup);
     NativeGrainResolutionResponse response;
     response.engine = build_engine_metadata();
     response.filename = request.filename.empty() ? selected_filename_ : resolve_filename(request.filename);
@@ -2797,10 +2927,10 @@ NativeGrainResolutionResponse EngineSession::resolve_auto_grain(const NativePrev
         ScopedStageTimer stage(response.engine, "resolve_auto_grain_ensure_preview_cache");
         if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != response.filename ||
             !preview_cache_.has_value() || preview_cache_->filename != response.filename) {
-            const auto decode = decode_raw({
+            const auto decode = decode_raw_impl({
                 .filename = response.filename,
                 .draft_mode = true,
-            });
+            }, true);
             if (!decode.ok) {
                 response.status = decode.status;
                 response.error = decode.error;
@@ -3302,6 +3432,8 @@ std::optional<Image> EngineSession::run_film_pipeline(
 }
 
 NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRequest& request) {
+    const auto cleanup = [this](EngineSession*) { enforce_session_cache_budget(); };
+    const std::unique_ptr<EngineSession, decltype(cleanup)> budget_guard(this, cleanup);
     NativeLookProxyResponse response;
     response.engine = build_engine_metadata();
     if (const auto error = validate_scene_analysis_version(request.look.scene_analysis_version)) {
@@ -3345,7 +3477,7 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
             ScopedStageTimer stage(response.engine, "render_look_proxy_ensure_source");
             if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != filename ||
                 !preview_cache_.has_value() || preview_cache_->filename != filename) {
-                const auto decode = decode_raw({.filename = filename, .draft_mode = true});
+                const auto decode = decode_raw_impl({.filename = filename, .draft_mode = true}, true);
                 if (!decode.ok) return fail(decode.error, decode.status);
             }
             SolverInput solver_input;
@@ -3400,7 +3532,58 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
             rendered = run_neutral_pipeline(request.look, source, options, response.engine);
         } else {
             NativeError error;
-            auto out = run_film_pipeline(request.look, filename, source, options, response.engine, error);
+            const char* experiment = std::getenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT");
+            const bool enabled = experiment && std::string(experiment) == "1" && request.apply_geometry &&
+                request.use_draft_source && request.max_edge > 1024 &&
+                !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
+            auto checkpoint_request = request.look;
+            checkpoint_request.filename = filename;
+            checkpoint_request.crop_x = checkpoint_request.crop_y = 0.0F;
+            checkpoint_request.crop_w = checkpoint_request.crop_h = 1.0F;
+            checkpoint_request.straighten_deg = 0.0F;
+            checkpoint_request.rotate_quadrant = 0;
+            checkpoint_request.flip_h = checkpoint_request.flip_v = false;
+            std::vector<std::pair<std::filesystem::file_time_type, std::uintmax_t>> stamps;
+            const auto add_stamp = [&](const std::filesystem::path& path) {
+                std::error_code ec;
+                const auto modified = std::filesystem::last_write_time(path, ec);
+                if (ec) return false;
+                const auto size = std::filesystem::file_size(path, ec);
+                if (ec) return false;
+                stamps.emplace_back(modified, size);
+                return true;
+            };
+            const bool stamps_ok = enabled && add_stamp(raw_dir_ / filename) &&
+                add_stamp(stocks_dir_ / (request.look.stock + ".yaml")) &&
+                (request.look.print_stock == "none" || add_stamp(print_stocks_dir_ / (request.look.print_stock + ".yaml"))) &&
+                (request.look.paper_finish == "none" || add_stamp(paper_finishes_dir_ / (request.look.paper_finish + ".yaml")));
+            std::optional<Image> out;
+            if (stamps_ok && research_proxy_geometry_checkpoint_ &&
+                research_proxy_geometry_checkpoint_->request == checkpoint_request &&
+                research_proxy_geometry_checkpoint_->stamps == stamps &&
+                research_proxy_geometry_checkpoint_->max_edge == request.max_edge &&
+                research_proxy_geometry_checkpoint_->include_grain == request.include_grain &&
+                research_proxy_geometry_checkpoint_->scale_pixel_effects == request.scale_pixel_effects &&
+                research_proxy_geometry_checkpoint_->use_draft_source == request.use_draft_source) {
+                ScopedStageTimer stage(response.engine, "render_look_proxy_research_geometry_checkpoint_hit");
+                out = apply_geometry(research_proxy_geometry_checkpoint_->image, make_geometry_params(request.look));
+            } else {
+                research_proxy_geometry_checkpoint_.reset();
+                if (stamps_ok) options.apply_geometry = false;
+                out = run_film_pipeline(request.look, filename, source, options, response.engine, error);
+                if (out && stamps_ok) {
+                    if (image_bytes(*out) <= 32ULL * 1024 * 1024) {
+                        if (research_geometry_checkpoint_ &&
+                            image_bytes(*out) + image_bytes(research_geometry_checkpoint_->image) > 32ULL * 1024 * 1024) {
+                            research_geometry_checkpoint_.reset();
+                        }
+                        research_proxy_geometry_checkpoint_ = ResearchProxyGeometryCheckpoint{
+                            std::move(checkpoint_request), *out, std::move(stamps), request.max_edge,
+                            request.include_grain, request.scale_pixel_effects, request.use_draft_source};
+                    }
+                    out = apply_geometry(*out, make_geometry_params(request.look));
+                }
+            }
             if (!out.has_value()) return fail(error);
             rendered = std::move(*out);
         }
@@ -3425,6 +3608,8 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
 }
 
 NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRenderRequest& request) {
+    const auto cleanup = [this](EngineSession*) { enforce_session_cache_budget(); };
+    const std::unique_ptr<EngineSession, decltype(cleanup)> budget_guard(this, cleanup);
     NativePreviewRenderResponse response;
     response.filename = resolve_filename(request.filename);
     response.engine = build_engine_metadata();
@@ -3487,10 +3672,10 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
                 ScopedStageTimer stage(response.engine, "render_preview_neutral_ensure_preview_cache");
                 if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != response.filename ||
                     !preview_cache_.has_value() || preview_cache_->filename != response.filename) {
-                    const auto decode = decode_raw({
+                    const auto decode = decode_raw_impl({
                         .filename = response.filename,
                         .draft_mode = true,
-                    });
+                    }, true);
                     if (!decode.ok) {
                         response.status = decode.status;
                         response.error = decode.error;
@@ -3518,7 +3703,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             const Image rendered = run_neutral_pipeline(request, source, PipelineOptions{}, response.engine);
             {
                 ScopedStageTimer stage(response.engine, "render_preview_neutral_encode_jpeg");
-                const auto encoded = encode_preview_jpeg_bytes(rendered, response.filename);
+                const auto encoded = encode_preview_jpeg_bytes(rendered, response.filename, &response.engine);
                 response.ok = encoded.ok;
                 response.status = encoded.status;
                 response.content_type = encoded.content_type;
@@ -3533,10 +3718,10 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             ScopedStageTimer stage(response.engine, "render_preview_ensure_preview_cache");
             if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != response.filename ||
                 !preview_cache_.has_value() || preview_cache_->filename != response.filename) {
-                const auto decode = decode_raw({
+                const auto decode = decode_raw_impl({
                     .filename = response.filename,
                     .draft_mode = true,
-                });
+                }, true);
                 if (!decode.ok) {
                     response.status = decode.status;
                     response.error = decode.error;
@@ -3566,7 +3751,54 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
         NativeError pipeline_error;
         PipelineOptions pipeline_options;
         pipeline_options.scan_auto_out = &response.scan_auto_balance;
-        auto pipeline = run_film_pipeline(request, response.filename, source, pipeline_options, response.engine, pipeline_error);
+        const char* geometry_experiment = std::getenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT");
+        const bool checkpoint_enabled = geometry_experiment && std::string(geometry_experiment) == "1" &&
+            !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB") &&
+            !std::getenv("DFEE_STAGE_DUMP") && !std::getenv("DFEE_STAGE_FLOAT_TRACE");
+        NativePreviewRenderRequest checkpoint_request = request;
+        checkpoint_request.filename = response.filename;
+        checkpoint_request.crop_x = checkpoint_request.crop_y = 0.0F;
+        checkpoint_request.crop_w = checkpoint_request.crop_h = 1.0F;
+        checkpoint_request.straighten_deg = 0.0F;
+        checkpoint_request.rotate_quadrant = 0;
+        checkpoint_request.flip_h = checkpoint_request.flip_v = false;
+        std::vector<std::pair<std::filesystem::file_time_type, std::uintmax_t>> stamps;
+        const auto add_stamp = [&](const std::filesystem::path& path) {
+            std::error_code ec;
+            const auto modified = std::filesystem::last_write_time(path, ec);
+            if (ec) return false;
+            const auto size = std::filesystem::file_size(path, ec);
+            if (ec) return false;
+            stamps.emplace_back(modified, size);
+            return true;
+        };
+        const bool stamps_ok = checkpoint_enabled && add_stamp(raw_dir_ / response.filename) &&
+            add_stamp(stocks_dir_ / (request.stock + ".yaml")) &&
+            (request.print_stock == "none" || add_stamp(print_stocks_dir_ / (request.print_stock + ".yaml"))) &&
+            (request.paper_finish == "none" || add_stamp(paper_finishes_dir_ / (request.paper_finish + ".yaml")));
+        std::optional<Image> pipeline;
+        if (stamps_ok && research_geometry_checkpoint_ &&
+            research_geometry_checkpoint_->request == checkpoint_request &&
+            research_geometry_checkpoint_->stamps == stamps) {
+            ScopedStageTimer stage(response.engine, "render_preview_research_geometry_checkpoint_hit");
+            response.scan_auto_balance = research_geometry_checkpoint_->scan_auto_balance;
+            pipeline = apply_geometry(research_geometry_checkpoint_->image, make_geometry_params(request));
+        } else {
+            research_geometry_checkpoint_.reset();
+            pipeline_options.apply_geometry = !stamps_ok;
+            pipeline = run_film_pipeline(request, response.filename, source, pipeline_options, response.engine, pipeline_error);
+            if (pipeline && stamps_ok) {
+                if (image_bytes(*pipeline) <= 32ULL * 1024 * 1024) {
+                    if (research_proxy_geometry_checkpoint_ &&
+                        image_bytes(*pipeline) + image_bytes(research_proxy_geometry_checkpoint_->image) > 32ULL * 1024 * 1024) {
+                        research_proxy_geometry_checkpoint_.reset();
+                    }
+                    research_geometry_checkpoint_ = ResearchGeometryCheckpoint{
+                        std::move(checkpoint_request), *pipeline, response.scan_auto_balance, std::move(stamps)};
+                }
+                pipeline = apply_geometry(*pipeline, make_geometry_params(request));
+            }
+        }
         if (!pipeline.has_value()) {
             response.status = "error";
             response.error = pipeline_error;
@@ -3576,7 +3808,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
         const Image rendered = std::move(*pipeline);
         {
             ScopedStageTimer stage(response.engine, "render_preview_encode_jpeg");
-            const auto encoded = encode_preview_jpeg_bytes(rendered, response.filename);
+            const auto encoded = encode_preview_jpeg_bytes(rendered, response.filename, &response.engine);
             response.ok = encoded.ok;
             response.status = encoded.status;
             response.content_type = encoded.content_type;
@@ -3592,6 +3824,8 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
 }
 
 NativeExportResponse EngineSession::export_image(const NativeExportRequest& request) {
+    const auto cleanup = [this](EngineSession*) { enforce_session_cache_budget(); };
+    const std::unique_ptr<EngineSession, decltype(cleanup)> budget_guard(this, cleanup);
     NativeExportResponse response;
     response.filename = resolve_filename(request.filename);
     response.engine = build_engine_metadata();
@@ -3682,10 +3916,10 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 ScopedStageTimer stage(response.engine, "export_image_ensure_full_cache");
                 append_export_trace(project_root_, "export_image:ensure_full_cache:start");
                 if (!full_decode_cache_.has_value() || full_decode_cache_->filename != response.filename) {
-                    const auto decode = decode_raw({
+                    const auto decode = decode_raw_impl({
                         .filename = response.filename,
                         .draft_mode = false,
-                    });
+                    }, true);
                     if (!decode.ok) {
                         response.status = decode.status;
                         response.error = decode.error;
@@ -4487,13 +4721,7 @@ NativeSessionCacheStateResponse EngineSession::cache_state() const {
             zone_masks_bytes(export_analysis_cache_->zone_masks) +
             spatial_masks_bytes(export_analysis_cache_->spatial_masks);
     }
-    response.cache.total_estimated_bytes =
-        response.cache.draft_decode_bytes +
-        response.cache.preview_bytes +
-        response.cache.raw_preview_jpeg_bytes +
-        response.cache.preview_analysis_bytes +
-        response.cache.full_decode_bytes +
-        response.cache.export_analysis_bytes;
+    response.cache.total_estimated_bytes = estimated_session_cache_bytes();
     if (const auto cache_budget = parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB")) {
         response.cache.cache_budget_bytes = static_cast<std::size_t>(*cache_budget);
     }
@@ -4587,41 +4815,65 @@ void EngineSession::populate_preview_analysis_cache(
     };
 }
 
+std::uint64_t EngineSession::estimated_session_cache_bytes() const {
+    std::uint64_t total = 0;
+    if (draft_decode_cache_) total += decoded_raw_bytes(draft_decode_cache_->decoded);
+    if (preview_cache_) total += image_bytes(preview_cache_->rgb_linear) + luminance_bytes(preview_cache_->luminance);
+    if (raw_preview_jpeg_cache_) total += raw_preview_jpeg_cache_->jpeg_bytes.size();
+    if (preview_analysis_cache_) {
+        total += zone_masks_bytes(preview_analysis_cache_->zone_masks);
+        total += spatial_masks_bytes(preview_analysis_cache_->spatial_masks);
+    }
+    if (full_decode_cache_) total += decoded_raw_bytes(full_decode_cache_->decoded);
+    if (export_analysis_cache_) {
+        total += zone_masks_bytes(export_analysis_cache_->zone_masks);
+        total += spatial_masks_bytes(export_analysis_cache_->spatial_masks);
+    }
+    if (proxy_source_cache_) {
+        total += image_bytes(proxy_source_cache_->rgb_linear);
+        total += zone_masks_bytes(proxy_source_cache_->zone_masks);
+        total += spatial_masks_bytes(proxy_source_cache_->spatial_masks);
+    }
+    if (research_geometry_checkpoint_) total += image_bytes(research_geometry_checkpoint_->image);
+    if (research_proxy_geometry_checkpoint_) total += image_bytes(research_proxy_geometry_checkpoint_->image);
+    if (research_recent_photo_) {
+        const auto& recent = *research_recent_photo_;
+        if (recent.draft) total += decoded_raw_bytes(recent.draft->decoded);
+        if (recent.preview) {
+            total += image_bytes(recent.preview->rgb_linear) + luminance_bytes(recent.preview->luminance);
+        }
+        if (recent.raw_preview) total += recent.raw_preview->jpeg_bytes.size();
+        if (recent.analysis) {
+            total += zone_masks_bytes(recent.analysis->zone_masks) + spatial_masks_bytes(recent.analysis->spatial_masks);
+        }
+    }
+    return total;
+}
+
 void EngineSession::enforce_session_cache_budget() {
     const auto cache_budget = parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
-    if (!cache_budget.has_value()) {
+    if (!cache_budget) {
+        // The research recent-photo cache shares its limit with all session caches.
+        if (research_recent_photo_ && estimated_session_cache_bytes() > 256ULL * 1024 * 1024) {
+            research_recent_photo_.reset();
+        }
         return;
     }
 
-    auto estimated_bytes = [this]() -> std::uint64_t {
-        std::uint64_t total = 0;
-        if (draft_decode_cache_.has_value()) {
-            total += decoded_raw_bytes(draft_decode_cache_->decoded);
-        }
-        if (preview_cache_.has_value()) {
-            total += image_bytes(preview_cache_->rgb_linear) + luminance_bytes(preview_cache_->luminance);
-        }
-        if (raw_preview_jpeg_cache_.has_value()) {
-            total += raw_preview_jpeg_cache_->jpeg_bytes.size();
-        }
-        if (preview_analysis_cache_.has_value()) {
-            total += zone_masks_bytes(preview_analysis_cache_->zone_masks);
-            total += spatial_masks_bytes(preview_analysis_cache_->spatial_masks);
-        }
-        if (full_decode_cache_.has_value()) {
-            total += decoded_raw_bytes(full_decode_cache_->decoded);
-        }
-        if (export_analysis_cache_.has_value()) {
-            total += zone_masks_bytes(export_analysis_cache_->zone_masks);
-            total += spatial_masks_bytes(export_analysis_cache_->spatial_masks);
-        }
-        return total;
+    // Research caches are disabled under an explicit session budget.
+    research_geometry_checkpoint_.reset();
+    research_proxy_geometry_checkpoint_.reset();
+    research_recent_photo_.reset();
+
+    const auto over_budget = [this, &cache_budget]() {
+        return estimated_session_cache_bytes() > *cache_budget;
     };
 
-    const auto over_budget = [&estimated_bytes, &cache_budget]() {
-        return estimated_bytes() > *cache_budget;
-    };
+    if (!over_budget()) {
+        return;
+    }
 
+    proxy_source_cache_.reset();
     if (!over_budget()) {
         return;
     }
@@ -4655,6 +4907,8 @@ void EngineSession::enforce_session_cache_budget() {
 }
 
 void EngineSession::clear_decode_caches() {
+    research_geometry_checkpoint_.reset();
+    research_proxy_geometry_checkpoint_.reset();
     draft_decode_cache_.reset();
     full_decode_cache_.reset();
     preview_cache_.reset();

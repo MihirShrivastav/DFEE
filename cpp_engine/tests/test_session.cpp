@@ -2,12 +2,22 @@
 // the profile cache, and look proxies. Throwing checks only (Release builds drop
 // assert). Record references with DFEE_GOLDEN_RECORD=1.
 #include "dfee/bridge_types.hpp"
+#include "dfee/dcp_developer.hpp"
+#include "dfee/raw_decode.hpp"
+#include "dfee/raw_metadata.hpp"
 #include "dfee/session.hpp"
 #include <nlohmann/json.hpp>
+#include <yaml-cpp/yaml.h>
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
+#if DFEE_HAS_LIBRAW
+#include <libraw/libraw.h>
+#ifdef small
+#undef small
+#endif
+#endif
 
 #include <algorithm>
 #include <array>
@@ -18,6 +28,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -1192,10 +1203,517 @@ void test_halation_desktop_control_path() {
         "film exposure must grow halo beyond normalization/display clamps");
 }
 
+void benchmark_geometry_checkpoint(const std::filesystem::path& dir, bool encoding_comparison = false) {
+    std::filesystem::create_directories(dir);
+    const auto file = std::filesystem::absolute(dir / "geometry_benchmark.tif");
+    expect(cv::imwrite(file.string(), make_scene(1, 1024, 683)), "write geometry benchmark fixture");
+    dfee::EngineSession baseline(kRepoRoot), candidate(kRepoRoot);
+    auto request = base_request(file, "portra_160");
+    request.effect_pipeline_version = "filmic_v5";
+    request.scan_auto = true;
+    std::ofstream report(dir / "timings.csv");
+    expect(report.good(), "open geometry benchmark report");
+    report << "iteration,angle,baseline_ms,candidate_ms,matching_jpeg\n";
+    const auto set_flag = [encoding_comparison](const char* value) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", encoding_comparison ? "1" : value);
+        if (encoding_comparison) _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", value);
+#else
+        setenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", encoding_comparison ? "1" : value, 1);
+        if (encoding_comparison) setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", value, 1);
+#endif
+    };
+    for (int i = -1; i < 12; ++i) {
+        request.straighten_deg = i < 0 ? 0.0F : static_cast<float>(i - 6) * 2.0F;
+        const auto render = [&](dfee::EngineSession& session, const char* flag) {
+            set_flag(flag);
+            const auto start = std::chrono::steady_clock::now();
+            auto result = session.render_preview(request);
+            const double elapsed = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - start).count();
+            return std::make_pair(std::move(result), elapsed);
+        };
+        std::pair<dfee::NativePreviewRenderResponse, double> reference, trial;
+        if (i % 2 == 0) {
+            reference = render(baseline, "0");
+            trial = render(candidate, "1");
+        } else {
+            trial = render(candidate, "1");
+            reference = render(baseline, "0");
+        }
+        expect(reference.first.ok && trial.first.ok, "geometry benchmark render");
+        const bool matching = reference.first.jpeg_bytes == trial.first.jpeg_bytes;
+        expect(matching, "geometry benchmark parity");
+        if (i >= 0) report << i << ',' << request.straighten_deg << ',' << reference.second << ','
+                           << trial.second << ',' << matching << '\n';
+    }
+    expect(report.good(), "write geometry benchmark report");
+    set_flag("0");
+    std::cout << "Geometry benchmark complete: " << (dir / "timings.csv").string() << '\n';
+}
+
+void test_geometry_checkpoint(const std::filesystem::path& dir) {
+    std::filesystem::create_directories(dir);
+    const auto file = std::filesystem::absolute(dir / "geometry_checkpoint.tif");
+    expect(cv::imwrite(file.string(), make_scene(1, 240, 160)), "write geometry fixture");
+    const auto set_experiment = [](bool enabled) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", enabled ? "1" : "0");
+#else
+        setenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", enabled ? "1" : "0", 1);
+#endif
+    };
+    dfee::EngineSession baseline(kRepoRoot);
+    dfee::EngineSession candidate(kRepoRoot);
+    auto request = base_request(file, "portra_160");
+    request.effect_pipeline_version = "filmic_v5";
+    request.scan_auto = true;
+    const auto compare = [&](bool hit_expected) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0");
+#else
+        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0", 1);
+#endif
+        set_experiment(false);
+        const auto expected = baseline.render_preview(request);
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1");
+#else
+        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1", 1);
+#endif
+        set_experiment(true);
+        const auto actual = candidate.render_preview(request);
+        expect(expected.ok && actual.ok, "geometry comparison renders");
+        expect(expected.jpeg_bytes == actual.jpeg_bytes, "geometry checkpoint JPEG parity");
+        expect(expected.scan_auto_balance.measured == actual.scan_auto_balance.measured &&
+               expected.scan_auto_balance.warmth == actual.scan_auto_balance.warmth &&
+               expected.scan_auto_balance.tint == actual.scan_auto_balance.tint &&
+               expected.scan_auto_balance.black == actual.scan_auto_balance.black &&
+               expected.scan_auto_balance.white == actual.scan_auto_balance.white &&
+               expected.scan_auto_balance.print_back_ev == actual.scan_auto_balance.print_back_ev,
+               "geometry checkpoint scan metadata parity");
+        const bool hit = std::any_of(actual.engine.timings.begin(), actual.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_preview_research_geometry_checkpoint_hit";
+        });
+        expect(hit == hit_expected, "geometry checkpoint hit state");
+    };
+    compare(false);
+    request.straighten_deg = 12.0F;
+    compare(true);
+    request.flip_h = true;
+    request.rotate_quadrant = 1;
+    request.crop_x = 0.1F; request.crop_y = 0.1F;
+    request.crop_w = 0.7F; request.crop_h = 0.7F;
+    compare(true);
+    request.exposure = 0.25F;
+    compare(false);
+    request.straighten_deg = -7.0F;
+    compare(true);
+    request.stock = "cinestill_800t";
+    compare(false);
+    request.straighten_deg = 20.0F;
+    compare(true);
+    request.stock = "gold_200";
+    compare(false);
+    request.flip_v = true;
+    compare(true);
+    request.print_stock = "kodak_2383";
+    request.paper_finish = "matte";
+    compare(false);
+    request.rotate_quadrant = 3;
+    compare(true);
+    const auto original_time = std::filesystem::last_write_time(file);
+    std::filesystem::last_write_time(file, original_time + std::chrono::seconds(2));
+    compare(false);
+    request.straighten_deg = 3.0F;
+    compare(true);
+    dfee::NativeExportRequest baseline_export;
+    static_cast<dfee::NativePreviewRenderRequest&>(baseline_export) = request;
+    baseline_export.export_format = "png16";
+    baseline_export.output_path = std::filesystem::absolute(dir / "baseline_export.png");
+    baseline_export.write_report = false;
+    const auto export_reference = baseline.export_image(baseline_export);
+    expect(export_reference.ok, "reference export: " + export_reference.error.detail);
+    const cv::Mat reference_pixels = cv::imread(baseline_export.output_path.string(), cv::IMREAD_UNCHANGED);
+    expect(!reference_pixels.empty(), "read reference export");
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "1");
+#else
+    setenv("DFEE_NATIVE_CACHE_BUDGET_MB", "1", 1);
+#endif
+    compare(false);
+    compare(false);
+    auto neutral = request;
+    neutral.stock = "none";
+    const auto neutral_first = candidate.render_preview(neutral);
+    const auto neutral_second = candidate.render_preview(neutral);
+    expect(neutral_first.ok && neutral_second.ok && neutral_first.jpeg_bytes == neutral_second.jpeg_bytes,
+           "neutral preview succeeds repeatedly after budget eviction");
+    const auto grain = candidate.resolve_auto_grain(request);
+    expect(grain.ok, "auto grain succeeds after budget eviction");
+    dfee::NativeLookProxyRequest budget_proxy;
+    budget_proxy.look = request;
+    budget_proxy.max_edge = 2048;
+    budget_proxy.use_draft_source = true;
+    const auto proxy_first = candidate.render_look_proxy(budget_proxy);
+    const auto proxy_second = candidate.render_look_proxy(budget_proxy);
+    expect(proxy_first.ok && proxy_second.ok && proxy_first.rgb8 == proxy_second.rgb8,
+           "detail proxy succeeds repeatedly after budget eviction");
+    dfee::NativeExportRequest budget_export;
+    static_cast<dfee::NativePreviewRenderRequest&>(budget_export) = request;
+    budget_export.export_format = "png16";
+    budget_export.output_path = std::filesystem::absolute(dir / "budget_export.png");
+    budget_export.write_report = false;
+    const auto export_first = candidate.export_image(budget_export);
+    expect(export_first.ok, "export succeeds after budget eviction: " + export_first.error.detail);
+    const cv::Mat first_export = cv::imread(budget_export.output_path.string(), cv::IMREAD_UNCHANGED);
+    expect(!first_export.empty(), "read first budget export");
+    expect(cv::norm(reference_pixels, first_export, cv::NORM_INF) == 0,
+           "budget export matches unrestricted export");
+    const auto export_second = candidate.export_image(budget_export);
+    expect(export_second.ok, "repeated export succeeds after budget eviction: " + export_second.error.detail);
+    const cv::Mat second_export = cv::imread(budget_export.output_path.string(), cv::IMREAD_UNCHANGED);
+    expect(!second_export.empty() && cv::norm(first_export, second_export, cv::NORM_INF) == 0,
+           "repeated budget exports are pixel identical");
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "");
+#else
+    unsetenv("DFEE_NATIVE_CACHE_BUDGET_MB");
+#endif
+    compare(false);
+    request.straighten_deg = 4.0F;
+    compare(true);
+    const auto second_file = std::filesystem::absolute(dir / "geometry_checkpoint_night.tif");
+    expect(cv::imwrite(second_file.string(), make_scene(2, 240, 160)), "write second geometry fixture");
+    request.filename = second_file.string();
+    compare(false);
+    request.straighten_deg = -4.0F;
+    compare(true);
+    request.filename = file.string();
+    compare(false);
+    dfee::NativeLookProxyRequest proxy;
+    proxy.look = request;
+    proxy.max_edge = 2048;
+    proxy.include_grain = true;
+    proxy.use_draft_source = true;
+    const auto compare_proxy = [&](bool hit_expected) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0");
+#else
+        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0", 1);
+#endif
+        set_experiment(false);
+        const auto expected = baseline.render_look_proxy(proxy);
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1");
+#else
+        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1", 1);
+#endif
+        set_experiment(true);
+        const auto actual = candidate.render_look_proxy(proxy);
+        expect(expected.ok && actual.ok && expected.width == actual.width && expected.height == actual.height &&
+               expected.rgb8 == actual.rgb8, "detail proxy RGB parity");
+        const bool hit = std::any_of(actual.engine.timings.begin(), actual.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_look_proxy_research_geometry_checkpoint_hit";
+        });
+        expect(hit == hit_expected, "detail proxy checkpoint hit state");
+    };
+    compare_proxy(false);
+    proxy.look.straighten_deg = 9.0F;
+    compare_proxy(true);
+    proxy.max_edge = 1536;
+    compare_proxy(false);
+    proxy.look.flip_h = !proxy.look.flip_h;
+    compare_proxy(true);
+    proxy.include_grain = false;
+    compare_proxy(false);
+    const auto isolated_root = std::filesystem::absolute(dir / "profile_root");
+    const auto isolated_stocks = isolated_root / "profiles" / "stocks";
+    std::filesystem::create_directories(isolated_stocks);
+    const auto isolated_profile = isolated_stocks / "portra_160.yaml";
+    std::filesystem::copy_file(kRepoRoot / "profiles" / "stocks" / "portra_160.yaml", isolated_profile);
+    dfee::EngineSession isolated(isolated_root);
+    auto profile_request = base_request(file, "portra_160");
+    set_experiment(true);
+    const auto initial = isolated.render_preview(profile_request);
+    expect(initial.ok, "isolated profile initial render");
+    profile_request.straighten_deg = 5.0F;
+    const auto warm = isolated.render_preview(profile_request);
+    const auto is_hit = [](const auto& result) {
+        return std::any_of(result.engine.timings.begin(), result.engine.timings.end(), [](const auto& t) {
+            return t.stage == "render_preview_research_geometry_checkpoint_hit";
+        });
+    };
+    expect(warm.ok && is_hit(warm), "isolated profile warm hit");
+    const auto profile_time = std::filesystem::last_write_time(isolated_profile);
+    {
+        auto profile_data = YAML::LoadFile(isolated_profile.string());
+        profile_data["tone_response"]["midtone_contrast"] = 0.45F;
+        profile_data["hue_saturation_response"]["saturation_boost"] = 0.1F;
+        std::ofstream profile(isolated_profile, std::ios::trunc);
+        profile << profile_data;
+        expect(profile.good(), "modify copied profile");
+    }
+    std::filesystem::last_write_time(isolated_profile, profile_time + std::chrono::seconds(2));
+    const auto changed_profile = isolated.render_preview(profile_request);
+    dfee::EngineSession changed_fresh(isolated_root);
+    const auto fresh_profile = changed_fresh.render_preview(profile_request);
+    expect(changed_profile.ok && fresh_profile.ok, "changed profile renders");
+    expect(!is_hit(changed_profile), "changed profile invalidates checkpoint");
+    expect(changed_profile.jpeg_bytes == fresh_profile.jpeg_bytes, "changed profile matches fresh session");
+    expect(changed_profile.jpeg_bytes != warm.jpeg_bytes, "changed profile changes look");
+    set_experiment(false);
+#ifdef _WIN32
+    _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "");
+#else
+    unsetenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
+#endif
+}
+
+void test_recent_photo_cache(const std::filesystem::path& dir) {
+    std::filesystem::create_directories(dir);
+    const auto a = std::filesystem::absolute(dir / "recent_a.tif");
+    const auto b = std::filesystem::absolute(dir / "recent_b.tif");
+    const std::vector<int> uncompressed{cv::IMWRITE_TIFF_COMPRESSION, 1};
+    expect(cv::imwrite(a.string(), make_scene(0, 96, 64), uncompressed), "write recent A");
+    expect(cv::imwrite(b.string(), make_scene(1, 96, 64), uncompressed), "write recent B");
+#ifdef _WIN32
+    _putenv_s("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "1");
+#else
+    setenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "1", 1);
+#endif
+    dfee::EngineSession session(kRepoRoot);
+    const auto select = [&](const std::filesystem::path& path, const std::string& space = "srgb") {
+        dfee::NativeSelectRequest request;
+        request.filename = path.string();
+        request.color_space = space;
+        const auto result = session.select_file(request);
+        expect(result.ok, "select recent fixture: " + result.message + " " + result.error.detail);
+    };
+    const auto render = [&](const std::filesystem::path& path) {
+        const auto result = session.render_preview(base_request(path, "none"));
+        expect(result.ok, "render recent fixture");
+        return result.jpeg_bytes;
+    };
+    select(a);
+    const auto original = render(a);
+    select(b);
+    auto only_b = std::make_unique<dfee::EngineSession>(kRepoRoot);
+    dfee::NativeSelectRequest b_request;
+    b_request.filename = b.string();
+    b_request.color_space = "srgb";
+    expect(only_b->select_file(b_request).ok, "select comparison fixture");
+#ifdef _WIN32
+    expect(session.cache_state().cache.total_estimated_bytes > only_b->cache_state().cache.total_estimated_bytes,
+           "cache accounting includes retained previous photo");
+#endif
+    only_b.reset();
+    select(a);
+    expect(render(a) == original, "revisited preview matches original");
+    select(b);
+    const auto old_time = std::filesystem::last_write_time(a);
+    const auto old_size = std::filesystem::file_size(a);
+    expect(cv::imwrite(a.string(), make_scene(2, 96, 64), uncompressed), "replace cached source");
+    expect(std::filesystem::file_size(a) == old_size, "replacement retains size");
+    std::filesystem::last_write_time(a, old_time);
+    select(a);
+    const auto changed = render(a);
+    expect(changed != original, "changed cached source is re-decoded");
+    dfee::EngineSession fresh(kRepoRoot);
+    const auto fresh_changed = fresh.render_preview(base_request(a, "none"));
+    expect(fresh_changed.ok && changed == fresh_changed.jpeg_bytes, "changed source matches fresh session");
+    const auto second_time = std::filesystem::last_write_time(a);
+    expect(cv::imwrite(a.string(), make_scene(1, 96, 64), uncompressed), "replace active source");
+    std::filesystem::last_write_time(a, second_time);
+    select(a);
+    expect(render(a) != changed, "changed active source is re-decoded");
+    select(a, "adobe_rgb");
+    dfee::NativeSelectRequest check;
+    check.filename = a.string();
+    check.color_space = "adobe_rgb";
+    dfee::EngineSession fresh_space(kRepoRoot);
+    expect(fresh_space.select_file(check).ok, "select fresh alternate color space");
+    const auto expected = fresh_space.render_preview(base_request(a, "none"));
+    expect(expected.ok && render(a) == expected.jpeg_bytes, "alternate input space matches fresh session");
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "1");
+#else
+    setenv("DFEE_NATIVE_CACHE_BUDGET_MB", "1", 1);
+#endif
+    expect(session.render_preview(base_request(a, "none")).ok, "render after enabling explicit cache budget");
+    expect(session.cache_state().cache.total_estimated_bytes <= 1024ULL * 1024, "explicit budget includes research caches");
+#ifdef _WIN32
+    _putenv_s("DFEE_NATIVE_CACHE_BUDGET_MB", "");
+    _putenv_s("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "");
+#else
+    unsetenv("DFEE_NATIVE_CACHE_BUDGET_MB");
+    unsetenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
+#endif
+}
+
+#if DFEE_HAS_LIBRAW
+void test_recent_raw_profile_change(const std::filesystem::path& dir, const std::filesystem::path& source) {
+    const auto root = std::filesystem::absolute(dir / "project");
+    const char* old_program_data = std::getenv("ProgramData");
+    const char* old_appdata = std::getenv("APPDATA");
+    const std::string saved_program_data = old_program_data ? old_program_data : "";
+    const std::string saved_appdata = old_appdata ? old_appdata : "";
+    const auto set_env = [](const char* name, const std::string& value) {
+#ifdef _WIN32
+        _putenv_s(name, value.c_str());
+#else
+        if (value.empty()) unsetenv(name); else setenv(name, value.c_str(), 1);
+#endif
+    };
+    set_env("ProgramData", root.string());
+    set_env("APPDATA", root.string());
+    const auto profile_dir = root / "Adobe/CameraRaw/CameraProfiles/Adobe Standard";
+    std::filesystem::create_directories(profile_dir);
+    const auto camera_profile = profile_dir / "DFEE TestCamera Adobe Standard v2.dcp";
+    expect(!dfee::dcp::find_adobe_standard("DFEE TestCamera", "", "", nullptr, "v2"),
+           "new camera profile initially missing");
+    { std::ofstream file(camera_profile); file << "test"; }
+    expect(dfee::dcp::find_adobe_standard("DFEE TestCamera", "", "", nullptr, "v2").has_value(),
+           "new camera profile discovered without restart");
+    expect(std::filesystem::remove(camera_profile), "remove temporary camera profile");
+    expect(!dfee::dcp::find_adobe_standard("DFEE TestCamera", "", "", nullptr, "v2"),
+           "removed camera profile no longer discovered");
+    set_env("ProgramData", saved_program_data);
+    set_env("APPDATA", saved_appdata);
+    const auto profile = root / "profiles" / "raw" / "baseline_exposure.yaml";
+    std::filesystem::create_directories(profile.parent_path());
+    const auto set_exposure = [&](float exposure) {
+        std::ofstream file(profile, std::ios::trunc);
+        file << "default_proprietary: " << exposure << '\n';
+        expect(file.good(), "write isolated exposure table");
+    };
+    set_exposure(0.0F);
+    const auto other = std::filesystem::absolute(dir / "other.tif");
+    expect(cv::imwrite(other.string(), make_scene(0, 96, 64)), "write alternate image");
+#ifdef _WIN32
+    _putenv_s("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "1");
+#else
+    setenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "1", 1);
+#endif
+    auto session = std::make_unique<dfee::EngineSession>(root);
+    const auto select = [&](const std::filesystem::path& path) {
+        dfee::NativeSelectRequest request;
+        request.filename = std::filesystem::absolute(path).string();
+        const auto result = session->select_file(request);
+        expect(result.ok, "select RAW profile fixture: " + result.error.detail);
+    };
+    const auto render = [&](dfee::EngineSession& current) {
+        const auto result = current.render_preview(base_request(std::filesystem::absolute(source), "none"));
+        expect(result.ok, "render RAW profile fixture: " + result.error.detail);
+        return result.jpeg_bytes;
+    };
+    select(source);
+    const auto before = render(*session);
+    select(other);
+    set_exposure(1.0F);
+    select(source);
+    const auto changed = render(*session);
+    auto fresh = std::make_unique<dfee::EngineSession>(root);
+    expect(changed == render(*fresh), "revisited RAW matches fresh session after profile change");
+    expect(changed != before, "changed exposure profile changes RAW output");
+    set_exposure(-1.0F);
+    select(source);
+    const auto active_changed = render(*session);
+    fresh = std::make_unique<dfee::EngineSession>(root);
+    expect(active_changed == render(*fresh), "active RAW matches fresh session after profile change");
+    expect(active_changed != changed, "active profile change changes RAW output");
+#ifdef _WIN32
+    _putenv_s("DFEE_RESEARCH_RECENT_PHOTO_CACHE", "");
+#else
+    unsetenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
+#endif
+}
+
+void benchmark_raw_open(const std::filesystem::path& output, const std::filesystem::path& source) {
+    using Clock = std::chrono::steady_clock;
+    std::filesystem::create_directories(output);
+    std::ofstream report(output / "timings.csv");
+    expect(report.good(), "open RAW timing report");
+    report << "iteration,metadata_ms,draft_decode_ms,unpack_ms,process_ms,develop_including_decode_ms,app_draft_ms\n";
+    const auto elapsed = [](Clock::time_point start) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    };
+    dfee::dcp::DeveloperSettings settings;
+    settings.exposure_table = kRepoRoot / "profiles" / "raw" / "baseline_exposure.yaml";
+    for (int i = 0; i < 3; ++i) {
+        auto start = Clock::now();
+        const auto metadata = dfee::read_raw_metadata_from_file({.filename = source.string()});
+        const double metadata_ms = elapsed(start);
+        expect(metadata.ok, "RAW metadata: " + metadata.error.detail);
+        std::string error;
+        start = Clock::now();
+        auto draft = dfee::dcp::decode_raw(source, true, error);
+        const double decode_ms = elapsed(start);
+        expect(draft.has_value(), "RAW draft decode: " + error);
+        const double unpack_ms = draft->unpack_ms;
+        const double process_ms = draft->process_ms;
+        draft.reset();
+        start = Clock::now();
+        auto developed = dfee::dcp::develop_raw_file(source, settings, true, error);
+        const double develop_ms = elapsed(start);
+        expect(developed.has_value(), "RAW development: " + error);
+        developed.reset();
+        start = Clock::now();
+        const auto app = dfee::decode_raw_image_from_file({
+            .filename = source.string(), .draft_mode = true,
+            .raw_profiles_dir = (kRepoRoot / "profiles" / "raw").string()});
+        const double app_ms = elapsed(start);
+        expect(app.ok, "app draft decode: " + app.error.detail);
+        report << i << ',' << metadata_ms << ',' << decode_ms << ',' << unpack_ms << ',' << process_ms
+               << ',' << develop_ms << ',' << app_ms << '\n';
+    }
+}
+#endif
+
 }  // namespace
 
 int main(int argc, char** argv) {
     try {
+#if DFEE_HAS_LIBRAW
+        if (argc == 4 && std::string(argv[1]) == "--recent-raw-profile") {
+            test_recent_raw_profile_change(argv[2], argv[3]);
+            std::cout << "Recent RAW profile tests passed\n";
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "--raw-decoder-info") {
+            auto raw = std::make_unique<LibRaw>();
+            expect(raw->open_file(argv[2]) == LIBRAW_SUCCESS, "open RAW for decoder inspection");
+            const char* decoder = raw->unpack_function_name();
+            std::cout << "version=" << LibRaw::version() << " capabilities=" << LibRaw::capabilities()
+                      << " decoder=" << (decoder ? decoder : "unknown")
+                      << " make=" << raw->imgdata.idata.make << " model=" << raw->imgdata.idata.model << '\n';
+            expect(raw->unpack() == LIBRAW_SUCCESS, "unpack RAW for decoder inspection");
+            std::cout << "process_warnings=" << raw->imgdata.process_warnings << '\n';
+            return 0;
+        }
+        if (argc == 4 && std::string(argv[1]) == "--raw-open-benchmark") {
+            benchmark_raw_open(argv[2], argv[3]);
+            return 0;
+        }
+#endif
+        if (argc == 3 && std::string(argv[1]) == "--geometry-benchmark") {
+            benchmark_geometry_checkpoint(argv[2]);
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "--encoding-benchmark") {
+            benchmark_geometry_checkpoint(argv[2], true);
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "--geometry-checkpoint") {
+            test_geometry_checkpoint(argv[2]);
+            std::cout << "Geometry checkpoint tests passed\n";
+            return 0;
+        }
+        if (argc == 3 && std::string(argv[1]) == "--recent-cache") {
+            test_recent_photo_cache(argv[2]);
+            std::cout << "Recent photo cache tests passed\n";
+            return 0;
+        }
         if (argc == 3 && std::string(argv[1]) == "--800t-golden-audit") {
             expect(DFEE_ENABLE_GRAIN_STRUCTURE_EXPERIMENT, "800T audit requires current grain structure");
             expect(std::filesystem::create_directory(argv[2]), "audit directory must be new");

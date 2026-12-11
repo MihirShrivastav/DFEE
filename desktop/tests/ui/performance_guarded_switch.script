@@ -1,0 +1,17 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+waitfor:engine.hasBefore=true,30000
+open:${TEMP}/not-an-image.arw
+open:${SAMPLE_B}
+waitfor:engine.currentFile=${SAMPLE_B},60000
+waitfor:engine.hasImage=true,60000
+waitfor:engine.hasBefore=true,30000
+expect:engine.currentFile=${SAMPLE_B}
+open:${SAMPLE_A}
+open:${SAMPLE_B}
+waitfor:engine.currentFile=${SAMPLE_B},60000
+wait:6000
+expect:engine.hasImage=true
+expect:engine.hasBefore=true
+expect:engine.currentFile=${SAMPLE_B}
+quit

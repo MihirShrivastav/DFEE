@@ -3,6 +3,7 @@
 #include "dfee/tone_controls.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <numbers>
 #include <optional>
@@ -428,6 +429,30 @@ void test_balance_measured_on_scene_keeps_stock_cast() {
     std::cout << "test_balance_measured_on_scene_keeps_stock_cast passed\n";
 }
 
+void test_parallel_balance_matches_serial() {
+    const char* original = std::getenv("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE");
+    const std::optional<std::string> saved = original ? std::optional<std::string>(original) : std::nullopt;
+    const auto set_flag = [](const char* value) {
+#ifdef _WIN32
+        _putenv_s("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE", value);
+#else
+        if (*value) setenv("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE", value, 1);
+        else unsetenv("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE");
+#endif
+    };
+    for (const auto& img : {
+             filled(128, 128, {0.18F, 0.2F, 0.21F, 0.0F, 0.0F, 0.0F, 1.0F, 0.05F, 0.02F}),
+             filled(128, 128, {1.0F, 0.0F, 0.0F}),
+             filled(1025, 1025, {0.18F, 0.2F, 0.21F})}) {
+        set_flag("0");
+        const auto serial = dfee::estimate_scan_balance(img, auto_on());
+        set_flag("1");
+        const auto parallel = dfee::estimate_scan_balance(img, auto_on());
+        check(serial == parallel, "parallel balance and large-image fallback match serial");
+    }
+    set_flag(saved ? saved->c_str() : "");
+}
+
 void test_baseline_balance_needs_neutrals() {
     const auto img = lab_image(32, 32, [](int x, int) {
         const float t = 0.2F * static_cast<float>(x);
@@ -587,6 +612,7 @@ int main() {
         test_balance_ignores_pale_sky();
         test_balance_robust_to_tinted_neutrals();
         test_balance_measured_on_scene_keeps_stock_cast();
+        test_parallel_balance_matches_serial();
         test_baseline_balance_needs_neutrals();
         test_baseline_flat_frame_safe();
         test_baseline_scale_stable();

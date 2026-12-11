@@ -1,0 +1,10 @@
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,60000
+stock:portra_160
+wait:4000
+set:photoCanvas.zoom=2
+wait:4000
+control:straighten_deg=5
+wait:4000
+expect:engine.filmControls.straighten_deg=5
+quit

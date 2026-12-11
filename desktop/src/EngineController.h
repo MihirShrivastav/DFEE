@@ -16,6 +16,7 @@
 #include <QVector>
 #include <memory>
 #include <array>
+#include <atomic>
 
 #include "dfee/bridge_types.hpp"
 #include "EditStore.h"
@@ -274,7 +275,13 @@ public:
     Q_INVOKABLE bool deleteGroup(const QString& name);
 
     // Called by RenderWorker (via QueuedConnection) to update GUI-thread state.
-    Q_INVOKABLE void onPreviewReady();
+    bool isCurrentPreviewRevision(quint64 revision) const {
+        return revision == requestedPreviewRevision_.load(std::memory_order_relaxed);
+    }
+    bool isCurrentOpenRevision(quint64 revision) const {
+        return revision == requestedOpenRevision_.load(std::memory_order_relaxed);
+    }
+    Q_INVOKABLE void onPreviewReady(quint64 revision);
     Q_INVOKABLE void onScanAutoBalance(const QVariantMap& balance);
     Q_INVOKABLE void onBeforeReady(bool ok);
     Q_INVOKABLE void onHistogram(
@@ -321,7 +328,7 @@ private:
     // shared by the constructor and resetAllEdits().
     static QVariantMap defaultFilmControls();
     void loadStocks();
-    void scheduleRender();
+    void scheduleRender(bool fastGeometry = false);
     void dispatchScheduledRender();
     [[nodiscard]] dfee::NativePreviewRenderRequest buildPreviewRequest() const;
     // The same request for another set of controls (a Look thumbnail).
@@ -389,6 +396,8 @@ private:
     bool hasBefore_ = false;
     int beforeRevision_ = 0;
     int previewRevision_ = 0;
+    std::atomic<quint64> requestedPreviewRevision_{0};
+    std::atomic<quint64> requestedOpenRevision_{0};
     bool exposureComparisonReady_ = false;
     bool exposureComparisonPending_ = false;
     int exposureComparisonRevision_ = 0;
@@ -432,6 +441,7 @@ private:
     bool workerBusy_ = false;
     bool dirty_ = false;
     bool dirtyIsOpen_ = false;
+    bool dirtyFastGeometry_ = false;
     QString pendingFile_;
     // Slider controls can emit many intermediate values per second. Retain only
     // the latest immutable request after a short quiet period so the native

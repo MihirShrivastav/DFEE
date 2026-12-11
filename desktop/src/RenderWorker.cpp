@@ -92,7 +92,7 @@ RenderWorker::RenderWorker(dfee::EngineSession* session,
     , provider_(provider)
 {}
 
-void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
+void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision, quint64 openRevision)
 {
     // Notify controller we're busy.
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
@@ -118,18 +118,22 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
             const QString msg = "Open failed: " + QString::fromStdString(decoded.error.user_message);
             qWarning().noquote() << "DFEE open failed" << QString::fromStdString(decoded.error.code)
                                  << QString::fromStdString(decoded.error.detail);
-            QMetaObject::invokeMethod(controller_, "onOpenFailed",
-                                      Qt::QueuedConnection, Q_ARG(QString, msg));
+            QMetaObject::invokeMethod(controller_, [controller = controller_, openRevision, msg]() {
+                if (controller->isCurrentOpenRevision(openRevision)) controller->onOpenFailed(msg);
+            }, Qt::QueuedConnection);
             QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                                       Qt::QueuedConnection, Q_ARG(bool, false));
             return;
         }
-        QMetaObject::invokeMethod(controller_, "onImageInfo", Qt::QueuedConnection,
-                                  Q_ARG(QVariantMap, imageInfoFromMetadata(decoded.metadata)));
+        const auto info = imageInfoFromMetadata(decoded.metadata);
+        QMetaObject::invokeMethod(controller_, [controller = controller_, openRevision, info]() {
+            if (controller->isCurrentOpenRevision(openRevision)) controller->onImageInfo(info);
+        }, Qt::QueuedConnection);
     } catch (const std::exception& e) {
         const QString msg = QString("Open failed: %1").arg(e.what());
-        QMetaObject::invokeMethod(controller_, "onRenderFailed",
-                                  Qt::QueuedConnection, Q_ARG(QString, msg));
+        QMetaObject::invokeMethod(controller_, [controller = controller_, openRevision, msg]() {
+            if (controller->isCurrentOpenRevision(openRevision)) controller->onRenderFailed(msg);
+        }, Qt::QueuedConnection);
         QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                                   Qt::QueuedConnection, Q_ARG(bool, false));
         return;
@@ -147,23 +151,35 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
             bimg.loadFromData(before.jpeg_bytes.data(),
                               static_cast<int>(before.jpeg_bytes.size()), "JPG");
         }
-        if (provider_) provider_->setBeforeImage(bimg);
-        QMetaObject::invokeMethod(controller_, "onBeforeReady", Qt::QueuedConnection,
-                                  Q_ARG(bool, !bimg.isNull()));
+        QMetaObject::invokeMethod(controller_, [controller = controller_, provider = provider_, openRevision, bimg]() {
+            if (!controller->isCurrentOpenRevision(openRevision)) return;
+            if (provider) provider->setBeforeImage(bimg);
+            controller->onBeforeReady(!bimg.isNull());
+        }, Qt::QueuedConnection);
     } catch (const std::exception&) {
-        if (provider_) provider_->setBeforeImage(QImage());
-        QMetaObject::invokeMethod(controller_, "onBeforeReady", Qt::QueuedConnection,
-                                  Q_ARG(bool, false));
+        QMetaObject::invokeMethod(controller_, [controller = controller_, provider = provider_, openRevision]() {
+            if (!controller->isCurrentOpenRevision(openRevision)) return;
+            if (provider) provider->setBeforeImage(QImage());
+            controller->onBeforeReady(false);
+        }, Qt::QueuedConnection);
     }
 
-    doRender(request, detailMaxEdge);
+    if (qEnvironmentVariableIntValue("DFEE_RESEARCH_SKIP_OBSOLETE_OPEN") == 1 &&
+        !controller_->isCurrentPreviewRevision(revision)) {
+        if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+            qInfo().noquote() << "DFEE obsolete open render skipped revision=" + QString::number(revision);
+        QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
+                                  Qt::QueuedConnection, Q_ARG(bool, false));
+        return;
+    }
+    doRender(request, detailMaxEdge, revision);
 }
 
-void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
+void RenderWorker::render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision)
 {
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                               Qt::QueuedConnection, Q_ARG(bool, true));
-    doRender(request, detailMaxEdge);
+    doRender(request, detailMaxEdge, revision);
 }
 
 void RenderWorker::renderExposureComparison(const dfee::NativePreviewRenderRequest& request,
@@ -246,12 +262,16 @@ void RenderWorker::resolveAutoGrain(const dfee::NativePreviewRenderRequest& requ
     }
 }
 
-void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge)
+void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision)
 {
     dfee::NativePreviewRenderResponse resp;
     QImage img;
     QElapsedTimer elapsed;
     elapsed.start();
+    if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+        qInfo().noquote() << "DFEE preview revision start" << "revision=" + QString::number(revision)
+                          << "monotonic_ms=" + QString::number(elapsed.msecsSinceReference());
+    }
     try {
         if (detailMaxEdge > 1024) {
             dfee::NativeLookProxyRequest detail;
@@ -260,6 +280,12 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
             detail.include_grain = true;
             detail.use_draft_source = true;
             const auto rendered = session_->render_look_proxy(detail);
+            if (rendered.ok && qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) {
+                const QByteArray bytes(reinterpret_cast<const char*>(rendered.rgb8.data()),
+                                       static_cast<qsizetype>(rendered.rgb8.size()));
+                qInfo().noquote() << "DFEE detail sha256"
+                                  << QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+            }
             resp.ok = rendered.ok;
             resp.error = rendered.error;
             resp.engine = rendered.engine;
@@ -277,8 +303,9 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         }
     } catch (const std::exception& e) {
         const QString msg = QString("Render failed: %1").arg(e.what());
-        QMetaObject::invokeMethod(controller_, "onRenderFailed",
-                                  Qt::QueuedConnection, Q_ARG(QString, msg));
+        QMetaObject::invokeMethod(controller_, [controller = controller_, revision, msg]() {
+            if (controller->isCurrentPreviewRevision(revision)) controller->onRenderFailed(msg);
+        }, Qt::QueuedConnection);
         QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                                   Qt::QueuedConnection, Q_ARG(bool, false));
         return;
@@ -290,8 +317,9 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         qWarning().noquote() << "DFEE preview failed"
                              << "code=" + QString::fromStdString(resp.error.code)
                              << QString::fromStdString(resp.error.detail);
-        QMetaObject::invokeMethod(controller_, "onRenderFailed",
-                                  Qt::QueuedConnection, Q_ARG(QString, msg));
+        QMetaObject::invokeMethod(controller_, [controller = controller_, revision, msg]() {
+            if (controller->isCurrentPreviewRevision(revision)) controller->onRenderFailed(msg);
+        }, Qt::QueuedConnection);
         QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                                   Qt::QueuedConnection, Q_ARG(bool, false));
         return;
@@ -307,28 +335,19 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         qDebug() << "SELFTEST preview" << img.width() << img.height();
     }
 
-    if (provider_) provider_->setImage(img);
-
-    if (detailMaxEdge <= 1024) {   // the detail view renders a proxy, which does not measure Auto scan
-        const QVariantMap autoBalance{
+    // The detail view renders a proxy, which does not measure Auto scan.
+    const bool hasAutoBalance = detailMaxEdge <= 1024;
+    const QVariantMap autoBalance{
             {QStringLiteral("measured"), resp.scan_auto_balance.measured},
             {QStringLiteral("warmth"), static_cast<double>(resp.scan_auto_balance.warmth)},
             {QStringLiteral("tint"), static_cast<double>(resp.scan_auto_balance.tint)},
             {QStringLiteral("black"), static_cast<double>(resp.scan_auto_balance.black)},
             {QStringLiteral("white"), static_cast<double>(resp.scan_auto_balance.white)},
             {QStringLiteral("printBackEv"), static_cast<double>(resp.scan_auto_balance.print_back_ev)}};
-        QMetaObject::invokeMethod(controller_, "onScanAutoBalance", Qt::QueuedConnection,
-                                  Q_ARG(QVariantMap, autoBalance));
-    }
-
+    QVariantList hr, hg, hb, scope;
     if (!img.isNull()) {
-        QVariantList hr, hg, hb;
         computeHistogram(img, hr, hg, hb);
-        QVariantList scope;
         computeVectorscope(img, scope);
-        QMetaObject::invokeMethod(controller_, "onHistogram", Qt::QueuedConnection,
-                                  Q_ARG(QVariantList, hr), Q_ARG(QVariantList, hg),
-                                  Q_ARG(QVariantList, hb), Q_ARG(QVariantList, scope));
     }
 
     qInfo().noquote() << "DFEE preview complete"
@@ -352,8 +371,18 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         }
     }
 
-    QMetaObject::invokeMethod(controller_, "onPreviewReady",
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(controller_, [controller = controller_, provider = provider_, revision,
+                                               img, autoBalance, hasAutoBalance, hr, hg, hb, scope]() {
+            if (!controller->isCurrentPreviewRevision(revision)) {
+                if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
+                    qInfo().noquote() << "DFEE preview revision discarded revision=" + QString::number(revision);
+                return;
+            }
+            if (provider) provider->setImage(img);
+            if (hasAutoBalance) controller->onScanAutoBalance(autoBalance);
+            if (!img.isNull()) controller->onHistogram(hr, hg, hb, scope);
+            controller->onPreviewReady(revision);
+    }, Qt::QueuedConnection);
     QMetaObject::invokeMethod(controller_, "onWorkerBusyChanged",
                               Qt::QueuedConnection, Q_ARG(bool, false));
 }

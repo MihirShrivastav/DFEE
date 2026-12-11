@@ -41,7 +41,18 @@ $env:PATH = (Join-Path $repo "cpp_engine\out\build\windows-msvc-vcpkg\vcpkg_inst
 # Start-Process rejects an empty -ArgumentList, so only pass it when there are arguments.
 $proc = if ($resolvedArgs) { Start-Process -FilePath $exe -ArgumentList $resolvedArgs -WindowStyle Hidden -PassThru }
         else { Start-Process -FilePath $exe -WindowStyle Hidden -PassThru }
-if (-not $proc.WaitForExit($TimeoutSec * 1000)) { $proc.Kill(); Write-Host "TIMEOUT"; exit 4 }
+if ($env:DFEE_RESEARCH_MEMORY_PROFILE -eq '1') {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $peakWorkingSet = 0L
+    while (-not $proc.WaitForExit(200)) {
+        try {
+            $proc.Refresh()
+            $peakWorkingSet = [Math]::Max($peakWorkingSet, $proc.WorkingSet64)
+        } catch [InvalidOperationException] { break }
+        if ($timer.Elapsed.TotalSeconds -ge $TimeoutSec) { $proc.Kill(); Write-Host "TIMEOUT"; exit 4 }
+    }
+    Write-Host "sampled_peak_working_set_bytes=$peakWorkingSet sample_interval_ms=200"
+} elseif (-not $proc.WaitForExit($TimeoutSec * 1000)) { $proc.Kill(); Write-Host "TIMEOUT"; exit 4 }
 $log = Get-ChildItem "$env:LOCALAPPDATA\Film Lab\Film Lab\Logs" | Sort-Object LastWriteTime | Select-Object -Last 1
 Get-Content $log.FullName | Select-String "UISCRIPT" | ForEach-Object { $_.Line.Substring(11) }
 Write-Host "exit=$($proc.ExitCode) work=$work"

@@ -27,6 +27,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QProcess>
 #include <QSettings>
 #include <QRegularExpression>
@@ -41,6 +42,16 @@
 #endif
 
 namespace {
+void logPreviewRevision(const char* event, quint64 revision)
+{
+    if (!qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS")) return;
+    QElapsedTimer clock;
+    clock.start();
+    qInfo().noquote() << "DFEE preview revision" << event
+                      << "revision=" + QString::number(revision)
+                      << "monotonic_ms=" + QString::number(clock.msecsSinceReference());
+}
+
 // Locate the data root that holds profiles/stocks. In an installed/deployed build the
 // profiles are bundled next to the executable; fall back to the source-tree repo root
 // (DFEE_REPO_ROOT) for developer builds run from the build tree.
@@ -559,7 +570,7 @@ bool EngineController::updateNumericFilmControl(const QString& key, double value
                                       : (bounded > 0.0 ? QStringLiteral(" +") : QStringLiteral(" ")) + fmtControlValue(bounded))
         : QStringLiteral(" ") + fmtControlValue(bounded);
     recordHistory(grouped ? friendlyLabel(key) : friendlyLabel(key) + valueText, key);
-    scheduleRender();
+    scheduleRender(key == QLatin1String("straighten_deg"));
     return true;
 }
 
@@ -959,6 +970,8 @@ void EngineController::openFile(const QUrl& url)
     }
 
     const QString file = url.toLocalFile();
+    ++requestedOpenRevision_;
+    logPreviewRevision("request", ++requestedPreviewRevision_);
     setColorPickerActive(false);
     ++exposureComparisonEpoch_;
     if (exposureComparisonReady_) {
@@ -1002,12 +1015,15 @@ void EngineController::openFile(const QUrl& url)
     workerBusy_  = true;
     const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
     const int detailMaxEdge = previewDetailMaxEdge_;
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
-        worker->openAndRender(request, detailMaxEdge);
+    const quint64 revision = requestedPreviewRevision_;
+    const quint64 openRevision = requestedOpenRevision_;
+    logPreviewRevision("dispatch", revision);
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge, revision, openRevision]() {
+        worker->openAndRender(request, detailMaxEdge, revision, openRevision);
     }, Qt::QueuedConnection);
 }
 
-void EngineController::scheduleRender()
+void EngineController::scheduleRender(bool fastGeometry)
 {
     ++exposureComparisonEpoch_;
     if (exposureComparisonReady_) {
@@ -1015,16 +1031,21 @@ void EngineController::scheduleRender()
         emit exposureComparisonChanged();
     }
     if (currentFile_.isEmpty() || exporting_) return;
+    logPreviewRevision("request", ++requestedPreviewRevision_);
 
     if (workerBusy_) {
         dirty_ = true;
+        dirtyFastGeometry_ = fastGeometry;
         return;
     }
 
     // Coalesce high-frequency slider updates before taking the worker. This
     // keeps the GUI responsive and prevents an early drag value from starting
     // an expensive render that will immediately be superseded.
-    previewDebounceTimer_.start();
+    const bool fast = fastGeometry && previewDetailMaxEdge_ <= 1024 && stockId_ != QLatin1String("none") &&
+        qEnvironmentVariableIntValue("DFEE_RESEARCH_GEOMETRY_FAST_DISPATCH") == 1 &&
+        qEnvironmentVariableIntValue("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") == 1;
+    previewDebounceTimer_.start(fast ? 0 : 90);
 }
 
 void EngineController::requestExposureComparison()
@@ -1108,8 +1129,10 @@ void EngineController::dispatchScheduledRender()
     workerBusy_ = true;
     const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
     const int detailMaxEdge = previewDetailMaxEdge_;
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
-        worker->render(request, detailMaxEdge);
+    const quint64 revision = requestedPreviewRevision_;
+    logPreviewRevision("dispatch", revision);
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge, revision]() {
+        worker->render(request, detailMaxEdge, revision);
     }, Qt::QueuedConnection);
 }
 
@@ -1327,8 +1350,9 @@ void EngineController::onScanAutoBalance(const QVariantMap& balance)
     emit scanAutoBalanceChanged();
 }
 
-void EngineController::onPreviewReady()
+void EngineController::onPreviewReady(quint64 revision)
 {
+    logPreviewRevision("ready", revision);
     if (pendingSeed_) {
         pendingSeed_ = false;
         seedHistory(QStringLiteral("Import"));
@@ -1499,6 +1523,7 @@ void EngineController::onWorkerBusyChanged(bool busy)
             // select_file + decode_raw for the new file before rendering — a
             // plain render() would use the OLD decoded buffer.
             dirtyIsOpen_  = false;
+            dirtyFastGeometry_ = false;
             flushEdits();                 // the outgoing photo's state is still loaded
             currentFile_  = pendingFile_;
             pendingFile_.clear();
@@ -1512,13 +1537,18 @@ void EngineController::onWorkerBusyChanged(bool busy)
             workerBusy_ = true;
             const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
             const int detailMaxEdge = previewDetailMaxEdge_;
-            QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge]() {
-                worker->openAndRender(request, detailMaxEdge);
+            const quint64 revision = requestedPreviewRevision_;
+            const quint64 openRevision = requestedOpenRevision_;
+            logPreviewRevision("dispatch", revision);
+            QMetaObject::invokeMethod(worker_, [worker = worker_, request, detailMaxEdge, revision, openRevision]() {
+                worker->openAndRender(request, detailMaxEdge, revision, openRevision);
             }, Qt::QueuedConnection);
         } else {
             // Just a parameter change (stock / exposure / shadow lift); the
             // file is already decoded — a render-only kick is correct.
-            scheduleRender();
+            const bool fastGeometry = dirtyFastGeometry_;
+            dirtyFastGeometry_ = false;
+            scheduleRender(fastGeometry);
         }
     } else if (!busy) {
         pumpLookTiles();

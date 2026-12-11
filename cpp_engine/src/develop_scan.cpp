@@ -142,8 +142,10 @@ std::array<float, 2> grey_balance(const Image& rgb_linear, const DevelopScanPara
         return true;
     };
     const char* experiment = std::getenv("DFEE_RESEARCH_PARALLEL_SCAN_BALANCE");
-    if (experiment && experiment[0] == '1' && experiment[1] == '\0') {
-        struct Sample { std::array<float, 3> value; bool valid = false; };
+    struct Sample { std::array<float, 3> value; bool valid = false; };
+    constexpr std::size_t kMaxParallelSampleBytes = 16U * 1024U * 1024U;
+    if (experiment && experiment[0] == '1' && experiment[1] == '\0' &&
+        n <= kMaxParallelSampleBytes / sizeof(Sample)) {
         std::vector<Sample> samples(n);
         parallel_for_index(static_cast<std::ptrdiff_t>(n), [&](std::ptrdiff_t index) {
             auto& sample = samples[static_cast<std::size_t>(index)];

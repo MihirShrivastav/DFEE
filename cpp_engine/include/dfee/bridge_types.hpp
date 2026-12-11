@@ -357,6 +357,7 @@ struct NativePreviewRenderRequest {
     int rotate_quadrant = 0;      // 0..3, number of 90-degree clockwise rotations
     bool flip_h = false;
     bool flip_v = false;
+    bool operator==(const NativePreviewRenderRequest&) const = default;
 };
 
 // Auto scan's grey balance for the rendered photo, in Scan color slider units

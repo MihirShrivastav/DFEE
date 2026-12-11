@@ -78,6 +78,8 @@ struct RawInput {
     std::string fallback_source;       // "dng-embedded" | "libraw-matrix"
     bool white_balance_fallback = false;
     std::string decode_context_json = "{}";  // versioned factual decode metadata
+    double unpack_ms = 0.0;
+    double process_ms = 0.0;
 };
 
 [[nodiscard]] std::optional<RawInput> decode_raw(const std::filesystem::path& path, bool half_size,

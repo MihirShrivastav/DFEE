@@ -81,10 +81,29 @@ private:
         SpatialMasks spatial_masks;
     };
 
+    struct ResearchGeometryCheckpoint {
+        NativePreviewRenderRequest request;
+        Image image;
+        NativeScanAutoBalance scan_auto_balance;
+        std::vector<std::pair<std::filesystem::file_time_type, std::uintmax_t>> stamps;
+    };
+
+    struct ResearchProxyGeometryCheckpoint {
+        NativePreviewRenderRequest request;
+        Image image;
+        std::vector<std::pair<std::filesystem::file_time_type, std::uintmax_t>> stamps;
+        int max_edge = 0;
+        bool include_grain = false;
+        bool scale_pixel_effects = false;
+        bool use_draft_source = false;
+    };
+
     struct ResearchRecentPhoto {
         std::string filename;
         std::filesystem::file_time_type modified;
         std::uintmax_t size = 0;
+        std::string file_identity;
+        std::string developer_identity;
         std::string color_space;
         std::optional<CachedDecode> draft;
         std::optional<CachedPreview> preview;
@@ -116,12 +135,14 @@ private:
     };
 
     [[nodiscard]] std::string resolve_filename(const std::string& filename) const;
+    [[nodiscard]] NativeRawDecodeResponse decode_raw_impl(const NativeRawDecodeRequest& request, bool defer_budget);
     void populate_preview_analysis_cache(
         const std::string& filename,
         SolverInput& solver_input,
         ZoneMasks& zone_masks,
         SpatialMasks& spatial_masks);
     void enforce_session_cache_budget();
+    [[nodiscard]] std::uint64_t estimated_session_cache_bytes() const;
     void clear_decode_caches();
     void refresh_preview_cache_from_draft();
     // Parsed profiles, cached by id and re-read when the YAML's mtime changes.
@@ -173,9 +194,13 @@ private:
     std::optional<CachedPreview> preview_cache_;
     std::optional<CachedRawPreviewJpeg> raw_preview_jpeg_cache_;
     std::optional<CachedPreviewAnalysis> preview_analysis_cache_;
+    std::optional<ResearchGeometryCheckpoint> research_geometry_checkpoint_;
+    std::optional<ResearchProxyGeometryCheckpoint> research_proxy_geometry_checkpoint_;
     std::optional<ResearchRecentPhoto> research_recent_photo_;
     std::optional<std::filesystem::file_time_type> research_selected_modified_;
     std::uintmax_t research_selected_size_ = 0;
+    std::optional<std::string> research_selected_identity_;
+    std::optional<std::string> research_selected_developer_identity_;
     std::string research_selected_color_space_;
     std::optional<CachedExportAnalysis> export_analysis_cache_;
     std::unordered_map<std::string, CachedProfile<FilmStockProfile>> film_profile_cache_;

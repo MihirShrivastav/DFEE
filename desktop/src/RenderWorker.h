@@ -23,10 +23,10 @@ public:
 
 public slots:
     // Decode (select + decode_raw) then render.  Called when a new file is opened.
-    void openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
+    void openAndRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision, quint64 openRevision);
 
     // Re-render only (file already decoded in session cache).
-    void render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
+    void render(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision);
     void renderExposureComparison(const dfee::NativePreviewRenderRequest& request,
                                   const QVariantList& values, const QString& file,
                                   const QString& stock, const QVariantMap& controls, quint64 epoch);
@@ -41,7 +41,7 @@ public slots:
     void renderLookProxy(const dfee::NativeLookProxyRequest& request, const QString& stockId, qulonglong epoch);
 
 private:
-    void doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge = 1024);
+    void doRender(const dfee::NativePreviewRenderRequest& request, int detailMaxEdge, quint64 revision);
 
     dfee::EngineSession* session_;       // not owned
     EngineController*    controller_;    // not owned, GUI thread
