@@ -14,6 +14,7 @@
     "cinestill_400d":    {"group": "negative", "iso": 400,  "blurb": "Soft cine color, rich greens, glow on highlights", "upgraded": true},
     "cinestill_800t":    {"group": "negative", "iso": 800,  "blurb": "Night film: red halos around lights, cool cast", "upgraded": true},
     "superia_400":       {"group": "negative", "iso": 400,  "blurb": "Cool greens and crisp consumer Fuji color", "upgraded": true},
+    "reala_100":         {"group": "negative", "iso": 100,  "blurb": "Accurate Fuji color: rich greens, cool clean whites", "upgraded": true},
     "natura_1600":       {"group": "negative", "iso": 1600, "blurb": "Fast Fuji: natural skin, green shadows, true blacks", "upgraded": true},
     "fujicolor_c200":    {"group": "negative", "iso": 200,  "blurb": "Soft, slightly cool everyday Fuji look"},
     "pro_400h":          {"group": "negative", "iso": 400,  "blurb": "Airy wedding look: mint greens, cool whites", "upgraded": true},

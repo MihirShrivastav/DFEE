@@ -4647,6 +4647,10 @@ static void test_profile_green_light_rejection() {
     const auto it = natura.numeric_values.find("adaptation.green_light_rejection");
     check(it != natura.numeric_values.end() && it->second > 0.5 && it->second < 1.0,
           "Natura 1600 declares its fourth-layer green-light rejection");
+    // Reala's filter table (AF3-967E) asks for less green correction than Natura's.
+    const auto reala = dfee::load_film_stock_profile(repo_root / "profiles" / "stocks" / "reala_100.yaml");
+    check(reala.numeric_values.at("adaptation.green_light_rejection") > it->second,
+          "Reala 100 rejects more of a green light's cast than Natura 1600");
     std::ifstream in(repo_root / "profiles" / "stocks" / "portra_160.yaml");
     std::string yaml((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const std::string anchor = "  base_iso: 160";
@@ -4969,6 +4973,24 @@ static void test_v2_stock_authored_character() {
     check(number("natura_1600", "negative.toe_start") > number("pro_400h", "negative.toe_start") &&
               number("natura_1600", "negative.shoulder_start") >= 7.0,
           "Natura: short toe, long straight line");
+    // Fujicolor Superia Reala 100 (reala-100-character-guide.md): crimson-leaning reds,
+    // rich greens, violet-leaning blues, reds that mute when overexposed, neutral highlights,
+    // the finest grain of the Fuji negatives, a toe ~3 stops under grey and a long line.
+    const auto reala = character("reala_100");
+    check(reala.zones[kMid].hue_shift_degrees[kRed] < 0.0, "Reala: reds lean crimson");
+    check(reala.zones[kMid].hue_chroma_gain[kGreen] > 1.0, "Reala: rich greens");
+    check(reala.zones[kMid].hue_shift_degrees[kBlue] > 0.0, "Reala: blues lean violet");
+    check(reala.zones[kHigh].hue_chroma_gain[kRed] < reala.zones[kMid].hue_chroma_gain[kRed],
+          "Reala: reds mute when overexposed");
+    check(cast_b("reala_100") < cast_b("portra_400"), "Reala highlights more neutral than Portra 400's");
+    check(grain_model("reala_100") == "correlated", "Reala uses the correlated grain model");
+    check(number("reala_100", "grain.granularity") <= number("pro_400h", "grain.granularity") &&
+              number("reala_100", "grain.size") < number("pro_400h", "grain.size"),
+          "Reala grain (RMS 4) no coarser than Pro 400H's, with a smaller grain");
+    // Fujifilm AF3-967E: the toe starts about 3 stops under grey; straight to +4.5 stops.
+    check(number("reala_100", "negative.toe_start") < -2.5 && number("reala_100", "negative.toe_start") > -3.5 &&
+              number("reala_100", "negative.shoulder_start") >= 5.0,
+          "Reala: toe 3 stops under grey, long straight line");
     // Vision3 500T (vision3-500t-character-guide.md): the ECN-2 scan of CineStill 800T's
     // emulsion. Quieter reds than 800T, teal-leaning greens, cyan and blue that keep their
     // colour as they brighten, dark blues; near-neutral greys (parallel dye curves).
