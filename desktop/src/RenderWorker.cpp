@@ -164,7 +164,7 @@ void RenderWorker::openAndRender(const dfee::NativePreviewRenderRequest& request
         }, Qt::QueuedConnection);
     }
 
-    if (qEnvironmentVariableIntValue("DFEE_RESEARCH_SKIP_OBSOLETE_OPEN") == 1 &&
+    if (qgetenv("DFEE_RESEARCH_SKIP_OBSOLETE_OPEN") != "0" &&
         !controller_->isCurrentPreviewRevision(revision)) {
         if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
             qInfo().noquote() << "DFEE obsolete open render skipped revision=" + QString::number(revision);

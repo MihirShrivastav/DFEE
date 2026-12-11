@@ -47,6 +47,26 @@ void expect(bool ok, const std::string& what) {
     if (!ok) throw std::runtime_error("check failed: " + what);
 }
 
+// Empty value removes the variable.
+void set_env(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    if (*value) setenv(name, value, 1);
+    else unsetenv(name);
+#endif
+}
+
+constexpr const char* kOptimizationFlags[] = {
+    "DFEE_RESEARCH_GEOMETRY_CHECKPOINT", "DFEE_RESEARCH_POST_FILM_CHECKPOINT",
+    "DFEE_RESEARCH_RECENT_PHOTO_CACHE", "DFEE_RESEARCH_PARALLEL_SCAN_BALANCE",
+    "DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING"};
+
+// Shipping defaults (every optimization on) or the plain reference path (all off).
+void set_optimizations(bool enabled) {
+    for (const char* name : kOptimizationFlags) set_env(name, enabled ? "" : "0");
+}
+
 std::uint16_t to16(double v) {
     return static_cast<std::uint16_t>(std::lround(std::clamp(v, 0.0, 1.0) * 65535.0));
 }
@@ -1256,32 +1276,16 @@ void test_geometry_checkpoint(const std::filesystem::path& dir) {
     std::filesystem::create_directories(dir);
     const auto file = std::filesystem::absolute(dir / "geometry_checkpoint.tif");
     expect(cv::imwrite(file.string(), make_scene(1, 240, 160)), "write geometry fixture");
-    const auto set_experiment = [](bool enabled) {
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", enabled ? "1" : "0");
-#else
-        setenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT", enabled ? "1" : "0", 1);
-#endif
-    };
+    const auto set_experiment = [](bool enabled) { set_optimizations(enabled); };
     dfee::EngineSession baseline(kRepoRoot);
     dfee::EngineSession candidate(kRepoRoot);
     auto request = base_request(file, "portra_160");
     request.effect_pipeline_version = "filmic_v5";
     request.scan_auto = true;
     const auto compare = [&](bool hit_expected) {
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0");
-#else
-        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0", 1);
-#endif
-        set_experiment(false);
+        set_optimizations(false);
         const auto expected = baseline.render_preview(request);
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1");
-#else
-        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1", 1);
-#endif
-        set_experiment(true);
+        set_optimizations(true);
         const auto actual = candidate.render_preview(request);
         expect(expected.ok && actual.ok, "geometry comparison renders");
         expect(expected.jpeg_bytes == actual.jpeg_bytes, "geometry checkpoint JPEG parity");
@@ -1397,19 +1401,9 @@ void test_geometry_checkpoint(const std::filesystem::path& dir) {
     proxy.include_grain = true;
     proxy.use_draft_source = true;
     const auto compare_proxy = [&](bool hit_expected) {
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0");
-#else
-        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "0", 1);
-#endif
-        set_experiment(false);
+        set_optimizations(false);
         const auto expected = baseline.render_look_proxy(proxy);
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1");
-#else
-        setenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "1", 1);
-#endif
-        set_experiment(true);
+        set_optimizations(true);
         const auto actual = candidate.render_look_proxy(proxy);
         expect(expected.ok && actual.ok && expected.width == actual.width && expected.height == actual.height &&
                expected.rgb8 == actual.rgb8, "detail proxy RGB parity");
@@ -1462,12 +1456,7 @@ void test_geometry_checkpoint(const std::filesystem::path& dir) {
     expect(!is_hit(changed_profile), "changed profile invalidates checkpoint");
     expect(changed_profile.jpeg_bytes == fresh_profile.jpeg_bytes, "changed profile matches fresh session");
     expect(changed_profile.jpeg_bytes != warm.jpeg_bytes, "changed profile changes look");
-    set_experiment(false);
-#ifdef _WIN32
-    _putenv_s("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING", "");
-#else
-    unsetenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
-#endif
+    set_optimizations(true);
 }
 
 void test_post_film_checkpoint(const std::filesystem::path& dir, const std::filesystem::path& source = {}) {
@@ -1480,13 +1469,10 @@ void test_post_film_checkpoint(const std::filesystem::path& dir, const std::file
     request.scan_auto = true;
     std::ofstream report(dir / "timings.csv");
     report << "setting,baseline_ms,candidate_ms,hit,matching_jpeg\n";
+    // "0" is the plain reference path; "1" is the shipping defaults (all optimizations on).
     const auto set_flag = [](const char* value) {
-#ifdef _WIN32
-        _putenv_s("DFEE_RESEARCH_POST_FILM_CHECKPOINT", value);
-#else
-        if (*value) setenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT", value, 1);
-        else unsetenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT");
-#endif
+        if (std::string(value) == "0") set_optimizations(false);
+        else set_optimizations(true);
     };
     const auto compare = [&](const char* name, bool expected_hit) {
         const auto start = std::chrono::steady_clock::now();
@@ -1525,6 +1511,11 @@ void test_post_film_checkpoint(const std::filesystem::path& dir, const std::file
     request.whites = -35.0F; compare("whites", true);
     request.blacks = 35.0F; compare("blacks", true);
     request.midtones = -35.0F; compare("midtones", true);
+    // Geometry comes after the post-film stages, so a straighten or crop keeps the checkpoint.
+    request.straighten_deg = 6.0F; compare("straighten", false);
+    request.saturation = 12.0F; compare("after_straighten", true);
+    request.crop_x = 0.1F; request.crop_w = 0.8F; compare("crop", false);
+    request.contrast = 10.0F; compare("after_crop", true);
     request.film_exposure_ev = 1.0F; compare("film_exposure", false);
     request.saturation = 10.0F; compare("after_exposure", true);
     request.stock = "gold_200"; compare("stock_change", false);
@@ -1897,6 +1888,15 @@ int main(int argc, char** argv) {
             test_export_destination_and_report();
             std::cout << "Analysis v2 session tests passed\n";
             return 0;
+        }
+        {
+            // Interactive optimizations ship on: prove each matches the plain path exactly.
+            const auto dir = std::filesystem::temp_directory_path() / "dfee_session_optimizations";
+            std::filesystem::remove_all(dir);
+            test_geometry_checkpoint(dir / "geometry");
+            test_post_film_checkpoint(dir / "post_film");
+            test_recent_photo_cache(dir / "recent");
+            std::filesystem::remove_all(dir);
         }
         test_develop_scan_session_identity_and_effect();
         test_scan_auto_balance_reported();

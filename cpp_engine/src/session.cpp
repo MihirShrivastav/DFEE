@@ -5,6 +5,7 @@
 #include "dfee/develop_scan.hpp"
 #include "dfee/light_character.hpp"
 #include "dfee/session.hpp"
+#include "dfee/optimizations.hpp"
 #include "dfee/tone_controls.hpp"
 #include "dfee/color_grading.hpp"
 
@@ -969,8 +970,7 @@ std::vector<std::uint8_t> to_srgb8_rgb(const Image& image) {
             }
         }
     };
-    const char* parallel_encoding = std::getenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
-    if (parallel_encoding && std::string(parallel_encoding) == "1") {
+    if (optimization_enabled("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING")) {
         parallel_for_rows(image.height, convert_row);
     } else {
         for (int y = 0; y < image.height; ++y) convert_row(y);
@@ -999,8 +999,7 @@ NativeRawPreviewResponse encode_preview_jpeg_bytes(const Image& preview_rgb, con
                 pixel[2] = static_cast<std::uint8_t>(std::clamp(r * 255.0F, 0.0F, 255.0F));
             }
         };
-        const char* parallel_encoding = std::getenv("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING");
-        if (parallel_encoding && std::string(parallel_encoding) == "1") {
+        if (optimization_enabled("DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING")) {
             parallel_for_rows(preview_rgb.height, convert_row);
         } else {
             for (int y = 0; y < preview_rgb.height; ++y) convert_row(y);
@@ -2583,8 +2582,7 @@ NativeSelectResponse EngineSession::select_file(const NativeSelectRequest& reque
         }
         {
             ScopedStageTimer stage(result.engine, "select_cache_session_state");
-            const char* enabled = std::getenv("DFEE_RESEARCH_RECENT_PHOTO_CACHE");
-            const bool research = enabled && std::string(enabled) == "1" &&
+            const bool research = optimization_enabled("DFEE_RESEARCH_RECENT_PHOTO_CACHE") &&
                 !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
             std::error_code ec;
             const auto incoming_time = std::filesystem::last_write_time(raw_path, ec);
@@ -3163,17 +3161,16 @@ std::optional<Image> EngineSession::run_film_pipeline(
     FilmRenderer renderer;
     FilmicHalationSource halation_source;
     bool research_early_halation = false;
-    const char* post_experiment = std::getenv("DFEE_RESEARCH_POST_FILM_CHECKPOINT");
-    bool post_checkpoint_enabled = post_experiment && std::string(post_experiment) == "1" &&
-        p == "render_preview" && options.include_grain && options.apply_geometry && options.pixel_scale == 1.0F &&
+    // The checkpoint is taken before geometry, so it also serves the geometry checkpoint's misses.
+    bool post_checkpoint_enabled = optimization_enabled("DFEE_RESEARCH_POST_FILM_CHECKPOINT") &&
+        p == "render_preview" && options.include_grain && options.pixel_scale == 1.0F &&
         options.scan_auto_out && is_subtractive_effect_pipeline_impl(request.effect_pipeline_version) &&
         !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
     for (const char* name : {"DFEE_STAGE_DUMP", "DFEE_STAGE_FLOAT_TRACE", "DFEE_HALATION_AUDIT_DIR",
-             "DFEE_RESEARCH_GEOMETRY_CHECKPOINT", "DFEE_RESEARCH_HALATION_EARLY",
+             "DFEE_RESEARCH_HALATION_EARLY",
              "DFEE_RESEARCH_HALATION_LUMINANCE", "DFEE_RESEARCH_HALATION_SOURCE_GAIN",
              "DFEE_RESEARCH_HALATION_SOFT_CONTRAST", "DFEE_RESEARCH_HALATION_BRIGHT_RESPONSE",
-             "DFEE_RESEARCH_HALATION_TIGHT", "DFEE_RESEARCH_HALATION_MULTISCALE",
-             "DFEE_RESEARCH_PARALLEL_SCAN_BALANCE"}) {
+             "DFEE_RESEARCH_HALATION_TIGHT", "DFEE_RESEARCH_HALATION_MULTISCALE"}) {
         if (std::getenv(name)) post_checkpoint_enabled = false;
     }
     NativePreviewRenderRequest post_key = request;
@@ -3181,6 +3178,11 @@ std::optional<Image> EngineSession::run_film_pipeline(
     post_key.saturation = post_key.vibrance = 0.0F;
     post_key.exposure = post_key.contrast = post_key.highlights = post_key.shadows = 0.0F;
     post_key.whites = post_key.blacks = post_key.midtones = 0.0F;
+    post_key.crop_x = post_key.crop_y = 0.0F;
+    post_key.crop_w = post_key.crop_h = 1.0F;
+    post_key.straighten_deg = 0.0F;
+    post_key.rotate_quadrant = 0;
+    post_key.flip_h = post_key.flip_v = false;
     std::vector<std::string> post_identities;
     const auto add_post_identity = [&](const std::filesystem::path& path) {
         const auto identity = research_file_identity(path);
@@ -3582,8 +3584,7 @@ NativeLookProxyResponse EngineSession::render_look_proxy(const NativeLookProxyRe
             rendered = run_neutral_pipeline(request.look, source, options, response.engine);
         } else {
             NativeError error;
-            const char* experiment = std::getenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT");
-            const bool enabled = experiment && std::string(experiment) == "1" && request.apply_geometry &&
+            const bool enabled = optimization_enabled("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") && request.apply_geometry &&
                 request.use_draft_source && request.max_edge > 1024 &&
                 !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB");
             auto checkpoint_request = request.look;
@@ -3815,8 +3816,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
         pipeline_options.scan_auto_out = &response.scan_auto_balance;
         pipeline_options.research_source_identity = std::move(checked_source_identity);
         pipeline_options.research_developer_identity = std::move(checked_developer_identity);
-        const char* geometry_experiment = std::getenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT");
-        const bool checkpoint_enabled = geometry_experiment && std::string(geometry_experiment) == "1" &&
+        const bool checkpoint_enabled = optimization_enabled("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") &&
             !parse_env_memory_budget_bytes("DFEE_NATIVE_CACHE_BUDGET_MB") &&
             !std::getenv("DFEE_STAGE_DUMP") && !std::getenv("DFEE_STAGE_FLOAT_TRACE");
         NativePreviewRenderRequest checkpoint_request = request;

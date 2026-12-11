@@ -1043,8 +1043,8 @@ void EngineController::scheduleRender(bool fastGeometry)
     // keeps the GUI responsive and prevents an early drag value from starting
     // an expensive render that will immediately be superseded.
     const bool fast = fastGeometry && previewDetailMaxEdge_ <= 1024 && stockId_ != QLatin1String("none") &&
-        qEnvironmentVariableIntValue("DFEE_RESEARCH_GEOMETRY_FAST_DISPATCH") == 1 &&
-        qEnvironmentVariableIntValue("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") == 1;
+        qgetenv("DFEE_RESEARCH_GEOMETRY_FAST_DISPATCH") != "0" &&
+        qgetenv("DFEE_RESEARCH_GEOMETRY_CHECKPOINT") != "0";
     previewDebounceTimer_.start(fast ? 0 : 90);
 }
 

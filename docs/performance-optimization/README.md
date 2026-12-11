@@ -10,12 +10,49 @@ editing while preserving the approved film appearance and full-quality exports.
   and the same-photo cache-hit opportunity ceiling.
 - [Core optimization roadmap](core-optimization-roadmap.md): work order,
   measurement rules and release gates.
-- [Post-film checkpoint candidate](post-film-checkpoint-candidate.md): opt-in
-  reuse of the developed film image for downstream tone and colour edits.
+- [Post-film checkpoint candidate](post-film-checkpoint-candidate.md): reuse of the developed film image for downstream tone and colour edits.
 - [Initial desktop baseline](../research/2026-12-10-desktop-responsiveness-baseline.md):
   recorded workload, timings and reproduction.
 - [Parallel auto-scan candidate](../research/2026-12-10-parallel-scan-balance-candidate.md):
-  opt-in experiment, results and release gates.
+  experiment, results and release gates (now on by default).
+
+## Shipped defaults (2026-12-11)
+
+These optimizations are now on by default. Each keeps its research variable as a
+kill switch: set it to `0` to return to the plain path.
+
+| Optimization | Kill switch |
+|---|---|
+| Rotation and crop checkpoint (preview and detail proxy) | `DFEE_RESEARCH_GEOMETRY_CHECKPOINT` |
+| Immediate dispatch of straighten and crop previews (desktop) | `DFEE_RESEARCH_GEOMETRY_FAST_DISPATCH` |
+| Post-film checkpoint for tone and colour edits | `DFEE_RESEARCH_POST_FILM_CHECKPOINT` |
+| Recent-photo cache for A -> B -> A | `DFEE_RESEARCH_RECENT_PHOTO_CACHE` |
+| Parallel auto-scan balance | `DFEE_RESEARCH_PARALLEL_SCAN_BALANCE` |
+| Parallel preview sRGB encoding | `DFEE_RESEARCH_PARALLEL_PREVIEW_ENCODING` |
+| Skipping the render of a photo the user already left (desktop) | `DFEE_RESEARCH_SKIP_OBSOLETE_OPEN` |
+
+Setting `DFEE_NATIVE_CACHE_BUDGET_MB` still turns off all retained checkpoints and
+the recent-photo cache. Their memory counts toward the session cache estimate, and
+the recent-photo entry is dropped once the session holds more than 256 MiB.
+
+The post-film checkpoint is taken before geometry, and its key ignores crop,
+straighten, rotation and flips. It now serves edits that miss the rotation
+checkpoint, so the two checkpoints work together. Before this change each one
+switched the other off.
+
+Verification:
+- `dfee_session_tests` now runs the geometry, post-film and recent-photo
+  exactness tests in its regular suite. Each compares exact JPEG bytes from a
+  session with every optimization off against a session with the shipping
+  defaults, across invalidation by source, profile, stock, print, scan and budget.
+- `dfee_develop_scan_tests` compares parallel and serial scan balance exactly.
+- Two failures in that binary predate this change, and both fail identically with
+  every optimization off:
+  - the scene-emitter halation exposure check;
+  - the `ramp/portra_400` preview golden, which drifts by max 46 and mean 6.40.
+  Goldens were not rebaselined.
+- Timing evidence is in the candidate documents. No new interleaved timing run
+  was made for the defaults change.
 
 Treat reported measurements as observations on the stated machine and fixtures,
 not performance guarantees. Do not rebaseline visual tests automatically.
