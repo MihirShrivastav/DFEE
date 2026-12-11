@@ -87,6 +87,7 @@ int main(int argc, char* argv[]) {
     QQmlApplicationEngine engine;
     engine.addImageProvider("preview", provider);   // engine takes ownership
     engine.addImageProvider("thumb", new ThumbnailImageProvider());  // engine takes ownership
+    engine.addImageProvider("embedded", new ThumbnailImageProvider(false));  // engine takes ownership
     auto* lookProvider = new LookPreviewProvider();
     engine.addImageProvider("look", lookProvider);   // engine takes ownership
     controller.setLookProvider(lookProvider);

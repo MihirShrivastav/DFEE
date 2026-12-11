@@ -2831,6 +2831,15 @@ void test_input_kind_classification() {
     const double mean = sum / static_cast<double>(developed_decode.decoded.rgb_linear.pixels.size());
     expect(mean > 0.005 && mean < 0.9, "mean > 0.005 && mean < 0.9");
 
+    // The embedded preview (library thumbnails, the canvas while a photo opens) is
+    // upright like the developed frame: a portrait shot is not shown sideways.
+    const auto thumb = dfee::extract_thumbnail_jpeg(test_raw, 512);
+    expect(thumb.ok, "thumb.ok");
+    const bool developed_landscape =
+        developed_decode.decoded.rgb_linear.width > developed_decode.decoded.rgb_linear.height;
+    expect((thumb.width > thumb.height) == developed_landscape,
+           "embedded preview orientation matches the developed frame");
+
     const auto legacy_decode = dfee::decode_raw_image_from_file({
         .filename = test_raw,
         .draft_mode = true,

@@ -777,7 +777,16 @@ ThumbnailResponse extract_thumbnail_jpeg(const std::string& filename, int max_ed
     cv::Mat bgr;
     if (thumb->type == LIBRAW_IMAGE_JPEG) {
         const cv::Mat buf(1, static_cast<int>(thumb->data_size), CV_8U, thumb->data);
-        bgr = cv::imdecode(buf, cv::IMREAD_COLOR);
+        // LibRaw's flip below is the one rotation: imdecode must not also apply the
+        // JPEG's own EXIF orientation (that turned portrait previews sideways).
+        // Many cameras embed a full-size JPEG; let libjpeg decode it at 1/2, 1/4 or
+        // 1/8 scale when that still covers max_edge.
+        const int longer = std::max(processor.imgdata.thumbnail.twidth, processor.imgdata.thumbnail.theight);
+        int flags = cv::IMREAD_COLOR;
+        if (longer >= 8 * max_edge) flags = cv::IMREAD_REDUCED_COLOR_8;
+        else if (longer >= 4 * max_edge) flags = cv::IMREAD_REDUCED_COLOR_4;
+        else if (longer >= 2 * max_edge) flags = cv::IMREAD_REDUCED_COLOR_2;
+        bgr = cv::imdecode(buf, flags | cv::IMREAD_IGNORE_ORIENTATION);
     } else if (thumb->type == LIBRAW_IMAGE_BITMAP && thumb->colors == 3) {
         const cv::Mat rgb(thumb->height, thumb->width, CV_8UC3, thumb->data);
         cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);

@@ -219,3 +219,54 @@ pass; desktop CTest 9/9; UI scripts `performance_*`, `smoke`, `v2_canvas`, `v2_c
 the name without the "  V2" badge), which predates this change. The engine's
 pre-existing failures (scene_input, scene_linear, the session halation check,
 spatial_session) are unchanged.
+
+## Fix 4: Embedded Preview While a Photo Opens (2026-12-11)
+
+While a photo opens, the canvas now shows the camera's embedded JPEG. The film
+frame replaces it when the decode and first render finish. Until now the canvas
+showed "Open a photo" for the whole open.
+
+- **How it works.** `provisionalPreview` in `FlCanvas.qml` loads
+  `image://embedded/<path>` asynchronously on Qt's image threads, so it never
+  waits on the render worker. It is unedited and uncropped by design, and is
+  hidden for files without an embedded preview. The provider is the library
+  thumbnail provider without its disk cache: these images are large and seen
+  once per open.
+- **Signal order.** `openFile` now emits `hasImageChanged` only after
+  `currentFile` names the new photo. Before this, the stand-in first asked for
+  the photo being left, so every open extracted two previews.
+- **Orientation bug, also in library thumbnails.** `extract_thumbnail_jpeg`
+  rotated portrait previews twice: OpenCV applied the JPEG's own EXIF
+  orientation, then LibRaw's flip was applied again. It now decodes with
+  `IMREAD_IGNORE_ORIENTATION`, so LibRaw's flip is the only rotation. Thumbnail
+  cache keys gained a `v2|` prefix so sideways cached thumbnails regenerate.
+  - The env-gated RAW test in `test_core` now checks that the embedded preview
+    has the developed frame's orientation. It failed before the fix and passes
+    after, on ARW, RW2, NEF, CR3, RAF and DNG samples.
+- **Reduced-scale decode.** Many cameras embed a full-size JPEG (the ILCE-7CR's
+  is 6336 × 9504). libjpeg now decodes at ½, ¼ or ⅛ scale when that still
+  covers the requested edge (`IMREAD_REDUCED_COLOR_*`).
+
+Browse benchmark (`perf_bench_browse`, one run). Times are measured from the
+`open` step. For "embedded preview shown", the log line marks when extraction
+finished.
+
+| Photo | Embedded preview shown | Film frame shown |
+|---|---|---|
+| P1000486.RW2 | 40 ms | 3518 ms |
+| 8194916651.nef | 56 ms | 2180 ms |
+| 3176300982.cr3 | 119 ms | 2785 ms |
+| 1357382037.raf | 92 ms | 2311 ms |
+| 3183888274.arw | 88 ms | 3612 ms |
+| 0481027099.dng | 289 ms | 4073 ms |
+
+Before the reduced-scale decode, the same opens took 46–635 ms to the embedded
+preview. On a revisit served by the recent-photo cache, the film frame (250–300 ms)
+can arrive first; the stand-in is then never shown.
+
+Verification:
+- new UI script `v2_provisional_preview` (failed before, passes);
+- `dfee_tests` with `DFEE_TEST_RAW` on six cameras;
+- desktop CTest 9/9;
+- UI scripts `smoke`, `v2_canvas`, `v2_crop`, `v2_crop_mode`, `v2_boot` and
+  `gallery`.

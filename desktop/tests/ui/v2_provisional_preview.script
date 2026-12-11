@@ -1,0 +1,9 @@
+# While a photo opens, the camera's embedded preview fills the canvas; the first
+# film frame replaces it.
+open:${SAMPLE_A}
+waitfor:provisionalPreview.visible=true,3000
+expect:provisionalPreview.visible=true
+expect:engine.hasImage=false
+waitfor:engine.hasImage=true,60000
+expect:provisionalPreview.visible=false
+quit

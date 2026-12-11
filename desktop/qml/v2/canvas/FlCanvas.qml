@@ -128,6 +128,24 @@ Rectangle {
         cropX = l; cropY = t; cropW = r - l; cropH = b - t;
     }
 
+    // The camera's embedded JPEG, shown while a photo opens (the RAW decode takes
+    // seconds); the first film frame replaces it. Unedited and uncropped by design.
+    Image {
+        id: provisionalPreview
+        objectName: "provisionalPreview"
+        anchors.fill: parent
+        anchors.margins: 28
+        anchors.bottomMargin: 28 + statusBar.height
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        cache: false
+        sourceSize: Qt.size(1600, 1600)
+        source: !engine.hasImage && engine.currentFile.length > 0
+            ? "image://embedded/" + encodeURIComponent(engine.currentFile) : ""
+        // > 2 px: a file without an embedded preview gets the provider's 2x2 placeholder.
+        visible: source != "" && status === Image.Ready && implicitWidth > 2
+    }
+
     Item {
         id: imageArea
         objectName: "imageArea"
@@ -463,7 +481,7 @@ Rectangle {
 
     Column {
         anchors.centerIn: parent
-        visible: !engine.hasImage
+        visible: !engine.hasImage && !provisionalPreview.visible
         spacing: 8
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Film Lab"; color: Theme.text; font.pixelSize: 28; font.weight: Font.DemiBold }
         Text {

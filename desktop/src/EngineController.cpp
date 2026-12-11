@@ -1,4 +1,6 @@
 #include "EngineController.h"
+
+#include <utility>
 #include "ScanControls.h"
 #include "GrainControls.h"
 #include "PrintControls.h"
@@ -989,10 +991,9 @@ void EngineController::openFile(const QUrl& url)
         emit exposureComparisonChanged();
     }
     previewDebounceTimer_.stop();
-    if (hasImage_) {
-        hasImage_ = false;
-        emit hasImageChanged();
-    }
+    // hasImageChanged is emitted only after currentFile names the new photo: the
+    // canvas stand-in (embedded preview) binds to both and must not ask for the old one.
+    const bool hadImage = std::exchange(hasImage_, false);
     status_ = "Loading " + QFileInfo(file).fileName();
     emit statusChanged();
     // The new image's history is set up by loadEditsFor when the open actually
@@ -1008,6 +1009,7 @@ void EngineController::openFile(const QUrl& url)
         dirty_        = true;
         dirtyIsOpen_  = true;
         emit currentFileChanged();
+        if (hadImage) emit hasImageChanged();
         // Do NOT update currentFile_ yet — the in-flight operation still owns
         // the session's decoded buffer.  currentFile_ is updated when the
         // deferred open actually fires.
@@ -1017,6 +1019,7 @@ void EngineController::openFile(const QUrl& url)
     flushEdits();                         // persist the outgoing photo first
     currentFile_ = file;
     emit currentFileChanged();
+    if (hadImage) emit hasImageChanged();
     imageInfo_.clear();
     emit imageInfoChanged();
     resetLookTiles();
