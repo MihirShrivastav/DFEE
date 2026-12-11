@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <memory>
 #include <sstream>
 
 #if DFEE_HAS_LIBRAW
@@ -100,7 +101,10 @@ NativeRawMetadataResponse read_raw_metadata_from_file(const NativeRawMetadataReq
         return response;
     }
 
-    LibRaw raw_processor;
+    // Heap-allocated: a LibRaw is ~750 KB, and on the stack it made this frame most of
+    // a 1 MB thread stack (MSVC reserves it on entry, even for TIFFs).
+    const auto raw_processor_owner = std::make_unique<LibRaw>();
+    LibRaw& raw_processor = *raw_processor_owner;
     const int open_result = raw_processor.open_file(request.filename.c_str());
     if (open_result != LIBRAW_SUCCESS) {
         response.status = open_result == LIBRAW_FILE_UNSUPPORTED ? "unsupported" : "error";

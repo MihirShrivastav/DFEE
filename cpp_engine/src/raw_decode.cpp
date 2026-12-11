@@ -563,7 +563,10 @@ DecodedRawImageResponse decode_raw_image_from_file(const NativeRawDecodeRequest&
     }
 #endif
 
-    LibRaw raw_processor;
+    // Heap-allocated: a LibRaw is ~750 KB, and on the stack it made this frame most of
+    // a 1 MB thread stack (MSVC reserves it on entry, even for TIFFs).
+    const auto raw_processor_owner = std::make_unique<LibRaw>();
+    LibRaw& raw_processor = *raw_processor_owner;
     int err = raw_processor.open_file(request.filename.c_str());
     if (err != LIBRAW_SUCCESS) {
         response.status = "error";
@@ -787,7 +790,10 @@ ThumbnailResponse extract_thumbnail_jpeg(const std::string& filename, int max_ed
     }
 
     // RAW: use the embedded preview thumbnail (fast, no full decode).
-    LibRaw processor;
+    // Heap-allocated: a LibRaw is ~750 KB, and on the stack it made this frame most of
+    // a 1 MB thread stack (MSVC reserves it on entry, even for TIFFs).
+    const auto processor_owner = std::make_unique<LibRaw>();
+    LibRaw& processor = *processor_owner;
     if (processor.open_file(filename.c_str()) != LIBRAW_SUCCESS) {
         r.error = "libraw open failed";
         return r;
