@@ -274,6 +274,11 @@ depending on the format), `develop()`, the session bookkeeping and
 3. **Fix 5: cheaper recent-photo cache bookkeeping.** 140–250 ms on every new
    photo. The developer-identity check is not the cause (measured after 3b); the
    cause is not yet identified.
+4. **Export remainder (36–38 s).** The stock character stage (7.5 s) is the largest;
+   a lookup table or single-precision maths would change output and needs a visual
+   sign-off. Then the full decode (~8 s, no step above 2 s) and fifteen parallel
+   film stages at 1–2.4 s each. See
+   [Full-Resolution Export](#full-resolution-export-fix-10-2026-12-12).
 
 ## Known Unrelated Failures
 
