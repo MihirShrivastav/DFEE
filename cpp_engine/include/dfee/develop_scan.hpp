@@ -27,6 +27,7 @@ struct DevelopScanParams {
     std::array<float, 2> fade_tint_ab{0.0F, 0.0F};            // OKLab a,b of the fade base at fade = 1
     std::array<float, 2> light_cast_ab{0.0F, 0.0F};           // Light character cast; Auto scan keeps it
     bool monochrome = false;
+    bool keep_color = false;   // slides: Auto scan sets levels only; the grey balance stays 0
 };
 
 // OKLab L span of the Black point / White point sliders at 100.

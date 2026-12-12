@@ -1,6 +1,9 @@
 #pragma once
 
 #include "dfee/develop_scan.hpp"
+#include "dfee/reversal_density.hpp"
+
+#include <memory>
 #include "dfee/print_density.hpp"
 #include <array>
 #include <cstdint>
@@ -199,6 +202,12 @@ struct FilmResponsePlan {
     bool use_negative_stage = false;
     NegativeCurve negative_curve;
     float recentre_ref_ev = 0.0F;
+    // Reversal stage (slides with reversal_density tables, filmic_v5): per-layer positive
+    // density from the data sheet, projected like a print. Replaces the negative stage;
+    // the film exposure is not printed back.
+    bool use_reversal_stage = false;
+    std::shared_ptr<const ReversalDensityTables> reversal_tables;
+    ReversalSettings reversal_settings;
     // Light character: OKLab {a, b} cast applied before the film (developed RAW only).
     std::array<float, 2> light_cast_ab{0.0F, 0.0F};
     // Shadow Lift for the characteristic-curve (filmic_v4) path, normalized to

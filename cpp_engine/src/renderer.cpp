@@ -1511,6 +1511,60 @@ Image FilmRenderer::apply_film_tone_response(
     return apply_film_tone_response(rgb_linear, response, NegativeGrain{});
 }
 
+namespace {
+
+// Slide stage (FilmResponsePlan::use_reversal_stage): each channel's log exposure through its
+// layer's data-sheet density curve, crosstalk, then the print projection. The film exposure
+// shows as it would on the slide. A developed (TIFF) input is blended toward it in perceptual
+// tone by tone_response_strength; Shadows is the same black-preserving toe as the curve path.
+Image apply_reversal_stage(const Image& rgb_linear, const FilmResponsePlan& response) {
+    const float tone_k = std::clamp(response.tone_response_strength, 0.0F, 1.0F);
+    if (tone_k <= 0.0F) return rgb_linear;
+    const ReversalDensityTables& tables = *response.reversal_tables;
+    const ReversalSettings& settings = response.reversal_settings;
+    // Placement: mid-grey of the curve path's scene_logE sits at 0.18 here.
+    const float scale = 0.18F / std::max(response.scene_midtone_anchor, 1e-6F) * std::exp2(response.scene_exposure_shift);
+    constexpr int kN = 4096;
+    constexpr float kLo = -6.0F, kHi = 3.0F;   // log10 of exposure relative to mid-grey
+    std::array<std::vector<float>, 3> dye_lut;
+    for (int c = 0; c < 3; ++c) {
+        auto& lut = dye_lut[static_cast<std::size_t>(c)];
+        lut.resize(kN);
+        for (int i = 0; i < kN; ++i) {
+            const float x = kLo + (kHi - kLo) * static_cast<float>(i) / static_cast<float>(kN - 1);
+            lut[static_cast<std::size_t>(i)] =
+                reversal_analytical(tables, c, reversal_log_exposure(settings, 0.18F * std::pow(10.0F, x)));
+        }
+    }
+    const auto dye_at = [&](int c, float v) {
+        const float x = std::log10(std::max(v * scale, 1e-9F) / 0.18F);
+        const float fx = std::clamp((x - kLo) / (kHi - kLo), 0.0F, 1.0F) * static_cast<float>(kN - 1);
+        const int i0 = std::min(static_cast<int>(fx), kN - 2);
+        const float f = fx - static_cast<float>(i0);
+        const auto& lut = dye_lut[static_cast<std::size_t>(c)];
+        return lut[static_cast<std::size_t>(i0)] * (1.0F - f) + lut[static_cast<std::size_t>(i0) + 1U] * f;
+    };
+    const float lift = std::clamp(response.shadow_lift_norm, -1.0F, 1.0F);
+    const bool do_shadow = std::abs(lift) > 1.0e-3F;
+    Image out(rgb_linear.width, rgb_linear.height, 3);
+    parallel_for_index(static_cast<std::ptrdiff_t>(rgb_linear.pixel_count()), [&](std::ptrdiff_t pidx) {
+        const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
+        std::array<float, 3> dye{};
+        for (int c = 0; c < 3; ++c) dye[static_cast<std::size_t>(c)] = dye_at(c, rgb_linear.pixels[b + static_cast<std::size_t>(c)]);
+        const auto slide = reversal_project(tables, dye);
+        for (std::size_t c = 0; c < 3; ++c) {
+            const float in_tone = std::pow(std::max(rgb_linear.pixels[b + c], 0.0F), 1.0F / 2.2F);
+            const float slide_tone = std::pow(std::max(slide[c], 0.0F), 1.0F / 2.2F);
+            float tone = std::max(0.0F, in_tone + tone_k * (slide_tone - in_tone));
+            if (do_shadow) tone = std::clamp(shadow_toe(std::clamp(tone, 0.0F, 1.0F), lift), 0.0F, 1.0F);
+            out.pixels[b + c] = std::pow(tone, 2.2F);
+        }
+    });
+    return out;
+}
+
+}  // namespace
+
 Image FilmRenderer::apply_film_tone_response(
     const Image& rgb_linear,
     const FilmResponsePlan& response,
@@ -1526,6 +1580,9 @@ Image FilmRenderer::apply_film_tone_response(
     std::array<float, 3> mid{};
     std::array<float, 3> shoulder_k{};
     std::array<std::vector<float>, 3> tone_luts{};
+    if (response.use_reversal_stage && response.reversal_tables) {
+        return apply_reversal_stage(rgb_linear, response);
+    }
     if (response.use_characteristic_curve) {
         // ---- Stock-authored, luminance-based characteristic curve ----
         // Film sensitivity has already been placed by the pre-film exposure stage. Evaluate the

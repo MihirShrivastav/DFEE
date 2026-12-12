@@ -134,7 +134,7 @@ float trimmed_mean(std::vector<float>& v) {
 
 std::array<float, 2> grey_balance(const Image& rgb_linear, const DevelopScanParams& p) {
     const std::size_t n = rgb_linear.pixel_count();
-    if (!p.auto_scan || p.monochrome || n == 0) return {0.0F, 0.0F};
+    if (!p.auto_scan || p.monochrome || p.keep_color || n == 0) return {0.0F, 0.0F};
     std::vector<std::array<float, 3>> candidates;   // a, b, chroma
     const auto classify = [&](std::size_t i, std::array<float, 3>& result) {
         const float* px = &rgb_linear.pixels[i * 3U];
@@ -239,7 +239,7 @@ ScanBaseline estimate_scan_baseline(const Image& film_rgb_linear, const DevelopS
     out.auto_black_l = kStrength * std::clamp(percentile(0.001), 0.0F, 0.15F);
     out.auto_white_l = 1.0F - kStrength * std::clamp(1.0F - percentile(0.999), 0.0F, 0.15F);
     apply_levels(out);
-    const auto balance = (scene_balance && !p.monochrome) ? *scene_balance : grey_balance(film_rgb_linear, p);
+    const auto balance = (scene_balance && !p.monochrome && !p.keep_color) ? *scene_balance : grey_balance(film_rgb_linear, p);
     out.balance_a = balance[0];
     out.balance_b = balance[1];
     return out;

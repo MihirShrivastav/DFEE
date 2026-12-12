@@ -6871,6 +6871,131 @@ void test_reversal_density_tables() {
     check(std::abs(dfee::reversal_pixel(t, rolled, 0.18F, 0.18F, 0.18F)[1] - grey[1]) < 1e-4F, "rolloff leaves grey");
 }
 
+namespace reversal_test {
+// Ektachrome 100 with the synthetic slide tables as its reversal_density.* block.
+dfee::FilmStockProfile fixture_stock(bool with_tables) {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    auto stock = dfee::load_film_stock_profile(stocks / "ektachrome_100.yaml");
+    for (auto it = stock.numeric_arrays.begin(); it != stock.numeric_arrays.end();) {
+        it = it->first.rfind("reversal_density.", 0) == 0 ? stock.numeric_arrays.erase(it) : std::next(it);
+    }
+    if (!with_tables) return stock;
+    std::vector<double> log_h, d;
+    for (double e = -3.0; e <= 1.0001; e += 0.25) {
+        log_h.push_back(e);
+        d.push_back(0.15 + 3.6 / (1.0 + std::exp(4.0 * (e + 1.0))));
+    }
+    stock.numeric_arrays["reversal_density.log_h"] = log_h;
+    stock.numeric_arrays["reversal_density.red"] = d;
+    stock.numeric_arrays["reversal_density.green"] = d;
+    stock.numeric_arrays["reversal_density.blue"] = d;
+    stock.numeric_arrays["reversal_density.aim"] = {1.15, 1.15, 1.15};
+    stock.numeric_arrays["reversal_density.crosstalk"] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    return stock;
+}
+dfee::SolverControls v5_controls(float film_exposure_ev) {
+    dfee::SolverControls c;
+    c.subtractive_pipeline = true;
+    c.characteristic_pipeline = true;
+    c.scene_analysis_v2 = true;
+    c.negative_stage = true;
+    c.scan_auto = true;
+    c.film_exposure_ev = film_exposure_ev;
+    return c;
+}
+dfee::RenderPlan solve(const dfee::FilmStockProfile& stock, float film_exposure_ev, const char* kind = "developed_raw") {
+    dfee::SolverInput input;
+    input.tonal_distribution.midtone_anchor = 0.18F;
+    input.provenance.input_kind = kind;
+    return dfee::RenderPlanSolver().solve(input, stock, v5_controls(film_exposure_ev));
+}
+// Neutral ramp: 0.001 .. 10, log spaced, one pixel per sample.
+dfee::Image ramp(int n, float scale = 1.0F) {
+    dfee::Image img(n, 1, 3);
+    for (int i = 0; i < n; ++i) {
+        const float v = scale * 0.001F * std::pow(10.0F, 4.0F * static_cast<float>(i) / static_cast<float>(n - 1));
+        for (int c = 0; c < 3; ++c) img.pixels[static_cast<std::size_t>(i) * 3U + static_cast<std::size_t>(c)] = v;
+    }
+    return img;
+}
+float tone_out(const dfee::RenderPlan& plan, float v) {
+    dfee::Image img(1, 1, 3);
+    img.pixels = {v, v, v};
+    return dfee::FilmRenderer().apply_film_tone_response(img, plan.film_response).pixels[1];
+}
+}  // namespace reversal_test
+
+void test_reversal_plan_rules() {
+    const auto with = reversal_test::solve(reversal_test::fixture_stock(true), 1.0F);
+    check(with.film_response.use_reversal_stage && with.film_response.reversal_tables != nullptr, "slide with tables uses the reversal stage");
+    check(!with.film_response.use_negative_stage && with.film_response.recentre_ref_ev == 0.0F, "a slide is not printed back");
+    check(with.develop_scan.keep_color, "Auto scan keeps a slide's colour");
+    check(!with.material_effects.grain_on_negative, "slide grain is not the negative's");
+    const auto without = reversal_test::solve(reversal_test::fixture_stock(false), 1.0F);
+    check(!without.film_response.use_reversal_stage && without.film_response.use_negative_stage, "slide without tables keeps today's path");
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto portra = reversal_test::solve(dfee::load_film_stock_profile(stocks / "portra_400.yaml"), 1.0F);
+    check(!portra.film_response.use_reversal_stage && !portra.develop_scan.keep_color, "a negative is unchanged");
+}
+
+void test_reversal_stage_exposure_is_real() {
+    const auto stock = reversal_test::fixture_stock(true);
+    const float normal = reversal_test::tone_out(reversal_test::solve(stock, 0.0F), 0.18F);
+    const float plus_one = reversal_test::tone_out(reversal_test::solve(stock, 1.0F), 0.36F);
+    check(plus_one - normal > 0.05F, "a stop over makes a thin, brighter slide");
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto portra = dfee::load_film_stock_profile(stocks / "portra_400.yaml");
+    const float p0 = reversal_test::tone_out(reversal_test::solve(portra, 0.0F), 0.18F);
+    const float p1 = reversal_test::tone_out(reversal_test::solve(portra, 1.0F), 0.36F);
+    check(std::abs(p1 - p0) < 0.02F, "a negative a stop over is printed back");
+}
+
+void test_reversal_auto_scan_keeps_color() {
+    dfee::Image warm(32, 32, 3);
+    for (std::size_t i = 0; i < warm.pixel_count(); ++i) {
+        const float k = 0.6F + 0.8F * static_cast<float>(i % 32U) / 31.0F;
+        warm.pixels[i * 3 + 0] = 0.20F * k;
+        warm.pixels[i * 3 + 1] = 0.18F * k;
+        warm.pixels[i * 3 + 2] = 0.15F * k;
+    }
+    dfee::DevelopScanParams p;
+    p.auto_scan = true;
+    const auto neg = dfee::estimate_scan_baseline(warm, p);
+    check(std::abs(neg.balance_a) + std::abs(neg.balance_b) > 1e-3F, "a negative's cast is balanced out");
+    p.keep_color = true;
+    const auto slide = dfee::estimate_scan_baseline(warm, p, std::array<float, 2>{0.01F, 0.01F});
+    check(slide.balance_a == 0.0F && slide.balance_b == 0.0F, "a slide's colour is kept");
+    check(slide.black_l == neg.black_l && slide.white_l == neg.white_l, "a slide still gets levels");
+}
+
+void test_reversal_extremes() {
+    const auto stock = reversal_test::fixture_stock(true);
+    for (const float ev : {-3.0F, 3.0F}) {
+        const auto plan = reversal_test::solve(stock, ev);
+        const auto out = dfee::FilmRenderer().apply_film_tone_response(reversal_test::ramp(256, std::exp2(ev)), plan.film_response);
+        float previous = -1.0F;
+        for (int i = 0; i < 256; ++i) {
+            const float v = out.pixels[static_cast<std::size_t>(i) * 3U + 1U];
+            check(std::isfinite(v) && v >= 0.0F && v >= previous - 1e-5F, "slide ramp is finite and monotone at +-3 EV");
+            previous = v;
+        }
+    }
+}
+
+void test_reversal_rendered_input_blend() {
+    const auto stock = reversal_test::fixture_stock(true);
+    auto plan = reversal_test::solve(stock, 0.0F);
+    const float input = 0.30F;
+    plan.film_response.tone_response_strength = 1.0F;
+    const float full = reversal_test::tone_out(plan, input);
+    plan.film_response.tone_response_strength = 0.5F;
+    const float half = reversal_test::tone_out(plan, input);
+    check((half - input) * (full - input) > 0.0F && std::abs(half - input) < std::abs(full - input),
+          "a rendered input is blended toward the slide, not double-mapped");
+    plan.film_response.tone_response_strength = 0.0F;
+    check(reversal_test::tone_out(plan, input) == input, "zero strength is identity");
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -7213,6 +7338,11 @@ int main() {
         test_print_density_identity_at_zero_strength();
         test_print_density_dispatch();
         test_reversal_density_tables();
+        test_reversal_plan_rules();
+        test_reversal_stage_exposure_is_real();
+        test_reversal_auto_scan_keeps_color();
+        test_reversal_extremes();
+        test_reversal_rendered_input_blend();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

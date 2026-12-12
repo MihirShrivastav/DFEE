@@ -335,6 +335,7 @@ DevelopScanParams develop_scan_plan(const SolverControls& controls, const FilmSt
     };
     DevelopScanParams p;
     p.auto_scan = controls.scan_auto;
+    p.keep_color = stock.stock_type == StockType::ColorReversal;   // a slide's colour is the result
     p.punch = unit(controls.scan_punch, -100.0F);
     p.highlights = unit(controls.scan_highlights, -100.0F);
     p.shadows = unit(controls.scan_shadows, -100.0F);
@@ -839,6 +840,22 @@ RenderPlan RenderPlanSolver::solve(
             const float lat = std::max(authored.latitude_stops, 1.0F);
             const float lo = std::max(-3.0F, -0.3F * lat), hi = std::min(3.0F, 0.4F * lat);
             plan.film_response.recentre_ref_ev = controls.scan_auto ? std::clamp(controls.film_exposure_ev, lo, hi) : 0.0F;
+            if (stock_profile.stock_type == StockType::ColorReversal) {
+                // A slide is the positive itself: nothing prints it back, so the film exposure
+                // shows (2026-12-12-reversal-pipeline-design.md). Stocks without data-sheet
+                // tables stay on the negative stage until their data lands.
+                if (auto tables = load_reversal_density_tables(stock_profile)) {
+                    plan.film_response.use_negative_stage = false;
+                    plan.film_response.recentre_ref_ev = 0.0F;
+                    plan.film_response.use_reversal_stage = true;
+                    plan.film_response.reversal_tables = std::make_shared<const ReversalDensityTables>(std::move(*tables));
+                    plan.film_response.reversal_settings = ReversalSettings{
+                        .contrast = std::clamp(controls.film_contrast / 100.0F - 1.0F, -1.0F, 1.0F),
+                        .highlight_rolloff = std::clamp(controls.highlight_rolloff / 100.0F - 1.0F, -1.0F, 1.0F),
+                        .push_stops = push.stops,
+                    };
+                }
+            }
         }
         // Shadow Lift drives a black-preserving toe in the renderer (not d_min).
         plan.film_response.shadow_lift_norm = shadow_lift_norm;
@@ -1083,7 +1100,9 @@ RenderPlan RenderPlanSolver::solve(
     // granularity, or is derived from its display-grain strength until calibrated.
     const float stock_granularity = get_numeric(
         stock_profile.numeric_values, "grain.granularity", kGranularityPerStrength * stock_grain_strength);
-    const bool grain_on_negative = controls.negative_stage && stock_granularity > 0.0F;
+    // A slide's grain is drawn on the display image until the reversal stage models it.
+    const bool grain_on_negative = controls.negative_stage && stock_granularity > 0.0F &&
+        !plan.film_response.use_reversal_stage;
     if (controls.negative_stage) {
         correlated_grain = true;
     }
