@@ -45,10 +45,10 @@ take Velvia 50's orange.
 
 - **Steep, dense curve.**
   - The dense ends are G 3.82, B 3.69 and R 3.38, with clear film at 0.12–0.13.
-  - The three layers fall together through the midtones, so midtone greys stay neutral by
-    construction.
-  - Below roughly log H −1.8 the red layer saturates first. The deepest blacks therefore pass a
-    little more red than green: a faint magenta-red black. That matches forum reports of magenta
+  - Through the midtones the three layers fall together, within about 0.03 near log H −1.0, so
+    midtone greys stay neutral by construction. They separate below about log H −1.4.
+  - All three plateau near −2.5. Red's plateau is the lowest (3.38 against 3.82 and 3.69), so the
+    deepest blacks pass a little more red than green: a faint magenta-red black. That matches forum reports of magenta
     shadows. This is the only cast the data supports in neutral tones.
 - **Pure dyes.** Off-diagonal crosstalk is low: magenta in blue 0.040, cyan in blue 0.058, and
   yellow in green 0.044. Saturated colours stay clean, which fits Fuji's claim of a "drastic
@@ -134,26 +134,27 @@ The metric names (C50, L50) are those in `tools/reversal_reference_metrics.py`.
 
 ## Corpus Evidence
 
-`velvia100-reference-metrics.json`: 398 measured web scans (2 network failures), drawn from the
-679-item register: 21 from Commons and 658 Creative Commons Flickr photos via Openverse. The sample
+`velvia100-reference-metrics.json`: 400 measured web scans (no failures), drawn from the 691-item
+register: 19 from Commons and 672 Creative Commons Flickr photos via Openverse. Digital film
+emulations (DxO, presets, RawTherapee) are excluded. The sample
 is subject-balanced, with landscapes capped at 40%. Values are OKLCH medians. The Kodachrome 64
 corpus is shown beside it as a second slide film measured the same way.
 
 | Family | C50 all | C50 Commons | C50 Openverse | C50 K64 corpus | L50 all |
 | --- | --- | --- | --- | --- | --- |
-| red | 0.053 | 0.044 | 0.054 | 0.038 | 0.388 |
-| orange | 0.095 | 0.114 | 0.093 | 0.026 | 0.659 |
-| yellow | 0.050 | 0.063 | 0.049 | 0.041 | 0.760 |
-| green | 0.037 | 0.058 | 0.036 | 0.035 | 0.530 |
-| blue | 0.049 | 0.052 | 0.049 | 0.044 | 0.517 |
-| purple | 0.037 | 0.032 | 0.037 | 0.030 | 0.398 |
-| skin | 0.067 | 0.055 | 0.067 | 0.053 | 0.628 |
+| red | 0.052 | 0.044 | 0.053 | 0.038 | 0.386 |
+| orange | 0.092 | 0.120 | 0.091 | 0.026 | 0.659 |
+| yellow | 0.049 | 0.055 | 0.048 | 0.041 | 0.760 |
+| green | 0.036 | 0.060 | 0.035 | 0.035 | 0.531 |
+| blue | 0.048 | 0.052 | 0.048 | 0.044 | 0.517 |
+| purple | 0.037 | 0.031 | 0.037 | 0.030 | 0.402 |
+| skin | 0.067 | 0.055 | 0.067 | 0.053 | 0.626 |
 | earth | 0.040 | 0.042 | 0.040 | 0.033 | 0.308 |
 
 - **Darker shadows, more colour.** Shadow depth (median L of the darkest 5%) is 0.134, against
-  0.158 for K64, and the neutral share is 0.178 against 0.305. The Velvia scans are denser and
+  0.158 for K64, and the neutral share is 0.181 against 0.305. The Velvia scans are denser and
   carry colour in more of the frame. Both are consistent with the curve data.
-- **Neutral casts are ~0 in every zone** (|a|, |b| ≤ 0.004). The corpus does not show a global
+- **Neutral casts are ~0 in every zone** (|a|, |b| < 0.005). The corpus does not show a global
   cast, so none is authored.
 - **Commons and Openverse mostly agree.** The largest gaps are greens, where Commons is higher but
   rests on few frames, and cyan lightness. Openverse dominates the totals.

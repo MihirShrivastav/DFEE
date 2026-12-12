@@ -47,9 +47,9 @@ The overlay is `velvia100-reversal-data-overlay.png`. Each sample dot sits on it
 
 **What the figures show:**
 
-- **A dense, steep slide.** Green and blue reach 3.7–3.8, the highest D-max of the stocks digitised so far (K64 3.68/3.45/3.33, E100 3.24/3.60/3.75).
-  - Above clear film, the three layers fall together through the midtones.
-  - In the deep shadows the red layer saturates first, at 3.38. Velvia 100's deepest blacks therefore keep a little red against green and blue, which gives a slightly warm-magenta black.
+- **A dense, steep slide.** Green reaches 3.82, the highest D-max of the stocks digitised so far, and blue reaches 3.69 (K64 3.68/3.45/3.33, E100 3.24/3.60/3.75).
+  - Through the midtones the three layers fall together, within about 0.03 of each other near log H −1.0. They separate below about −1.4.
+  - All three plateau near log H −2.5. Red's plateau is the lowest, at 3.38, so Velvia 100's deepest blacks keep a little red against green and blue, which gives a slightly warm-magenta black.
 - **Purer dyes than K64.** Most off-diagonal crosstalk is smaller: magenta in red is 0.160 against K64's 0.207, magenta in blue 0.040 against 0.271, and cyan in blue 0.058 against 0.115. The exception is cyan in green, at 0.115 against 0.049. This is consistent with Fuji's claim that the new couplers cut "auxiliary absorptive components (which cause muddiness)". The engine removes less cross-absorption, so saturated colours stay cleaner.
 
 ## Limits

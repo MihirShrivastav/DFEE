@@ -135,6 +135,15 @@ def self_test() -> None:
     assert not eligible({"title": "Velvia 100", "tags": ["xprocess", "lomography"]}, v)
     assert not eligible({"title": "Mill Valley, Velvia 100", "tags": ["kodakportra800"]}, v)
     assert not eligible({"title": "Damaged Fuji Velvia 100", "tags": ["expiredfilm"]}, v)
+    # A following word that merely starts with f is not Velvia 100F; portrait is not Portra.
+    assert eligible({"title": "Velvia 100 film", "tags": []}, v)
+    assert eligible({"title": "Lake", "tags": ["velvia100", "fujifilm"]}, v)
+    assert eligible({"title": "Portrait of Ann, Velvia 100", "tags": ["portrait"]}, v)
+    assert eligible({"title": "Sebastian at Bastia, RVP100", "tags": []}, v)
+    # Digital film emulations are not film.
+    assert not eligible({"title": "Generic Fuji Velvia 100 - DXO PhotoLab", "tags": []}, v)
+    assert not eligible({"title": "LR/ACR Preset: Fuji Velvia 100 at 80", "tags": ["lightroom"]}, v)
+    assert not eligible({"title": "Rawtherapee film simulation fuji velvia 100", "tags": []}, v)
     assert eligible({"title": "Kodachrome 64 slide, Utah", "tags": []}, FILMS["kodachrome_64"])
     assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
     assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
@@ -185,11 +194,13 @@ FILMS = {
     },
     "velvia_100": {
         "claimed_film": "Fujichrome Velvia 100 (RVP100)",
-        "film_re": re.compile(r"velvia\s*100(?!\s*f(?![/\d.]))|rvp\s*100(?!\s*f(?![/\d.]))|fujivelvia100(?!f)", re.I),
+        "film_re": re.compile(r"velvia\s*100(?!\s*f\b(?![/\d.]))|rvp\s*100(?!\s*f\b(?![/\d.]))|fujivelvia100(?!f\b)", re.I),
         # Cross-processed frames, Velvia 100F (a different film), Velvia 50, other Fuji slides, frames
-        # also tagged with another film, and expired or damaged film.
-        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|100\s*f\b(?![/\d.])|rvp\s*100\s*f\b(?![/\d.])|velvia\s*50|rvp\s*50|provia|astia"
-                                r"|portra|ektar|kodachrome|ektachrome|superia|cinestill|redscale|lomochrome|expired|damaged", re.I),
+        # also tagged with another film, expired or damaged film, and digital film emulations.
+        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|100\s*f\b(?![/\d.])|rvp\s*100\s*f\b(?![/\d.])|velvia\s*50|rvp\s*50|provia|\bastia\b"
+                                r"|\bportra\b|portra\s*\d{3}|kodakportra|ektar|kodachrome|ektachrome|superia|cinestill"
+                                r"|redscale|lomochrome|expired|damaged"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco", re.I),
         "commons_queries": ['"Velvia 100"'],
         "openverse_queries": ["velvia 100", "velvia100", "rvp100", "fuji velvia 100", "fujichrome velvia 100",
                               "velvia 100 slide"],
@@ -443,7 +454,7 @@ def run_corpus(register_path: str, work: str, out_path: str, stock: str = "kodac
             img.thumbnail((256, 256))
             img.save(os.path.join(work, "crops", f"ref_{kept:02d}.jpg"), quality=85)
             kept += 1
-        time.sleep(1.5)
+        time.sleep(0.4 if "staticflickr.com" in (item["rendition_url"] or "") else 1.5)
     metrics = [r["metrics"] for r in results]
     eras = sorted({r["era"] for r in results})
     sources = sorted({r["source"] for r in results})
