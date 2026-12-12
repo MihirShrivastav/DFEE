@@ -7012,12 +7012,19 @@ void test_reversal_stock_tables_load() {
     }
     check(dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / "kodachrome_64.yaml")).has_value(),
           "Kodachrome 64 carries data-sheet tables");
+    const auto v100 = dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / "velvia_100.yaml"));
+    check(v100.has_value(), "Velvia 100 carries data-sheet tables");
+    if (v100) {
+        const auto& d = v100->mirrored.density;   // back() is the dense (unexposed) end
+        check(d[1].back() > d[2].back() && d[2].back() > d[0].back(), "Velvia 100 D-max order G > B > R (AF3-202E)");
+        check(std::abs(d[1].back() - 3.8F) < 0.15F && std::abs(d[0].back() - 3.35F) < 0.15F, "Velvia 100 D-max matches the sheet");
+    }
     std::printf("test_reversal_stock_tables_load passed (%d stocks)\n", loaded);
 }
 
 void test_reversal_clear_film_is_white() {
     const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
-    for (const char* name : {"kodachrome_64", "ektachrome_100"}) {
+    for (const char* name : {"kodachrome_64", "ektachrome_100", "velvia_100"}) {
         const auto t = *dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml")));
         const auto white = dfee::reversal_pixel(t, {}, 1e4F, 1e4F, 1e4F);
         const auto grey = dfee::reversal_pixel(t, {}, 0.18F, 0.18F, 0.18F);

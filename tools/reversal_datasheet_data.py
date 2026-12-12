@@ -63,11 +63,37 @@ SHEETS = {
         "dyes_axes": (400.0, 700.0, 0.0, 1.4),
         "log_h_step": 0.1,
     },
+    "velvia_100": {
+        "source": "Fujifilm AF3-202E (2005), FUJICHROME Velvia 100 Professional [RVP100] Product Information Bulletin, page 8",
+        "page": 7,
+        # Characteristic Curves: frame x 86.04..281.87 = log H -3.5..1.0 (gridlines -3.0 at 107.57,
+        # 1.0 at 281.80), y 347.49..174.22 = D 0..4. R solid, G dash-dot, B dashed, all width 1.0;
+        # each is one path of four Beziers, so the 0.3-wide grid is excluded by stroke width.
+        "curves_frame": (86.04, 174.22, 281.87, 347.49),
+        "curves_axes": (-3.5, 1.0, 0.0, 4.0),
+        "curve_min_items": 3,
+        "curve_width": 1.0,
+        # G, B, R are ordered by their density at the dense end: G highest (3.8, 3.7, 3.35 on the figure).
+        "curve_order_by_dmax": ("green", "blue", "red"),
+        # Spectral Dye Density: gridlines 400..700 nm at x 344.97..522.19 (59.07 per 100 nm), D 0 at
+        # y 596.81 and 1.0 at 477.73. The frame is the plot box, 380.1..720.4 nm and D 0..1.238.
+        # The three dyes are one path with three subpaths, split at each move.
+        "dyes_frame": (333.23, 449.38, 534.26, 596.81),
+        "dyes_axes": (380.13, 720.43, 0.0, 1.238),
+        "dye_width": 1.0,
+        "dye_split": True,
+        "log_h_step": 0.1,
+    },
 }
 
 
-def polylines(page, frame, min_items: int, margin: float = 1.0) -> list[np.ndarray]:
-    """Points of every stroked path inside frame (plus margin) with at least min_items segments."""
+def polylines(page, frame, min_items: int, margin: float = 1.0, width: float | None = None,
+              split: bool = False) -> list[np.ndarray]:
+    """Points of every stroked path inside frame (plus margin) with at least min_items segments.
+
+    width keeps only paths of that stroke width; split breaks a path into its subpaths wherever an
+    item does not start where the previous one ended (a move).
+    """
     x0, y0, x1, y1 = frame
     out = []
     for d in page.get_drawings():
@@ -76,20 +102,33 @@ def polylines(page, frame, min_items: int, margin: float = 1.0) -> list[np.ndarr
             continue
         if len(d["items"]) < min_items or d.get("fill") is not None and d.get("color") is None:
             continue
-        pts = []
+        if width is not None and abs((d.get("width") or 0.0) - width) > 0.05:
+            continue
+        groups, last = [[]], None
         for item in d["items"]:
-            if item[0] == "l":
-                pts += [item[1], item[2]]
-            elif item[0] == "c":   # cubic Bezier: sample along it, the long spans carry the shape
-                p0, p1, p2, p3 = item[1:5]
-                for t in np.linspace(0.0, 1.0, 24):
-                    u = 1.0 - t
-                    pts.append(p0 * (u ** 3) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t ** 3))
-        arr = np.array([(p.x, p.y) for p in pts])
-        _, keep = np.unique(arr.round(3), axis=0, return_index=True)
-        arr = arr[np.sort(keep)]
-        out.append(arr[np.argsort(arr[:, 0])])
+            if split and last is not None and abs(item[1].x - last.x) + abs(item[1].y - last.y) > 0.01:
+                groups.append([])
+            groups[-1].append(item)
+            last = item[-1]
+        for items in groups:
+            out.append(_points(items))
     return out
+
+
+def _points(items) -> np.ndarray:
+    pts = []
+    for item in items:
+        if item[0] == "l":
+            pts += [item[1], item[2]]
+        elif item[0] == "c":   # cubic Bezier: sample along it, the long spans carry the shape
+            p0, p1, p2, p3 = item[1:5]
+            for t in np.linspace(0.0, 1.0, 24):
+                u = 1.0 - t
+                pts.append(p0 * (u ** 3) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t ** 3))
+    arr = np.array([(p.x, p.y) for p in pts])
+    _, keep = np.unique(arr.round(3), axis=0, return_index=True)
+    arr = arr[np.sort(keep)]
+    return arr[np.argsort(arr[:, 0])]
 
 
 def to_axes(points: np.ndarray, frame, axes) -> np.ndarray:
@@ -114,7 +153,8 @@ def main() -> None:
     sheet = SHEETS[stock]
     page = fitz.open(pdf)[sheet["page"]]
 
-    curves = [to_axes(p, sheet["curves_frame"], sheet["curves_axes"]) for p in polylines(page, sheet["curves_frame"], 8)]
+    curves = [to_axes(p, sheet["curves_frame"], sheet["curves_axes"]) for p in polylines(page, sheet["curves_frame"], sheet.get("curve_min_items", 8),
+                                                                                   width=sheet.get("curve_width"))]
     if len(curves) != 3:
         raise RuntimeError(f"expected three characteristic curves, found {len(curves)}")
     curves.sort(key=lambda c: -c[0, 1])
@@ -134,7 +174,8 @@ def main() -> None:
     aim_log_h = {n: float(np.interp(-aim[i], -named[n][:, 1], named[n][:, 0])) for i, n in enumerate(("red", "green", "blue"))}
 
     dye_page = fitz.open(pdf)[sheet.get("dyes_page", sheet["page"])]
-    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], 15)]
+    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], sheet.get("dye_min_items", 15),
+                                                                                       width=sheet.get("dye_width"), split=sheet.get("dye_split", False))]
     # The visual neutral never drops below 0.3; of the dyes, yellow peaks blue, magenta green, cyan red.
     dye_paths = [p for p in dye_paths if p[:, 1].min() < 0.3]
     if len(dye_paths) != 3:
