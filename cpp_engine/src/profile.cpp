@@ -298,6 +298,9 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
     };
     static const std::unordered_set<std::string> kVariableArrayFields{
         "scan.fade_base_oklab",
+        // Reversal density stage (slides): data-sheet curves, aim and a 3x3 crosstalk.
+        "reversal_density.log_h", "reversal_density.red", "reversal_density.green", "reversal_density.blue",
+        "reversal_density.aim", "reversal_density.crosstalk",
         "color_character.palette.anchors",
         "color_character.palette.anchor_weights",
     };

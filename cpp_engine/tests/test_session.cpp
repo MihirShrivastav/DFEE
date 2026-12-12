@@ -883,6 +883,60 @@ void test_scan_auto_balance_reported() {
     std::cout << "test_scan_auto_balance_reported passed\n";
 }
 
+// Slides (reversal stage, Kodachrome 64): the film exposure shows instead of being printed
+// back, Auto scan sets levels but keeps the slide's colour, and export matches the preview.
+void test_reversal_slide_session() {
+    const auto file = write_scene("reversal_slide", 0, 160, 120);
+    dfee::EngineSession session(kRepoRoot);
+    const auto request_for = [&](const std::string& stock, float ev) {
+        auto r = develop_scan_request(file);
+        r.stock = stock;
+        r.effect_pipeline_version = "filmic_v5";
+        r.scan_auto = true;
+        r.film_exposure_ev = ev;
+        return r;
+    };
+    const auto mean_of = [](const auto& result) {
+        const auto m = cv::mean(decode_jpeg(result.jpeg_bytes));
+        return (m[0] + m[1] + m[2]) / 3.0;
+    };
+    const auto slide0 = session.render_preview(request_for("kodachrome_64", 0.0F));
+    const auto slide1 = session.render_preview(request_for("kodachrome_64", 1.0F));
+    const auto neg0 = session.render_preview(request_for("portra_400", 0.0F));
+    const auto neg1 = session.render_preview(request_for("portra_400", 1.0F));
+    expect(slide0.ok && slide1.ok && neg0.ok && neg1.ok, "slide and negative render");
+    std::cout << "  +1 EV mean change: slide " << mean_of(slide1) - mean_of(slide0)
+              << ", negative " << mean_of(neg1) - mean_of(neg0) << '\n';
+    expect(mean_of(slide1) - mean_of(slide0) > 12.0, "a slide a stop over is thinner and brighter");
+    expect(std::abs(mean_of(neg1) - mean_of(neg0)) < 6.0, "a negative a stop over is printed back");
+    expect(slide1.scan_auto_balance.measured && slide1.scan_auto_balance.warmth == 0.0F &&
+               slide1.scan_auto_balance.tint == 0.0F && slide1.scan_auto_balance.print_back_ev == 0.0F,
+           "Auto scan keeps a slide's colour and does not print it back");
+    expect(neg1.scan_auto_balance.print_back_ev > 0.5F, "Auto scan prints a negative back");
+
+    const auto output = kFixtureDir / "session_test_reversal_slide_output.png";
+    auto look = request_for("kodachrome_64", 0.5F);
+    auto proxy_req = proxy_request(look);
+    proxy_req.max_edge = 160;
+    const auto proxy = session.render_look_proxy(proxy_req);
+    expect(proxy.ok, "slide proxy: " + proxy.error.detail);
+    dfee::NativeExportRequest export_request;
+    static_cast<dfee::NativePreviewRenderRequest&>(export_request) = look;
+    export_request.export_format = "png16";
+    export_request.output_path = output;
+    const auto exported = session.export_image(export_request);
+    expect(exported.ok, "slide export: " + exported.error.detail);
+    cv::Mat exported8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+    const auto diff = compare_images(proxy_to_bgr(proxy), exported8);
+    std::cout << "  slide preview/export: mean " << diff.mean_abs << ", max " << diff.max_abs << '\n';
+    expect(diff.mean_abs < 1.0 && diff.max_abs <= 8, "slide preview/export agreement");
+    std::error_code ignored;
+    std::filesystem::remove(output, ignored);
+    std::filesystem::remove(file);
+    std::cout << "test_reversal_slide_session passed\n";
+}
+
 void test_develop_scan_preview_export_parity() {
     const auto file = write_scene("develop_scan_parity", 0, 128, 96);
     const auto output = kFixtureDir / "session_test_develop_scan_output.png";
@@ -1909,6 +1963,7 @@ int main(int argc, char** argv) {
         }
         test_develop_scan_session_identity_and_effect();
         test_scan_auto_balance_reported();
+        test_reversal_slide_session();
         test_develop_scan_preview_export_parity();
         test_develop_scan_crop_uses_full_frame();
         test_light_character_tiff_is_noop();

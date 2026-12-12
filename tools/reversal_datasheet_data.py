@@ -1,0 +1,169 @@
+"""Digitise a colour reversal (slide) film data sheet for the reversal density stage.
+
+Reads the vector paths of a data sheet's Characteristic Curves and Spectral-Dye-Density
+figures (Kodak sheets of the 2000s are vector PDFs, so no pixel tracing is needed) and
+prints a reversal_density YAML block for profiles/stocks/<stock>.yaml:
+
+- reversal_density.log_h / red / green / blue: Status A density against log10 exposure
+  (lux-seconds), read from the Characteristic Curves paths. Beyond the plotted ends the
+  stage holds the end values (D-max in the shadows, clear film in the highlights).
+- reversal_density.aim: Status A density of the exposure whose green density is
+  AIM_GREEN (1.0 above clear film, the print model's LAD convention), read on all three
+  curves at that exposure, so a neutral of normal exposure projects neutral.
+- reversal_density.crosstalk: 3x3, rows Status A channel (R, G, B), columns dye
+  (C, M, Y), diagonal 1, from the Spectral-Dye-Density paths and the ISO 5-3 Status A
+  products (the same method as tools/print_2383_data.py).
+
+An overlay PNG (the figure with the sampled points drawn over it) is written next to the
+output so the trace can be checked by eye.
+
+Usage (python with PyMuPDF and numpy):
+    python tools/reversal_datasheet_data.py STOCK PDF OVERLAY_PNG
+STOCK is a key of SHEETS below.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from print_2383_data import STATUS_A  # noqa: E402  ISO 5-3 Status A log spectral products
+
+AIM_ABOVE_CLEAR = 1.0
+
+# Per data sheet: page index, figure frames in PDF points (x0, y0, x1, y1) with the axis
+# values at the frame edges, and how to tell the curves apart.
+SHEETS = {
+    "kodachrome_64": {
+        "source": "Kodak E-55 (June 2009), KODACHROME 25, 64, and 200 Professional Film, page 4",
+        "page": 3,
+        # Characteristic Curves: frame x 72.1..256.6 = log E -3..1, y 302.0..117.5 = D 0..4.
+        "curves_frame": (72.1, 117.5, 256.6, 302.0),
+        "curves_axes": (-3.0, 1.0, 0.0, 4.0),
+        # R, G, B are ordered by their density at the dense (left) end: R highest.
+        "curve_order_by_dmax": ("red", "green", "blue"),
+        # Spectral-Dye-Density: x 350.8..535.1 = 400..700 nm, y 304.0..176.9 = D 0..1.
+        "dyes_frame": (350.8, 119.6, 535.1, 304.0),
+        "dyes_axes": (400.0, 700.0, 0.0, 1.0),
+        "log_h_step": 0.1,
+    },
+}
+
+
+def polylines(page, frame, min_items: int) -> list[np.ndarray]:
+    """Points of every stroked path inside frame with at least min_items segments."""
+    x0, y0, x1, y1 = frame
+    out = []
+    for d in page.get_drawings():
+        r = d["rect"]
+        if r.x0 < x0 - 1 or r.x1 > x1 + 1 or r.y0 < y0 - 1 or r.y1 > y1 + 1 or len(d["items"]) < min_items:
+            continue
+        pts = []
+        for item in d["items"]:
+            if item[0] == "l":
+                pts += [item[1], item[2]]
+            elif item[0] == "c":   # cubic Bezier: sample along it, the long spans carry the shape
+                p0, p1, p2, p3 = item[1:5]
+                for t in np.linspace(0.0, 1.0, 24):
+                    u = 1.0 - t
+                    pts.append(p0 * (u ** 3) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t ** 3))
+        arr = np.array([(p.x, p.y) for p in pts])
+        _, keep = np.unique(arr.round(3), axis=0, return_index=True)
+        arr = arr[np.sort(keep)]
+        out.append(arr[np.argsort(arr[:, 0])])
+    return out
+
+
+def to_axes(points: np.ndarray, frame, axes) -> np.ndarray:
+    x0, y0, x1, y1 = frame
+    ax0, ax1, ay0, ay1 = axes
+    x = ax0 + (ax1 - ax0) * (points[:, 0] - x0) / (x1 - x0)
+    y = ay0 + (ay1 - ay0) * (y1 - points[:, 1]) / (y1 - y0)
+    return np.stack([x, y], axis=1)
+
+
+def band_density(wl: np.ndarray, dye: np.ndarray, band: dict[int, float]) -> float:
+    w = np.array(sorted(band))
+    weights = 10.0 ** (np.array([band[k] for k in w]) - 5.0)
+    transmission = 10.0 ** (-np.interp(w, wl, dye))
+    return float(-np.log10((weights * transmission).sum() / weights.sum()))
+
+
+def main() -> None:
+    import fitz  # PyMuPDF
+
+    stock, pdf, overlay = sys.argv[1], sys.argv[2], sys.argv[3]
+    sheet = SHEETS[stock]
+    page = fitz.open(pdf)[sheet["page"]]
+
+    curves = [to_axes(p, sheet["curves_frame"], sheet["curves_axes"]) for p in polylines(page, sheet["curves_frame"], 8)]
+    if len(curves) != 3:
+        raise RuntimeError(f"expected three characteristic curves, found {len(curves)}")
+    curves.sort(key=lambda c: -c[0, 1])
+    named = dict(zip(sheet["curve_order_by_dmax"], curves))
+    lo = max(c[0, 0] for c in curves)
+    hi = min(c[-1, 0] for c in curves)
+    step = sheet["log_h_step"]
+    grid = np.round(np.arange(np.ceil(lo / step) * step, hi + 1e-6, step), 3)
+    tables = {}
+    for name in ("red", "green", "blue"):
+        c = named[name]
+        tables[name] = np.minimum.accumulate(np.interp(grid, c[:, 0], c[:, 1]))  # density falls with exposure
+
+    clear_green = tables["green"][-1]
+    aim_target = clear_green + AIM_ABOVE_CLEAR
+    g = named["green"]
+    aim_log_h = float(np.interp(-aim_target, -g[:, 1], g[:, 0]))
+    aim = [float(np.interp(aim_log_h, named[n][:, 0], named[n][:, 1])) for n in ("red", "green", "blue")]
+
+    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(page, sheet["dyes_frame"], 15)]
+    if len(dye_paths) != 4:
+        raise RuntimeError(f"expected four spectral paths (C, M, Y, visual neutral), found {len(dye_paths)}")
+    # The visual neutral never drops below 0.5; of the dyes, yellow peaks blue, magenta green, cyan red.
+    dye_paths = [p for p in dye_paths if p[:, 1].min() < 0.3]
+    peak = {i: p[np.argmax(p[:, 1]), 0] for i, p in enumerate(dye_paths)}
+    order = sorted(peak, key=peak.get)
+    dyes = {name: dye_paths[i] for name, i in zip(("yellow", "magenta", "cyan"), order)}
+    own = {"cyan": "red", "magenta": "green", "yellow": "blue"}
+    matrix = []
+    for channel in ("red", "green", "blue"):
+        for dye in ("cyan", "magenta", "yellow"):
+            p = dyes[dye]
+            matrix.append(band_density(p[:, 0], p[:, 1], STATUS_A[channel]) /
+                          band_density(p[:, 0], p[:, 1], STATUS_A[own[dye]]))
+
+    # Overlay for checking the trace by eye.
+    shape = page.new_shape()
+    for name, colour in (("red", (1, 0, 0)), ("green", (0, 0.6, 0)), ("blue", (0, 0, 1))):
+        x0, y0, x1, y1 = sheet["curves_frame"]
+        ax0, ax1, ay0, ay1 = sheet["curves_axes"]
+        for e, d in zip(grid, tables[name]):
+            shape.draw_circle(fitz.Point(x0 + (e - ax0) / (ax1 - ax0) * (x1 - x0), y1 - (d - ay0) / (ay1 - ay0) * (y1 - y0)), 1.4)
+            shape.finish(color=colour, width=0.5)
+    shape.commit()
+    clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
+                     sheet["dyes_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+    page.get_pixmap(dpi=150, clip=clip).save(overlay)
+
+    def fmt(values) -> str:
+        return "[" + ", ".join(f"{v:.3f}" for v in values) + "]"
+
+    print("reversal_density:")
+    print(f"  # {sheet['source']}: Characteristic Curves (Status A), read from the PDF's vector paths")
+    print("  # by tools/reversal_datasheet_data.py. log_h is log10 lux-seconds.")
+    print(f"  log_h: {fmt(grid)}")
+    for name in ("red", "green", "blue"):
+        print(f"  {name}: {fmt(tables[name])}")
+    print(f"  # Derived: the three curves at log H {aim_log_h:+.3f}, where green is {AIM_ABOVE_CLEAR:.1f} above clear film.")
+    print(f"  aim: {fmt(aim)}")
+    print("  # Derived: Status A rows (R, G, B) x dye columns (C, M, Y) from the Spectral-Dye-Density paths.")
+    print(f"  crosstalk: {fmt(matrix)}")
+    print(f"# D-max R/G/B {tables['red'][0]:.2f}/{tables['green'][0]:.2f}/{tables['blue'][0]:.2f}, "
+          f"clear {tables['red'][-1]:.2f}/{tables['green'][-1]:.2f}/{tables['blue'][-1]:.2f}; "
+          f"dye peaks nm: " + ", ".join(f"{n} {dyes[n][np.argmax(dyes[n][:, 1]), 0]:.0f}" for n in dyes))
+
+
+if __name__ == "__main__":
+    main()

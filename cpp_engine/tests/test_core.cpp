@@ -6996,6 +6996,25 @@ void test_reversal_rendered_input_blend() {
     check(reversal_test::tone_out(plan, input) == input, "zero strength is identity");
 }
 
+void test_reversal_stock_tables_load() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    int loaded = 0;
+    for (const char* name : {"kodachrome_64", "ektachrome_100", "provia_100f", "velvia_50", "velvia_100", "astia_100"}) {
+        const auto tables = dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml")));
+        if (!tables) continue;
+        ++loaded;
+        const auto& m = tables->mirrored;
+        for (std::size_t c = 0; c < 3; ++c) {
+            check(m.density[c].back() >= 3.0F && m.density[c].front() <= 0.3F, std::string(name) + ": D-max >= 3.0 and clear film <= 0.3");
+            for (std::size_t i = 1; i < m.density[c].size(); ++i)
+                check(m.density[c][i] >= m.density[c][i - 1], std::string(name) + ": slide density falls with exposure");
+        }
+    }
+    check(dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / "kodachrome_64.yaml")).has_value(),
+          "Kodachrome 64 carries data-sheet tables");
+    std::printf("test_reversal_stock_tables_load passed (%d stocks)\n", loaded);
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -7338,6 +7357,7 @@ int main() {
         test_print_density_identity_at_zero_strength();
         test_print_density_dispatch();
         test_reversal_density_tables();
+        test_reversal_stock_tables_load();
         test_reversal_plan_rules();
         test_reversal_stage_exposure_is_real();
         test_reversal_auto_scan_keeps_color();
