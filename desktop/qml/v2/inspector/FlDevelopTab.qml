@@ -37,7 +37,9 @@ Column {
         label: "Auto scan"
         enabled: tab.hasFilm
         checked: engine.filmControls.scan_auto === true
-        tip: "Sets the black point, white point and gray balance automatically."
+        tip: engine.currentStockIsSlide
+             ? "Sets the black and white points from the slide. The slide's colour is kept."
+             : "Sets the black point, white point and gray balance automatically."
         onToggled: engine.setFilmControl("scan_auto", !checked)
     }
     // How far Auto scan prints an over- or underexposed negative back toward normal

@@ -150,6 +150,31 @@ Column {
         fromLabel: "Darker"; toLabel: "Brighter"
         tip: "Sets how much light reaches the film, in stops."
     }
+    // A slide is the positive: over- or underexposure stays on it as a thin or dense slide,
+    // unless Auto scan is printing this stock back (slides still on the negative stage).
+    Text {
+        objectName: "slideExposureNote"
+        readonly property real ev: Number(engine.filmControls.film_exposure_ev) || 0
+        readonly property bool printedBack: engine.filmControls.scan_auto === true
+            && Math.abs(Number(engine.scanAutoBalance.printBackEv) || 0) >= 0.05
+        visible: top.hasFilm && engine.currentStockIsSlide && Math.abs(ev) >= 0.05 && !printedBack
+        x: 12
+        width: parent.width - 24
+        text: {
+            const a = Math.abs(ev);
+            const thirds = Math.round(a * 3);
+            let n;
+            if (Math.abs(a * 3 - thirds) < 0.02) {
+                const whole = Math.floor(thirds / 3), part = ["", "⅓", "⅔"][thirds % 3];
+                n = (whole > 0 ? String(whole) : "") + part;
+            } else {
+                n = a.toFixed(1);
+            }
+            return "Slide " + n + (a <= 1.0 + 1e-6 ? " stop " : " stops ") + (ev > 0 ? "thin" : "dense");
+        }
+        color: Theme.textCaption
+        font.pixelSize: Theme.fontCaption
+    }
     Item {
         width: parent.width
         height: Theme.segmentBarHeight

@@ -47,6 +47,8 @@ class EngineController : public QObject {
     Q_PROPERTY(bool currentStockMonochrome READ currentStockMonochrome NOTIFY stockChanged)
     // Print films print from colour negatives only (catalog group "negative"; "none" is not).
     Q_PROPERTY(bool currentStockIsNegative READ currentStockIsNegative NOTIFY stockChanged)
+    // Slides (colour reversal): the film is the positive, so Exposure shows on it.
+    Q_PROPERTY(bool currentStockIsSlide READ currentStockIsSlide NOTIFY stockChanged)
     // The chosen print stock's pipeline ("print_density_v1", "print_v2" or "") and its
     // default timing {print_density, print_light_c/m/y}, which the timing sliders reset to.
     Q_PROPERTY(QString printPipeline READ printPipeline NOTIFY filmControlsChanged)
@@ -138,6 +140,7 @@ public:
     bool grainResolving() const { return grainResolving_; }
     bool currentStockMonochrome() const;
     bool currentStockIsNegative() const;
+    bool currentStockIsSlide() const { return reversalStocks_.value(stockId_, false); }
     QString printPipeline() const;
     QVariantMap printDefaultTiming() const;
     QVariantMap shootingLight() const;

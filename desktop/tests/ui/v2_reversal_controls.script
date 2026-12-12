@@ -1,0 +1,37 @@
+# Slides: the Exposure caption reads the slide as dense or thin (nothing prints it back),
+# the negative's "Prints back" caption stays hidden, and Auto scan's tip says it keeps the
+# slide's colour. Switching to a negative and back restores each.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+stock:kodachrome_64
+wait:300
+expect:engine.currentStockIsSlide=true
+control:film_exposure_ev=-0.3333
+waitfor:slideExposureNote.visible=true,10000
+expect:slideExposureNote.text=Slide ⅓ stop dense
+control:film_exposure_ev=1
+expect:slideExposureNote.text=Slide 1 stop thin
+control:film_exposure_ev=1.5
+expect:slideExposureNote.text=Slide 1.5 stops thin
+control:film_exposure_ev=0
+expect:slideExposureNote.visible=false
+control:film_exposure_ev=1
+click:inspectorTab_develop@0.5,0.5
+wait:150
+expect:scanAutoSwitch.checked=true
+expect:scanAutoSwitch.tip=Sets the black and white points from the slide. The slide's colour is kept.
+waitfor:engine.scanAutoBalance.measured=true,30000
+expect:scanPrintBack.visible=false
+stock:portra_400
+waitfor:scanPrintBack.visible=true,30000
+expect:engine.currentStockIsSlide=false
+expect:scanAutoSwitch.tip=Sets the black point, white point and gray balance automatically.
+click:inspectorTab_film@0.5,0.5
+wait:150
+expect:ctl_film_exposure_ev.visible=true
+expect:slideExposureNote.visible=false
+stock:kodachrome_64
+# The caption waits for this stock's own Auto scan report (Portra's print-back is stale).
+waitfor:slideExposureNote.visible=true,30000
+expect:slideExposureNote.text=Slide 1 stop thin
+quit
