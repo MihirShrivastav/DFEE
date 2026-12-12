@@ -1546,16 +1546,23 @@ Image apply_reversal_stage(const Image& rgb_linear, const FilmResponsePlan& resp
     };
     const float lift = std::clamp(response.shadow_lift_norm, -1.0F, 1.0F);
     const bool do_shadow = std::abs(lift) > 1.0e-3F;
+    // Film exposure headroom (developed TIFF pushed over): as on the curve path, the highlights
+    // are handed to the stock in full, so an overexposed slide thins to clear film.
+    const float headroom = response.preserve_film_exposure_headroom
+        ? smoothstep01(0.0F, 1.0F, response.material_exposure_ev) : 0.0F;
     Image out(rgb_linear.width, rgb_linear.height, 3);
     parallel_for_index(static_cast<std::ptrdiff_t>(rgb_linear.pixel_count()), [&](std::ptrdiff_t pidx) {
         const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
         std::array<float, 3> dye{};
         for (int c = 0; c < 3; ++c) dye[static_cast<std::size_t>(c)] = dye_at(c, rgb_linear.pixels[b + static_cast<std::size_t>(c)]);
         const auto slide = reversal_project(tables, dye);
+        const float luma = std::max(0.0F, 0.2126F * rgb_linear.pixels[b] + 0.7152F * rgb_linear.pixels[b + 1U] +
+                                              0.0722F * rgb_linear.pixels[b + 2U]);
+        const float k = headroom > 0.0F ? tone_k + (1.0F - tone_k) * headroom * smoothstep01(0.5F, 1.0F, luma) : tone_k;
         for (std::size_t c = 0; c < 3; ++c) {
             const float in_tone = std::pow(std::max(rgb_linear.pixels[b + c], 0.0F), 1.0F / 2.2F);
             const float slide_tone = std::pow(std::max(slide[c], 0.0F), 1.0F / 2.2F);
-            float tone = std::max(0.0F, in_tone + tone_k * (slide_tone - in_tone));
+            float tone = std::max(0.0F, in_tone + k * (slide_tone - in_tone));
             if (do_shadow) tone = std::clamp(shadow_toe(std::clamp(tone, 0.0F, 1.0F), lift), 0.0F, 1.0F);
             out.pixels[b + c] = std::pow(tone, 2.2F);
         }
@@ -1573,6 +1580,9 @@ Image FilmRenderer::apply_film_tone_response(
         throw std::invalid_argument("apply_film_tone_response expects a 3-channel RGB image");
     }
 
+    if (response.use_reversal_stage && response.reversal_tables) {
+        return apply_reversal_stage(rgb_linear, response);   // before `toned`: no dead full frame
+    }
     Image toned(rgb_linear.width, rgb_linear.height, 3);
     constexpr std::size_t kToneLutSize = 16384U;
     std::array<float, 3> alpha{};
@@ -1580,9 +1590,6 @@ Image FilmRenderer::apply_film_tone_response(
     std::array<float, 3> mid{};
     std::array<float, 3> shoulder_k{};
     std::array<std::vector<float>, 3> tone_luts{};
-    if (response.use_reversal_stage && response.reversal_tables) {
-        return apply_reversal_stage(rgb_linear, response);
-    }
     if (response.use_characteristic_curve) {
         // ---- Stock-authored, luminance-based characteristic curve ----
         // Film sensitivity has already been placed by the pre-film exposure stage. Evaluate the

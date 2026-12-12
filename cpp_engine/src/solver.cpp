@@ -848,6 +848,10 @@ RenderPlan RenderPlanSolver::solve(
                     plan.film_response.use_negative_stage = false;
                     plan.film_response.recentre_ref_ev = 0.0F;
                     plan.film_response.use_reversal_stage = true;
+                    // raw_baseline_strength reconciles the old curve path with the RAW baseline;
+                    // on the density stage a partial blend lets scene-linear highlights leak past
+                    // clear film, so only Strength scales it (TIFF input is set later by the session).
+                    plan.film_response.tone_response_strength = std::clamp(profile_strength, 0.0F, 1.0F);
                     plan.film_response.reversal_tables = std::make_shared<const ReversalDensityTables>(std::move(*tables));
                     plan.film_response.reversal_settings = ReversalSettings{
                         .contrast = std::clamp(controls.film_contrast / 100.0F - 1.0F, -1.0F, 1.0F),

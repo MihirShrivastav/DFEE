@@ -7015,6 +7015,41 @@ void test_reversal_stock_tables_load() {
     std::printf("test_reversal_stock_tables_load passed (%d stocks)\n", loaded);
 }
 
+void test_reversal_clear_film_is_white() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    for (const char* name : {"kodachrome_64", "ektachrome_100"}) {
+        const auto t = *dfee::load_reversal_density_tables(dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml")));
+        const auto white = dfee::reversal_pixel(t, {}, 1e4F, 1e4F, 1e4F);
+        const auto grey = dfee::reversal_pixel(t, {}, 0.18F, 0.18F, 0.18F);
+        const float wmax = std::max({white[0], white[1], white[2]}), wmin = std::min({white[0], white[1], white[2]});
+        check(wmin > 0.9F * wmax, std::string(name) + ": clear film projects to neutral white");
+        for (int c = 0; c < 3; ++c) check(std::abs(grey[c] - 0.18F) < 0.01F, std::string(name) + ": mid-grey projects neutral");
+    }
+}
+
+void test_reversal_raw_highlights_end_at_clear_film() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto stock = dfee::load_film_stock_profile(stocks / "kodachrome_64.yaml");
+    const auto t = *dfee::load_reversal_density_tables(stock);
+    const float clear = dfee::reversal_pixel(t, {}, 1e4F, 1e4F, 1e4F)[1];
+    const auto plan = reversal_test::solve(stock, 3.0F);
+    check(reversal_test::tone_out(plan, 8.0F) <= clear * 1.02F, "a RAW slide's highlights end at clear film");
+}
+
+void test_reversal_tiff_exposure_headroom() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto stock = dfee::load_film_stock_profile(stocks / "kodachrome_64.yaml");
+    const auto t = *dfee::load_reversal_density_tables(stock);
+    const float clear = dfee::reversal_pixel(t, {}, 1e4F, 1e4F, 1e4F)[1];
+    auto plan = reversal_test::solve(stock, 2.0F, "rendered");
+    plan.film_response.tone_response_strength = 0.3F;
+    plan.film_response.preserve_film_exposure_headroom = true;
+    plan.film_response.material_exposure_ev = 2.0F;
+    check(reversal_test::tone_out(plan, 4.0F) <= clear * 1.05F, "a TIFF slide pushed over thins to clear film, not past it");
+    plan.film_response.preserve_film_exposure_headroom = false;
+    check(reversal_test::tone_out(plan, 0.18F) > 0.0F, "headroom off still renders");
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -7363,6 +7398,9 @@ int main() {
         test_reversal_auto_scan_keeps_color();
         test_reversal_extremes();
         test_reversal_rendered_input_blend();
+        test_reversal_clear_film_is_white();
+        test_reversal_raw_highlights_end_at_clear_film();
+        test_reversal_tiff_exposure_headroom();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

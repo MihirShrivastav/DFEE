@@ -7,9 +7,9 @@ prints a reversal_density YAML block for profiles/stocks/<stock>.yaml:
 - reversal_density.log_h / red / green / blue: Status A density against log10 exposure
   (lux-seconds), read from the Characteristic Curves paths. Beyond the plotted ends the
   stage holds the end values (D-max in the shadows, clear film in the highlights).
-- reversal_density.aim: Status A density of the exposure whose green density is
-  AIM_GREEN (1.0 above clear film, the print model's LAD convention), read on all three
-  curves at that exposure, so a neutral of normal exposure projects neutral.
+- reversal_density.aim: each layer's clear film + 1.0 (the print model's LAD convention,
+  balanced on clear film as a slide scanner is), so mid-grey and clear film both project
+  neutral.
 - reversal_density.crosstalk: 3x3, rows Status A channel (R, G, B), columns dye
   (C, M, Y), diagonal 1, from the Spectral-Dye-Density paths and the ISO 5-3 Status A
   products (the same method as tools/print_2383_data.py).
@@ -128,11 +128,10 @@ def main() -> None:
         c = named[name]
         tables[name] = np.minimum.accumulate(np.interp(grid, c[:, 0], c[:, 1]))  # density falls with exposure
 
-    clear_green = tables["green"][-1]
-    aim_target = clear_green + AIM_ABOVE_CLEAR
-    g = named["green"]
-    aim_log_h = float(np.interp(-aim_target, -g[:, 1], g[:, 0]))
-    aim = [float(np.interp(aim_log_h, named[n][:, 0], named[n][:, 1])) for n in ("red", "green", "blue")]
+    # Each layer's aim is its own clear film + 1.0, as a scanner balances on clear film: grey and
+    # clear film both project neutral, and the stock's colour comes from curve shape and crosstalk.
+    aim = [float(tables[n][-1] + AIM_ABOVE_CLEAR) for n in ("red", "green", "blue")]
+    aim_log_h = {n: float(np.interp(-aim[i], -named[n][:, 1], named[n][:, 0])) for i, n in enumerate(("red", "green", "blue"))}
 
     dye_page = fitz.open(pdf)[sheet.get("dyes_page", sheet["page"])]
     dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], 15)]
@@ -177,7 +176,8 @@ def main() -> None:
     print(f"  log_h: {fmt(grid)}")
     for name in ("red", "green", "blue"):
         print(f"  {name}: {fmt(tables[name])}")
-    print(f"  # Derived: the three curves at log H {aim_log_h:+.3f}, where green is {AIM_ABOVE_CLEAR:.1f} above clear film.")
+    print(f"  # Derived: each layer {AIM_ABOVE_CLEAR:.1f} above its own clear film (log H R/G/B "
+          f"{aim_log_h['red']:+.3f}/{aim_log_h['green']:+.3f}/{aim_log_h['blue']:+.3f}).")
     print(f"  aim: {fmt(aim)}")
     print("  # Derived: Status A rows (R, G, B) x dye columns (C, M, Y) from the Spectral-Dye-Density paths.")
     print(f"  crosstalk: {fmt(matrix)}")

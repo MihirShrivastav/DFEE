@@ -22,7 +22,7 @@ The digitiser is `tools/reversal_datasheet_data.py kodachrome_64 <pdf> <overlay.
 2. **Axes.** It maps those points to axis units through the frame, which has ticks at log E −2, −1, 0 and D 1, 2, 3.
 3. **Channel names.** It names the curves by their density at the dense end: R highest, then G, then B. The sheet's own labels agree.
 4. **Table.** It resamples all three curves on a shared grid from log H −2.4 to 0.3, in 0.1 steps, which is the range all three cover.
-5. **Aim.** The aim is the three densities at the exposure where green is 1.0 above clear film. That exposure is log H −0.866. A neutral exposed there projects to display mid-grey, the same convention as the print model's LAD grey.
+5. **Aim.** Each layer's aim is its own clear film + 1.0, the print model's LAD convention, balanced on clear film as a slide scanner is. Mid-grey and clear film then both project neutral, and the stock's colour comes from curve shape and crosstalk. Reached at log H −0.755 (R), −0.866 (G) and −0.932 (B). An earlier aim, all three curves read at green's aim exposure, left clear film orange (linear 1.40 / 1.00 / 0.84); the final review caught it.
 6. **Crosstalk.** It reads the cyan, magenta and yellow dye paths from the Spectral-Dye-Density figure. It weights them by the ISO 5-3 Status A products, using the code from `tools/print_2383_data.py`, and divides each by its density in its own band, so the diagonal is 1.
 
 The overlay `kodachrome64-reversal-data-overlay.png` plots the sampled points over the figure. All three channels sit on Kodak's strokes.
@@ -32,9 +32,9 @@ The overlay `kodachrome64-reversal-data-overlay.png` plots the sampled points ov
 | Number | Value | Kind | Trust |
 | --- | --- | --- | --- |
 | D-max R/G/B (log H −2.4) | 3.68 / 3.45 / 3.33 | manufacturer data | Read from the plotted end of each curve. The real D-max at lower exposure is unplotted. The stage holds these values beyond the end. |
-| Clear film R/G/B (log H 0.3) | 0.19 / 0.20 / 0.21 | manufacturer data | The plotted end of each curve. |
+| Clear film R/G/B (log H 0.3) | 0.19 / 0.20 / 0.21 | manufacturer data | The plotted end of the shared grid. Red is still falling there (0.211 to 0.189 over the last 0.1 log H), so this is the truncation point, not a measured D-min. |
 | Curve shape | 28 samples per channel | manufacturer data | Within a stroke width (about ±0.02 D, ±0.02 log H) of the figure. The figure shows typical coatings, not a given roll. |
-| Aim | 1.387 / 1.203 / 1.105 | derived | The "1.0 above clear film" grey is a modelling convention, not a Kodak aim. |
+| Aim | 1.189 / 1.203 / 1.208 | derived | Each layer 1.0 above its own clear film: a modelling convention, not a Kodak aim. |
 | Crosstalk | R row 1, 0.207, 0.002; G row 0.049, 1, 0.066; B row 0.115, 0.271, 1 | derived | The dye curves are visually normalised and plotted from 420 nm. Band densities below 420 nm reuse the end value. |
 
 ## What it does not cover
