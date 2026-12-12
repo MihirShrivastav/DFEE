@@ -49,16 +49,32 @@ SHEETS = {
         "dyes_axes": (400.0, 700.0, 0.0, 1.0),
         "log_h_step": 0.1,
     },
+    "ektachrome_100": {
+        "source": "Kodak Alaris E-4000 (August 2018), KODAK PROFESSIONAL EKTACHROME Film E100, pages 3-4",
+        "page": 2,
+        # Characteristic Curves (page 3): ticks give x 368.7..553.9 = log E -3..1, y 543.0..358.6 = D 0..4.
+        "curves_frame": (368.7, 358.6, 553.9, 543.0),
+        "curves_axes": (-3.0, 1.0, 0.0, 4.0),
+        # B, G, R are ordered by their density at the dense end: B highest (labels on the figure).
+        "curve_order_by_dmax": ("blue", "green", "red"),
+        # Spectral-Dye-Density (page 4): x 70.6..271.1 = 400..700 nm, y 501.1..349.7 = D 0..1.4.
+        "dyes_page": 3,
+        "dyes_frame": (70.6, 349.7, 271.1, 501.1),
+        "dyes_axes": (400.0, 700.0, 0.0, 1.4),
+        "log_h_step": 0.1,
+    },
 }
 
 
-def polylines(page, frame, min_items: int) -> list[np.ndarray]:
-    """Points of every stroked path inside frame with at least min_items segments."""
+def polylines(page, frame, min_items: int, margin: float = 1.0) -> list[np.ndarray]:
+    """Points of every stroked path inside frame (plus margin) with at least min_items segments."""
     x0, y0, x1, y1 = frame
     out = []
     for d in page.get_drawings():
         r = d["rect"]
-        if r.x0 < x0 - 1 or r.x1 > x1 + 1 or r.y0 < y0 - 1 or r.y1 > y1 + 1 or len(d["items"]) < min_items:
+        if r.x0 < x0 - margin or r.x1 > x1 + margin or r.y0 < y0 - margin or r.y1 > y1 + margin:
+            continue
+        if len(d["items"]) < min_items or d.get("fill") is not None and d.get("color") is None:
             continue
         pts = []
         for item in d["items"]:
@@ -118,11 +134,12 @@ def main() -> None:
     aim_log_h = float(np.interp(-aim_target, -g[:, 1], g[:, 0]))
     aim = [float(np.interp(aim_log_h, named[n][:, 0], named[n][:, 1])) for n in ("red", "green", "blue")]
 
-    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(page, sheet["dyes_frame"], 15)]
-    if len(dye_paths) != 4:
-        raise RuntimeError(f"expected four spectral paths (C, M, Y, visual neutral), found {len(dye_paths)}")
-    # The visual neutral never drops below 0.5; of the dyes, yellow peaks blue, magenta green, cyan red.
+    dye_page = fitz.open(pdf)[sheet.get("dyes_page", sheet["page"])]
+    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], 15)]
+    # The visual neutral never drops below 0.3; of the dyes, yellow peaks blue, magenta green, cyan red.
     dye_paths = [p for p in dye_paths if p[:, 1].min() < 0.3]
+    if len(dye_paths) != 3:
+        raise RuntimeError(f"expected three dye paths (C, M, Y), found {len(dye_paths)}")
     peak = {i: p[np.argmax(p[:, 1]), 0] for i, p in enumerate(dye_paths)}
     order = sorted(peak, key=peak.get)
     dyes = {name: dye_paths[i] for name, i in zip(("yellow", "magenta", "cyan"), order)}
@@ -143,8 +160,12 @@ def main() -> None:
             shape.draw_circle(fitz.Point(x0 + (e - ax0) / (ax1 - ax0) * (x1 - x0), y1 - (d - ay0) / (ay1 - ay0) * (y1 - y0)), 1.4)
             shape.finish(color=colour, width=0.5)
     shape.commit()
-    clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
-                     sheet["dyes_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+    if "dyes_page" in sheet:
+        clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
+                         sheet["curves_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+    else:
+        clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
+                         sheet["dyes_frame"][2] + 10, sheet["curves_frame"][3] + 30)
     page.get_pixmap(dpi=150, clip=clip).save(overlay)
 
     def fmt(values) -> str:
