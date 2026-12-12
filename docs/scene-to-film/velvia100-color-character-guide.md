@@ -185,8 +185,10 @@ A render fails the Velvia 100 character if any of these holds on the 19-photo re
 
 - The reversal density comes from AF3-202E (Task 1 of
   `docs/superpowers/plans/2026-12-13-velvia100-profile.md`).
-- The colour fit and its review are recorded in
-  `docs/film-look-development/velvia100-reversal-review-01.md`.
+- Colour fit (2026-12-13): one authored round (r1) against the corpus. Red and green chroma gain
+  were trimmed and yellow-green muting raised. All nine failure criteria pass on the review sheet.
+  See `docs/film-look-development/velvia100-reversal-review-01.md`.
+- Later: Velvia 50 on the same route; twilight and tungsten behaviour; reciprocity.
 
 ## Source Register
 

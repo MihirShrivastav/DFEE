@@ -44,7 +44,7 @@ color_response:
 hue_saturation_response:
   saturation_boost: 1.55
   red_orange_midtone_compression: 0.14
-  yellow_green_muting: 0.04
+  yellow_green_muting: 0.08
   cyan_blue_highlight_compression: 0.14
   neon_compression: 0.45
   highlight_desaturation: 0.18
@@ -117,9 +117,9 @@ compression:
   threshold: 0.42
   crosstalk: 0.4
 hue_chroma_gain:
-  green: 0.12
+  green: 0.02
   yellow: 0.08
-  red: 0.10
+  red: 0.02
   blue: 0.04
 crossover:
   # Velvia 100 is also red/green-emphasized and ultra-high saturation, with
