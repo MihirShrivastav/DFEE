@@ -421,6 +421,12 @@ camera route and view for attribution; no automatic exposure matching.
 - Color follow-up: [K64-C design](kodachrome64-color-design-v1.md) is implemented
   in [25](implementation-25.md), with a separately versioned candidate and actual
   atlas/photo review. Final stock acceptance remains held.
+- Reversal stage (2026-12): K64 now renders through per-layer Status A density
+  curves digitised from Kodak E-55, so clear film projects white and slide
+  exposure behaves like a slide. The authored colour was refitted once against
+  100 measured Commons scans; see
+  [reversal review 01](../film-look-development/kodachrome64-reversal-review-01.md).
+  The corpus is web scans, so its deltas are indicative, not a target.
 - Later: independent K64 texture controls, acutance research, explicit film-balance
   behavior, broader capture support, preview/export parity and versioned app delivery.
 

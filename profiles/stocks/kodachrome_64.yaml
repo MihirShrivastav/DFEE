@@ -49,7 +49,7 @@ color_response:
   blue_cast_suppression: 0.2
   green_magenta_stabilization: 0.35
 hue_saturation_response:
-  saturation_boost: 1.20
+  saturation_boost: 1.05
   red_orange_midtone_compression: 0.22
   yellow_green_muting: 0.08
   cyan_blue_highlight_compression: 0.20
@@ -136,7 +136,7 @@ authored_character:
   # ultramarine blues; greens and cyans muted and dark, which makes the reds sing.
   # Authored starting point for review, not a measurement: see
   # docs/film-look-development/v2-stock-color-profiles.md.
-  default_edit_json: '{"version":2,"palette":{"red":{"hue":-10.5,"chroma":0.128,"depth":-0.078},"orange":{"hue":-3.0,"chroma":0.064,"depth":-0.026},"yellow":{"hue":-4.5,"chroma":0.096,"depth":-0.026},"green":{"hue":-4.5,"chroma":-0.24,"depth":-0.019},"cyan":{"hue":4.5,"chroma":-0.032,"depth":-0.052},"blue":{"hue":4.5,"chroma":0.064,"depth":-0.078},"magenta":{"hue":-4.5}}}'
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-10.5,"chroma":0.064,"depth":-0.052},"orange":{"hue":-3.0,"chroma":0.064,"depth":-0.026},"yellow":{"hue":-4.5,"chroma":0.064,"depth":-0.026},"green":{"hue":-4.5,"chroma":-0.24,"depth":-0.019},"cyan":{"hue":4.5,"chroma":-0.032,"depth":-0.052},"blue":{"hue":4.5,"chroma":0.064,"depth":-0.078},"magenta":{"hue":-4.5}}}'
 characteristic_curve:
   # Kodak Kodachrome 64 (KR/PKR, K-14): a distinctly dense, contrast-forward
   # transparency with deep but graded blacks. Its published sensitometric
