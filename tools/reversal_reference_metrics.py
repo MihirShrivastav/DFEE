@@ -1,4 +1,4 @@
-"""Kodachrome reference corpus: provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -7,10 +7,12 @@ References are studied and measured only: no reference image is committed or shi
 Commands (python with numpy and Pillow; run from a scratch directory, the downloads are
 untrusted data):
     python tools/reversal_reference_metrics.py --self-test
-    python tools/reversal_reference_metrics.py register OUT_REGISTER.json
-        Builds the provenance register from Wikimedia Commons files whose title,
-        description or categories name Kodachrome 64 (licence, author, date, source URL).
-    python tools/reversal_reference_metrics.py corpus REGISTER.json WORK_DIR OUT_METRICS.json
+    python tools/reversal_reference_metrics.py register [--stock STOCK] OUT_REGISTER.json
+        Builds the provenance register (licence, author, date, source URL) from Wikimedia Commons
+        files, and for Velvia 100 also Openverse's Creative Commons Flickr index, whose text or
+        tags name the film and none of the excluded films/processes (FILMS). Default stock:
+        kodachrome_64.
+    python tools/reversal_reference_metrics.py corpus [--stock STOCK] REGISTER.json WORK_DIR OUT_METRICS.json
         Fetches each register item's 800 px rendition into WORK_DIR, measures it, writes
         per-item metrics and corpus aggregates, keeps at most 12 small crops in
         WORK_DIR/crops and deletes the rest.
@@ -120,6 +122,25 @@ def self_test() -> None:
     assert abs(fam["skin"]["l50"] - 0.80) < 0.03, fam["skin"]["l50"]
     assert abs(m["neutral_cast"]["mid"][0]) < 0.003 and abs(m["neutral_cast"]["mid"][1]) < 0.003
     assert 0.0 <= m["shadow_depth_l"] < 0.6
+
+    # Velvia 100 corpus filter, Flickr id parsing and cross-source de-duplication.
+    v = FILMS["velvia_100"]
+    assert eligible({"title": "Velvia Badlands (Velvia 100)", "tags": ["645"]}, v)
+    assert eligible({"title": "GF670W+ RVP100", "tags": []}, v)
+    assert not eligible({"title": "Morning, Velvia 100F", "tags": []}, v)
+    assert not eligible({"title": "Velvia 100 xpro", "tags": ["crossprocessed"]}, v)
+    assert not eligible({"title": "Lake", "tags": ["velvia50", "velvia 100"]}, v)
+    assert eligible({"title": "Pier, Velvia 100 f/8", "tags": []}, v)
+    assert not eligible({"title": "Ostia Diana f Velvia 100 X-process", "tags": []}, v)
+    assert not eligible({"title": "Velvia 100", "tags": ["xprocess", "lomography"]}, v)
+    assert not eligible({"title": "Mill Valley, Velvia 100", "tags": ["kodakportra800"]}, v)
+    assert not eligible({"title": "Damaged Fuji Velvia 100", "tags": ["expiredfilm"]}, v)
+    assert eligible({"title": "Kodachrome 64 slide, Utah", "tags": []}, FILMS["kodachrome_64"])
+    assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
+    assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
+    items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
+             {"flickr_id": None, "source": "commons"}]
+    assert len(dedupe(items)) == 2 and dedupe(items)[0]["source"] == "commons"
     print("self-test passed")
 
 
@@ -151,7 +172,33 @@ def _strip(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip()
 
 
-K64 = re.compile(r"kodachrome\s*64|\bK-?64\b|\bPKR\b|\bKR\s?64\b", re.I)
+FILMS = {
+    "kodachrome_64": {
+        "claimed_film": "Kodachrome 64",
+        "film_re": re.compile(r"kodachrome\s*64|\bK-?64\b|\bPKR\b|\bKR\s?64\b", re.I),
+        "exclude_re": None,
+        "commons_queries": ['"Kodachrome 64"'],
+        "openverse_queries": [],
+        "min_year": 1974,          # Kodachrome 64 was introduced in 1974
+        "total": 100,
+        "caps": {"vehicle": 25, "city_only": 30},
+    },
+    "velvia_100": {
+        "claimed_film": "Fujichrome Velvia 100 (RVP100)",
+        "film_re": re.compile(r"velvia\s*100(?!\s*f(?![/\d.]))|rvp\s*100(?!\s*f(?![/\d.]))|fujivelvia100(?!f)", re.I),
+        # Cross-processed frames, Velvia 100F (a different film), Velvia 50, other Fuji slides, frames
+        # also tagged with another film, and expired or damaged film.
+        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|100\s*f\b(?![/\d.])|rvp\s*100\s*f\b(?![/\d.])|velvia\s*50|rvp\s*50|provia|astia"
+                                r"|portra|ektar|kodachrome|ektachrome|superia|cinestill|redscale|lomochrome|expired|damaged", re.I),
+        "commons_queries": ['"Velvia 100"'],
+        "openverse_queries": ["velvia 100", "velvia100", "rvp100", "fuji velvia 100", "fujichrome velvia 100",
+                              "velvia 100 slide"],
+        "min_year": 2005,          # RVP100 was introduced in 2005 (Velvia 100F, a different film, in 2003)
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40},   # Velvia is a landscape film: keep people, flora, city in play
+    },
+}
+K64 = FILMS["kodachrome_64"]["film_re"]
 EDITED = re.compile(r"restor|retouch|colou?r[- ]correct|edited|enhanc|digitally (cleaned|repaired)", re.I)
 FADED = re.compile(r"\bfaded\b|colou?r shift", re.I)
 SUBJECTS = {
@@ -164,11 +211,54 @@ SUBJECTS = {
 }
 
 
-def build_register(out_path: str) -> None:
+def _text(item: dict) -> str:
+    return " ".join([item.get("title") or "", item.get("description") or "", item.get("categories") or "",
+                     " ".join(item.get("tags") or [])])
+
+
+def eligible(item: dict, film: dict) -> bool:
+    """The item names the film, names none of the excluded films or processes, and is not edited."""
+    text = _text(item)
+    if not film["film_re"].search(text):
+        return False
+    if film["exclude_re"] is not None and film["exclude_re"].search(text):
+        return False
+    return not EDITED.search(text)
+
+
+def flickr_id(text: str) -> str | None:
+    m = re.search(r"flickr\.com/photos/[^/\s\"']+/(\d+)", text or "")
+    return m.group(1) if m else None
+
+
+def dedupe(items: list[dict]) -> list[dict]:
+    """One item per Flickr photo, preferring the Commons copy (its provenance is fuller)."""
+    ordered = sorted(items, key=lambda i: i.get("source") != "commons")
+    seen, out = set(), []
+    for item in ordered:
+        fid = item.get("flickr_id")
+        if fid is not None:
+            if fid in seen:
+                continue
+            seen.add(fid)
+        out.append(item)
+    return out
+
+
+def _subjects(text: str) -> list[str]:
+    return [k for k, pat in SUBJECTS.items() if re.search(pat, text, re.I)]
+
+
+def _year(date: str) -> int | None:
+    m = re.search(r"(19[3-9]\d|20[0-2]\d)", date or "")
+    return int(m.group(1)) if m else None
+
+
+def commons_items(query: str) -> list[dict]:
     titles: list[str] = []
     offset = 0
     while offset is not None and len(titles) < 600:
-        d = _api({"action": "query", "list": "search", "srsearch": '"Kodachrome 64"', "srnamespace": 6,
+        d = _api({"action": "query", "list": "search", "srsearch": query, "srnamespace": 6,
                   "srlimit": 100, "sroffset": offset})
         if "query" not in d:   # Commons may refuse deep offsets; keep what was listed
             print("search stopped:", d.get("error", {}).get("code", d))
@@ -185,32 +275,89 @@ def build_register(out_path: str) -> None:
             if info.get("mime") not in ("image/jpeg", "image/png", "image/tiff"):
                 continue
             meta = info.get("extmetadata", {})
-            desc = _strip(meta.get("ImageDescription", {}).get("value", ""))
-            cats = " ".join(c["title"] for c in page.get("categories", []))
-            text = " ".join((page["title"], desc, cats))
-            if not K64.search(text):
-                continue
+            credit = meta.get("Credit", {}).get("value", "") + " " + meta.get("ImageDescription", {}).get("value", "")
             date = _strip(meta.get("DateTimeOriginal", {}).get("value", ""))
-            year = re.search(r"(19[3-9]\d|20[0-2]\d)", date)
             items.append({
+                "source": "commons",
                 "title": page["title"],
                 "source_url": info.get("descriptionurl"),
                 "rendition_url": info.get("thumburl"),
                 "licence": _strip(meta.get("LicenseShortName", {}).get("value", "")),
                 "author": _strip(meta.get("Artist", {}).get("value", ""))[:120],
                 "date": date[:40],
-                "year": int(year.group(1)) if year else None,
-                "claimed_film": "Kodachrome 64",
-                "claim_text": K64.search(text).group(0),
-                "subjects": [k for k, pat in SUBJECTS.items() if re.search(pat, text, re.I)],
-                "flags": [f for f, pat in (("possibly_edited", EDITED), ("possibly_faded", FADED)) if pat.search(text)],
-                "description": desc[:240],
+                "year": _year(date),
+                "description": _strip(meta.get("ImageDescription", {}).get("value", ""))[:240],
+                "categories": " ".join(c["title"] for c in page.get("categories", [])),
+                "tags": [],
+                "flickr_id": flickr_id(credit),
             })
         time.sleep(2.0)
+    return items
+
+
+def _flickr_rendition(url: str) -> str:
+    """Flickr static URLs carry a size suffix; ask for the 640 px rendition (_z)."""
+    return re.sub(r"_[a-z](\.jpe?g)$", r"_z\1", url) if "staticflickr.com" in (url or "") else url
+
+
+def openverse_items(query: str) -> list[dict]:
+    """Anonymous Openverse image search (at most 240 results a query), Flickr results only."""
+    items = []
+    for page in range(1, 13):
+        url = "https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(
+            {"q": query, "page": page, "page_size": 20, "source": "flickr"})
+        try:
+            d = json.loads(_fetch(url))
+        except Exception as exc:  # noqa: BLE001 - the anonymous page limit ends the query
+            print("openverse stopped:", query, page, exc)
+            break
+        for r in d.get("results", []):
+            items.append({
+                "source": "openverse",
+                "title": r.get("title") or "",
+                "source_url": r.get("foreign_landing_url"),
+                "rendition_url": _flickr_rendition(r.get("url")),
+                "licence": f"{r.get('license', '')} {r.get('license_version', '')}".strip(),
+                "licence_url": r.get("license_url"),
+                "author": (r.get("creator") or "")[:120],
+                "date": "",
+                "year": None,
+                "description": "",
+                "categories": "",
+                "tags": [t["name"] for t in (r.get("tags") or [])],
+                "flickr_id": flickr_id(r.get("foreign_landing_url") or ""),
+            })
+        if page >= (d.get("page_count") or 0):
+            break
+        time.sleep(1.5)
+    return items
+
+
+def build_register(out_path: str, stock: str = "kodachrome_64") -> None:
+    film = FILMS[stock]
+    found = []
+    for q in film["commons_queries"]:
+        found += commons_items(q)
+    for q in film["openverse_queries"]:
+        found += openverse_items(q)
+    kept = [i for i in found if eligible(i, film)]
+    unique = dedupe(kept)
+    items = []
+    for i in unique:
+        text = _text(i)
+        i["claimed_film"] = film["claimed_film"]
+        i["claim_text"] = film["film_re"].search(text).group(0)
+        i["subjects"] = _subjects(text)
+        i["flags"] = [f for f, pat in (("possibly_edited", EDITED), ("possibly_faded", FADED)) if pat.search(text)]
+        i.pop("categories", None)
+        items.append(i)
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"source": "Wikimedia Commons search \"Kodachrome 64\" (file namespace)",
-                   "built": time.strftime("%Y-%m-%d"), "count": len(items), "items": items}, f, indent=1)
-    print(f"register: {len(items)} items -> {out_path}")
+        json.dump({"stock": stock, "sources": {"commons": film["commons_queries"], "openverse": film["openverse_queries"]},
+                   "built": time.strftime("%Y-%m-%d"), "count": len(items),
+                   "dropped": {"excluded": len(found) - len(kept), "duplicate": len(kept) - len(unique)},
+                   "by_source": {s: sum(1 for i in items if i["source"] == s) for s in ("commons", "openverse")},
+                   "items": items}, f, indent=1)
+    print(f"register: {len(items)} items ({len(found) - len(kept)} excluded, {len(kept) - len(unique)} duplicates) -> {out_path}")
 
 
 # ---- Corpus metrics ----
@@ -241,47 +388,57 @@ def aggregate(per_item: list[dict]) -> dict:
     return out
 
 
-def select(items: list[dict], total: int = 100) -> list[dict]:
-    """A subject-balanced sample: Commons' Kodachrome 64 files are mostly railways and streets.
-    Flagged (edited/faded) items, items without a rendition, and items dated before 1974 (when
-    Kodachrome 64 was introduced) are left out; then portraits, flora, sky and landscape come
-    first, vehicles are capped at 25 and city-only views at 30. Deterministic (register order)."""
-    ok = [i for i in items if not i["flags"] and i["rendition_url"] and not (i["year"] and i["year"] < 1974)]
+def select(items: list[dict], film: dict | None = None) -> list[dict]:
+    """A subject-balanced sample. Flagged (edited/faded) items, items without a rendition and items
+    dated before the film existed are left out; portraits, flora, sky and landscape come first.
+    Kodachrome 64 (Commons: mostly railways and streets) caps vehicles at 25 and city-only views at
+    30; Velvia 100 caps landscapes at 40% so people, flora and city frames still count.
+    Deterministic (register order within each rank)."""
+    film = film or FILMS["kodachrome_64"]
+    total, caps = film["total"], film["caps"]
+    ok = [i for i in items if not i["flags"] and i["rendition_url"] and not (i["year"] and i["year"] < film["min_year"])]
     rank = {"portrait": 0, "flora": 1, "sky": 2, "landscape": 3}
     ok.sort(key=lambda i: min([rank.get(s, 9) for s in i["subjects"]] or [9]))
-    chosen, vehicles, city = [], 0, 0
+    landscape_cap = int(caps.get("landscape_fraction", 1.0) * total)
+    chosen, vehicles, city, landscape = [], 0, 0, 0
     for i in ok:
         if len(chosen) >= total:
             break
-        if "vehicle" in i["subjects"]:
-            if vehicles >= 25:
+        if "vehicle" in i["subjects"] and "vehicle" in caps:
+            if vehicles >= caps["vehicle"]:
                 continue
             vehicles += 1
-        elif i["subjects"] == ["city"]:
-            if city >= 30:
+        elif i["subjects"] == ["city"] and "city_only" in caps:
+            if city >= caps["city_only"]:
                 continue
             city += 1
+        if "landscape" in i["subjects"]:
+            if landscape >= landscape_cap:
+                continue
+            landscape += 1
         chosen.append(i)
     return chosen
 
 
-def run_corpus(register_path: str, work: str, out_path: str) -> None:
+def run_corpus(register_path: str, work: str, out_path: str, stock: str = "kodachrome_64") -> None:
     from PIL import Image
 
     reg = json.load(open(register_path, encoding="utf-8"))
     os.makedirs(os.path.join(work, "crops"), exist_ok=True)
-    results, kept = [], 0
-    for item in select(reg["items"]):
+    results, kept, failed = [], 0, 0
+    for item in select(reg["items"], FILMS[stock]):
         try:
             data = _fetch(item["rendition_url"])
             img = Image.open(io.BytesIO(data)).convert("RGB")
         except Exception as exc:  # noqa: BLE001 - one bad file does not stop the corpus
             print("skip", item["title"], exc)
+            failed += 1
             continue
         rgb = np.asarray(img)
         m = measure(rgb)
         era = f"{(item['year'] // 10) * 10}s" if item["year"] else "unknown"
-        results.append({"title": item["title"], "era": era, "subjects": item["subjects"], "metrics": m})
+        source = item.get("source", "commons")
+        results.append({"title": item["title"], "source": source, "era": era, "subjects": item["subjects"], "metrics": m})
         if kept < 12:
             img.thumbnail((256, 256))
             img.save(os.path.join(work, "crops", f"ref_{kept:02d}.jpg"), quality=85)
@@ -289,21 +446,26 @@ def run_corpus(register_path: str, work: str, out_path: str) -> None:
         time.sleep(1.5)
     metrics = [r["metrics"] for r in results]
     eras = sorted({r["era"] for r in results})
+    sources = sorted({r["source"] for r in results})
     out = {
         "register": os.path.basename(register_path),
+        "stock": stock,
         "measured": len(results),
+        "failed": failed,
         "excluded_flagged": sum(1 for i in reg["items"] if i["flags"]),
         "aggregate": aggregate(metrics),
+        "by_source": {s: aggregate([r["metrics"] for r in results if r["source"] == s])
+                      for s in sources if sum(1 for r in results if r["source"] == s) >= 5},
         "by_era": {e: aggregate([r["metrics"] for r in results if r["era"] == e])
                    for e in eras if sum(1 for r in results if r["era"] == e) >= 5},
-        "items": [{"title": r["title"], "era": r["era"], "subjects": r["subjects"],
+        "items": [{"title": r["title"], "source": r["source"], "era": r["era"], "subjects": r["subjects"],
                    "shadow_depth_l": r["metrics"]["shadow_depth_l"],
                    "family_c50": {k: v["c50"] for k, v in r["metrics"]["families"].items() if v["share"] >= 0.01}}
                   for r in results],
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1)
-    print(f"measured {len(results)} items -> {out_path}")
+    print(f"measured {len(results)} items, failed: {failed} -> {out_path}")
 
 
 def measure_files(paths: list[str]) -> None:
@@ -315,8 +477,12 @@ def measure_files(paths: list[str]) -> None:
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         self_test()
+    elif len(sys.argv) >= 5 and sys.argv[1] == "register" and sys.argv[2] == "--stock":
+        build_register(sys.argv[4], sys.argv[3])
     elif len(sys.argv) >= 3 and sys.argv[1] == "register":
         build_register(sys.argv[2])
+    elif len(sys.argv) >= 7 and sys.argv[1] == "corpus" and sys.argv[2] == "--stock":
+        run_corpus(sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[3])
     elif len(sys.argv) >= 5 and sys.argv[1] == "corpus":
         run_corpus(sys.argv[2], sys.argv[3], sys.argv[4])
     elif len(sys.argv) >= 3 and sys.argv[1] == "measure":
