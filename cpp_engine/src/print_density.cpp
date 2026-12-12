@@ -109,22 +109,20 @@ float paper_black_shape(float density, float d_max, float paper_black) {
 
 }  // namespace
 
-PrintDensityTables load_print_density_tables(const PrintStockProfile& profile) {
+PrintDensityTables build_density_tables(std::vector<float> log_h, std::array<std::vector<float>, 3> density,
+                                        const std::array<float, 3>& aim, const std::array<float, 9>& crosstalk) {
     PrintDensityTables t;
-    t.log_h = read_array(profile, "density.log_h");
-    const char* rows[3] = {"density.red", "density.green", "density.blue"};
-    for (std::size_t c = 0; c < 3; ++c) t.density[c] = read_array(profile, rows[c]);
-    const auto lad = read_array(profile, "density.lad");
-    const auto xt = read_array(profile, "density.crosstalk");
-    if (t.log_h.size() < 4 || lad.size() != 3 || xt.size() != 9) throw std::runtime_error("print density tables malformed");
+    t.log_h = std::move(log_h);
+    t.density = std::move(density);
+    if (t.log_h.size() < 4) throw std::runtime_error("print density tables malformed");
     for (std::size_t i = 1; i < t.log_h.size(); ++i) {
         if (!(t.log_h[i] > t.log_h[i - 1])) throw std::runtime_error("print density log_h must increase");
     }
     for (std::size_t c = 0; c < 3; ++c) {
         if (t.density[c].size() != t.log_h.size()) throw std::runtime_error("print density row length mismatch");
-        t.lad[c] = lad[c];
     }
-    std::copy(xt.begin(), xt.end(), t.crosstalk.begin());
+    t.lad = aim;
+    t.crosstalk = crosstalk;
 
     // Kodak's curves are integral densities of a neutral exposure: integral = M * analytical
     // with every layer at the same log H. Remove the crosstalk per sample.
@@ -149,6 +147,22 @@ PrintDensityTables load_print_density_tables(const PrintStockProfile& profile) {
     }
     return t;
 }
+
+PrintDensityTables load_print_density_tables(const PrintStockProfile& profile) {
+    std::array<std::vector<float>, 3> density;
+    const char* rows[3] = {"density.red", "density.green", "density.blue"};
+    for (std::size_t c = 0; c < 3; ++c) density[c] = read_array(profile, rows[c]);
+    const auto lad = read_array(profile, "density.lad");
+    const auto xt = read_array(profile, "density.crosstalk");
+    if (lad.size() != 3 || xt.size() != 9) throw std::runtime_error("print density tables malformed");
+    std::array<float, 3> aim{};
+    std::array<float, 9> crosstalk{};
+    std::copy(lad.begin(), lad.end(), aim.begin());
+    std::copy(xt.begin(), xt.end(), crosstalk.begin());
+    return build_density_tables(read_array(profile, "density.log_h"), std::move(density), aim, crosstalk);
+}
+
+float print_analytical_at(const PrintDensityTables& t, int channel, float log_h) { return analytical_at(t, channel, log_h); }
 
 float print_density_at(const PrintDensityTables& t, int channel, float log_h) {
     const auto& y = t.density[static_cast<std::size_t>(channel)];

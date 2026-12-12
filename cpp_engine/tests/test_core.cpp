@@ -11,6 +11,7 @@
 #include "dfee/light_character.hpp"
 #include "dfee/develop_scan.hpp"
 #include "dfee/print_density.hpp"
+#include "dfee/reversal_density.hpp"
 #include "dfee/profile.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
@@ -6828,6 +6829,48 @@ void test_print_density_identity_at_zero_strength() {
     check(out.pixels == in.pixels, "print strength 0 is exact identity");
 }
 
+// ---- Reversal density (slides) ----
+namespace reversal_test {
+// Synthetic slide: D-max about 3.75, clear film about 0.15, the same curve in all three layers.
+dfee::ReversalDensityTables synthetic_tables() {
+    std::vector<float> log_h;
+    std::array<std::vector<float>, 3> density;
+    for (float e = -3.0F; e <= 1.0001F; e += 0.25F) {
+        log_h.push_back(e);
+        const float d = 0.15F + 3.6F / (1.0F + std::exp(4.0F * (e + 1.0F)));
+        for (auto& row : density) row.push_back(d);
+    }
+    return dfee::build_reversal_density_tables(log_h, density, {1.15F, 1.15F, 1.15F}, {1, 0, 0, 0, 1, 0, 0, 0, 1});
+}
+}  // namespace reversal_test
+
+void test_reversal_density_tables() {
+    const auto t = reversal_test::synthetic_tables();
+    const dfee::ReversalSettings flat{};
+    const auto grey = dfee::reversal_pixel(t, flat, 0.18F, 0.18F, 0.18F);
+    for (int c = 0; c < 3; ++c) check(std::abs(grey[c] - 0.18F) < 0.01F, "slide prints mid-grey at display mid-grey");
+    float previous = -1.0F;
+    for (int i = 0; i < 64; ++i) {
+        const float v = 0.001F * std::pow(10.0F, 4.0F * static_cast<float>(i) / 63.0F);
+        const float out = dfee::reversal_pixel(t, flat, v, v, v)[1];
+        check(std::isfinite(out) && out > previous, "slide output rises with exposure");
+        previous = out;
+    }
+    check(dfee::reversal_pixel(t, flat, 1e-6F, 1e-6F, 1e-6F)[1] < 0.01F, "deep shadow reaches D-max black");
+    const float clear = dfee::reversal_pixel(t, flat, 1e4F, 1e4F, 1e4F)[1];
+    check(std::abs(dfee::reversal_pixel(t, flat, 100.0F, 100.0F, 100.0F)[1] - clear) < 0.03F, "highlights reach clear film");
+    dfee::ReversalSettings hard;
+    hard.contrast = 1.0F;
+    check(dfee::reversal_pixel(t, hard, 0.36F, 0.36F, 0.36F)[1] > dfee::reversal_pixel(t, flat, 0.36F, 0.36F, 0.36F)[1] &&
+              dfee::reversal_pixel(t, hard, 0.09F, 0.09F, 0.09F)[1] < dfee::reversal_pixel(t, flat, 0.09F, 0.09F, 0.09F)[1],
+          "contrast steepens the slide about grey");
+    dfee::ReversalSettings rolled;
+    rolled.highlight_rolloff = 1.0F;
+    check(dfee::reversal_pixel(t, rolled, 1.44F, 1.44F, 1.44F)[1] < dfee::reversal_pixel(t, flat, 1.44F, 1.44F, 1.44F)[1],
+          "highlight rolloff compresses highlights");
+    check(std::abs(dfee::reversal_pixel(t, rolled, 0.18F, 0.18F, 0.18F)[1] - grey[1]) < 1e-4F, "rolloff leaves grey");
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -7169,6 +7212,7 @@ int main() {
         test_print_v2_unchanged();
         test_print_density_identity_at_zero_strength();
         test_print_density_dispatch();
+        test_reversal_density_tables();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

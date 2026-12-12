@@ -32,6 +32,12 @@ struct PrintDensityTables {
 // Reads density.* from a print profile and derives the analytical curves and base timing.
 // Throws std::runtime_error if the tables are missing or malformed.
 [[nodiscard]] PrintDensityTables load_print_density_tables(const PrintStockProfile& profile);
+// The same from arrays: log_h increasing, Status A density of a neutral exposure per channel,
+// the Status A aim that projects to display mid-grey, and the crosstalk (rows R G B, cols C M Y).
+[[nodiscard]] PrintDensityTables build_density_tables(std::vector<float> log_h, std::array<std::vector<float>, 3> density,
+                                                      const std::array<float, 3>& aim, const std::array<float, 9>& crosstalk);
+// Per-dye analytical density at a layer log exposure (monotone cubic, flat beyond the ends).
+[[nodiscard]] float print_analytical_at(const PrintDensityTables& tables, int channel, float log_h);
 
 // Status A integral density of the neutral-exposure table (monotone cubic, flat beyond the ends).
 [[nodiscard]] float print_density_at(const PrintDensityTables& tables, int channel, float log_h);
