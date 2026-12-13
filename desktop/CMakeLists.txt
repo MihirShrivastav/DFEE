@@ -51,6 +51,8 @@ qt_add_executable(DFEE
     src/ImageInfo.h
     src/StockCatalog.cpp
     src/StockCatalog.h
+    src/SpotModel.cpp
+    src/SpotModel.h
     src/WindowChrome.cpp
     src/WindowChrome.h
 )
@@ -248,3 +250,18 @@ qt_add_executable(export_tests
 target_include_directories(export_tests PRIVATE src)
 target_link_libraries(export_tests PRIVATE Qt6::Core Qt6::Test dfee_core)
 add_test(NAME export_tests COMMAND export_tests)
+
+qt_add_executable(spot_model_tests
+    tests/spot_model_test.cpp
+    src/SpotModel.cpp
+    src/SpotModel.h
+    src/EditStore.cpp
+    src/EditStore.h
+)
+target_include_directories(spot_model_tests PRIVATE src)
+target_link_libraries(spot_model_tests PRIVATE Qt6::Core Qt6::Gui Qt6::Sql Qt6::Test dfee_core)
+add_test(NAME spot_model_tests COMMAND spot_model_tests)
+add_custom_command(TARGET spot_model_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:spot_model_tests>/sqldrivers
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::QSQLiteDriverPlugin>
+            $<TARGET_FILE_DIR:spot_model_tests>/sqldrivers)

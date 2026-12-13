@@ -288,6 +288,21 @@ void RenderWorker::exportImage(const dfee::NativeExportRequest& request)
                               Qt::QueuedConnection, Q_ARG(QString, msg));
 }
 
+void RenderWorker::suggestSpotSource(const dfee::NativeSpotSourceRequest& request, const QString& file, const QString& id)
+{
+    dfee::NativeSpotSourceResponse response;
+    try {
+        response = session_->suggest_spot_source(request);
+    } catch (const std::exception& e) {
+        response.ok = false;
+        qWarning().noquote() << "DFEE spot source failed" << e.what();
+    }
+    QMetaObject::invokeMethod(controller_, "onSpotSourceSuggested", Qt::QueuedConnection,
+                              Q_ARG(QString, file), Q_ARG(QString, id), Q_ARG(bool, response.ok),
+                              Q_ARG(double, static_cast<double>(response.source_dx)),
+                              Q_ARG(double, static_cast<double>(response.source_dy)));
+}
+
 void RenderWorker::resolveAutoGrain(const dfee::NativePreviewRenderRequest& request)
 {
     try {
@@ -316,7 +331,8 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
                           << "monotonic_ms=" + QString::number(elapsed.msecsSinceReference());
     }
     try {
-        if (detailMaxEdge > 1024) {
+        // Visualize Spots is drawn by the preview path only.
+        if (detailMaxEdge > 1024 && !request.visualize_spots) {
             dfee::NativeLookProxyRequest detail;
             detail.look = request;
             detail.max_edge = std::min(detailMaxEdge, 2048);
@@ -378,8 +394,11 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
         qDebug() << "SELFTEST preview" << img.width() << img.height();
     }
 
-    // The detail view renders a proxy, which does not measure Auto scan.
+    // The detail view renders a proxy, which does not measure Auto scan or report spots.
     const bool hasAutoBalance = detailMaxEdge <= 1024;
+    const bool hasSpotModes = detailMaxEdge <= 1024 || request.visualize_spots;
+    QStringList spotModes;
+    for (const auto& mode : resp.spot_modes) spotModes.append(QString::fromStdString(mode));
     const QVariantMap autoBalance{
             {QStringLiteral("measured"), resp.scan_auto_balance.measured},
             {QStringLiteral("warmth"), static_cast<double>(resp.scan_auto_balance.warmth)},
@@ -415,7 +434,8 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
     }
 
     QMetaObject::invokeMethod(controller_, [controller = controller_, provider = provider_, revision,
-                                               img, autoBalance, hasAutoBalance, hr, hg, hb, scope]() {
+                                               img, autoBalance, hasAutoBalance, spotModes, hasSpotModes,
+                                               hr, hg, hb, scope]() {
             if (!controller->shouldPublishPreview(revision)) {
                 if (qEnvironmentVariableIsSet("DFEE_PREVIEW_TIMINGS"))
                     qInfo().noquote() << "DFEE preview revision discarded revision=" + QString::number(revision);
@@ -423,6 +443,7 @@ void RenderWorker::doRender(const dfee::NativePreviewRenderRequest& request, int
             }
             if (provider) provider->setImage(img);
             if (hasAutoBalance) controller->onScanAutoBalance(autoBalance);
+            if (hasSpotModes) controller->onSpotModes(spotModes);
             if (!img.isNull()) controller->onHistogram(hr, hg, hb, scope);
             controller->onPreviewReady(revision);
     }, Qt::QueuedConnection);

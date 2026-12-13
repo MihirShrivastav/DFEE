@@ -39,6 +39,9 @@ public slots:
     // Resolves Auto grain through the same native solver without rendering.
     void resolveAutoGrain(const dfee::NativePreviewRenderRequest& request);
 
+    // Chooses a source patch for a newly placed spot (stored with it by the controller).
+    void suggestSpotSource(const dfee::NativeSpotSourceRequest& request, const QString& file, const QString& id);
+
     // Stores a prefetch built on the prefetch thread into the session (fix 6b).
     void installPrefetch(const std::shared_ptr<dfee::EngineSession::PrefetchBuild>& build,
                          const QString& file, const QString& buildStatus, qint64 buildMs);

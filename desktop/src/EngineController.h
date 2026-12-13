@@ -43,6 +43,12 @@ class EngineController : public QObject {
     Q_PROPERTY(double filmExposure READ filmExposure WRITE setFilmExposure NOTIFY paramsChanged)
     Q_PROPERTY(double shadowLift READ shadowLift WRITE setShadowLift NOTIFY paramsChanged)
     Q_PROPERTY(QVariantMap filmControls READ filmControls NOTIFY filmControlsChanged)
+    // Spot removal: the open photo's spots (normalised source coordinates), the mode
+    // each one used in the last preview, and the Visualize Spots view (never saved).
+    Q_PROPERTY(QVariantList spots READ spots NOTIFY filmControlsChanged)
+    Q_PROPERTY(QStringList spotModes READ spotModes NOTIFY spotModesChanged)
+    Q_PROPERTY(bool visualizeSpots READ visualizeSpots WRITE setVisualizeSpots NOTIFY visualizeSpotsChanged)
+    Q_PROPERTY(double visualizeSpotsThreshold READ visualizeSpotsThreshold WRITE setVisualizeSpotsThreshold NOTIFY visualizeSpotsChanged)
     Q_PROPERTY(bool grainResolving READ grainResolving NOTIFY grainResolvingChanged)
     Q_PROPERTY(bool currentStockMonochrome READ currentStockMonochrome NOTIFY stockChanged)
     // Print films print from colour negatives only (catalog group "negative"; "none" is not).
@@ -214,6 +220,27 @@ public:
     Q_INVOKABLE void setCrop(double x, double y, double w, double h);
     Q_INVOKABLE void rotateQuadrant(int steps);
     Q_INVOKABLE void resetGeometry();
+
+    // Spot removal. Coordinates are normalised to the source photo (before crop and
+    // rotation); radius is a fraction of its long edge.
+    QVariantList spots() const { return filmControls_.value(QStringLiteral("spots")).toList(); }
+    QStringList spotModes() const { return spotModes_; }
+    bool visualizeSpots() const { return visualizeSpots_; }
+    void setVisualizeSpots(bool on);
+    double visualizeSpotsThreshold() const { return visualizeSpotsThreshold_; }
+    void setVisualizeSpotsThreshold(double threshold);
+    // Adds a spot, records one history step and asks the engine for a source patch.
+    Q_INVOKABLE QString addSpot(double x, double y, double radius);
+    // fields: x, y, radius, mode, source_dx, source_dy, feather, opacity; "commit": false
+    // renders without recording (during a drag), true or absent records one step.
+    Q_INVOKABLE void updateSpot(const QString& id, const QVariantMap& fields);
+    Q_INVOKABLE void removeSpot(const QString& id);
+    Q_INVOKABLE void clearSpots();
+    // Replaces the spots of the given photos with this photo's; returns photos updated.
+    Q_INVOKABLE int syncSpotsTo(const QStringList& photoPaths);
+    Q_INVOKABLE QPointF sourceToView(double x, double y) const;
+    Q_INVOKABLE QPointF viewToSource(double x, double y) const;
+    Q_INVOKABLE double sourceLongEdgeToViewWidth(double radius) const;
     void beginLightroomRoundTrip(const QString& tiffPath);
 
     bool hasImage() const { return hasImage_; }
@@ -300,6 +327,8 @@ public:
     }
     Q_INVOKABLE void onPreviewReady(quint64 revision);
     Q_INVOKABLE void onScanAutoBalance(const QVariantMap& balance);
+    Q_INVOKABLE void onSpotModes(const QStringList& modes);
+    Q_INVOKABLE void onSpotSourceSuggested(const QString& file, const QString& id, bool ok, double dx, double dy);
     Q_INVOKABLE void onBeforeReady(bool ok);
     Q_INVOKABLE void onHistogram(
         const QVariantList& r, const QVariantList& g, const QVariantList& b, const QVariantList& scope);
@@ -317,6 +346,8 @@ signals:
     void stockChanged();
     void shootingLightChanged();
     void scanAutoBalanceChanged();
+    void spotModesChanged();
+    void visualizeSpotsChanged();
     void paramsChanged();
     void filmControlsChanged();
     void grainResolvingChanged();
@@ -377,7 +408,9 @@ private:
     static QVariantMap mergeOnDefaults(const QVariantMap& sparse);
     static bool sameControls(const QVariantMap& a, const QVariantMap& b);
     static QString friendlyLabel(const QString& key);   // control key -> display name
-    static bool isGeometryKey(const QString& key);
+    // Crop, rotation and spots belong to one photo: looks, presets and Paste skip them.
+    static bool isPerPhotoKey(const QString& key);
+    void setSpots(const QVariantList& spots, bool record, const QString& coalesceKey = QString());
 
     // ── Presets ─────────────────────────────────────────────────────────
     QString presetsDir() const;                          // ensures the dir exists
@@ -403,6 +436,9 @@ private:
     QHash<QString, double> designIlluminants_;   // stock id -> design light, kelvin
     QHash<QString, double> greenLightRejection_; // stock id -> fourth-layer green rejection, 0..1
     QVariantMap scanAutoBalance_{{QStringLiteral("measured"), false}};
+    QStringList spotModes_;
+    bool visualizeSpots_ = false;
+    double visualizeSpotsThreshold_ = 0.5;
     QString stockId_ = "none";
 
     PreviewImageProvider* provider_ = nullptr;

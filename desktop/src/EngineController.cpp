@@ -1,4 +1,5 @@
 #include "EngineController.h"
+#include "SpotModel.h"
 #include "dfee/parallel.hpp"
 #include <QElapsedTimer>
 
@@ -27,6 +28,7 @@
 #include <QTimer>
 #include <QCoreApplication>
 #include <QDir>
+#include <QUuid>
 #include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -191,6 +193,7 @@ QVariantMap EngineController::defaultFilmControls()
         {"develop_push", 0.0},
         {"profile_strength", 100.0},
         {"film_character", QVariantMap{}},
+        {"spots", QVariantList{}},
         {"shadow_lift", 0.0},
         {"film_color_density", 100.0},
         {"emulsion_color_density", 0.0},
@@ -971,6 +974,107 @@ void EngineController::rotateQuadrant(int steps)
     scheduleRender();
 }
 
+void EngineController::setSpots(const QVariantList& list, bool record, const QString& coalesceKey)
+{
+    filmControls_.insert(QStringLiteral("spots"), list);
+    emit filmControlsChanged();
+    if (record) recordHistory(QStringLiteral("Spot"), coalesceKey);
+    scheduleRender();
+}
+
+void EngineController::setVisualizeSpots(bool on)
+{
+    if (visualizeSpots_ == on) return;
+    visualizeSpots_ = on;
+    emit visualizeSpotsChanged();
+    if (hasImage_) scheduleRender();
+}
+
+void EngineController::setVisualizeSpotsThreshold(double threshold)
+{
+    threshold = std::clamp(threshold, 0.0, 1.0);
+    if (qFuzzyCompare(threshold + 1.0, visualizeSpotsThreshold_ + 1.0)) return;
+    visualizeSpotsThreshold_ = threshold;
+    emit visualizeSpotsChanged();
+    if (hasImage_ && visualizeSpots_) scheduleRender();
+}
+
+QString EngineController::addSpot(double x, double y, double radius)
+{
+    if (currentFile_.isEmpty()) return {};
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    QVariantList list = spots();
+    const QVariantMap spot = makeSpot(id, x, y, radius);
+    list.append(spot);
+    setSpots(list, true, QStringLiteral("spot_add:") + id);
+    // The source patch is chosen once, on the engine's thread, then stored with the spot.
+    dfee::NativeSpotSourceRequest request;
+    request.filename = currentFile_.toStdString();
+    request.spot = engineSpots({spot}).front();
+    const QString file = currentFile_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, file, id]() {
+        worker->suggestSpotSource(request, file, id);
+    }, Qt::QueuedConnection);
+    return id;
+}
+
+void EngineController::updateSpot(const QString& id, const QVariantMap& fields)
+{
+    const bool commit = fields.value(QStringLiteral("commit"), true).toBool();
+    setSpots(withSpotUpdated(spots(), id, fields), commit);
+}
+
+void EngineController::removeSpot(const QString& id)
+{
+    const QVariantList list = spots();
+    const QVariantList remaining = withoutSpot(list, id);
+    if (remaining.size() == list.size()) return;
+    setSpots(remaining, true);
+}
+
+void EngineController::clearSpots()
+{
+    if (spots().isEmpty()) return;
+    setSpots({}, true);
+}
+
+int EngineController::syncSpotsTo(const QStringList& photoPaths)
+{
+    if (!store_ || currentFile_.isEmpty()) return 0;
+    const QVariantList mine = spots();
+    int updated = 0;
+    for (const QString& path : photoPaths) {
+        if (isOpenPhoto(path)) continue;
+        const auto rec = store_->load(path);
+        QVariantMap controls = rec ? mergeOnDefaults(rec->controls) : defaultFilmControls();
+        controls.insert(QStringLiteral("spots"), withFreshIds(mine, [] {
+            return QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+        }));
+        const QString stock = rec && stockIds_.contains(rec->stock) ? rec->stock : QStringLiteral("none");
+        writeStepToStore(path, stock, controls, QStringLiteral("Sync spots"));
+        ++updated;
+    }
+    return updated;
+}
+
+QPointF EngineController::sourceToView(double x, double y) const
+{
+    return ::sourceToView(filmControls_, imageInfo_.value(QStringLiteral("width")).toInt(),
+                          imageInfo_.value(QStringLiteral("height")).toInt(), QPointF(x, y));
+}
+
+QPointF EngineController::viewToSource(double x, double y) const
+{
+    return ::viewToSource(filmControls_, imageInfo_.value(QStringLiteral("width")).toInt(),
+                          imageInfo_.value(QStringLiteral("height")).toInt(), QPointF(x, y));
+}
+
+double EngineController::sourceLongEdgeToViewWidth(double radius) const
+{
+    return ::sourceLongEdgeToViewWidth(filmControls_, imageInfo_.value(QStringLiteral("width")).toInt(),
+                                       imageInfo_.value(QStringLiteral("height")).toInt(), radius);
+}
+
 void EngineController::resetGeometry()
 {
     filmControls_.insert("crop_x", 0.0);
@@ -1071,7 +1175,9 @@ void EngineController::postOpenToWorker()
         deferredOpen_ = true;
         return;
     }
-    const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
+    dfee::NativePreviewRenderRequest request = buildPreviewRequest();
+    request.visualize_spots = visualizeSpots_;
+    request.visualize_spots_threshold = static_cast<float>(visualizeSpotsThreshold_);
     const int detailMaxEdge = previewDetailMaxEdge_;
     const quint64 revision = requestedPreviewRevision_;
     const quint64 openRevision = requestedOpenRevision_;
@@ -1190,7 +1296,9 @@ void EngineController::dispatchScheduledRender()
     }
 
     workerBusy_ = true;
-    const dfee::NativePreviewRenderRequest request = buildPreviewRequest();
+    dfee::NativePreviewRenderRequest request = buildPreviewRequest();
+    request.visualize_spots = visualizeSpots_;
+    request.visualize_spots_threshold = static_cast<float>(visualizeSpotsThreshold_);
     const int detailMaxEdge = previewDetailMaxEdge_;
     const quint64 revision = requestedPreviewRevision_;
     logPreviewRevision("dispatch", revision);
@@ -1223,6 +1331,7 @@ dfee::NativePreviewRenderRequest EngineController::buildPreviewRequestFrom(const
     const QVariantMap character = controls.value(QStringLiteral("film_character")).toMap();
     if (character.value(QStringLiteral("version")).toInt() == 2)
         request.film_character_edit = QJsonDocument(QJsonObject::fromVariantMap(character)).toJson(QJsonDocument::Compact).toStdString();
+    request.spots = engineSpots(controls.value(QStringLiteral("spots")).toList());
     request.exposure_placement = controls.value("exposure_placement").toString().toStdString();
     request.film_exposure_ev = static_cast<float>(controls.value("film_exposure_ev").toDouble());
     request.adaptive = controls.value("adaptive").toBool();
@@ -1405,6 +1514,28 @@ dfee::NativeExportRequest EngineController::buildExportRequest() const
 }
 
 // --- Callbacks marshalled back to the GUI thread ---
+
+void EngineController::onSpotModes(const QStringList& modes)
+{
+    if (modes == spotModes_) return;
+    spotModes_ = modes;
+    emit spotModesChanged();
+}
+
+void EngineController::onSpotSourceSuggested(const QString& file, const QString& id, bool ok, double dx, double dy)
+{
+    if (!ok || file != currentFile_) return;
+    // Only fill a source the user has not set meanwhile.
+    for (const QVariant& entry : spots()) {
+        const QVariantMap spot = entry.toMap();
+        if (spot.value("id").toString() != id) continue;
+        if (spot.value("source_dx").toDouble() != 0.0 || spot.value("source_dy").toDouble() != 0.0) return;
+        // Folded into the step that added the spot (same coalescing key).
+        setSpots(withSpotUpdated(spots(), id, {{"source_dx", dx}, {"source_dy", dy}}), true,
+                 QStringLiteral("spot_add:") + id);
+        return;
+    }
+}
 
 void EngineController::onScanAutoBalance(const QVariantMap& balance)
 {
@@ -1844,13 +1975,9 @@ void EngineController::onLookProxyReady(const QString& stockId, qulonglong epoch
 
 // ── Edit history ────────────────────────────────────────────────────────
 
-bool EngineController::isGeometryKey(const QString& key)
+bool EngineController::isPerPhotoKey(const QString& key)
 {
-    return key.startsWith(QStringLiteral("crop_"))
-        || key == QStringLiteral("straighten_deg")
-        || key == QStringLiteral("rotate_quadrant")
-        || key == QStringLiteral("flip_h")
-        || key == QStringLiteral("flip_v");
+    return ::isPerPhotoKey(key);
 }
 
 QString EngineController::friendlyLabel(const QString& key)
@@ -2111,7 +2238,7 @@ QVariantMap EngineController::captureRecipe() const
 {
     QVariantMap controls;
     for (auto it = filmControls_.cbegin(); it != filmControls_.cend(); ++it) {
-        if (!isGeometryKey(it.key())) controls.insert(it.key(), it.value());
+        if (!isPerPhotoKey(it.key())) controls.insert(it.key(), it.value());
     }
     QVariantMap recipe;
     recipe["stock"] = stockId_;
@@ -2132,7 +2259,7 @@ void EngineController::applyRecipe(const QVariantMap& recipe, const QString& lab
         return;
     }
     for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
-        if (isGeometryKey(it.key())) continue;
+        if (isPerPhotoKey(it.key())) continue;
         filmControls_.insert(it.key(), it.value());
     }
     if (!controls.contains("grain_model") && controls.contains("grain_correlated"))
@@ -2195,7 +2322,7 @@ void EngineController::copyLookFrom(const QString& photoPath)
     QVariantMap controls;
     const QVariantMap full = rec ? mergeOnDefaults(rec->controls) : defaultFilmControls();
     for (auto it = full.cbegin(); it != full.cend(); ++it) {
-        if (!isGeometryKey(it.key())) controls.insert(it.key(), it.value());
+        if (!isPerPhotoKey(it.key())) controls.insert(it.key(), it.value());
     }
     const QString stock = rec && stockIds_.contains(rec->stock) ? rec->stock : QStringLiteral("none");
     setCopiedLook({{QStringLiteral("stock"), stock}, {QStringLiteral("controls"), controls}});
@@ -2223,7 +2350,7 @@ void EngineController::pasteLookTo(const QString& photoPath)
         return;
     }
     for (auto it = look.cbegin(); it != look.cend(); ++it) {
-        if (!isGeometryKey(it.key())) controls.insert(it.key(), it.value());
+        if (!isPerPhotoKey(it.key())) controls.insert(it.key(), it.value());
     }
     QString stock = copiedLook_.value(QStringLiteral("stock")).toString();
     if (!stockIds_.contains(stock)) stock = QStringLiteral("none");
