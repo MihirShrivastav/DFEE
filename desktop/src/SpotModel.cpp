@@ -1,6 +1,7 @@
 #include "SpotModel.h"
 
 #include "dfee/geometry_map.hpp"
+#include "dfee/spots.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +21,7 @@ QVariant clampedSpotValue(const QString& key, const QVariant& value)
         return value.toString();
     const double v = value.toDouble();
     if (key == QLatin1String("x") || key == QLatin1String("y")) return std::clamp(v, 0.0, 1.0);
-    if (key == QLatin1String("radius")) return std::clamp(v, 0.0005, 0.25);
+    if (key == QLatin1String("radius")) return std::clamp(v, 0.0005, static_cast<double>(dfee::kMaxSpotRadius));
     if (key == QLatin1String("feather") || key == QLatin1String("opacity")) return std::clamp(v, 0.0, 1.0);
     return std::clamp(v, -1.0, 1.0);   // source offsets, as fractions of the long edge
 }
@@ -31,7 +32,7 @@ QVariantMap makeSpot(const QString& id, double x, double y, double radius)
 {
     return {{"id", id}, {"origin", QStringLiteral("manual")},
             {"x", std::clamp(x, 0.0, 1.0)}, {"y", std::clamp(y, 0.0, 1.0)},
-            {"radius", std::clamp(radius, 0.0005, 0.25)}, {"mode", QStringLiteral("auto")},
+            {"radius", std::clamp(radius, 0.0005, static_cast<double>(dfee::kMaxSpotRadius))}, {"mode", QStringLiteral("auto")},
             {"source_dx", 0.0}, {"source_dy", 0.0}, {"feather", 0.5}, {"opacity", 1.0}};
 }
 

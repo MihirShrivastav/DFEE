@@ -9,6 +9,7 @@
 #include "dfee/point2.hpp"
 #include "dfee/image.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -63,11 +64,29 @@ struct DustEstimate {
     int box_h = 0;
 };
 
+// The largest spot radius, as a fraction of the long edge. It bounds the heal's
+// working memory on a full-resolution export.
+inline constexpr float kMaxSpotRadius = 0.15F;
+// Radius capped at kMaxSpotRadius.
 [[nodiscard]] SpotPx spot_to_pixels(const Spot& spot, int width, int height);
 // clip_level: ring pixels at or above it make the estimate invalid.
 [[nodiscard]] DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, float clip_level);
 // U = I / alpha, blended by opacity and the spot's feather.
 void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate, float opacity);
+
+// The speck under a click. Within the search radius `search.r` around the click,
+// a black (dark specks) or white (bright specks) morphological top-hat of log luma
+// finds detail smaller than the search disk; a threshold scaled to the local noise
+// keeps the speck, and the component nearest the click is fitted with a circle.
+// Not found: nothing stands out from the noise near the click.
+struct SpeckFit {
+    bool found = false;
+    bool dark = true;
+    float cx = 0.0F;  // pixel centres, like SpotPx
+    float cy = 0.0F;
+    float r = 0.0F;   // covers the speck with a small margin
+};
+[[nodiscard]] SpeckFit find_speck(const Image& linear, const SpotPx& search);
 
 // The pixel offset (dx, dy) from the spot to the source patch whose surround best
 // matches the spot's surround. Deterministic; the caller stores it.
@@ -84,6 +103,10 @@ struct SpotApplyReport {
     int skipped = 0;
     std::vector<std::string> modes;  // per spot, in order: repair | heal | clone | skipped
 };
+
+// Transient memory the largest of these spots needs while healing a width x height
+// image (spots heal one at a time); the export memory estimate adds it.
+[[nodiscard]] std::uint64_t spot_heal_working_bytes(const std::vector<Spot>& spots, int width, int height);
 
 // Applies the spots in list order, each to the image as healed so far.
 SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, float clip_level);

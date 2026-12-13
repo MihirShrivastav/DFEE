@@ -3142,9 +3142,19 @@ NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSour
             }
         }
         const Image& source = preview_cache_->rgb_linear;
-        const SpotPx px = spot_to_pixels(request.spot, source.width, source.height);
-        const Point2 offset = find_spot_source(source, px);
+        SpotPx px = spot_to_pixels(request.spot, source.width, source.height);
         const float long_edge = static_cast<float>(std::max(1, std::max(source.width, source.height)));
+        // The click's circle is where to look; the spot itself fits the speck found there.
+        if (const SpeckFit fit = find_speck(source, px); fit.found) {
+            px.cx = fit.cx;
+            px.cy = fit.cy;
+            px.r = fit.r;
+            response.speck_found = true;
+        }
+        response.x = (px.cx + 0.5F) / static_cast<float>(source.width);
+        response.y = (px.cy + 0.5F) / static_cast<float>(source.height);
+        response.radius = px.r / long_edge;
+        const Point2 offset = find_spot_source(source, px);
         response.source_dx = offset.x / long_edge;
         response.source_dy = offset.y / long_edge;
         response.ok = true;
@@ -4262,6 +4272,8 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 std::uint64_t estimated_peak = estimate_export_peak_bytes(
                     render_w, render_h, planned_output.cover_width, planned_output.cover_height, canonical_format, true,
                     request.sharpening.medium != SharpenMedium::None);
+                // Spots heal the decode before the render, one at a time.
+                estimated_peak += spot_heal_working_bytes(request.spots, decoded.rgb_linear.width, decoded.rgb_linear.height);
                 if (stock_profile.has_value() && request.scene_analysis_version == 2 &&
                     stock_profile->numeric_values.contains("hue_saturation_response.red_source_chroma_protection") &&
                     stock_profile->numeric_values.at("hue_saturation_response.red_source_chroma_protection") > 0.0F) {

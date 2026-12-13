@@ -416,6 +416,13 @@ struct NativeSpotSourceRequest {
 
 struct NativeSpotSourceResponse {
     bool ok = false;
+    // The speck found under the click, if any: the spot snapped to it (normalised
+    // source coordinates; radius a fraction of the long edge). The source is chosen
+    // for the snapped spot.
+    bool speck_found = false;
+    float x = 0.0F;
+    float y = 0.0F;
+    float radius = 0.0F;
     float source_dx = 0.0F;  // normalised to the long edge
     float source_dy = 0.0F;
     NativeError error;

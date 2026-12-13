@@ -7501,6 +7501,103 @@ void test_repair_removes_rim_of_smaller_speck() {
 }
 
 
+// A small speck under a click, found inside a much larger search circle.
+void check_speck_found(const dfee::Image& img, const float search_x, const float search_y, const float search_r,
+                       const float true_x, const float true_y, const float true_r, const bool dark, const std::string& name) {
+    const dfee::SpeckFit fit = dfee::find_speck(img, {search_x, search_y, search_r, 0.5F});
+    check(fit.found, name + ": speck found");
+    check(fit.dark == dark, name + ": polarity");
+    check(std::hypot(fit.cx - true_x, fit.cy - true_y) < 1.5F,
+          name + ": centred on the speck (off by " + std::to_string(std::hypot(fit.cx - true_x, fit.cy - true_y)) + ")");
+    check(fit.r >= true_r && fit.r <= true_r * 1.8F + 2.0F,
+          name + ": radius covers the speck snugly (r " + std::to_string(fit.r) + ")");
+}
+
+void test_find_speck_dark_and_bright() {
+    dfee::Image dark = spot_texture(200, 21);
+    apply_dust(dark, 120.0F, 70.0F, 6.0F, {0.6F, 0.6F, 0.6F});
+    check_speck_found(dark, 116.0F, 74.0F, 30.0F, 120.0F, 70.0F, 6.0F, true, "dark speck");
+
+    dfee::Image bright = spot_texture(200, 22);
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 200; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - 60.0F, static_cast<float>(y) - 130.0F);
+            const float w = 1.0F - spot_smoothstep(2.0F, 4.0F, d);
+            for (int c = 0; c < 3; ++c) bright.at(x, y, c) *= 1.0F + 1.5F * w;
+        }
+    check_speck_found(bright, 62.0F, 128.0F, 20.0F, 60.0F, 130.0F, 4.0F, false, "bright speck");
+    std::printf("test_find_speck_dark_and_bright passed\n");
+}
+
+void test_find_speck_none_on_clean_texture() {
+    const dfee::Image clean = spot_texture(200, 23);
+    check(!dfee::find_speck(clean, {100.0F, 100.0F, 30.0F, 0.5F}).found, "no speck on clean texture");
+    std::printf("test_find_speck_none_on_clean_texture passed\n");
+}
+
+// The review case: a few-pixel speck inside a circle tens of times larger.
+void test_find_speck_small_in_huge_circle() {
+    dfee::Image img = spot_texture_wh(600, 400, 24, kSpotNoise, false, 0.0002F);
+    apply_dust(img, 300.0F, 180.0F, 3.0F, {0.7F, 0.7F, 0.7F});
+    check_speck_found(img, 290.0F, 200.0F, 110.0F, 300.0F, 180.0F, 3.0F, true, "speck in a huge circle");
+    std::printf("test_find_speck_small_in_huge_circle passed\n");
+}
+
+
+// Repair chosen by hand on a nearly opaque blemish would multiply it into a bright
+// blob; it heals instead.
+void test_explicit_repair_heals_opaque_blemish() {
+    constexpr int size = 160;
+    const dfee::Image clean = spot_texture(size, 31);
+    dfee::Image img = clean;
+    apply_dust(img, 80.0F, 80.0F, 12.0F, {0.95F, 0.95F, 0.95F});
+    dfee::Spot spot = centred_spot(size, 80.0F, 80.0F, 14.0F);
+    spot.mode = dfee::SpotMode::Repair;
+    const dfee::SpotApplyReport report = dfee::apply_spots(img, {spot}, 0.98F);
+    check(report.modes.size() == 1 && report.modes[0] == "heal",
+          "an opaque blemish under Repair is healed (got " + (report.modes.empty() ? std::string("none") : report.modes[0]) + ")");
+    float peak = 0.0F;
+    for (int y = 66; y < 94; ++y)
+        for (int x = 66; x < 94; ++x) peak = std::max(peak, img.at(x, y, 1));
+    check(peak < 0.35F, "no bright blob where the blemish was (peak " + std::to_string(peak) + ")");
+    std::printf("test_explicit_repair_heals_opaque_blemish passed\n");
+}
+
+// A source dragged partly off the frame would fill the spot with repeated edge
+// pixels; it is pulled back so its disk lies in frame.
+void test_source_off_frame_is_pulled_in() {
+    constexpr int size = 160;
+    constexpr float cx = 40.0F, cy = 80.0F, r = 10.0F;
+    const dfee::Image base = spot_texture(size, 32);
+    const dfee::SpotPx px{cx, cy, r, 0.5F};
+    dfee::Image off = base;
+    dfee::heal_spot(off, px, {-60.0F, 0.0F}, 1.0F);          // source centre at x = -20
+    dfee::Image pulled = base;
+    dfee::heal_spot(pulled, px, {-(cx - (r + 2.0F)), 0.0F}, 1.0F);   // source disk at the left edge
+    double diff = 0.0;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+            for (int c = 0; c < 3; ++c) diff = std::max(diff, static_cast<double>(std::fabs(off.at(x, y, c) - pulled.at(x, y, c))));
+    check(diff < 1e-6, "an off-frame source heals as the nearest in-frame source (max diff " + std::to_string(diff) + ")");
+    std::printf("test_source_off_frame_is_pulled_in passed\n");
+}
+
+// Spots are capped at 15% of the long edge, and the export memory estimate counts
+// the largest spot's heal buffers (about 2.5 GB unbounded on a 61 MP frame).
+void test_spot_radius_is_capped() {
+    dfee::Spot spot = centred_spot(1000, 500.0F, 500.0F, 250.0F);
+    const dfee::SpotPx px = dfee::spot_to_pixels(spot, 1000, 800);
+    check(std::fabs(px.r - 150.0F) < 1e-3F, "radius capped at 15% of the long edge (got " + std::to_string(px.r) + ")");
+    check(dfee::spot_heal_working_bytes({}, 9566, 6374) == 0, "no spots, no heal memory");
+    dfee::Spot big;
+    big.x = 0.5F; big.y = 0.5F; big.radius = 0.15F;
+    const std::uint64_t bytes = dfee::spot_heal_working_bytes({big, centred_spot(9566, 100.0F, 100.0F, 5.0F)}, 9566, 6374);
+    check(bytes > 300ULL << 20 && bytes < 1200ULL << 20,
+          "a 15% spot on 61 MP is counted (" + std::to_string(bytes >> 20) + " MiB)");
+    std::printf("test_spot_radius_is_capped passed\n");
+}
+
+
 float green_gradient(const dfee::Image& img, const int x, const int y) {
     const int x0 = std::max(0, x - 1), x1 = std::min(img.width - 1, x + 1);
     const int y0 = std::max(0, y - 1), y1 = std::min(img.height - 1, y + 1);
@@ -7851,6 +7948,12 @@ int main() {
         test_repair_rejects_clipped_ring();
         test_repair_identity_on_clean();
         test_repair_removes_rim_of_smaller_speck();
+        test_find_speck_dark_and_bright();
+        test_find_speck_none_on_clean_texture();
+        test_find_speck_small_in_huge_circle();
+        test_explicit_repair_heals_opaque_blemish();
+        test_source_off_frame_is_pulled_in();
+        test_spot_radius_is_capped();
         test_heal_has_no_seam();
         test_heal_keeps_grain();
         test_clone_copies_source();

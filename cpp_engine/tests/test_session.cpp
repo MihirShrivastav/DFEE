@@ -2085,6 +2085,39 @@ void test_suggest_spot_source() {
 }
 
 
+// A click near a small speck, with a circle much larger than it, snaps the spot to
+// the speck: the user never has to size the circle to the dust.
+void test_suggest_spot_snaps_to_speck() {
+    constexpr int w = 240, h = 160;
+    cv::Mat img(h, w, CV_16UC3);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const double base = 30000.0 + 40.0 * x;
+            const double d = std::hypot(x - 150.0, y - 60.0);
+            const double shade = d < 2.0 ? 0.35 : (d < 4.0 ? 0.35 + 0.65 * (d - 2.0) / 2.0 : 1.0);
+            const auto v = static_cast<std::uint16_t>(std::min(65535.0, base * shade));
+            img.at<cv::Vec3w>(y, x) = cv::Vec3w(v, v, v);
+        }
+    std::filesystem::create_directories(kFixtureDir);
+    const auto file = kFixtureDir / "session_test_spot_snap.tif";
+    expect(cv::imwrite(file.string(), img), "write speck fixture");
+    dfee::EngineSession session(kRepoRoot);
+    dfee::NativeSpotSourceRequest req;
+    req.filename = file.string();
+    req.spot = session_spot("a", (156.0F + 0.5F) / w, (66.0F + 0.5F) / h, 0.1F, dfee::SpotMode::Auto);
+    const auto res = session.suggest_spot_source(req);
+    expect(res.ok, "suggest spot source: " + res.error.detail);
+    expect(res.speck_found, "the speck under the click is found");
+    const double cx = res.x * w - 0.5, cy = res.y * h - 0.5, r = res.radius * w;
+    std::cout << "  snapped to " << cx << ", " << cy << " r " << r << '\n';
+    expect(std::hypot(cx - 150.0, cy - 60.0) < 1.5, "the spot is centred on the speck");
+    expect(r >= 3.0 && r <= 10.0, "the spot is sized to the speck, not the click circle");
+    expect(res.source_dx != 0.0F || res.source_dy != 0.0F, "a source is chosen for the snapped spot");
+    std::filesystem::remove(file);
+    std::cout << "test_suggest_spot_snaps_to_speck passed\n";
+}
+
+
 int main(int argc, char** argv) {
     try {
         if (argc == 3 && std::string(argv[1]) == "--post-film-checkpoint") {
@@ -2179,6 +2212,7 @@ int main(int argc, char** argv) {
         test_spot_preview_export_parity();
         test_visualize_spots();
         test_suggest_spot_source();
+        test_suggest_spot_snaps_to_speck();
         test_light_character_tiff_is_noop();
         test_analysis_v2_exposure_and_export();
         test_halation_desktop_control_path();

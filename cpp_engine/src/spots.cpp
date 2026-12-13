@@ -294,7 +294,145 @@ float smoothstep(const float e0, const float e1, const float v) {
 SpotPx spot_to_pixels(const Spot& spot, const int width, const int height) {
     const float long_edge = static_cast<float>(std::max(width, height));
     return {spot.x * static_cast<float>(width) - 0.5F, spot.y * static_cast<float>(height) - 0.5F,
-            spot.radius * long_edge, spot.feather};
+            std::min(spot.radius, kMaxSpotRadius) * long_edge, spot.feather};
+}
+
+namespace {
+
+// Quantile of a float Mat (0..1), by nth_element on a copy.
+float mat_quantile(const cv::Mat& m, const double q) {
+    std::vector<float> v(m.begin<float>(), m.end<float>());
+    if (v.empty()) return 0.0F;
+    const auto k = static_cast<std::size_t>(std::clamp(q, 0.0, 1.0) * static_cast<double>(v.size() - 1));
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k), v.end());
+    return v[k];
+}
+
+// One detection pass on a luma patch whose search circle is (cx, cy, r) in patch pixels.
+SpeckFit find_speck_in(const cv::Mat& log_luma, const float cx, const float cy, const float r) {
+    SpeckFit fit;
+    // The structuring element is the size of the search disk, so anything the
+    // search disk could hold shows up in the top-hat; a rectangle keeps it fast.
+    const int rho = std::max(2, static_cast<int>(std::ceil(r)));
+    const cv::Mat element = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(2 * rho + 1, 2 * rho + 1));
+    cv::Mat smooth;
+    cv::GaussianBlur(log_luma, smooth, cv::Size(0, 0), 0.7);
+    cv::Mat closed, opened;
+    cv::morphologyEx(smooth, closed, cv::MORPH_CLOSE, element, cv::Point(-1, -1), 1, cv::BORDER_REPLICATE);
+    cv::morphologyEx(smooth, opened, cv::MORPH_OPEN, element, cv::Point(-1, -1), 1, cv::BORDER_REPLICATE);
+    const cv::Mat responses[2] = {closed - smooth, smooth - opened};   // dark, bright
+
+    float best_score = 0.0F;
+    for (int polarity = 0; polarity < 2; ++polarity) {
+        const cv::Mat& d = responses[polarity];
+        // The surroundings set the bar: a speck stands clear of what the texture and
+        // noise around it reach (their 95th percentile), and of a 4% floor.
+        const float q95 = mat_quantile(d, 0.95);
+        const float high = std::max(0.04F, 1.35F * q95);
+        const float low = std::max(0.02F, 0.5F * high);
+        cv::Mat strong = d > high;
+        cv::Mat weak = d > low;
+        cv::Mat labels;
+        const int n = cv::connectedComponents(weak, labels, 8, CV_32S);
+        // Score each weak component holding a strong pixel inside the search disk:
+        // its peak response, discounted by distance from the click.
+        std::vector<float> peak(static_cast<std::size_t>(n), 0.0F);
+        std::vector<float> near(static_cast<std::size_t>(n), std::numeric_limits<float>::max());
+        std::vector<int> area(static_cast<std::size_t>(n), 0);
+        for (int y = 0; y < d.rows; ++y) {
+            for (int x = 0; x < d.cols; ++x) {
+                const int l = labels.at<int>(y, x);
+                if (l <= 0) continue;
+                ++area[static_cast<std::size_t>(l)];
+                const float dist = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+                if (!strong.at<std::uint8_t>(y, x) || dist > r) continue;
+                peak[static_cast<std::size_t>(l)] = std::max(peak[static_cast<std::size_t>(l)], d.at<float>(y, x));
+                near[static_cast<std::size_t>(l)] = std::min(near[static_cast<std::size_t>(l)], dist);
+            }
+        }
+        for (int l = 1; l < n; ++l) {
+            const auto k = static_cast<std::size_t>(l);
+            if (peak[k] <= 0.0F || area[k] < 3) continue;
+            const float score = peak[k] / (1.0F + near[k] / std::max(1.0F, r));
+            if (score <= best_score) continue;
+            // Fit on the strong core (the weak edge can merge with neighbouring
+            // texture): response-weighted centroid, radius to the farthest core pixel.
+            double sw = 0.0, sx = 0.0, sy = 0.0;
+            for (int y = 0; y < d.rows; ++y)
+                for (int x = 0; x < d.cols; ++x)
+                    if (labels.at<int>(y, x) == l && strong.at<std::uint8_t>(y, x)) {
+                        const double w = d.at<float>(y, x) - low;
+                        sw += w; sx += w * x; sy += w * y;
+                    }
+            if (sw <= 0.0) continue;
+            const float fx = static_cast<float>(sx / sw), fy = static_cast<float>(sy / sw);
+            float reach = 0.0F;
+            for (int y = 0; y < d.rows; ++y)
+                for (int x = 0; x < d.cols; ++x)
+                    if (labels.at<int>(y, x) == l && strong.at<std::uint8_t>(y, x))
+                        reach = std::max(reach, std::hypot(static_cast<float>(x) - fx, static_cast<float>(y) - fy));
+            best_score = score;
+            fit.found = true;
+            fit.dark = polarity == 0;
+            fit.cx = fx;
+            fit.cy = fy;
+            // The core misses the speck's soft rim: cover it with a margin.
+            fit.r = std::min(r, reach * 1.3F + 1.5F);
+        }
+    }
+    return fit;
+}
+
+// Log luma of linear over box, resampled by scale.
+cv::Mat log_luma_patch(const Image& linear, const Box& box, const float scale) {
+    cv::Mat luma(box.h(), box.w(), CV_32F);
+    for (int y = 0; y < box.h(); ++y)
+        for (int x = 0; x < box.w(); ++x) {
+            float v = 0.0F;
+            for (int c = 0; c < 3; ++c) v += kLuma[c] * linear.at(box.x0 + x, box.y0 + y, c);
+            luma.at<float>(y, x) = v;
+        }
+    if (scale < 1.0F) {
+        cv::Mat small;
+        cv::resize(luma, small, cv::Size(std::max(1, static_cast<int>(std::lround(box.w() * scale))),
+                                         std::max(1, static_cast<int>(std::lround(box.h() * scale)))),
+                   0, 0, cv::INTER_AREA);
+        luma = small;
+    }
+    cv::Mat out;
+    cv::log(cv::max(luma, 1.0e-4F), out);
+    return out;
+}
+
+// Search (cx, cy, r) in full pixels; patch at the given scale (<= 1).
+SpeckFit find_speck_scaled(const Image& linear, const SpotPx& search, const float scale) {
+    const Box box = box_around(search, 2.0F * search.r + 2.0F, linear.width, linear.height);
+    if (box.w() < 3 || box.h() < 3) return {};
+    const cv::Mat patch = log_luma_patch(linear, box, scale);
+    const float sx = static_cast<float>(patch.cols) / static_cast<float>(box.w());
+    const float sy = static_cast<float>(patch.rows) / static_cast<float>(box.h());
+    SpeckFit fit = find_speck_in(patch, (search.cx - static_cast<float>(box.x0) + 0.5F) * sx - 0.5F,
+                                 (search.cy - static_cast<float>(box.y0) + 0.5F) * sy - 0.5F, search.r * sx);
+    if (!fit.found) return fit;
+    fit.cx = (fit.cx + 0.5F) / sx - 0.5F + static_cast<float>(box.x0);
+    fit.cy = (fit.cy + 0.5F) / sy - 0.5F + static_cast<float>(box.y0);
+    fit.r /= sx;
+    return fit;
+}
+
+}  // namespace
+
+SpeckFit find_speck(const Image& linear, const SpotPx& search) {
+    if (linear.empty() || linear.channels != 3 || search.r < 1.5F) return {};
+    // Large search circles are scanned at a scale where the radius is 64 px, then
+    // the speck is refined at full scale in a circle around what was found.
+    constexpr float kScanRadius = 64.0F;
+    if (search.r <= kScanRadius) return find_speck_scaled(linear, search, 1.0F);
+    const SpeckFit coarse = find_speck_scaled(linear, search, kScanRadius / search.r);
+    if (!coarse.found) return coarse;
+    const SpotPx refine{coarse.cx, coarse.cy, std::min(search.r, std::max(6.0F, 2.0F * coarse.r)), search.feather};
+    const SpeckFit fine = find_speck_scaled(linear, refine, std::min(1.0F, kScanRadius / refine.r));
+    return fine.found ? fine : coarse;
 }
 
 DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float clip_level) {
@@ -490,8 +628,16 @@ void patch_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
     if (strength <= 0.0F) return;
     const Box box = box_around(spot, spot.r + 2.0F, linear.width, linear.height);
     if (box.w() <= 0 || box.h() <= 0) return;
-    const int ox = static_cast<int>(std::lround(offset_px.x));
-    const int oy = static_cast<int>(std::lround(offset_px.y));
+    // A source dragged partly off the frame would repeat the edge pixels into the
+    // spot: pull it back so its disk (and boundary band) lies in frame.
+    const auto pull_in = [&](const float offset, const float centre, const int extent) {
+        const float margin = spot.r + 2.0F;
+        const float lo = margin - centre;
+        const float hi = static_cast<float>(extent - 1) - margin - centre;
+        return lo <= hi ? std::clamp(offset, lo, hi) : offset;
+    };
+    const int ox = static_cast<int>(std::lround(pull_in(offset_px.x, spot.cx, linear.width)));
+    const int oy = static_cast<int>(std::lround(pull_in(offset_px.y, spot.cy, linear.height)));
 
     const cv::Mat target = image_view(linear)(cv::Rect(box.x0, box.y0, box.w(), box.h())).clone();
     cv::Mat source(box.h(), box.w(), CV_32FC3);
@@ -701,6 +847,24 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot) {
     return {std::round(static_cast<float>(best_local.x) / sx_scale), std::round(static_cast<float>(best_local.y) / sy_scale)};
 }
 
+std::uint64_t spot_heal_working_bytes(const std::vector<Spot>& spots, const int width, const int height) {
+    // patch_spot holds about eight float images over the spot's box (target, source,
+    // healed, membrane, distances, the blend and the solver pyramid) and one solver
+    // cell per unknown pixel.
+    constexpr std::uint64_t kBytesPerBoxPixel = 96;
+    constexpr std::uint64_t kBytesPerUnknown = 32;
+    std::uint64_t largest = 0;
+    for (const Spot& spot : spots) {
+        const SpotPx px = spot_to_pixels(spot, width, height);
+        if (!(px.r > 0.0F)) continue;
+        const Box box = box_around(px, px.r + 2.0F, width, height);
+        const auto area = static_cast<std::uint64_t>(std::max(0, box.w())) * static_cast<std::uint64_t>(std::max(0, box.h()));
+        const auto unknown = static_cast<std::uint64_t>(3.14159265 * static_cast<double>(px.r) * px.r);
+        largest = std::max(largest, area * kBytesPerBoxPixel + unknown * kBytesPerUnknown);
+    }
+    return largest;
+}
+
 SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, const float clip_level) {
     SpotApplyReport report;
     if (linear.channels != 3 || linear.empty()) {
@@ -733,7 +897,9 @@ SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, const
             if (mode == SpotMode::Auto) {
                 // A spot with no measurable shadow has nothing to repair; heal it instead.
                 mode = repairable && est.alpha_min < 0.98F ? SpotMode::Repair : SpotMode::Heal;
-            } else if (!est.valid) {
+            } else if (!est.valid || est.alpha_min < 0.35F) {
+                // Nothing to anchor a repair, or a nearly opaque speck that dividing
+                // would blow out: heal it.
                 mode = SpotMode::Heal;
             }
         }
