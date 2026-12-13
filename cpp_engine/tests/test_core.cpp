@@ -7598,6 +7598,22 @@ void test_spot_radius_is_capped() {
 }
 
 
+// "/" asks for another source: offsets already tried (within a radius) are skipped.
+void test_find_spot_source_skips_tried() {
+    const dfee::Image img = spot_texture(200, 33);
+    const dfee::SpotPx px{100.0F, 100.0F, 10.0F, 0.5F};
+    const dfee::Point2 first = dfee::find_spot_source(img, px);
+    const dfee::Point2 second = dfee::find_spot_source(img, px, {first});
+    check(std::hypot(second.x - first.x, second.y - first.y) >= px.r,
+          "the next source is away from the tried one");
+    const dfee::Point2 third = dfee::find_spot_source(img, px, {first, second});
+    check(std::hypot(third.x - second.x, third.y - second.y) >= px.r &&
+              std::hypot(third.x - first.x, third.y - first.y) >= px.r,
+          "each request finds a new source");
+    std::printf("test_find_spot_source_skips_tried passed\n");
+}
+
+
 float green_gradient(const dfee::Image& img, const int x, const int y) {
     const int x0 = std::max(0, x - 1), x1 = std::min(img.width - 1, x + 1);
     const int y0 = std::max(0, y - 1), y1 = std::min(img.height - 1, y + 1);
@@ -7954,6 +7970,7 @@ int main() {
         test_explicit_repair_heals_opaque_blemish();
         test_source_off_frame_is_pulled_in();
         test_spot_radius_is_capped();
+        test_find_spot_source_skips_tried();
         test_heal_has_no_seam();
         test_heal_keeps_grain();
         test_clone_copies_source();

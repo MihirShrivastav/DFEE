@@ -412,6 +412,11 @@ struct NativePreviewRenderResponse {
 struct NativeSpotSourceRequest {
     std::string filename;
     Spot spot;
+    // Snap the spot to the speck under it (a new spot); off when asking for another
+    // source for a spot already placed.
+    bool snap = true;
+    // Sources already tried, as offsets normalised to the long edge: skipped.
+    std::vector<Point2> tried;
 };
 
 struct NativeSpotSourceResponse {

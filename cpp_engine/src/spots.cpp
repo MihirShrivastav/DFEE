@@ -750,7 +750,7 @@ void clone_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
     patch_spot(linear, spot, offset_px, opacity, false);
 }
 
-Point2 find_spot_source(const Image& linear, const SpotPx& spot) {
+Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vector<Point2>& tried) {
     const float r = std::max(0.5F, spot.r);
     if (linear.channels != 3 || linear.empty()) return {2.2F * r, 0.0F};
     // Matching is about texture and level around the spot, so large spots search
@@ -811,6 +811,12 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot) {
             const int scx = tcx + dx;
             const int scy = tcy + dy;
             if (!inside(scx, scy)) continue;
+            // Sources already tried (in full pixels) are skipped.
+            const float fdx = static_cast<float>(dx) / sx_scale;
+            const float fdy = static_cast<float>(dy) / sy_scale;
+            if (std::any_of(tried.begin(), tried.end(), [&](const Point2& t) {
+                    return std::hypot(fdx - t.x, fdy - t.y) < r;
+                })) continue;
             int out = 0;
             for (const cv::Point& o : disk_samples)
                 if (!inside(scx + o.x, scy + o.y)) ++out;

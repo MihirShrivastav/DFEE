@@ -34,7 +34,7 @@ Rectangle {
 
     // ── Spot removal state ───────────────────────────────────────────
     property bool spotMode: false
-    property real spotBrush: 0.005           // radius, fraction of the source long edge
+    property real spotBrush: 0.01            // radius, fraction of the source long edge
     property string spotNewMode: "auto"
     property string spotSelectedId: ""
     readonly property var selectedSpot: {
@@ -55,17 +55,24 @@ Rectangle {
         if (cropMode) applyCropMode();
         compareModeRequested(0);
         spotMode = true;
+        engine.beginSpotSession();
+        spotOverlay.forceActiveFocus();
     }
-    function exitSpotMode() {
+    // Leaving the tool: Done keeps the session's spots as one History step,
+    // Cancel puts back the spots the photo had when the tool opened.
+    function exitSpotMode(commit) {
+        if (!spotMode) return;
+        if (commit === false) engine.cancelSpotSession();
+        else engine.commitSpotSession();
         spotMode = false;
         spotSelectedId = "";
         engine.visualizeSpots = false;
     }
-    function toggleSpotMode() { spotMode ? exitSpotMode() : enterSpotMode(); }
+    function toggleSpotMode() { spotMode ? exitSpotMode(true) : enterSpotMode(); }
     function scaleSpotBrush(f) {
         const s = selectedSpot;
-        if (s) engine.updateSpot(s.id, { radius: Math.max(0.0005, Math.min(0.25, Number(s.radius) * f)) });
-        else spotBrush = Math.max(0.0005, Math.min(0.08, spotBrush * f));
+        if (s) engine.updateSpot(s.id, { radius: Math.max(0.0005, Math.min(0.15, Number(s.radius) * f)) });
+        else spotBrush = Math.max(0.0005, Math.min(0.15, spotBrush * f));
     }
     function chooseSpotMode(m) {
         if (selectedSpot) engine.updateSpot(selectedSpot.id, { mode: m });
@@ -323,7 +330,17 @@ Rectangle {
                 newMode: canvas.spotNewMode
                 selectedId: canvas.spotSelectedId
                 onSelectRequested: (id) => canvas.spotSelectedId = id
+                zoomed: imageArea.zoomed
                 onWheelZoom: (p, up) => imageArea.setZoom(imageArea.zoom * (up ? 1.16 : 1 / 1.16), p.x, p.y)
+                property point panFrom
+                property real panX0: 0
+                property real panY0: 0
+                onPanStarted: (p) => { panFrom = p; panX0 = imageArea.panX; panY0 = imageArea.panY; }
+                onPanMoved: (p) => {
+                    imageArea.panX = panX0 + (p.x - panFrom.x);
+                    imageArea.panY = panY0 + (p.y - panFrom.y);
+                    imageArea.clampPan();
+                }
             }
         }
 
@@ -536,13 +553,13 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 18 + statusBar.height
-        compact: canvas.width < 900
         spot: canvas.selectedSpot
         brush: canvas.spotBrush
         newMode: canvas.spotNewMode
         onBrushEdited: (r) => canvas.spotBrush = r
         onModeChosen: (m) => canvas.chooseSpotMode(m)
-        onDoneRequested: canvas.exitSpotMode()
+        onCancelRequested: canvas.exitSpotMode(false)
+        onDoneRequested: canvas.exitSpotMode(true)
     }
 
     Column {

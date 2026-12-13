@@ -1,65 +1,63 @@
-# Spot removal tool: Q enters spot mode (and leaves crop mode out), a click places a
-# spot, ] grows the selected spot (or the brush when none is selected), the mode
-# control sets the selected spot's mode (segments on a wide canvas, a picker on a
-# narrow one), Visualize toggles the engine's view, Delete removes the selected spot,
-# Q leaves. Tab hides the panels for the wide strip.
+# Spot removal tool: Q opens the tool, a click places a spot (snapped to the speck
+# under it), Heal/Clone sets the selected spot's mode, Ctrl+Z inside the tool takes
+# back the last spot edit, Cancel puts back the photo's spots, and Done records the
+# whole session as one History step. Nothing reaches History before Done.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
+waitfor:engine.history.length=1,15000
 key:81
 wait:300
 expect:photoCanvas.spotMode=true
 expect:spotToolbar.visible=true
 expect:spotButton.active=true
 expect:photoCanvas.cropMode=false
+expect:photoCanvas.spotBrush=0.01
 click:spotOverlay@0.5,0.5
 wait:300
 expect:engine.spots.length=1
 expect:engine.spots.0.mode=auto
-expect:photoCanvas.spotBrush=0.005
-key:93
-wait:200
-expect:engine.spots.0.radius!=0.005
-expect:photoCanvas.spotBrush=0.005
-key:16777217
-wait:600
-expect:spotModeControl.visible=true
-click:spotModeControl_segment_2@0.5,0.5
+expect:engine.history.length=1
+click:spotModeControl_segment_1@0.5,0.5
 wait:300
-expect:engine.spots.0.mode=heal
+expect:engine.spots.0.mode=clone
+click:spotModeControl_segment_0@0.5,0.5
+wait:300
+expect:engine.spots.0.mode=auto
 click:visualizeSpotsButton@0.5,0.5
 wait:300
 expect:engine.visualizeSpots=true
 click:visualizeSpotsButton@0.5,0.5
 wait:300
 expect:engine.visualizeSpots=false
-key:16777223
+click:spotOverlay@0.3,0.3
 wait:300
+expect:engine.spots.length=2
+key:90+ctrl
+wait:300
+expect:engine.spots.length=1
+expect:engine.history.length=1
+# Cancel: the photo goes back to no spots, and History is untouched.
+click:spotCancelButton@0.5,0.5
+wait:300
+expect:photoCanvas.spotMode=false
 expect:engine.spots.length=0
-key:93
-wait:200
-expect:photoCanvas.spotBrush!=0.005
+expect:engine.history.length=1
+# A second session, kept with Done: one History step for both spots.
+key:81
+wait:300
 click:spotOverlay@0.45,0.35
 wait:300
 click:spotOverlay@0.58,0.62
 wait:300
 expect:engine.spots.length=2
+expect:engine.history.length=1
 waitfor:engine.spotModes.length=2,20000
 shot:${TEMP}/spot_tool.png
-key:16777217
-wait:600
-expect:spotModeControl.visible=false
-click:spotModeButton@0.5,0.5
-wait:300
-expect:spotModePicker.visible=true
-click:spotMode_3@0.5,0.5
-wait:300
-expect:engine.spots.1.mode=clone
-shot:${TEMP}/spot_tool_compact.png
-click:spotClearButton@0.5,0.5
-wait:300
-expect:engine.spots.length=0
-key:81
+click:spotDoneButton@0.5,0.5
 wait:300
 expect:photoCanvas.spotMode=false
 expect:spotToolbar.visible=false
+expect:engine.spots.length=2
+expect:engine.history.length=2
+expect:engine.history.0.label=Spot removal
 quit

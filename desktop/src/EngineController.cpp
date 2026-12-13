@@ -976,10 +976,90 @@ void EngineController::rotateQuadrant(int steps)
 
 void EngineController::setSpots(const QVariantList& list, bool record, const QString& coalesceKey)
 {
+    const QVariantList before = spots();
     filmControls_.insert(QStringLiteral("spots"), list);
     emit filmControlsChanged();
-    if (record) recordHistory(QStringLiteral("Spot"), coalesceKey);
+    if (spotSession_.active) {
+        // In a session an edit is one undo step inside the tool, not a History entry.
+        if (!record) {
+            if (!spotSession_.gesture) spotSession_.gesture = before;
+        } else {
+            spotSession_.undo.append(spotSession_.gesture.value_or(before));
+            spotSession_.gesture.reset();
+        }
+        markEditsDirty();
+    } else if (record) {
+        recordHistory(QStringLiteral("Spot"), coalesceKey);
+    }
     scheduleRender();
+}
+
+void EngineController::beginSpotSession()
+{
+    spotSession_ = SpotSession{};
+    spotSession_.active = true;
+    spotSession_.start = spots();
+}
+
+void EngineController::commitSpotSession()
+{
+    if (!spotSession_.active) return;
+    const bool changed = spots() != spotSession_.start;
+    spotSession_ = SpotSession{};
+    if (changed) recordHistory(QStringLiteral("Spot removal"));
+}
+
+void EngineController::cancelSpotSession()
+{
+    if (!spotSession_.active) return;
+    const QVariantList start = spotSession_.start;
+    const bool changed = spots() != start;
+    spotSession_ = SpotSession{};
+    if (!changed) return;
+    filmControls_.insert(QStringLiteral("spots"), start);
+    emit filmControlsChanged();
+    markEditsDirty();
+    scheduleRender();
+}
+
+bool EngineController::undoSpotEdit()
+{
+    if (!spotSession_.active || spotSession_.undo.isEmpty()) return false;
+    const QVariantList previous = spotSession_.undo.takeLast();
+    spotSession_.gesture.reset();
+    filmControls_.insert(QStringLiteral("spots"), previous);
+    emit filmControlsChanged();
+    markEditsDirty();
+    scheduleRender();
+    return true;
+}
+
+void EngineController::requestSpotSource(const QVariantMap& spot, bool snap)
+{
+    dfee::NativeSpotSourceRequest request;
+    request.filename = currentFile_.toStdString();
+    request.spot = engineSpots({spot}).front();
+    request.snap = snap;
+    const QString id = spot.value("id").toString();
+    for (const QPointF& t : spotSession_.tried.value(id))
+        request.tried.push_back({static_cast<float>(t.x()), static_cast<float>(t.y())});
+    const QString file = currentFile_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, file, id]() {
+        worker->suggestSpotSource(request, file, id);
+    }, Qt::QueuedConnection);
+}
+
+void EngineController::nextSpotSource(const QString& id)
+{
+    for (const QVariant& entry : spots()) {
+        const QVariantMap spot = entry.toMap();
+        if (spot.value("id").toString() != id) continue;
+        QList<QPointF>& tried = spotSession_.tried[id];
+        const QPointF current(spot.value("source_dx").toDouble(), spot.value("source_dy").toDouble());
+        if (!current.isNull() && !tried.contains(current)) tried.append(current);
+        requestSpotSource(spot, false);
+        return;
+    }
 }
 
 void EngineController::setVisualizeSpots(bool on)
@@ -999,22 +1079,18 @@ void EngineController::setVisualizeSpotsThreshold(double threshold)
     if (hasImage_ && visualizeSpots_) scheduleRender();
 }
 
-QString EngineController::addSpot(double x, double y, double radius)
+QString EngineController::addSpot(double x, double y, double radius, const QString& mode)
 {
     if (currentFile_.isEmpty()) return {};
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
     QVariantList list = spots();
-    const QVariantMap spot = makeSpot(id, x, y, radius);
+    QVariantMap spot = makeSpot(id, x, y, radius);
+    if (mode == QLatin1String("clone")) spot.insert(QStringLiteral("mode"), mode);
     list.append(spot);
     setSpots(list, true, QStringLiteral("spot_add:") + id);
-    // The source patch is chosen once, on the engine's thread, then stored with the spot.
-    dfee::NativeSpotSourceRequest request;
-    request.filename = currentFile_.toStdString();
-    request.spot = engineSpots({spot}).front();
-    const QString file = currentFile_;
-    QMetaObject::invokeMethod(worker_, [worker = worker_, request, file, id]() {
-        worker->suggestSpotSource(request, file, id);
-    }, Qt::QueuedConnection);
+    // On the engine's thread: snap to the speck and choose the source, once; the
+    // result is stored with the spot.
+    requestSpotSource(spot, true);
     return id;
 }
 
@@ -1109,6 +1185,12 @@ void EngineController::openFile(const QUrl& url)
         return;
     }
 
+    // Spots placed on the photo being left become its one History step; the
+    // session itself stays open for the next photo (see loadEditsFor).
+    if (spotSession_.active) {
+        commitSpotSession();
+        spotSession_.active = true;
+    }
     const QString file = url.toLocalFile();
     prefetchTimer_.stop();
     // A build of another photo is now a wrong guess; one of this photo is the open's
@@ -1522,17 +1604,32 @@ void EngineController::onSpotModes(const QStringList& modes)
     emit spotModesChanged();
 }
 
-void EngineController::onSpotSourceSuggested(const QString& file, const QString& id, bool ok, double dx, double dy)
+void EngineController::onSpotSourceSuggested(const QString& file, const QString& id, const QVariantMap& result)
 {
-    if (!ok || file != currentFile_) return;
-    // Only fill a source the user has not set meanwhile.
+    if (!result.value("ok").toBool() || file != currentFile_) return;
+    const bool resample = result.value("resample").toBool();
     for (const QVariant& entry : spots()) {
         const QVariantMap spot = entry.toMap();
         if (spot.value("id").toString() != id) continue;
-        if (spot.value("source_dx").toDouble() != 0.0 || spot.value("source_dy").toDouble() != 0.0) return;
-        // Folded into the step that added the spot (same coalescing key).
-        setSpots(withSpotUpdated(spots(), id, {{"source_dx", dx}, {"source_dy", dy}}), true,
-                 QStringLiteral("spot_add:") + id);
+        // A new spot takes its source once, unless the user has set one meanwhile.
+        const bool hasSource = spot.value("source_dx").toDouble() != 0.0 || spot.value("source_dy").toDouble() != 0.0;
+        if (hasSource && !resample) return;
+        QVariantMap fields{{"source_dx", result.value("source_dx")}, {"source_dy", result.value("source_dy")}};
+        if (!resample && result.value("snapped").toBool()) {
+            fields.insert("x", result.value("x"));
+            fields.insert("y", result.value("y"));
+            fields.insert("radius", result.value("radius"));
+        }
+        const QVariantList updated = withSpotUpdated(spots(), id, fields);
+        if (spotSession_.active) {
+            // Part of the edit that placed (or re-sourced) the spot: no undo step of its own.
+            filmControls_.insert(QStringLiteral("spots"), updated);
+            emit filmControlsChanged();
+            markEditsDirty();
+            scheduleRender();
+        } else {
+            setSpots(updated, true, QStringLiteral("spot_add:") + id);
+        }
         return;
     }
 }
@@ -2042,6 +2139,8 @@ void EngineController::recordHistory(const QString& label, const QString& coales
 
 void EngineController::seedHistory(const QString& label)
 {
+    // A spot session carries on to the next photo, starting from that photo's spots.
+    if (spotSession_.active) beginSpotSession();
     history_.clear();
     history_.append(HistoryEntry{label, QString(), stockId_, filmControls_});
     historyIndex_ = 0;
@@ -2065,6 +2164,8 @@ void EngineController::restoreHistory(int internalIndex)
     emit historyChanged();
     scheduleRender();
     markEditsDirty();
+    // Jumping in History during a spot session restarts the session from there.
+    if (spotSession_.active) beginSpotSession();
 }
 
 // ── Per-photo memory ────────────────────────────────────────────────────
@@ -2170,6 +2271,8 @@ void EngineController::loadEditsFor(const QString& file)
     emit filmControlsChanged();
     emit paramsChanged();
     emit historyChanged();
+    // A spot session carries on to this photo, starting from its own spots.
+    if (spotSession_.active) beginSpotSession();
 }
 
 void EngineController::saveEditsFor(const QString& file)

@@ -297,10 +297,13 @@ void RenderWorker::suggestSpotSource(const dfee::NativeSpotSourceRequest& reques
         response.ok = false;
         qWarning().noquote() << "DFEE spot source failed" << e.what();
     }
+    QVariantMap result{{"ok", response.ok}, {"snapped", response.speck_found},
+                       {"x", static_cast<double>(response.x)}, {"y", static_cast<double>(response.y)},
+                       {"radius", static_cast<double>(response.radius)},
+                       {"source_dx", static_cast<double>(response.source_dx)},
+                       {"source_dy", static_cast<double>(response.source_dy)}, {"resample", !request.snap}};
     QMetaObject::invokeMethod(controller_, "onSpotSourceSuggested", Qt::QueuedConnection,
-                              Q_ARG(QString, file), Q_ARG(QString, id), Q_ARG(bool, response.ok),
-                              Q_ARG(double, static_cast<double>(response.source_dx)),
-                              Q_ARG(double, static_cast<double>(response.source_dy)));
+                              Q_ARG(QString, file), Q_ARG(QString, id), Q_ARG(QVariantMap, result));
 }
 
 void RenderWorker::resolveAutoGrain(const dfee::NativePreviewRenderRequest& request)

@@ -121,8 +121,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+O"; enabled: !engine.lightroomRoundTrip && !root.textEntry; onActivated: openDialog.open() }
     Shortcut { sequence: "\\"; enabled: engine.hasBefore && !root.textEntry; onActivated: { root.compareMode = 0; root.peekBefore = !root.peekBefore; } }
     Shortcut { sequence: "B"; enabled: engine.hasBefore && !root.textEntry; onActivated: { root.peekBefore = false; root.compareMode = (root.compareMode + 1) % 3; } }
-    Shortcut { sequence: "Ctrl+Z"; enabled: engine.canUndo && !root.textEntry; onActivated: engine.undo() }
-    Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; enabled: engine.canRedo && !root.textEntry; onActivated: engine.redo() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: (canvas.spotMode || engine.canUndo) && !root.textEntry; onActivated: canvas.spotMode ? engine.undoSpotEdit() : engine.undo() }
+    Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; enabled: engine.canRedo && !canvas.spotMode && !root.textEntry; onActivated: engine.redo() }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: engine.hasImage && !root.textEntry; onActivated: engine.copyLook() }
     Shortcut { sequence: "Ctrl+Shift+V"; enabled: engine.hasImage && engine.hasCopiedLook && !root.textEntry; onActivated: engine.pasteLook() }
     Shortcut { sequence: "["; enabled: engine.hasImage && !canvas.spotMode && !root.textEntry; onActivated: root.cycleStock(-1) }
@@ -132,7 +132,9 @@ ApplicationWindow {
     Shortcut { sequence: "["; enabled: canvas.spotMode && !root.textEntry; onActivated: canvas.scaleSpotBrush(0.85) }
     Shortcut { sequence: "]"; enabled: canvas.spotMode && !root.textEntry; onActivated: canvas.scaleSpotBrush(1.18) }
     Shortcut { sequences: ["Delete", "Backspace"]; enabled: canvas.spotMode && canvas.spotSelectedId.length > 0 && !root.textEntry; onActivated: canvas.deleteSelectedSpot() }
-    Shortcut { sequence: "Esc"; enabled: canvas.spotMode && !canvas.cropMode; onActivated: canvas.exitSpotMode() }
+    Shortcut { sequence: "Esc"; enabled: canvas.spotMode && !canvas.cropMode; onActivated: canvas.exitSpotMode(false) }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: canvas.spotMode && !root.textEntry; onActivated: canvas.exitSpotMode(true) }
+    Shortcut { sequence: "/"; enabled: canvas.spotMode && canvas.spotSelectedId.length > 0 && !root.textEntry; onActivated: engine.nextSpotSource(canvas.spotSelectedId) }
     Shortcut { sequences: ["C", "R"]; enabled: engine.hasImage && !engine.lightroomRoundTrip && !root.textEntry; onActivated: canvas.cropMode ? canvas.applyCropMode() : canvas.enterCropMode() }
     Shortcut { sequences: ["Return", "Enter"]; enabled: canvas.cropMode && !root.textEntry; onActivated: canvas.applyCropMode() }
     Shortcut { sequence: "Esc"; enabled: canvas.cropMode; onActivated: canvas.cancelCropMode() }

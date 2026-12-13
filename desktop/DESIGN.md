@@ -201,17 +201,20 @@ No capitals anywhere: sentence case for labels, group captions and tabs. US spel
 - **Floating mode toolbar (crop):** 44px, radius 12, `rgba(36,36,38,.92)` with
   shadow and inner hairline, centred at the canvas bottom; inspector dims to ~0.4.
 - **Spot tool (`Q`, Photo > Spot Removal):** the same floating strip, in the crop
-  strip's place: Size, Mode, Feather and Opacity as labelled bar sliders (`FlSliderRow`),
-  the Visualize eye with its Threshold bar, Clear, Done (accent). On a canvas narrower
-  than 900px the four mode segments become a picker button, as the crop strip's aspect
-  button. Size, Mode, Feather and Opacity edit the selected spot, or the next one when
-  none is selected. The inspector stays live. On the photo each spot is a white 1.5px
-  ring with a dark outer stroke (selected: accent), at least 6px on screen; its source
-  is a dashed ring joined by a line; a 14px badge just outside the ring's lower right
-  shows R, H or C, the mode Auto resolved to. Rings scale with zoom, strokes do not.
-  `[`/`]` size the selected spot or the brush (the film-cycling shortcuts are off in
-  spot mode); Delete removes the selected spot; Esc or `Q` leaves. Spot mode is never
-  on together with crop mode, and stays on when moving to the next photo.
+  strip's place: Size (`FlSliderRow`), Heal | Clone segments, the Visualize eye with
+  its Threshold bar, Clear, Cancel (quiet) and Done (accent). Size and Heal | Clone
+  edit the selected spot, or the next one when none is selected. A click finds the
+  speck under the brush and fits the spot to it, so the brush only sets how far to
+  look. The engine's internal methods (repair, heal, small-spot inpaint) are never
+  shown. On the photo each spot is a white 1.5px ring with a dark outer stroke, at
+  least 6px on screen; the selected one is accent and shows its source as a dashed
+  ring joined by a line. No badges. Rings scale with zoom, strokes do not.
+  The tool is a session: edits inside it are not History steps; Done (or Enter, or
+  `Q`) records one "Spot removal" step, Cancel (or Esc) puts back the photo's spots.
+  Inside it Ctrl+Z takes back the last spot edit; `/` tries another source for the
+  selected spot; Space+drag (or a right/middle drag) pans; `[`/`]` size the selected
+  spot or the brush; Delete removes the selected spot. Spot mode is never on together
+  with crop mode; moving to another photo commits this photo's spots and carries on.
 - **Menu bar:** File · Edit · Photo · View · Help; every command with its
   shortcut; highlighted item = accent fill, white text.
 - **Tooltips, popovers:** `popover`, radius 8 (tooltip) / 10 (popover), inner

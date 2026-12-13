@@ -54,7 +54,11 @@ FlSheet {
             { title: "Spot removal", items: [
                 { keys: ["Q"], desc: "Spot removal" },
                 { keys: ["[", "]"], desc: "Smaller or larger brush" },
-                { keys: ["Delete"], desc: "Remove selected spot" }
+                { keys: ["Delete"], desc: "Remove selected spot" },
+                { keys: ["/"], desc: "Try another source" },
+                { keys: ["Space"], desc: "Hold and drag to pan" },
+                { keys: ["Enter"], desc: "Done" },
+                { keys: ["Esc"], desc: "Cancel" }
             ]}
         ]
     ]

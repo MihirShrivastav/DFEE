@@ -7,6 +7,9 @@
 #include <QUrl>
 #include <QImage>
 #include <QHash>
+#include <QPointF>
+
+#include <optional>
 #include <QSet>
 #include <QVariant>
 #include <QVariantMap>
@@ -229,8 +232,18 @@ public:
     void setVisualizeSpots(bool on);
     double visualizeSpotsThreshold() const { return visualizeSpotsThreshold_; }
     void setVisualizeSpotsThreshold(double threshold);
-    // Adds a spot, records one history step and asks the engine for a source patch.
-    Q_INVOKABLE QString addSpot(double x, double y, double radius);
+    // Spot removal works in a session: edits show at once but stay out of History;
+    // Done records one "Spot removal" step, Cancel puts the spots back as they were.
+    // undoSpotEdit steps back one edit inside the session.
+    Q_INVOKABLE void beginSpotSession();
+    Q_INVOKABLE void commitSpotSession();
+    Q_INVOKABLE void cancelSpotSession();
+    Q_INVOKABLE bool undoSpotEdit();
+    // Adds a spot where the user clicked; `radius` is how far to look. The engine
+    // snaps it to the speck it finds there and picks a source patch.
+    Q_INVOKABLE QString addSpot(double x, double y, double radius, const QString& mode = QStringLiteral("auto"));
+    // Asks the engine for the next-best source for this spot ("/").
+    Q_INVOKABLE void nextSpotSource(const QString& id);
     // fields: x, y, radius, mode, source_dx, source_dy, feather, opacity; "commit": false
     // renders without recording (during a drag), true or absent records one step.
     Q_INVOKABLE void updateSpot(const QString& id, const QVariantMap& fields);
@@ -328,7 +341,7 @@ public:
     Q_INVOKABLE void onPreviewReady(quint64 revision);
     Q_INVOKABLE void onScanAutoBalance(const QVariantMap& balance);
     Q_INVOKABLE void onSpotModes(const QStringList& modes);
-    Q_INVOKABLE void onSpotSourceSuggested(const QString& file, const QString& id, bool ok, double dx, double dy);
+    Q_INVOKABLE void onSpotSourceSuggested(const QString& file, const QString& id, const QVariantMap& result);
     Q_INVOKABLE void onBeforeReady(bool ok);
     Q_INVOKABLE void onHistogram(
         const QVariantList& r, const QVariantList& g, const QVariantList& b, const QVariantList& scope);
@@ -437,6 +450,14 @@ private:
     QHash<QString, double> greenLightRejection_; // stock id -> fourth-layer green rejection, 0..1
     QVariantMap scanAutoBalance_{{QStringLiteral("measured"), false}};
     QStringList spotModes_;
+    struct SpotSession {
+        bool active = false;
+        QVariantList start;                    // spots when the session began
+        QList<QVariantList> undo;              // spots before each edit
+        std::optional<QVariantList> gesture;   // spots before an uncommitted drag
+        QHash<QString, QList<QPointF>> tried;  // sources shown per spot, for "/"
+    } spotSession_;
+    void requestSpotSource(const QVariantMap& spot, bool snap);
     bool visualizeSpots_ = false;
     double visualizeSpotsThreshold_ = 0.5;
     QString stockId_ = "none";

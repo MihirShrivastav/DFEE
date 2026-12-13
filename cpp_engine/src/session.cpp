@@ -3145,7 +3145,7 @@ NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSour
         SpotPx px = spot_to_pixels(request.spot, source.width, source.height);
         const float long_edge = static_cast<float>(std::max(1, std::max(source.width, source.height)));
         // The click's circle is where to look; the spot itself fits the speck found there.
-        if (const SpeckFit fit = find_speck(source, px); fit.found) {
+        if (const SpeckFit fit = request.snap ? find_speck(source, px) : SpeckFit{}; fit.found) {
             px.cx = fit.cx;
             px.cy = fit.cy;
             px.r = fit.r;
@@ -3154,7 +3154,9 @@ NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSour
         response.x = (px.cx + 0.5F) / static_cast<float>(source.width);
         response.y = (px.cy + 0.5F) / static_cast<float>(source.height);
         response.radius = px.r / long_edge;
-        const Point2 offset = find_spot_source(source, px);
+        std::vector<Point2> tried;
+        for (const Point2& t : request.tried) tried.push_back({t.x * long_edge, t.y * long_edge});
+        const Point2 offset = find_spot_source(source, px, tried);
         response.source_dx = offset.x / long_edge;
         response.source_dy = offset.y / long_edge;
         response.ok = true;

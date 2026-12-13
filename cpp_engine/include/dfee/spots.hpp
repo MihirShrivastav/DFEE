@@ -90,7 +90,9 @@ struct SpeckFit {
 
 // The pixel offset (dx, dy) from the spot to the source patch whose surround best
 // matches the spot's surround. Deterministic; the caller stores it.
-[[nodiscard]] Point2 find_spot_source(const Image& linear, const SpotPx& spot);
+// Offsets in `tried` (and candidates within the spot radius of them) are skipped,
+// so repeated requests walk through the next-best sources.
+[[nodiscard]] Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vector<Point2>& tried = {});
 // Source patch plus the Poisson membrane of the boundary difference, feathered.
 void heal_spot(Image& linear, const SpotPx& spot, Point2 offset_px, float opacity);
 // Source patch copied as is, feathered.
