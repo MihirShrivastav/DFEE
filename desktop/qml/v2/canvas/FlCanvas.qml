@@ -32,10 +32,48 @@ Rectangle {
     property bool flipHStart: false
     property bool flipVStart: false
 
+    // ── Spot removal state ───────────────────────────────────────────
+    property bool spotMode: false
+    property real spotBrush: 0.005           // radius, fraction of the source long edge
+    property string spotNewMode: "auto"
+    property string spotSelectedId: ""
+    readonly property var selectedSpot: {
+        const list = engine.spots;
+        for (let i = 0; i < list.length; ++i) if (list[i].id === spotSelectedId) return list[i];
+        return null;
+    }
+
     // Crop mode belongs to one photo; never carry it (or its rectangle) to the next.
+    // Spot mode stays on (dust sits in the same place on the next frame); the
+    // selection does not.
     Connections {
         target: engine
-        function onCurrentFileChanged() { canvas.cropMode = false; }
+        function onCurrentFileChanged() { canvas.cropMode = false; canvas.spotSelectedId = ""; }
+    }
+
+    function enterSpotMode() {
+        if (cropMode) applyCropMode();
+        compareModeRequested(0);
+        spotMode = true;
+    }
+    function exitSpotMode() {
+        spotMode = false;
+        spotSelectedId = "";
+        engine.visualizeSpots = false;
+    }
+    function toggleSpotMode() { spotMode ? exitSpotMode() : enterSpotMode(); }
+    function scaleSpotBrush(f) {
+        const s = selectedSpot;
+        if (s) engine.updateSpot(s.id, { radius: Math.max(0.0005, Math.min(0.25, Number(s.radius) * f)) });
+        else spotBrush = Math.max(0.0005, Math.min(0.08, spotBrush * f));
+    }
+    function chooseSpotMode(m) {
+        if (selectedSpot) engine.updateSpot(selectedSpot.id, { mode: m });
+        else spotNewMode = m;
+    }
+    function deleteSelectedSpot() {
+        if (spotSelectedId.length) engine.removeSpot(spotSelectedId);
+        spotSelectedId = "";
     }
 
     function resetZoom() { imageArea.resetZoom(); }
@@ -46,6 +84,7 @@ Rectangle {
         return (afterImg.paintedHeight > 0) ? (afterImg.paintedWidth / afterImg.paintedHeight) : 1.0;
     }
     function enterCropMode() {
+        if (spotMode) exitSpotMode();
         imageArea.resetZoom();
         cropX = engine.filmControls.crop_x;
         cropY = engine.filmControls.crop_y;
@@ -273,6 +312,19 @@ Rectangle {
                     Text { anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 2 } text: "After"; color: Theme.textSecondary; font.pixelSize: Theme.fontCaption }
                 }
             }
+            FlSpotOverlay {
+                id: spotOverlay
+                anchors.fill: parent
+                visible: canvas.spotMode && !imageArea.split && !imageArea.sideBySide && !imageArea.peeking && engine.hasImage
+                image: afterImg
+                frame: imageArea
+                zoom: imageArea.zoom
+                brush: canvas.spotBrush
+                newMode: canvas.spotNewMode
+                selectedId: canvas.spotSelectedId
+                onSelectRequested: (id) => canvas.spotSelectedId = id
+                onWheelZoom: (p, up) => imageArea.setZoom(imageArea.zoom * (up ? 1.16 : 1 / 1.16), p.x, p.y)
+            }
         }
 
         // Crop overlay (logic unchanged from v1).
@@ -373,7 +425,7 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
-            enabled: !canvas.cropMode
+            enabled: !canvas.cropMode && !spotOverlay.visible
             hoverEnabled: true
             cursorShape: pressed && imageArea.zoomed ? Qt.SizeAllCursor : Qt.ArrowCursor
             property real startX: 0
@@ -404,7 +456,7 @@ Rectangle {
         MouseArea {
             objectName: "filmColorPickerArea"
             anchors.fill: parent
-            visible: engine.colorPickerActive && !canvas.cropMode && !imageArea.split && !imageArea.sideBySide && !imageArea.peeking
+            visible: engine.colorPickerActive && !canvas.cropMode && !canvas.spotMode && !imageArea.split && !imageArea.sideBySide && !imageArea.peeking
             focus: visible
             readonly property bool keepsArrowKeys: true
             property real targetX: width / 2
@@ -477,6 +529,20 @@ Rectangle {
         onAspectChosen: (r) => canvas.selectAspect(r)
         onResetRequested: canvas.resetCropMode()
         onDoneRequested: canvas.applyCropMode()
+    }
+
+    FlSpotToolbar {
+        visible: canvas.spotMode && engine.hasImage
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 18 + statusBar.height
+        compact: canvas.width < 900
+        spot: canvas.selectedSpot
+        brush: canvas.spotBrush
+        newMode: canvas.spotNewMode
+        onBrushEdited: (r) => canvas.spotBrush = r
+        onModeChosen: (m) => canvas.chooseSpotMode(m)
+        onDoneRequested: canvas.exitSpotMode()
     }
 
     Column {

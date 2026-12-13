@@ -50,6 +50,11 @@ FlSheet {
                 { keys: ["C"], desc: "Crop (or R)" },
                 { keys: ["Return"], desc: "Apply crop" },
                 { keys: ["Esc"], desc: "Cancel crop" }
+            ]},
+            { title: "Spot removal", items: [
+                { keys: ["Q"], desc: "Spot removal" },
+                { keys: ["[", "]"], desc: "Smaller or larger brush" },
+                { keys: ["Delete"], desc: "Remove selected spot" }
             ]}
         ]
     ]

@@ -1,0 +1,65 @@
+# Spot removal tool: Q enters spot mode (and leaves crop mode out), a click places a
+# spot, ] grows the selected spot (or the brush when none is selected), the mode
+# control sets the selected spot's mode (segments on a wide canvas, a picker on a
+# narrow one), Visualize toggles the engine's view, Delete removes the selected spot,
+# Q leaves. Tab hides the panels for the wide strip.
+open:${SAMPLE_A}
+waitfor:engine.hasImage=true,30000
+key:81
+wait:300
+expect:photoCanvas.spotMode=true
+expect:spotToolbar.visible=true
+expect:spotButton.active=true
+expect:photoCanvas.cropMode=false
+click:spotOverlay@0.5,0.5
+wait:300
+expect:engine.spots.length=1
+expect:engine.spots.0.mode=auto
+expect:photoCanvas.spotBrush=0.005
+key:93
+wait:200
+expect:engine.spots.0.radius!=0.005
+expect:photoCanvas.spotBrush=0.005
+key:16777217
+wait:600
+expect:spotModeControl.visible=true
+click:spotModeControl_segment_2@0.5,0.5
+wait:300
+expect:engine.spots.0.mode=heal
+click:visualizeSpotsButton@0.5,0.5
+wait:300
+expect:engine.visualizeSpots=true
+click:visualizeSpotsButton@0.5,0.5
+wait:300
+expect:engine.visualizeSpots=false
+key:16777223
+wait:300
+expect:engine.spots.length=0
+key:93
+wait:200
+expect:photoCanvas.spotBrush!=0.005
+click:spotOverlay@0.45,0.35
+wait:300
+click:spotOverlay@0.58,0.62
+wait:300
+expect:engine.spots.length=2
+waitfor:engine.spotModes.length=2,20000
+shot:${TEMP}/spot_tool.png
+key:16777217
+wait:600
+expect:spotModeControl.visible=false
+click:spotModeButton@0.5,0.5
+wait:300
+expect:spotModePicker.visible=true
+click:spotMode_3@0.5,0.5
+wait:300
+expect:engine.spots.1.mode=clone
+shot:${TEMP}/spot_tool_compact.png
+click:spotClearButton@0.5,0.5
+wait:300
+expect:engine.spots.length=0
+key:81
+wait:300
+expect:photoCanvas.spotMode=false
+expect:spotToolbar.visible=false
+quit

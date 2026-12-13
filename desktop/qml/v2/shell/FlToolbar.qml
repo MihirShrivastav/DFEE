@@ -9,6 +9,8 @@ Rectangle {
     property int compareMode: 0
     property real zoom: 1.0
     property bool cropActive: false
+    property bool spotActive: false
+    signal spotRequested()
     signal compareChosen(int mode)
     signal cropRequested()
     signal helpRequested()
@@ -150,6 +152,7 @@ Rectangle {
             onClicked: zoomMenu.popup(zoomButton, 0, zoomButton.height + 4)
         }
         FlIconButton { objectName: "cropButton"; iconName: "crop"; tip: "Crop (C)"; active: bar.cropActive; enabled: engine.hasImage && !engine.lightroomRoundTrip; onClicked: bar.cropRequested() }
+        FlIconButton { objectName: "spotButton"; iconName: "bandaids"; tip: "Spot removal (Q)"; active: bar.spotActive; enabled: engine.hasImage && !engine.lightroomRoundTrip; onClicked: bar.spotRequested() }
         FlButton {
             objectName: "exportButton"
             kind: "accent"
@@ -219,10 +222,11 @@ Rectangle {
     }
     FlMenu {
         id: photoMenu
-        Action { text: "Previous Film"; property string keys: "["; enabled: engine.hasImage; onTriggered: bar.cycleStockRequested(-1) }
-        Action { text: "Next Film"; property string keys: "]"; enabled: engine.hasImage; onTriggered: bar.cycleStockRequested(1) }
+        Action { text: "Previous Film"; property string keys: "["; enabled: engine.hasImage && !bar.spotActive; onTriggered: bar.cycleStockRequested(-1) }
+        Action { text: "Next Film"; property string keys: "]"; enabled: engine.hasImage && !bar.spotActive; onTriggered: bar.cycleStockRequested(1) }
         FlMenuSeparator {}
         Action { text: "Crop"; property string keys: "C"; enabled: engine.hasImage && !engine.lightroomRoundTrip; onTriggered: bar.cropRequested() }
+        Action { text: "Spot Removal"; property string keys: "Q"; enabled: engine.hasImage && !engine.lightroomRoundTrip; onTriggered: bar.spotRequested() }
     }
     FlMenu {
         id: viewMenu

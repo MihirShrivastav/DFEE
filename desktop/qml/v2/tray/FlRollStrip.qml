@@ -111,6 +111,13 @@ FlTrayStrip {
             enabled: engine.hasCopiedLook
             onTriggered: engine.pasteLookTo(rollMenu.photoPath)
         }
+        Action {
+            objectName: "rollSyncSpots"
+            text: "Sync Spots to This Photo"
+            enabled: engine.spots.length > 0 && rollMenu.photoPath.length > 0
+                && rollMenu.photoPath !== engine.currentFile
+            onTriggered: engine.syncSpotsTo([rollMenu.photoPath])
+        }
         FlMenuSeparator {}
         Action {
             objectName: "rollResetEdits"

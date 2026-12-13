@@ -109,6 +109,8 @@ qt_add_qml_module(DFEE
         qml/v2/dialogs/FlLookDialog.qml
         qml/v2/tray/FlLooksStrip.qml
         qml/v2/canvas/FlCropToolbar.qml
+        qml/v2/canvas/FlSpotToolbar.qml
+        qml/v2/canvas/FlSpotOverlay.qml
         qml/v2/controls/FlKeycap.qml
         qml/v2/dialogs/FlExportSheet.qml
         qml/v2/dialogs/FlFolderMenu.qml

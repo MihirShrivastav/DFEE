@@ -125,12 +125,18 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; enabled: engine.canRedo && !root.textEntry; onActivated: engine.redo() }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: engine.hasImage && !root.textEntry; onActivated: engine.copyLook() }
     Shortcut { sequence: "Ctrl+Shift+V"; enabled: engine.hasImage && engine.hasCopiedLook && !root.textEntry; onActivated: engine.pasteLook() }
-    Shortcut { sequence: "["; enabled: engine.hasImage && !root.textEntry; onActivated: root.cycleStock(-1) }
-    Shortcut { sequence: "]"; enabled: engine.hasImage && !root.textEntry; onActivated: root.cycleStock(1) }
+    Shortcut { sequence: "["; enabled: engine.hasImage && !canvas.spotMode && !root.textEntry; onActivated: root.cycleStock(-1) }
+    Shortcut { sequence: "]"; enabled: engine.hasImage && !canvas.spotMode && !root.textEntry; onActivated: root.cycleStock(1) }
+    // Spot removal: Q toggles the tool; while it is on, [ and ] size the brush.
+    Shortcut { sequence: "Q"; enabled: engine.hasImage && !engine.lightroomRoundTrip && !root.textEntry; onActivated: canvas.toggleSpotMode() }
+    Shortcut { sequence: "["; enabled: canvas.spotMode && !root.textEntry; onActivated: canvas.scaleSpotBrush(0.85) }
+    Shortcut { sequence: "]"; enabled: canvas.spotMode && !root.textEntry; onActivated: canvas.scaleSpotBrush(1.18) }
+    Shortcut { sequences: ["Delete", "Backspace"]; enabled: canvas.spotMode && canvas.spotSelectedId.length > 0 && !root.textEntry; onActivated: canvas.deleteSelectedSpot() }
+    Shortcut { sequence: "Esc"; enabled: canvas.spotMode && !canvas.cropMode; onActivated: canvas.exitSpotMode() }
     Shortcut { sequences: ["C", "R"]; enabled: engine.hasImage && !engine.lightroomRoundTrip && !root.textEntry; onActivated: canvas.cropMode ? canvas.applyCropMode() : canvas.enterCropMode() }
     Shortcut { sequences: ["Return", "Enter"]; enabled: canvas.cropMode && !root.textEntry; onActivated: canvas.applyCropMode() }
     Shortcut { sequence: "Esc"; enabled: canvas.cropMode; onActivated: canvas.cancelCropMode() }
-    Shortcut { sequence: "Esc"; enabled: engine.peekStock.length > 0 && !canvas.cropMode; onActivated: engine.endPeek() }
+    Shortcut { sequence: "Esc"; enabled: engine.peekStock.length > 0 && !canvas.cropMode && !canvas.spotMode; onActivated: engine.endPeek() }
     Shortcut { sequence: "Left"; enabled: !engine.lightroomRoundTrip && root.arrowKeysFree; onActivated: root.navigatePhoto(-1) }
     Shortcut { sequence: "Right"; enabled: !engine.lightroomRoundTrip && root.arrowKeysFree; onActivated: root.navigatePhoto(1) }
     Shortcut { sequence: "Ctrl+Left"; enabled: !engine.lightroomRoundTrip && !root.textEntry; onActivated: root.navigatePhoto(-1) }
@@ -210,6 +216,8 @@ ApplicationWindow {
         onHelpRequested: shortcutsSheet.open()
         zoom: canvas.zoom
         cropActive: canvas.cropMode
+        spotActive: canvas.spotMode
+        onSpotRequested: canvas.toggleSpotMode()
         onFitRequested: canvas.resetZoom()
         onActualSizeRequested: canvas.zoomCentered(2.0)
         onCropRequested: canvas.cropMode ? canvas.applyCropMode() : canvas.enterCropMode()
