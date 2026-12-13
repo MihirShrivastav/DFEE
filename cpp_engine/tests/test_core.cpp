@@ -7467,6 +7467,40 @@ void test_repair_identity_on_clean() {
 }
 
 
+// A spot drawn a little larger than the speck (as people do) puts the speck's rim in
+// the feather band. The repair must still remove all of it: the estimated
+// attenuation already fades to 1, so feathering the correction leaves a ring.
+void test_repair_removes_rim_of_smaller_speck() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, dust_r = 18.0F, r = 24.0F;
+    const dfee::Image clean = spot_texture(size, 15);
+    dfee::Image dusty = clean;
+    apply_dust(dusty, cx, cy, dust_r, {0.35F, 0.35F, 0.35F});
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, cx, cy, r), size, size);
+    const dfee::DustEstimate est = dfee::estimate_dust(dusty, px, 0.98F);
+    check(est.valid, "estimate valid for a speck smaller than the spot");
+    dfee::Image repaired = dusty;
+    dfee::repair_dust(repaired, px, est, 1.0F);
+    // The rim band, where the feather used to fade the correction out.
+    double sum = 0.0;
+    int n = 0;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+            if (d < 0.5F * dust_r || d >= dust_r) continue;
+            for (int c = 0; c < 3; ++c) {
+                const double e = repaired.at(x, y, c) - clean.at(x, y, c);
+                sum += e * e;
+                ++n;
+            }
+        }
+    }
+    const float rim_rms = static_cast<float>(std::sqrt(sum / std::max(1, n)));
+    check(rim_rms < 2.5F * kSpotNoise, "repair removes the speck's rim (rms " + std::to_string(rim_rms) + ")");
+    std::printf("test_repair_removes_rim_of_smaller_speck passed\n");
+}
+
+
 float green_gradient(const dfee::Image& img, const int x, const int y) {
     const int x0 = std::max(0, x - 1), x1 = std::min(img.width - 1, x + 1);
     const int y0 = std::max(0, y - 1), y1 = std::min(img.height - 1, y + 1);
@@ -7816,6 +7850,7 @@ int main() {
         test_repair_rejects_coloured_or_clipped();
         test_repair_rejects_clipped_ring();
         test_repair_identity_on_clean();
+        test_repair_removes_rim_of_smaller_speck();
         test_heal_has_no_seam();
         test_heal_keeps_grain();
         test_clone_copies_source();

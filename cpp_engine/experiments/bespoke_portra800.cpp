@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@
 
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
+#include "dfee/spots.hpp"
 
 #ifndef DFEE_REPO_ROOT
 #  define DFEE_REPO_ROOT "."
@@ -298,6 +300,26 @@ int main(int argc, char** argv) {
     req.blacks     = env_f("DFEE_BLACKS", 0.0F);
     req.midtones   = env_f("DFEE_MIDTONES", 0.0F);
 
+    // DFEE_SPOTS=<file>: spot removal, one spot per line "x y radius [mode]" in
+    // normalised source coordinates (radius: fraction of the long edge).
+    if (const char* sp = std::getenv("DFEE_SPOTS")) {
+        std::ifstream in(sp);
+        float x = 0, y = 0, r = 0;
+        std::string line;
+        int n = 0;
+        while (std::getline(in, line)) {
+            std::istringstream ls(line);
+            std::string mode = "auto";
+            if (!(ls >> x >> y >> r)) continue;
+            ls >> mode;
+            dfee::Spot spot;
+            spot.id = "s" + std::to_string(n++);
+            spot.x = x; spot.y = y; spot.radius = r;
+            spot.mode = dfee::parse_spot_mode(mode).value_or(dfee::SpotMode::Auto);
+            req.spots.push_back(spot);
+        }
+    }
+
     // Diagnostic: DFEE_EXPORT_OUT=<path.tif> reproduces the Lightroom round-trip
     // export (full-res render + write to output_path) and prints the failure reason.
     if (const char* eo = std::getenv("DFEE_EXPORT_OUT")) {
@@ -306,6 +328,10 @@ int main(int argc, char** argv) {
         const char* ef = std::getenv("DFEE_EXPORT_FORMAT");   // tiff (default), jpeg, png8, ...
         ereq.export_format = ef && *ef ? ef : "tiff";
         ereq.output_path = std::filesystem::path(eo);
+        if (const int edge = env_i("DFEE_EXPORT_LONG_EDGE", 0); edge > 0) {   // resized export
+            ereq.size.mode = dfee::ExportSizeMode::LongEdge;
+            ereq.size.pixels = edge;
+        }
         const dfee::NativeExportResponse er = session.export_image(ereq);
         std::cout << "export ok=" << er.ok << " status=" << er.status
                   << " err_code=[" << er.error.code << "] msg=[" << er.error.user_message
@@ -380,6 +406,11 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (!resp.spot_modes.empty()) {
+        std::cout << "spot_modes";
+        for (const auto& m : resp.spot_modes) std::cout << " " << m;
+        std::cout << "\n";
+    }
     // DFEE_PRINT_TIMINGS=1 prints the preview's stage timings (stage,ms).
     if (env_i("DFEE_PRINT_TIMINGS", 0) != 0)
         for (const auto& t : resp.engine.timings) std::cout << "timing," << t.stage << "," << t.milliseconds << "\n";

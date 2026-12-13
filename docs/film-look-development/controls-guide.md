@@ -209,6 +209,34 @@ particular lab process.
   luminance controls, Balance and Blending. Use these for a finishing grade;
   use Neutral crossover for stock-relative tonal color offsets.
 
+## Spot removal
+
+Press **Q** (or the bandage button, or Photo > Spot Removal) to clean sensor dust,
+specks and small blemishes. Click a speck to place a spot at the brush size, or drag
+to set its size. Drag a ring to move the spot, drag its dashed ring to move the
+source it borrows from, and press Delete to remove it. **[** and **]** make the
+selected spot, or the brush, smaller or larger. Spots belong to the photo: they are
+removed before the film look, so grain and halation fall on the cleaned image, and
+they stay on the same pixels when you crop, straighten or rotate.
+
+- **Auto** decides per spot. Faint, colourless dust on an even area is **Repair**ed;
+  anything else is **Heal**ed. The letter by each ring shows which was used.
+- **Repair** treats the speck as a shadow on the sensor and brightens it back,
+  keeping the detail underneath. It only applies where the area around the speck is
+  even and unclipped; otherwise the spot is healed.
+- **Heal** replaces the spot with a nearby patch and blends it into its
+  surroundings. The patch is chosen automatically; move it if it brings the wrong
+  detail.
+- **Clone** copies the patch exactly, with no blending.
+- **Feather** softens a spot's edge; **Opacity** sets how strongly it applies.
+- **Visualize** shows the photo as high-contrast outlines so faint dust stands out;
+  **Threshold** shows fainter specks as it rises. It is a viewing aid only.
+- To reuse spots on another frame from the same roll, right-click its thumbnail and
+  choose **Sync Spots to This Photo**. This replaces that photo's spots.
+
+Heal can bring in the wrong structure when a spot sits on an edge or a pattern;
+move its source, or use a smaller spot.
+
 ## Current limitations
 
 Some controls may be unavailable for monochrome stocks or older film-character

@@ -356,6 +356,7 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
     const float lr = r * scale;
     const float louter = 1.6F * lr;
     const double sigma = std::max(1.0, static_cast<double>(lr) / 4.0);
+    const double disk_sigma = std::max(1.0, static_cast<double>(lr) / 12.0);
 
     cv::Mat dist(lh, lw, CV_32F);
     cv::Mat angle(lh, lw, CV_32F);
@@ -381,12 +382,16 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
         }
     }
 
-    // Low-pass inside the disk and on the ring separately, so neither leaks into the other.
+    // The background is a low-pass of the ring, carried inward by the membrane. Inside
+    // the disk only a light low-pass (r / 12) steadies the few-pixel innermost rings;
+    // the radial profile's per-ring averages and median reject the rest of the noise
+    // and texture. A wider low-pass smears the steep rim of the attenuation (review
+    // 01: a ring after repair).
     std::array<cv::Mat, 3> alpha_c;
     cv::Mat low_luma(lh, lw, CV_32F, cv::Scalar(0));
     cv::Mat back_luma(lh, lw, CV_32F, cv::Scalar(0));
     for (int c = 0; c < 3; ++c) {
-        const cv::Mat low_disk = masked_blur(chan[static_cast<std::size_t>(c)], disk, sigma);
+        const cv::Mat low_disk = masked_blur(chan[static_cast<std::size_t>(c)], disk, disk_sigma);
         cv::Mat background = masked_blur(chan[static_cast<std::size_t>(c)], ring, sigma);
         detail::solve_membrane(background, state);
         cv::Mat a(lh, lw, CV_32F, cv::Scalar(1));
@@ -445,8 +450,10 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
 
 void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate, const float opacity) {
     if (!estimate.valid || linear.channels != 3) return;
+    // No feather: the estimated attenuation already fades to 1 at the speck's rim,
+    // and fading the correction instead would leave the rim of a speck drawn
+    // smaller than the spot (review 01). Opacity still scales the whole repair.
     const float r = spot.r;
-    const float inner = r * (1.0F - std::clamp(spot.feather, 0.0F, 1.0F) * 0.5F);
     const float strength = std::clamp(opacity, 0.0F, 1.0F);
     for (int y = 0; y < estimate.box_h; ++y) {
         for (int x = 0; x < estimate.box_w; ++x) {
@@ -455,7 +462,7 @@ void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate
             if (px < 0 || py < 0 || px >= linear.width || py >= linear.height) continue;
             const float d = std::hypot(static_cast<float>(px) - spot.cx, static_cast<float>(py) - spot.cy);
             if (d >= r) continue;
-            const float w = strength * (1.0F - smoothstep(inner, r, d));
+            const float w = strength;
             const float a = std::max(0.05F, estimate.alpha[static_cast<std::size_t>(y * estimate.box_w + x)]);
             for (int c = 0; c < 3; ++c) {
                 float& v = linear.at(px, py, c);
