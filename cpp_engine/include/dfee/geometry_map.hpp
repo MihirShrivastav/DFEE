@@ -1,16 +1,11 @@
 #pragma once
 
+#include "dfee/point2.hpp"
 #include "dfee/renderer.hpp"
 
 #include <utility>
 
 namespace dfee {
-
-// Pixel coordinates use pixel centres (the OpenCV convention).
-struct Point2 {
-    float x = 0.0F;
-    float y = 0.0F;
-};
 
 struct IntRect {
     int x = 0;

@@ -7305,22 +7305,29 @@ void test_spot_mode_names() {
 // Gaussian noise of sigma 0.004 around 0.18 linear.
 constexpr float kSpotNoise = 0.004F;
 
-dfee::Image spot_texture(const int size, const unsigned seed) {
-    dfee::Image img(size, size, 3);
+dfee::Image spot_texture_wh(const int width, const int height, const unsigned seed, const float noise_sigma,
+                            const bool sines, const float gradient = 0.0F) {
+    dfee::Image img(width, height, 3);
     std::mt19937 rng(seed);
-    std::normal_distribution<float> noise(0.0F, kSpotNoise);
+    std::normal_distribution<float> noise(0.0F, noise_sigma);
     constexpr float two_pi = 6.2831853F;
-    for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size; ++x) {
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
             const float fx = static_cast<float>(x);
             const float fy = static_cast<float>(y);
-            const float base = 0.18F + 0.02F * std::sin(two_pi * fx / 7.3F + 0.4F) +
-                               0.02F * std::sin(two_pi * fy / 5.9F) + 0.015F * std::sin(two_pi * (fx + fy) / 9.1F) +
-                               0.01F * std::sin(two_pi * fx / 150.0F);
+            float base = 0.18F + gradient * (fx - 0.5F * static_cast<float>(width));
+            if (sines) {
+                base += 0.02F * std::sin(two_pi * fx / 7.3F + 0.4F) + 0.02F * std::sin(two_pi * fy / 5.9F) +
+                        0.015F * std::sin(two_pi * (fx + fy) / 9.1F) + 0.01F * std::sin(two_pi * fx / 150.0F);
+            }
             for (int c = 0; c < 3; ++c) img.at(x, y, c) = base + noise(rng);
         }
     }
     return img;
+}
+
+dfee::Image spot_texture(const int size, const unsigned seed) {
+    return spot_texture_wh(size, size, seed, kSpotNoise, true);
 }
 
 float spot_smoothstep(const float e0, const float e1, const float v) {
@@ -7339,13 +7346,17 @@ void apply_dust(dfee::Image& img, const float cx, const float cy, const float r,
     }
 }
 
-dfee::Spot centred_spot(const int size, const float cx, const float cy, const float r) {
+dfee::Spot centred_spot_wh(const int width, const int height, const float cx, const float cy, const float r) {
     dfee::Spot spot;
     spot.id = "s1";
-    spot.x = (cx + 0.5F) / static_cast<float>(size);
-    spot.y = (cy + 0.5F) / static_cast<float>(size);
-    spot.radius = r / static_cast<float>(size);
+    spot.x = (cx + 0.5F) / static_cast<float>(width);
+    spot.y = (cy + 0.5F) / static_cast<float>(height);
+    spot.radius = r / static_cast<float>(std::max(width, height));
     return spot;
+}
+
+dfee::Spot centred_spot(const int size, const float cx, const float cy, const float r) {
+    return centred_spot_wh(size, size, cx, cy, r);
 }
 
 float disk_rms(const dfee::Image& a, const dfee::Image& b, const float cx, const float cy, const float r) {
@@ -7453,6 +7464,182 @@ void test_repair_identity_on_clean() {
     const float rms = disk_rms(repaired, clean, cx, cy, r);
     check(rms < 0.5F * kSpotNoise, "repair leaves a clean patch nearly untouched (rms " + std::to_string(rms) + ")");
     std::printf("test_repair_identity_on_clean passed\n");
+}
+
+
+float green_gradient(const dfee::Image& img, const int x, const int y) {
+    const int x0 = std::max(0, x - 1), x1 = std::min(img.width - 1, x + 1);
+    const int y0 = std::max(0, y - 1), y1 = std::min(img.height - 1, y + 1);
+    const float gx = (img.at(x1, y, 1) - img.at(x0, y, 1)) / static_cast<float>(std::max(1, x1 - x0));
+    const float gy = (img.at(x, y1, 1) - img.at(x, y0, 1)) / static_cast<float>(std::max(1, y1 - y0));
+    return std::hypot(gx, gy);
+}
+
+// Mean of f(x, y) over pixels whose distance from (cx, cy) lies in [d0, d1).
+template <typename F>
+float annulus_mean(const dfee::Image& img, const float cx, const float cy, const float d0, const float d1, F f) {
+    double sum = 0.0;
+    int n = 0;
+    for (int y = 0; y < img.height; ++y) {
+        for (int x = 0; x < img.width; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+            if (d < d0 || d >= d1) continue;
+            sum += f(x, y);
+            ++n;
+        }
+    }
+    return n > 0 ? static_cast<float>(sum / n) : 0.0F;
+}
+
+bool image_finite(const dfee::Image& img) {
+    return std::all_of(img.pixels.begin(), img.pixels.end(), [](const float v) { return std::isfinite(v); });
+}
+
+void test_heal_has_no_seam() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, r = 20.0F;
+    dfee::Image img = spot_texture_wh(size, size, 21, kSpotNoise, true, 0.0008F);
+    apply_dust(img, cx, cy, 0.75F * r, {0.8F, 0.8F, 0.8F});
+    const dfee::SpotApplyReport report = dfee::apply_spots(img, {centred_spot(size, cx, cy, r)}, 0.98F);
+    check(report.healed == 1 && report.repaired == 0, "an opaque blemish is healed, not repaired");
+    check(report.modes.size() == 1 && report.modes[0] == "heal", "the report names the mode used");
+    const auto grad = [&](int x, int y) { return green_gradient(img, x, y); };
+    const float edge = annulus_mean(img, cx, cy, r - 0.75F, r + 0.75F, grad);
+    const float ring = annulus_mean(img, cx, cy, r + 2.0F, 1.4F * r, grad);
+    check(edge <= 1.5F * ring, "no seam on the disk edge (edge " + std::to_string(edge) + " ring " + std::to_string(ring) + ")");
+    const auto luma = [&](int x, int y) { return img.at(x, y, 1); };
+    const float inside = annulus_mean(img, cx, cy, 0.0F, r, luma);
+    const float around = annulus_mean(img, cx, cy, r, 1.4F * r, luma);
+    check(std::fabs(inside - around) < 0.01F, "healed level matches the surround (" + std::to_string(inside) + " vs " + std::to_string(around) + ")");
+    std::printf("test_heal_has_no_seam passed\n");
+}
+
+void test_heal_keeps_grain() {
+    constexpr int size = 256;
+    constexpr float cx = 128.0F, cy = 128.0F, r = 32.0F;
+    dfee::Image img = spot_texture_wh(size, size, 22, 0.02F, false, 0.0005F);
+    apply_dust(img, cx, cy, 0.75F * r, {0.8F, 0.8F, 0.8F});
+    dfee::Spot spot = centred_spot(size, cx, cy, r);
+    spot.mode = dfee::SpotMode::Heal;
+    (void)dfee::apply_spots(img, {spot}, 0.98F);
+    cv::Mat g(size, size, CV_32F);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) g.at<float>(y, x) = img.at(x, y, 1);
+    cv::Mat low;
+    cv::GaussianBlur(g, low, cv::Size(0, 0), 1.5);
+    const cv::Mat hp = g - low;
+    dfee::Image hp_img(size, size, 3);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) hp_img.at(x, y, 0) = hp.at<float>(y, x);
+    const auto var = [&](int x, int y) { const float v = hp_img.at(x, y, 0); return v * v; };
+    const float inside = annulus_mean(hp_img, cx, cy, 0.0F, r, var);
+    const float around = annulus_mean(hp_img, cx, cy, r + 2.0F, 1.6F * r, var);
+    check(std::fabs(inside / around - 1.0F) <= 0.10F,
+          "healed grain matches the surround (variance ratio " + std::to_string(inside / around) + ")");
+    std::printf("test_heal_keeps_grain passed\n");
+}
+
+void test_clone_copies_source() {
+    constexpr int size = 160;
+    constexpr float cx = 60.0F, cy = 80.0F, r = 20.0F;
+    const dfee::Image original = spot_texture(size, 23);
+    dfee::Image img = original;
+    dfee::Spot spot = centred_spot(size, cx, cy, r);
+    spot.mode = dfee::SpotMode::Clone;
+    spot.source_dx = 50.0F / static_cast<float>(size);
+    const dfee::SpotApplyReport report = dfee::apply_spots(img, {spot}, 0.98F);
+    check(report.cloned == 1, "clone mode is reported");
+    float worst = 0.0F;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            if (std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy) >= 0.5F * r) continue;
+            for (int c = 0; c < 3; ++c) worst = std::max(worst, std::fabs(img.at(x, y, c) - original.at(x + 50, y, c)));
+        }
+    }
+    check(worst <= 1.0e-6F, "the clone core equals the source (worst " + std::to_string(worst) + ")");
+    std::printf("test_clone_copies_source passed\n");
+}
+
+void test_find_source_prefers_matching_texture() {
+    constexpr int size = 200;
+    dfee::Image img(size, size, 3);
+    std::mt19937 rng(24);
+    std::normal_distribution<float> noise(0.0F, 0.05F);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float v = x < size / 2 ? 0.18F + 0.08F * std::sin(6.2831853F * static_cast<float>(y) / 6.0F) : 0.18F + noise(rng);
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) = v;
+        }
+    }
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, 75.0F, 100.0F, 10.0F), size, size);
+    const dfee::Point2 offset = dfee::find_spot_source(img, px);
+    const float sx = px.cx + offset.x;
+    check(sx < static_cast<float>(size / 2), "the source is taken from the matching stripes (x " + std::to_string(sx) + ")");
+    check(std::hypot(offset.x, offset.y) >= 2.0F * px.r, "the source does not overlap the spot");
+    std::printf("test_find_source_prefers_matching_texture passed\n");
+}
+
+void test_spot_edge_is_safe() {
+    constexpr int size = 120;
+    const dfee::Image original = spot_texture(size, 25);
+    dfee::Image img = original;
+    dfee::Spot corner = centred_spot(size, 5.0F, 5.0F, 30.0F);
+    dfee::Spot off = centred_spot(size, 60.0F, 60.0F, 10.0F);
+    off.id = "s2";
+    off.mode = dfee::SpotMode::Heal;
+    off.source_dx = 200.0F / static_cast<float>(size);
+    dfee::SpotApplyReport report;
+    try {
+        report = dfee::apply_spots(img, {corner, off}, 0.98F);
+    } catch (const std::exception& e) {
+        check(false, std::string("spots at the frame edge must not throw: ") + e.what());
+    }
+    check(report.modes.size() == 2, "both edge spots are reported");
+    check(image_finite(img), "edge spots leave finite pixels");
+    bool outside_unchanged = true;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+            if (std::hypot(fx - 5.0F, fy - 5.0F) < 30.0F || std::hypot(fx - 60.0F, fy - 60.0F) < 10.0F) continue;
+            for (int c = 0; c < 3; ++c) outside_unchanged = outside_unchanged && img.at(x, y, c) == original.at(x, y, c);
+        }
+    }
+    check(outside_unchanged, "pixels outside the spots are untouched");
+    std::printf("test_spot_edge_is_safe passed\n");
+}
+
+void test_spot_size_extremes() {
+    {
+        constexpr int size = 80;
+        dfee::Image img = spot_texture(size, 26);
+        apply_dust(img, 40.0F, 40.0F, 2.0F, {0.9F, 0.9F, 0.9F});
+        const dfee::Image before = img;
+        (void)dfee::apply_spots(img, {centred_spot(size, 40.0F, 40.0F, 2.0F)}, 0.98F);
+        check(image_finite(img), "a tiny spot leaves finite pixels");
+        check(img.at(40, 40, 1) != before.at(40, 40, 1), "a tiny spot is filled");
+        check(img.at(40, 40, 1) > 0.1F, "a tiny spot is filled with surrounding values (" + std::to_string(img.at(40, 40, 1)) + ")");
+    }
+    {
+        constexpr int w = 1600, h = 1067;
+        constexpr float cx = 800.0F, cy = 533.0F, r = 0.15F * 1600.0F;
+        dfee::Image img = spot_texture_wh(w, h, 27, kSpotNoise, true);
+        apply_dust(img, cx, cy, 0.75F * r, {0.8F, 0.8F, 0.8F});
+        const auto t0 = std::chrono::steady_clock::now();
+        const dfee::SpotApplyReport report = dfee::apply_spots(img, {centred_spot_wh(w, h, cx, cy, r)}, 0.98F);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        check(report.healed == 1, "a large opaque spot is healed");
+        check(image_finite(img), "a large spot leaves finite pixels");
+        check(ms < 150.0, "a large spot heals in under 150 ms (took " + std::to_string(ms) + " ms)");
+        const auto luma = [&](int x, int y) { return img.at(x, y, 1); };
+        const float inside = annulus_mean(img, cx, cy, 0.0F, r, luma);
+        const float around = annulus_mean(img, cx, cy, r, 1.4F * r, luma);
+        check(std::fabs(inside - around) < 0.01F, "a large heal matches the surround (" + std::to_string(inside) + " vs " + std::to_string(around) + ")");
+        const auto grad = [&](int x, int y) { return green_gradient(img, x, y); };
+        const float edge = annulus_mean(img, cx, cy, r - 0.75F, r + 0.75F, grad);
+        const float ring = annulus_mean(img, cx, cy, r + 2.0F, 1.4F * r, grad);
+        check(edge <= 1.5F * ring, "a large heal has no seam (edge " + std::to_string(edge) + " ring " + std::to_string(ring) + ")");
+    }
+    std::printf("test_spot_size_extremes passed\n");
 }
 
 
@@ -7629,6 +7816,12 @@ int main() {
         test_repair_rejects_coloured_or_clipped();
         test_repair_rejects_clipped_ring();
         test_repair_identity_on_clean();
+        test_heal_has_no_seam();
+        test_heal_keeps_grain();
+        test_clone_copies_source();
+        test_find_source_prefers_matching_texture();
+        test_spot_edge_is_safe();
+        test_spot_size_extremes();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

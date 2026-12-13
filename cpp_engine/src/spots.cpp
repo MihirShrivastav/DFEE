@@ -2,10 +2,12 @@
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
+#include <opencv2/photo.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <numeric>
 
 namespace dfee {
@@ -33,34 +35,46 @@ namespace detail {
 // Pixel roles for solve_membrane.
 enum : std::uint8_t { kIgnore = 0, kKnown = 1, kUnknown = 2 };
 
-// Fills the kUnknown pixels of field (CV_32F) with the harmonic (Laplace) solution
-// whose Dirichlet data are the kKnown pixels; kIgnore pixels and the frame edge are
-// natural (Neumann) boundaries. Coarse-to-fine: a half-size solve seeds the
-// Gauss-Seidel/SOR sweeps at each level.
+// Fills the kUnknown pixels of field (CV_32F, 1 to 4 channels, continuous) with the
+// harmonic (Laplace) solution whose Dirichlet data are the kKnown pixels; kIgnore
+// pixels and the frame edge are natural (Neumann) boundaries. Coarse-to-fine: a
+// half-size solve seeds red-black SOR sweeps at each level. The coarsest level
+// converges fully; finer levels only need a few dozen sweeps to remove the
+// high-frequency error the coarse solution leaves.
 void solve_membrane(cv::Mat& field, const cv::Mat& state) {
+    CV_Assert(field.depth() == CV_32F && field.isContinuous() && field.channels() <= 4);
+    CV_Assert(state.type() == CV_8U && state.isContinuous() && state.size() == field.size());
     const int rows = field.rows;
     const int cols = field.cols;
+    const int k = field.channels();
+    float* f = field.ptr<float>();
+    const std::uint8_t* st = state.ptr<std::uint8_t>();
     bool any_unknown = false;
-    double known_sum = 0.0;
+    std::array<double, 4> known_sum{};
     int known_n = 0;
-    for (int y = 0; y < rows; ++y) {
-        for (int x = 0; x < cols; ++x) {
-            const auto s = state.at<std::uint8_t>(y, x);
-            if (s == kUnknown) any_unknown = true;
-            if (s == kKnown) { known_sum += field.at<float>(y, x); ++known_n; }
+    for (int i = 0; i < rows * cols; ++i) {
+        if (st[i] == kUnknown) any_unknown = true;
+        if (st[i] == kKnown) {
+            for (int c = 0; c < k; ++c) known_sum[static_cast<std::size_t>(c)] += f[i * k + c];
+            ++known_n;
         }
     }
     if (!any_unknown) return;
-    const float known_mean = known_n > 0 ? static_cast<float>(known_sum / known_n) : 0.0F;
+    std::array<float, 4> known_mean{};
+    for (int c = 0; c < k; ++c)
+        known_mean[static_cast<std::size_t>(c)] = known_n > 0 ? static_cast<float>(known_sum[static_cast<std::size_t>(c)] / known_n) : 0.0F;
 
-    if (std::min(rows, cols) > 12) {
+    const bool coarsest = std::min(rows, cols) <= 12;
+    if (!coarsest) {
         const int crow = (rows + 1) / 2;
         const int ccol = (cols + 1) / 2;
-        cv::Mat cf(crow, ccol, CV_32F, cv::Scalar(0));
+        cv::Mat cf(crow, ccol, CV_32FC(k), cv::Scalar::all(0));
         cv::Mat cs(crow, ccol, CV_8U, cv::Scalar(kIgnore));
+        float* cfp = cf.ptr<float>();
+        std::uint8_t* csp = cs.ptr<std::uint8_t>();
         for (int y = 0; y < crow; ++y) {
             for (int x = 0; x < ccol; ++x) {
-                float sum = 0.0F;
+                std::array<float, 4> sum{};
                 int n_known = 0;
                 bool unknown = false;
                 for (int dy = 0; dy < 2; ++dy) {
@@ -68,54 +82,83 @@ void solve_membrane(cv::Mat& field, const cv::Mat& state) {
                         const int fy = 2 * y + dy;
                         const int fx = 2 * x + dx;
                         if (fy >= rows || fx >= cols) continue;
-                        const auto s = state.at<std::uint8_t>(fy, fx);
-                        if (s == kKnown) { sum += field.at<float>(fy, fx); ++n_known; }
-                        if (s == kUnknown) unknown = true;
+                        const int i = fy * cols + fx;
+                        if (st[i] == kKnown) {
+                            for (int c = 0; c < k; ++c) sum[static_cast<std::size_t>(c)] += f[i * k + c];
+                            ++n_known;
+                        }
+                        if (st[i] == kUnknown) unknown = true;
                     }
                 }
+                const int ci = y * ccol + x;
                 if (n_known > 0) {
-                    cs.at<std::uint8_t>(y, x) = kKnown;
-                    cf.at<float>(y, x) = sum / static_cast<float>(n_known);
+                    csp[ci] = kKnown;
+                    for (int c = 0; c < k; ++c) cfp[ci * k + c] = sum[static_cast<std::size_t>(c)] / static_cast<float>(n_known);
                 } else if (unknown) {
-                    cs.at<std::uint8_t>(y, x) = kUnknown;
+                    csp[ci] = kUnknown;
                 }
             }
         }
         solve_membrane(cf, cs);
         for (int y = 0; y < rows; ++y) {
             for (int x = 0; x < cols; ++x) {
-                if (state.at<std::uint8_t>(y, x) != kUnknown) continue;
-                field.at<float>(y, x) = cs.at<std::uint8_t>(y / 2, x / 2) == kIgnore ? known_mean : cf.at<float>(y / 2, x / 2);
+                const int i = y * cols + x;
+                if (st[i] != kUnknown) continue;
+                const int ci = (y / 2) * ccol + x / 2;
+                for (int c = 0; c < k; ++c)
+                    f[i * k + c] = csp[ci] == kIgnore ? known_mean[static_cast<std::size_t>(c)] : cfp[ci * k + c];
             }
         }
     } else {
-        for (int y = 0; y < rows; ++y)
-            for (int x = 0; x < cols; ++x)
-                if (state.at<std::uint8_t>(y, x) == kUnknown) field.at<float>(y, x) = known_mean;
+        for (int i = 0; i < rows * cols; ++i)
+            if (st[i] == kUnknown)
+                for (int c = 0; c < k; ++c) f[i * k + c] = known_mean[static_cast<std::size_t>(c)];
     }
 
+    // Red-black ordering: a colour's cells only read the other colour, so updates
+    // within a sweep carry no dependency chain.
+    struct Cell {
+        int index;
+        int n;
+        float inv_n;
+        std::array<int, 4> nb;
+    };
+    std::array<std::vector<Cell>, 2> colours;
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            const int i = y * cols + x;
+            if (st[i] != kUnknown) continue;
+            Cell cell{i, 0, 0.0F, {}};
+            const int ny[4] = {y - 1, y + 1, y, y};
+            const int nx[4] = {x, x, x - 1, x + 1};
+            for (int j = 0; j < 4; ++j) {
+                if (ny[j] < 0 || ny[j] >= rows || nx[j] < 0 || nx[j] >= cols) continue;
+                const int ni = ny[j] * cols + nx[j];
+                if (st[ni] == kIgnore) continue;
+                cell.nb[static_cast<std::size_t>(cell.n++)] = ni * k;
+            }
+            if (cell.n == 0) continue;
+            cell.inv_n = 1.0F / static_cast<float>(cell.n);
+            cell.index = i * k;
+            colours[static_cast<std::size_t>((x + y) & 1)].push_back(cell);
+        }
+    }
     constexpr float omega = 1.8F;
-    const int max_sweeps = 40 + 2 * std::max(rows, cols);
+    // Levels above 256 x 256 start from an already accurate coarse solution; their
+    // sweeps only remove boundary-adjacent high-frequency error, which decays fast.
+    const int max_sweeps = coarsest ? 400 : (rows * cols > 65536 ? 12 : 40);
     for (int sweep = 0; sweep < max_sweeps; ++sweep) {
         float max_delta = 0.0F;
-        for (int y = 0; y < rows; ++y) {
-            for (int x = 0; x < cols; ++x) {
-                if (state.at<std::uint8_t>(y, x) != kUnknown) continue;
-                float sum = 0.0F;
-                int n = 0;
-                const int ny[4] = {y - 1, y + 1, y, y};
-                const int nx[4] = {x, x, x - 1, x + 1};
-                for (int k = 0; k < 4; ++k) {
-                    if (ny[k] < 0 || ny[k] >= rows || nx[k] < 0 || nx[k] >= cols) continue;
-                    if (state.at<std::uint8_t>(ny[k], nx[k]) == kIgnore) continue;
-                    sum += field.at<float>(ny[k], nx[k]);
-                    ++n;
+        for (const auto& cells : colours) {
+            for (const Cell& cell : cells) {
+                for (int c = 0; c < k; ++c) {
+                    float sum = 0.0F;
+                    for (int j = 0; j < cell.n; ++j) sum += f[cell.nb[static_cast<std::size_t>(j)] + c];
+                    float& v = f[cell.index + c];
+                    const float step = omega * (sum * cell.inv_n - v);
+                    max_delta = std::max(max_delta, std::fabs(step));
+                    v += step;
                 }
-                if (n == 0) continue;
-                float& v = field.at<float>(y, x);
-                const float next = v + omega * (sum / static_cast<float>(n) - v);
-                max_delta = std::max(max_delta, std::fabs(next - v));
-                v = next;
             }
         }
         if (max_delta < 1.0e-6F) break;
@@ -128,6 +171,11 @@ namespace {
 
 constexpr float kLuma[3] = {0.2126F, 0.7152F, 0.0722F};
 constexpr int kAngularBins = 16;
+
+// Zero-copy OpenCV view of an interleaved RGB float image.
+cv::Mat image_view(const Image& img) {
+    return cv::Mat(img.height, img.width, CV_32FC3, const_cast<float*>(img.pixels.data()));
+}
 
 struct Box {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // inclusive-exclusive [x0, x1)
@@ -254,71 +302,96 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
     const float r = spot.r;
     if (r < 1.0F || linear.channels != 3 || linear.empty()) return est;
     const float outer = 1.6F * r;
-    const double sigma = std::max(1.0, static_cast<double>(r) / 4.0);
-    const Box box = box_around(spot, outer + static_cast<float>(2.0 * sigma) + 1.0F, linear.width, linear.height);
-    if (box.w() <= 0 || box.h() <= 0) return est;
 
-    cv::Mat dist(box.h(), box.w(), CV_32F);
-    cv::Mat angle(box.h(), box.w(), CV_32F);
-    cv::Mat disk(box.h(), box.w(), CV_32F, cv::Scalar(0));
-    cv::Mat ring(box.h(), box.w(), CV_32F, cv::Scalar(0));
+    // Validity at full resolution: enough in-frame ring, nothing clipped, not too busy.
+    {
+        const Box ring_box = box_around(spot, outer, linear.width, linear.height);
+        int ring_n = 0;
+        double ring_sum = 0.0;
+        double ring_sq = 0.0;
+        for (int y = ring_box.y0; y < ring_box.y1; ++y) {
+            for (int x = ring_box.x0; x < ring_box.x1; ++x) {
+                const float d = std::hypot(static_cast<float>(x) - spot.cx, static_cast<float>(y) - spot.cy);
+                if (d < r || d > outer) continue;
+                float luma = 0.0F;
+                for (int c = 0; c < 3; ++c) {
+                    const float v = linear.at(x, y, c);
+                    if (v >= clip_level) return est;
+                    luma += kLuma[c] * v;
+                }
+                ++ring_n;
+                ring_sum += luma;
+                ring_sq += static_cast<double>(luma) * luma;
+            }
+        }
+        if (ring_n < 12) return est;
+        const double ring_mean = ring_sum / ring_n;
+        const double ring_var = std::max(0.0, ring_sq / ring_n - ring_mean * ring_mean);
+        if (ring_mean <= 1.0e-6 || std::sqrt(ring_var) / ring_mean > 0.6) return est;
+    }
+
+    // The attenuation is smooth, so large spots are estimated at a reduced scale
+    // where the radius is about 32 px.
+    const float scale = r > 32.0F ? 32.0F / r : 1.0F;
+    const double full_sigma = std::max(1.0, static_cast<double>(r) / 4.0);
+    const Box box = box_around(spot, outer + static_cast<float>(2.0 * full_sigma) + 1.0F, linear.width, linear.height);
+    if (box.w() <= 0 || box.h() <= 0) return est;
+    const cv::Mat full = image_view(linear)(cv::Rect(box.x0, box.y0, box.w(), box.h()));
+    cv::Mat local;
+    if (scale < 1.0F) {
+        const cv::Size size(std::max(1, static_cast<int>(std::lround(box.w() * scale))),
+                            std::max(1, static_cast<int>(std::lround(box.h() * scale))));
+        cv::resize(full, local, size, 0, 0, cv::INTER_AREA);
+    } else {
+        local = full.clone();
+    }
     std::array<cv::Mat, 3> chan;
-    for (auto& c : chan) c = cv::Mat(box.h(), box.w(), CV_32F);
-    int ring_n = 0;
-    double ring_sum = 0.0;
-    double ring_sq = 0.0;
-    bool ring_clipped = false;
-    for (int y = 0; y < box.h(); ++y) {
-        for (int x = 0; x < box.w(); ++x) {
-            const float px = static_cast<float>(box.x0 + x);
-            const float py = static_cast<float>(box.y0 + y);
-            const float dx = px - spot.cx;
-            const float dy = py - spot.cy;
+    cv::split(local, chan.data());
+    const int lw = chan[0].cols;
+    const int lh = chan[0].rows;
+    const float sx = static_cast<float>(lw) / static_cast<float>(box.w());
+    const float sy = static_cast<float>(lh) / static_cast<float>(box.h());
+    const float lcx = (spot.cx - static_cast<float>(box.x0) + 0.5F) * sx - 0.5F;
+    const float lcy = (spot.cy - static_cast<float>(box.y0) + 0.5F) * sy - 0.5F;
+    const float lr = r * scale;
+    const float louter = 1.6F * lr;
+    const double sigma = std::max(1.0, static_cast<double>(lr) / 4.0);
+
+    cv::Mat dist(lh, lw, CV_32F);
+    cv::Mat angle(lh, lw, CV_32F);
+    cv::Mat disk(lh, lw, CV_32F, cv::Scalar(0));
+    cv::Mat ring(lh, lw, CV_32F, cv::Scalar(0));
+    cv::Mat state(lh, lw, CV_8U, cv::Scalar(detail::kIgnore));
+    for (int y = 0; y < lh; ++y) {
+        for (int x = 0; x < lw; ++x) {
+            const float dx = static_cast<float>(x) - lcx;
+            const float dy = static_cast<float>(y) - lcy;
             const float d = std::hypot(dx, dy);
             dist.at<float>(y, x) = d;
             float a = std::atan2(dy, dx) * 57.29578F;
             if (a < 0.0F) a += 360.0F;
             angle.at<float>(y, x) = a;
-            float luma = 0.0F;
-            for (int c = 0; c < 3; ++c) {
-                const float v = linear.at(box.x0 + x, box.y0 + y, c);
-                chan[static_cast<std::size_t>(c)].at<float>(y, x) = v;
-                luma += kLuma[c] * v;
-            }
-            if (d < r) disk.at<float>(y, x) = 1.0F;
-            if (d >= r && d <= outer) {
+            if (d < lr) {
+                disk.at<float>(y, x) = 1.0F;
+                state.at<std::uint8_t>(y, x) = detail::kUnknown;
+            } else if (d <= louter) {
                 ring.at<float>(y, x) = 1.0F;
-                ++ring_n;
-                ring_sum += luma;
-                ring_sq += static_cast<double>(luma) * luma;
-                for (int c = 0; c < 3; ++c)
-                    if (chan[static_cast<std::size_t>(c)].at<float>(y, x) >= clip_level) ring_clipped = true;
+                state.at<std::uint8_t>(y, x) = detail::kKnown;
             }
         }
     }
-    if (ring_n < 12 || ring_clipped) return est;
-    const double ring_mean = ring_sum / ring_n;
-    const double ring_var = std::max(0.0, ring_sq / ring_n - ring_mean * ring_mean);
-    if (ring_mean <= 1.0e-6 || std::sqrt(ring_var) / ring_mean > 0.6) return est;
 
     // Low-pass inside the disk and on the ring separately, so neither leaks into the other.
-    cv::Mat state(box.h(), box.w(), CV_8U, cv::Scalar(detail::kIgnore));
-    for (int y = 0; y < box.h(); ++y) {
-        for (int x = 0; x < box.w(); ++x) {
-            if (disk.at<float>(y, x) > 0.0F) state.at<std::uint8_t>(y, x) = detail::kUnknown;
-            else if (ring.at<float>(y, x) > 0.0F) state.at<std::uint8_t>(y, x) = detail::kKnown;
-        }
-    }
     std::array<cv::Mat, 3> alpha_c;
-    cv::Mat low_luma(box.h(), box.w(), CV_32F, cv::Scalar(0));
-    cv::Mat back_luma(box.h(), box.w(), CV_32F, cv::Scalar(0));
+    cv::Mat low_luma(lh, lw, CV_32F, cv::Scalar(0));
+    cv::Mat back_luma(lh, lw, CV_32F, cv::Scalar(0));
     for (int c = 0; c < 3; ++c) {
         const cv::Mat low_disk = masked_blur(chan[static_cast<std::size_t>(c)], disk, sigma);
         cv::Mat background = masked_blur(chan[static_cast<std::size_t>(c)], ring, sigma);
         detail::solve_membrane(background, state);
-        cv::Mat a(box.h(), box.w(), CV_32F, cv::Scalar(1));
-        for (int y = 0; y < box.h(); ++y) {
-            for (int x = 0; x < box.w(); ++x) {
+        cv::Mat a(lh, lw, CV_32F, cv::Scalar(1));
+        for (int y = 0; y < lh; ++y) {
+            for (int x = 0; x < lw; ++x) {
                 if (disk.at<float>(y, x) <= 0.0F) continue;
                 const float b = background.at<float>(y, x);
                 const float l = low_disk.at<float>(y, x);
@@ -329,19 +402,19 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
         }
         alpha_c[static_cast<std::size_t>(c)] = a;
     }
-    cv::Mat alpha_luma(box.h(), box.w(), CV_32F, cv::Scalar(1));
-    for (int y = 0; y < box.h(); ++y) {
-        for (int x = 0; x < box.w(); ++x) {
+    cv::Mat alpha_luma(lh, lw, CV_32F, cv::Scalar(1));
+    for (int y = 0; y < lh; ++y) {
+        for (int x = 0; x < lw; ++x) {
             if (disk.at<float>(y, x) <= 0.0F) continue;
             const float b = back_luma.at<float>(y, x);
             alpha_luma.at<float>(y, x) = std::clamp(b > 1.0e-6F ? low_luma.at<float>(y, x) / b : 1.0F, 0.05F, 1.2F);
         }
     }
 
-    const std::vector<float> profile = radial_profile(alpha_luma, dist, angle, r);
+    const std::vector<float> profile = radial_profile(alpha_luma, dist, angle, lr);
     std::array<std::vector<float>, 3> channel_profiles;
     for (int c = 0; c < 3; ++c)
-        channel_profiles[static_cast<std::size_t>(c)] = radial_profile(alpha_c[static_cast<std::size_t>(c)], dist, angle, r);
+        channel_profiles[static_cast<std::size_t>(c)] = radial_profile(alpha_c[static_cast<std::size_t>(c)], dist, angle, lr);
     std::vector<float> spreads(profile.size());
     for (std::size_t k = 0; k < profile.size(); ++k) {
         const float a0 = channel_profiles[0][k];
@@ -364,7 +437,7 @@ DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float 
     for (int y = 0; y < abox.h(); ++y) {
         for (int x = 0; x < abox.w(); ++x) {
             const float d = std::hypot(static_cast<float>(abox.x0 + x) - spot.cx, static_cast<float>(abox.y0 + y) - spot.cy);
-            est.alpha[static_cast<std::size_t>(y * abox.w() + x)] = profile_at(profile, d, r);
+            est.alpha[static_cast<std::size_t>(y * abox.w() + x)] = profile_at(profile, d * scale, lr);
         }
     }
     return est;
@@ -390,6 +463,292 @@ void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate
             }
         }
     }
+}
+
+namespace {
+
+// Feather weight: 1 inside r * (1 - feather / 2), smoothstep to 0 at r.
+float feather_weight(const SpotPx& spot, const float d) {
+    const float inner = spot.r * (1.0F - std::clamp(spot.feather, 0.0F, 1.0F) * 0.5F);
+    return 1.0F - smoothstep(inner, spot.r, d);
+}
+
+// Copies the source patch (optionally plus the Poisson membrane of the boundary
+// difference) into the disk. The feathered edge blends low frequencies linearly
+// and high frequencies with variance-preserving weights, so grain keeps its
+// strength across the transition (Heitz & Neyret 2018).
+void patch_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const float opacity, const bool poisson) {
+    if (linear.channels != 3 || linear.empty() || spot.r < 0.5F) return;
+    const float strength = std::clamp(opacity, 0.0F, 1.0F);
+    if (strength <= 0.0F) return;
+    const Box box = box_around(spot, spot.r + 2.0F, linear.width, linear.height);
+    if (box.w() <= 0 || box.h() <= 0) return;
+    const int ox = static_cast<int>(std::lround(offset_px.x));
+    const int oy = static_cast<int>(std::lround(offset_px.y));
+
+    const cv::Mat target = image_view(linear)(cv::Rect(box.x0, box.y0, box.w(), box.h())).clone();
+    cv::Mat source(box.h(), box.w(), CV_32FC3);
+    cv::Mat dist(box.h(), box.w(), CV_32F);
+    cv::Mat state(box.h(), box.w(), CV_8U, cv::Scalar(detail::kIgnore));
+    for (int y = 0; y < box.h(); ++y) {
+        // Out-of-frame source pixels repeat the frame edge.
+        const int sy = std::clamp(box.y0 + y + oy, 0, linear.height - 1);
+        for (int x = 0; x < box.w(); ++x) {
+            const int sx = std::clamp(box.x0 + x + ox, 0, linear.width - 1);
+            const float* sp = &linear.pixels[(static_cast<std::size_t>(sy) * linear.width + sx) * 3];
+            auto& out = source.at<cv::Vec3f>(y, x);
+            out = cv::Vec3f(sp[0], sp[1], sp[2]);
+            const float d = std::hypot(static_cast<float>(box.x0 + x) - spot.cx, static_cast<float>(box.y0 + y) - spot.cy);
+            dist.at<float>(y, x) = d;
+            if (d < spot.r) state.at<std::uint8_t>(y, x) = detail::kUnknown;
+            else if (d < spot.r + 1.5F) state.at<std::uint8_t>(y, x) = detail::kKnown;
+        }
+    }
+
+    cv::Mat healed = target.clone();
+    if (poisson) {
+        cv::Mat membrane(box.h(), box.w(), CV_32FC3, cv::Scalar::all(0));
+        for (int y = 0; y < box.h(); ++y)
+            for (int x = 0; x < box.w(); ++x)
+                if (state.at<std::uint8_t>(y, x) == detail::kKnown)
+                    membrane.at<cv::Vec3f>(y, x) = target.at<cv::Vec3f>(y, x) - source.at<cv::Vec3f>(y, x);
+        detail::solve_membrane(membrane, state);
+        for (int y = 0; y < box.h(); ++y)
+            for (int x = 0; x < box.w(); ++x)
+                if (dist.at<float>(y, x) < spot.r) healed.at<cv::Vec3f>(y, x) = source.at<cv::Vec3f>(y, x) + membrane.at<cv::Vec3f>(y, x);
+    } else {
+        for (int y = 0; y < box.h(); ++y)
+            for (int x = 0; x < box.w(); ++x)
+                if (dist.at<float>(y, x) < spot.r) healed.at<cv::Vec3f>(y, x) = source.at<cv::Vec3f>(y, x);
+    }
+
+    // The feathered edge blends low frequencies linearly and high frequencies with
+    // variance-preserving weights, so grain keeps its strength across the
+    // transition (Heitz & Neyret 2018).
+    cv::Mat low_t;
+    cv::Mat low_h;
+    cv::GaussianBlur(target, low_t, cv::Size(0, 0), 2.0, 2.0, cv::BORDER_REPLICATE);
+    cv::GaussianBlur(healed, low_h, cv::Size(0, 0), 2.0, 2.0, cv::BORDER_REPLICATE);
+    for (int y = 0; y < box.h(); ++y) {
+        for (int x = 0; x < box.w(); ++x) {
+            const float d = dist.at<float>(y, x);
+            if (d >= spot.r) continue;
+            const float w = strength * feather_weight(spot, d);
+            if (w <= 0.0F) continue;
+            const cv::Vec3f h = healed.at<cv::Vec3f>(y, x);
+            cv::Vec3f out = h;
+            if (w < 0.999F) {
+                const cv::Vec3f t = target.at<cv::Vec3f>(y, x);
+                const cv::Vec3f lt = low_t.at<cv::Vec3f>(y, x);
+                const cv::Vec3f lh = low_h.at<cv::Vec3f>(y, x);
+                const float norm = 1.0F / std::sqrt(w * w + (1.0F - w) * (1.0F - w));
+                out = (1.0F - w) * lt + w * lh + norm * (w * (h - lh) + (1.0F - w) * (t - lt));
+            }
+            float* dst = &linear.pixels[(static_cast<std::size_t>(box.y0 + y) * linear.width + box.x0 + x) * 3];
+            dst[0] = out[0];
+            dst[1] = out[1];
+            dst[2] = out[2];
+        }
+    }
+}
+
+// Telea inpainting for spots too small to carry a ring or a source patch.
+void inpaint_small_spot(Image& linear, const SpotPx& spot) {
+    const Box box = box_around(spot, spot.r + 4.0F, linear.width, linear.height);
+    if (box.w() < 2 || box.h() < 2) return;
+    cv::Mat mask(box.h(), box.w(), CV_8U, cv::Scalar(0));
+    bool any = false;
+    for (int y = 0; y < box.h(); ++y) {
+        for (int x = 0; x < box.w(); ++x) {
+            const float d = std::hypot(static_cast<float>(box.x0 + x) - spot.cx, static_cast<float>(box.y0 + y) - spot.cy);
+            if (d < spot.r + 0.5F) { mask.at<std::uint8_t>(y, x) = 255; any = true; }
+        }
+    }
+    if (!any) return;
+    // Telea through a 16-bit round trip, scaled to the box's own range (OpenCV's
+    // float path is not reliable here).
+    for (int c = 0; c < 3; ++c) {
+        cv::Mat src(box.h(), box.w(), CV_32F);
+        for (int y = 0; y < box.h(); ++y)
+            for (int x = 0; x < box.w(); ++x) src.at<float>(y, x) = linear.at(box.x0 + x, box.y0 + y, c);
+        double lo = 0.0;
+        double hi = 0.0;
+        cv::minMaxLoc(src, &lo, &hi);
+        const double span = std::max(1.0e-6, hi - lo);
+        cv::Mat src16;
+        src.convertTo(src16, CV_16U, 65535.0 / span, -lo * 65535.0 / span);
+        cv::Mat dst16;
+        cv::inpaint(src16, mask, dst16, 3.0, cv::INPAINT_TELEA);
+        cv::Mat dst;
+        dst16.convertTo(dst, CV_32F, span / 65535.0, lo);
+        for (int y = 0; y < box.h(); ++y)
+            for (int x = 0; x < box.w(); ++x)
+                if (mask.at<std::uint8_t>(y, x) != 0) linear.at(box.x0 + x, box.y0 + y, c) = dst.at<float>(y, x);
+    }
+}
+
+}  // namespace
+
+void heal_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const float opacity) {
+    patch_spot(linear, spot, offset_px, opacity, true);
+}
+
+void clone_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const float opacity) {
+    patch_spot(linear, spot, offset_px, opacity, false);
+}
+
+Point2 find_spot_source(const Image& linear, const SpotPx& spot) {
+    const float r = std::max(0.5F, spot.r);
+    if (linear.channels != 3 || linear.empty()) return {2.2F * r, 0.0F};
+    // Matching is about texture and level around the spot, so large spots search
+    // at a reduced scale where the radius is about 32 px.
+    const float scale = r > 32.0F ? 32.0F / r : 1.0F;
+    const Box region = box_around(spot, 5.9F * r + 3.0F, linear.width, linear.height);
+    const cv::Mat full = image_view(linear)(cv::Rect(region.x0, region.y0, region.w(), region.h()));
+    cv::Mat local;
+    if (scale < 1.0F) {
+        const cv::Size size(std::max(1, static_cast<int>(std::lround(region.w() * scale))),
+                            std::max(1, static_cast<int>(std::lround(region.h() * scale))));
+        cv::resize(full, local, size, 0, 0, cv::INTER_AREA);
+    } else {
+        local = full;
+    }
+    const float sx_scale = static_cast<float>(local.cols) / static_cast<float>(region.w());
+    const float sy_scale = static_cast<float>(local.rows) / static_cast<float>(region.h());
+    cv::Mat luma;
+    const cv::Matx13f weights(kLuma[0], kLuma[1], kLuma[2]);
+    cv::transform(local, luma, weights);
+    cv::Mat low;
+    cv::GaussianBlur(luma, low, cv::Size(0, 0), 1.0, 1.0, cv::BORDER_REPLICATE);
+    cv::Mat gx;
+    cv::Mat gy;
+    cv::Sobel(low, gx, CV_32F, 1, 0, 3, 0.125);
+    cv::Sobel(low, gy, CV_32F, 0, 1, 3, 0.125);
+    cv::Mat grad;
+    cv::magnitude(gx, gy, grad);
+
+    // Everything below is in the local (possibly scaled) frame.
+    const float lcx = (spot.cx - static_cast<float>(region.x0) + 0.5F) * sx_scale - 0.5F;
+    const float lcy = (spot.cy - static_cast<float>(region.y0) + 0.5F) * sy_scale - 0.5F;
+    const float lr = std::max(0.5F, r * scale);
+    const int stride = std::max(1, static_cast<int>(std::lround(lr / 16.0F)));
+    const int reach = static_cast<int>(std::ceil(1.4F * lr));
+    std::vector<cv::Point> ring_samples;
+    std::vector<cv::Point> disk_samples;
+    for (int oy = -reach; oy <= reach; oy += stride) {
+        for (int ox = -reach; ox <= reach; ox += stride) {
+            const float d = std::hypot(static_cast<float>(ox), static_cast<float>(oy));
+            if (d < lr) disk_samples.emplace_back(ox, oy);
+            else if (d <= 1.4F * lr) ring_samples.emplace_back(ox, oy);
+        }
+    }
+    const int tcx = static_cast<int>(std::lround(lcx));
+    const int tcy = static_cast<int>(std::lround(lcy));
+    // The region is clipped only by the frame, so inside it means inside the frame.
+    auto inside = [&](const int x, const int y) { return x >= 0 && y >= 0 && x < local.cols && y < local.rows; };
+
+    constexpr float kOutPenalty = 1.0F;
+    float best_score = std::numeric_limits<float>::infinity();
+    cv::Point best_local(0, 0);
+    for (const float distance : {2.2F, 3.0F, 4.5F}) {
+        for (int step = 0; step < 24; ++step) {
+            const float theta = static_cast<float>(step) * 6.2831853F / 24.0F;
+            const int dx = static_cast<int>(std::lround(distance * lr * std::cos(theta)));
+            const int dy = static_cast<int>(std::lround(distance * lr * std::sin(theta)));
+            const int scx = tcx + dx;
+            const int scy = tcy + dy;
+            if (!inside(scx, scy)) continue;
+            int out = 0;
+            for (const cv::Point& o : disk_samples)
+                if (!inside(scx + o.x, scy + o.y)) ++out;
+            const float out_frac = disk_samples.empty() ? 0.0F : static_cast<float>(out) / static_cast<float>(disk_samples.size());
+            double ssd = 0.0;
+            int n = 0;
+            for (const cv::Point& o : ring_samples) {
+                const int tx = tcx + o.x;
+                const int ty = tcy + o.y;
+                const int sx = scx + o.x;
+                const int sy = scy + o.y;
+                if (!inside(tx, ty) || !inside(sx, sy)) continue;
+                // Source-ring pixels that fall on the blemish say nothing about a match.
+                if (std::hypot(static_cast<float>(sx) - lcx, static_cast<float>(sy) - lcy) < lr) continue;
+                const float dl = low.at<float>(ty, tx) - low.at<float>(sy, sx);
+                const float dg = grad.at<float>(ty, tx) - grad.at<float>(sy, sx);
+                ssd += static_cast<double>(dl) * dl + static_cast<double>(dg) * dg;
+                ++n;
+            }
+            if (n < std::max(4, static_cast<int>(ring_samples.size() / 4))) continue;
+            const float score = static_cast<float>(ssd / n) + kOutPenalty * out_frac;
+            // Strictly better only: ties keep the nearer candidate (distances ascend).
+            if (score < best_score) {
+                best_score = score;
+                best_local = {dx, dy};
+            }
+        }
+    }
+    if (!std::isfinite(best_score)) {
+        // Nothing usable: step toward the frame centre.
+        const float dir = spot.cx < 0.5F * static_cast<float>(linear.width) ? 1.0F : -1.0F;
+        return {dir * 2.2F * r, 0.0F};
+    }
+    return {std::round(static_cast<float>(best_local.x) / sx_scale), std::round(static_cast<float>(best_local.y) / sy_scale)};
+}
+
+SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, const float clip_level) {
+    SpotApplyReport report;
+    if (linear.channels != 3 || linear.empty()) {
+        report.skipped = static_cast<int>(spots.size());
+        report.modes.assign(spots.size(), "skipped");
+        return report;
+    }
+    const float long_edge = static_cast<float>(std::max(linear.width, linear.height));
+    for (const Spot& spot : spots) {
+        const SpotPx px = spot_to_pixels(spot, linear.width, linear.height);
+        const bool outside = px.cx + px.r < 0.0F || px.cy + px.r < 0.0F ||
+                             px.cx - px.r > static_cast<float>(linear.width - 1) ||
+                             px.cy - px.r > static_cast<float>(linear.height - 1);
+        if (!(px.r >= 0.5F) || outside || !std::isfinite(px.cx) || !std::isfinite(px.cy)) {
+            ++report.skipped;
+            report.modes.emplace_back("skipped");
+            continue;
+        }
+        if (px.r < 3.0F) {
+            inpaint_small_spot(linear, px);
+            ++report.healed;
+            report.modes.emplace_back("heal");
+            continue;
+        }
+        SpotMode mode = spot.mode;
+        DustEstimate est;
+        if (mode == SpotMode::Auto || mode == SpotMode::Repair) {
+            est = estimate_dust(linear, px, clip_level);
+            const bool repairable = est.valid && est.alpha_min >= 0.35F && est.alpha_spread <= 0.08F;
+            if (mode == SpotMode::Auto) {
+                // A spot with no measurable shadow has nothing to repair; heal it instead.
+                mode = repairable && est.alpha_min < 0.98F ? SpotMode::Repair : SpotMode::Heal;
+            } else if (!est.valid) {
+                mode = SpotMode::Heal;
+            }
+        }
+        if (mode == SpotMode::Repair) {
+            repair_dust(linear, px, est, spot.opacity);
+            ++report.repaired;
+            report.modes.emplace_back("repair");
+            continue;
+        }
+        Point2 offset{spot.source_dx * long_edge, spot.source_dy * long_edge};
+        if (offset.x == 0.0F && offset.y == 0.0F) offset = find_spot_source(linear, px);
+        if (mode == SpotMode::Clone) {
+            clone_spot(linear, px, offset, spot.opacity);
+            ++report.cloned;
+            report.modes.emplace_back("clone");
+        } else {
+            heal_spot(linear, px, offset, spot.opacity);
+            ++report.healed;
+            report.modes.emplace_back("heal");
+        }
+    }
+    return report;
 }
 
 }  // namespace dfee

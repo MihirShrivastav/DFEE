@@ -6,6 +6,7 @@
 //  - Heal: Perez, Gangnet & Blake 2003, "Poisson Image Editing" (SIGGRAPH): a source
 //    patch plus a membrane that interpolates the boundary difference.
 
+#include "dfee/point2.hpp"
 #include "dfee/image.hpp"
 
 #include <optional>
@@ -67,5 +68,24 @@ struct DustEstimate {
 [[nodiscard]] DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, float clip_level);
 // U = I / alpha, blended by opacity and the spot's feather.
 void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate, float opacity);
+
+// The pixel offset (dx, dy) from the spot to the source patch whose surround best
+// matches the spot's surround. Deterministic; the caller stores it.
+[[nodiscard]] Point2 find_spot_source(const Image& linear, const SpotPx& spot);
+// Source patch plus the Poisson membrane of the boundary difference, feathered.
+void heal_spot(Image& linear, const SpotPx& spot, Point2 offset_px, float opacity);
+// Source patch copied as is, feathered.
+void clone_spot(Image& linear, const SpotPx& spot, Point2 offset_px, float opacity);
+
+struct SpotApplyReport {
+    int repaired = 0;
+    int healed = 0;
+    int cloned = 0;
+    int skipped = 0;
+    std::vector<std::string> modes;  // per spot, in order: repair | heal | clone | skipped
+};
+
+// Applies the spots in list order, each to the image as healed so far.
+SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, float clip_level);
 
 }  // namespace dfee
