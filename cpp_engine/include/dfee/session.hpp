@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -69,6 +70,8 @@ public:
     [[nodiscard]] NativeGrainResolutionResponse resolve_auto_grain(const NativePreviewRenderRequest& request);
     [[nodiscard]] NativePreviewRenderResponse render_preview(const NativePreviewRenderRequest& request);
     [[nodiscard]] NativeLookProxyResponse render_look_proxy(const NativeLookProxyRequest& request);
+    // Suggests a source patch for a spot on the photo's preview source.
+    [[nodiscard]] NativeSpotSourceResponse suggest_spot_source(const NativeSpotSourceRequest& request);
     [[nodiscard]] NativeExportResponse export_image(const NativeExportRequest& request);
     [[nodiscard]] NativeSessionCacheStateResponse cache_state() const;
     [[nodiscard]] CudaStatus cuda_status() const noexcept;
@@ -249,6 +252,17 @@ private:
     std::optional<CachedRawPreviewJpeg> raw_preview_jpeg_cache_;
     std::optional<CachedPreviewAnalysis> preview_analysis_cache_;
     std::optional<ResearchGeometryCheckpoint> research_geometry_checkpoint_;
+    // Spot-healed render sources, most recent first: the preview and the look proxy
+    // each keep theirs. Keyed by size, a content fingerprint of the source and the spots.
+    struct HealedSource {
+        std::string key;
+        Image image;
+        std::vector<std::string> modes;
+    };
+    std::list<HealedSource> healed_source_cache_;
+    const HealedSource& healed_source(const Image& source, const std::vector<Spot>& spots);
+    // The source with spots healed when the request has any; the input otherwise.
+    [[nodiscard]] PipelineSource with_spots(const NativePreviewRenderRequest& request, const PipelineSource& source);
     std::optional<ResearchPostFilmCheckpoint> research_post_film_checkpoint_;
     std::optional<ResearchProxyGeometryCheckpoint> research_proxy_geometry_checkpoint_;
     std::optional<ResearchRecentPhoto> research_recent_photo_;

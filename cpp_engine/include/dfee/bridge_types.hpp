@@ -402,8 +402,23 @@ struct NativePreviewRenderResponse {
     std::string content_type = "image/jpeg";
     std::vector<std::uint8_t> jpeg_bytes;
     NativeScanAutoBalance scan_auto_balance;
+    // The mode each spot actually used, in list order: repair | heal | clone | skipped.
+    std::vector<std::string> spot_modes;
     NativeError error;
     NativeEngineMetadata engine;
+};
+
+// A source patch for a new spot, chosen once when the spot is placed and then stored.
+struct NativeSpotSourceRequest {
+    std::string filename;
+    Spot spot;
+};
+
+struct NativeSpotSourceResponse {
+    bool ok = false;
+    float source_dx = 0.0F;  // normalised to the long edge
+    float source_dy = 0.0F;
+    NativeError error;
 };
 
 // The solver-resolved camera-grain values for the active RAW/stock pair.

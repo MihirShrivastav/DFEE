@@ -3,6 +3,7 @@
 // assert). Record references with DFEE_GOLDEN_RECORD=1.
 #include "dfee/bridge_types.hpp"
 #include "dfee/dcp_developer.hpp"
+#include "dfee/renderer.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_metadata.hpp"
 #include "dfee/session.hpp"
@@ -1878,6 +1879,212 @@ void benchmark_raw_open(const std::filesystem::path& output, const std::filesyst
 
 }  // namespace
 
+// ---- Spot removal --------------------------------------------------------------
+
+dfee::Spot session_spot(const std::string& id, float x, float y, float r, dfee::SpotMode mode, float dx = 0.0F, float dy = 0.0F) {
+    dfee::Spot s;
+    s.id = id;
+    s.x = x;
+    s.y = y;
+    s.radius = r;
+    s.mode = mode;
+    s.source_dx = dx;
+    s.source_dy = dy;
+    return s;
+}
+
+// An uncompressed render at the source's own size (look proxy, no JPEG).
+cv::Mat spot_render(dfee::EngineSession& session, const dfee::NativePreviewRenderRequest& look, int max_edge) {
+    auto req = proxy_request(look);
+    req.max_edge = max_edge;
+    req.scale_pixel_effects = false;
+    const auto proxy = session.render_look_proxy(req);
+    expect(proxy.ok, "spot render: " + proxy.error.detail);
+    return proxy_to_bgr(proxy);
+}
+
+// Mean absolute difference (8-bit) over pixels whose distance from (cx, cy) is in [d0, d1).
+std::pair<double, int> disk_diff(const cv::Mat& a, const cv::Mat& b, double cx, double cy, double d0, double d1) {
+    double sum = 0.0;
+    int max_abs = 0;
+    int n = 0;
+    for (int y = 0; y < a.rows; ++y) {
+        for (int x = 0; x < a.cols; ++x) {
+            const double d = std::hypot(x - cx, y - cy);
+            if (d < d0 || d >= d1) continue;
+            const auto pa = a.at<cv::Vec3b>(y, x);
+            const auto pb = b.at<cv::Vec3b>(y, x);
+            for (int c = 0; c < 3; ++c) {
+                const int e = std::abs(static_cast<int>(pa[c]) - static_cast<int>(pb[c]));
+                sum += e;
+                max_abs = std::max(max_abs, e);
+            }
+            n += 3;
+        }
+    }
+    return {n > 0 ? sum / n : 0.0, max_abs};
+}
+
+void test_spot_heals_locally() {
+    constexpr int w = 480, h = 320;
+    const auto file = write_scene("spot_local", 3, w, h);
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    const cv::Mat plain = spot_render(session, look, w);
+    look.spots = {session_spot("a", 0.3F, 0.25F, 0.02F, dfee::SpotMode::Clone, 0.06F)};
+    const cv::Mat spotted = spot_render(session, look, w);
+    const double cx = 0.3 * w - 0.5, cy = 0.25 * h - 0.5, r = 0.02 * w;
+    const auto outside = disk_diff(plain, spotted, cx, cy, 1.3 * r, 1.0e9);
+    const auto inside = disk_diff(plain, spotted, cx, cy, 0.0, r);
+    std::cout << "  spot locality: outside max " << outside.second << ", inside mean " << inside.first << '\n';
+    expect(outside.second <= 1, "a spot leaves the rest of the photo alone");
+    expect(inside.first > 3.0, "a spot changes its own disk");
+    std::filesystem::remove(file);
+    std::cout << "test_spot_heals_locally passed\n";
+}
+
+void test_spots_apply_in_order() {
+    constexpr int w = 480, h = 320;
+    const auto file = write_scene("spot_order", 3, w, h);
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    // A at P copies from Q; B at Q copies from R. With [B, A], A sees Q already healed from R.
+    const float py = 0.3F, px = 0.2F, qx = 0.35F, rx = 0.5F, r = 0.02F;
+    const auto spot_b = session_spot("b", qx, py, r, dfee::SpotMode::Clone, rx - qx);
+    const auto spot_a = session_spot("a", px, py, r, dfee::SpotMode::Clone, qx - px);
+    look.spots = {spot_b, spot_a};
+    const cv::Mat out = spot_render(session, look, w);
+    const int core = static_cast<int>(0.5F * r * w);
+    const int pcx = static_cast<int>(std::lround(px * w - 0.5F)), rcx = static_cast<int>(std::lround(rx * w - 0.5F));
+    const int cy = static_cast<int>(std::lround(py * h - 0.5F));
+    int worst = 0;
+    for (int dy = -core; dy <= core; ++dy) {
+        for (int dx = -core; dx <= core; ++dx) {
+            if (dx * dx + dy * dy > core * core) continue;
+            const auto a = out.at<cv::Vec3b>(cy + dy, pcx + dx);
+            const auto b = out.at<cv::Vec3b>(cy + dy, rcx + dx);
+            for (int c = 0; c < 3; ++c) worst = std::max(worst, std::abs(static_cast<int>(a[c]) - static_cast<int>(b[c])));
+        }
+    }
+    std::cout << "  spot order: A core vs R core max " << worst << '\n';
+    expect(worst <= 2, "spots apply in list order, each on the image healed so far");
+    std::filesystem::remove(file);
+    std::cout << "test_spots_apply_in_order passed\n";
+}
+
+void test_spot_geometry_invariance() {
+    constexpr int w = 480, h = 320;
+    const auto file = write_scene("spot_geometry", 3, w, h);
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    look.spots = {session_spot("a", 0.45F, 0.4F, 0.03F, dfee::SpotMode::Heal, 0.09F)};
+    const cv::Mat flat = spot_render(session, look, w);
+    auto turned = look;
+    turned.crop_x = 0.1F; turned.crop_y = 0.1F; turned.crop_w = 0.8F; turned.crop_h = 0.8F;
+    turned.straighten_deg = 5.0F;
+    const cv::Mat with_geometry = spot_render(session, turned, w);
+    // Apply the same geometry to the flat render (BGR 8-bit -> float RGB -> geometry -> 8-bit).
+    dfee::Image img(flat.cols, flat.rows, 3);
+    for (int y = 0; y < flat.rows; ++y)
+        for (int x = 0; x < flat.cols; ++x)
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) = flat.at<cv::Vec3b>(y, x)[2 - c] / 255.0F;
+    dfee::GeometryParams g;
+    g.crop_x = 0.1F; g.crop_y = 0.1F; g.crop_w = 0.8F; g.crop_h = 0.8F;
+    g.straighten_deg = 5.0F;
+    const dfee::Image moved = dfee::apply_geometry(img, g);
+    cv::Mat expected(moved.height, moved.width, CV_8UC3);
+    for (int y = 0; y < moved.height; ++y)
+        for (int x = 0; x < moved.width; ++x)
+            for (int c = 0; c < 3; ++c)
+                expected.at<cv::Vec3b>(y, x)[2 - c] = cv::saturate_cast<std::uint8_t>(moved.at(x, y, c) * 255.0F + 0.5F);
+    cv::Mat actual = with_geometry;
+    if (actual.size() != expected.size()) cv::resize(actual, actual, expected.size(), 0, 0, cv::INTER_AREA);
+    const auto diff = compare_images(actual, expected);
+    std::cout << "  spot geometry invariance: mean " << diff.mean_abs << '\n';
+    expect(diff.mean_abs < 1.0, "a spot is fixed to the photo and moves with crop and straighten");
+    std::filesystem::remove(file);
+    std::cout << "test_spot_geometry_invariance passed\n";
+}
+
+void test_spot_preview_export_parity() {
+    const auto file = write_scene("spot_parity", 3, 160, 120);
+    const auto output = kFixtureDir / "session_test_spot_parity_output.png";
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    look.spots = {
+        session_spot("a", 0.3F, 0.3F, 0.04F, dfee::SpotMode::Auto),
+        session_spot("b", 0.6F, 0.4F, 0.04F, dfee::SpotMode::Heal, 0.15F),
+        session_spot("c", 0.5F, 0.75F, 0.04F, dfee::SpotMode::Repair),
+    };
+    auto proxy_req = proxy_request(look);
+    proxy_req.max_edge = 160;
+    const auto proxy = session.render_look_proxy(proxy_req);
+    expect(proxy.ok, "spot proxy: " + proxy.error.detail);
+    dfee::NativeExportRequest export_request;
+    static_cast<dfee::NativePreviewRenderRequest&>(export_request) = look;
+    export_request.export_format = "png16";
+    export_request.output_path = output;
+    const auto exported = session.export_image(export_request);
+    expect(exported.ok, "spot export: " + exported.error.detail);
+    cv::Mat exported8;
+    cv::imread(output.string(), cv::IMREAD_UNCHANGED).convertTo(exported8, CV_8UC3, 1.0 / 257.0);
+    const auto diff = compare_images(proxy_to_bgr(proxy), exported8);
+    std::cout << "  spot preview/export: mean " << diff.mean_abs << ", max " << diff.max_abs << '\n';
+    expect(diff.mean_abs < 1.0 && diff.max_abs <= 8, "spots agree between preview and export");
+    const auto preview = session.render_preview(look);
+    expect(preview.ok && preview.spot_modes.size() == 3, "the preview reports each spot's mode");
+    expect(preview.spot_modes[1] == "heal" && (preview.spot_modes[2] == "repair" || preview.spot_modes[2] == "heal"),
+           "reported modes follow the spots");
+    std::error_code ignored;
+    std::filesystem::remove(output, ignored);
+    std::filesystem::remove(file);
+    std::cout << "test_spot_preview_export_parity passed\n";
+}
+
+void test_visualize_spots() {
+    const auto file = write_scene("spot_visualize", 3, 240, 160);
+    dfee::EngineSession session(kRepoRoot);
+    auto look = develop_scan_request(file);
+    look.visualize_spots = true;
+    look.visualize_spots_threshold = 0.5F;
+    const auto preview = session.render_preview(look);
+    expect(preview.ok, "visualize spots renders: " + preview.error.detail);
+    const cv::Mat img = decode_jpeg(preview.jpeg_bytes);
+    int worst = 0;
+    for (int y = 0; y < img.rows; ++y)
+        for (int x = 0; x < img.cols; ++x) {
+            const auto p = img.at<cv::Vec3b>(y, x);
+            worst = std::max(worst, std::abs(static_cast<int>(p[2]) - static_cast<int>(p[1])));
+        }
+    const cv::Scalar m = cv::mean(img);
+    std::cout << "  visualize spots: |R-G| max " << worst << ", mean " << m[1] << '\n';
+    expect(worst <= 1, "visualize spots is neutral grey");
+    expect(m[1] >= 118.0 && m[1] <= 138.0, "visualize spots centres on mid grey");
+    std::filesystem::remove(file);
+    std::cout << "test_visualize_spots passed\n";
+}
+
+void test_suggest_spot_source() {
+    constexpr int w = 240, h = 160;
+    const auto file = write_scene("spot_source", 3, w, h);
+    dfee::EngineSession session(kRepoRoot);
+    dfee::NativeSpotSourceRequest req;
+    req.filename = file.string();
+    req.spot = session_spot("a", 0.15F, 0.2F, 0.04F, dfee::SpotMode::Heal);
+    const auto res = session.suggest_spot_source(req);
+    expect(res.ok, "suggest spot source: " + res.error.detail);
+    const double long_edge = std::max(w, h);
+    const double sx = req.spot.x * w + res.source_dx * long_edge;
+    const double sy = req.spot.y * h + res.source_dy * long_edge;
+    const double r = req.spot.radius * long_edge;
+    std::cout << "  suggested source offset " << res.source_dx << ", " << res.source_dy << '\n';
+    expect(res.source_dx != 0.0F || res.source_dy != 0.0F, "a source is suggested");
+    expect(sx - r >= -1.0 && sy - r >= -1.0 && sx + r <= w + 1.0 && sy + r <= h + 1.0, "the source disk stays in frame");
+    std::filesystem::remove(file);
+    std::cout << "test_suggest_spot_source passed\n";
+}
+
+
 int main(int argc, char** argv) {
     try {
         if (argc == 3 && std::string(argv[1]) == "--post-film-checkpoint") {
@@ -1966,6 +2173,12 @@ int main(int argc, char** argv) {
         test_reversal_slide_session();
         test_develop_scan_preview_export_parity();
         test_develop_scan_crop_uses_full_frame();
+        test_spot_heals_locally();
+        test_spots_apply_in_order();
+        test_spot_geometry_invariance();
+        test_spot_preview_export_parity();
+        test_visualize_spots();
+        test_suggest_spot_source();
         test_light_character_tiff_is_noop();
         test_analysis_v2_exposure_and_export();
         test_halation_desktop_control_path();

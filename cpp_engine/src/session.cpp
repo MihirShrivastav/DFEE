@@ -23,8 +23,10 @@
 #include "dfee/renderer.hpp"
 #include "dfee/raw_metadata.hpp"
 #include "dfee/solver.hpp"
+#include "dfee/spots.hpp"
 #include "dfee/version.hpp"
 
+#include <cstdio>
 #include <cstring>
 #include <algorithm>
 #include <string_view>
@@ -3019,11 +3021,151 @@ NativeGrainResolutionResponse EngineSession::resolve_auto_grain(const NativePrev
     return response;
 }
 
+namespace {
+
+// Canonical serialisation of a spot list: every field, numbers at 6 decimals.
+std::string spots_key(const std::vector<Spot>& spots) {
+    std::string key;
+    char numbers[160];
+    for (const Spot& s : spots) {
+        std::snprintf(numbers, sizeof(numbers), "|%.6f|%.6f|%.6f|%d|%.6f|%.6f|%.6f|%.6f;", s.x, s.y, s.radius,
+                      static_cast<int>(s.mode), s.source_dx, s.source_dy, s.feather, s.opacity);
+        key += s.id;
+        key += '|';
+        key += s.origin;
+        key += numbers;
+    }
+    return key;
+}
+
+// FNV-1a over a sparse 32 x 32 grid of samples: tells sources of one size apart
+// (another photo, or the same photo re-developed) without hashing every pixel.
+std::uint64_t source_fingerprint(const Image& img) {
+    std::uint64_t h = 1469598103934665603ULL;
+    const auto mix = [&h](const std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            h ^= (v >> (8 * i)) & 0xFFU;
+            h *= 1099511628211ULL;
+        }
+    };
+    mix(static_cast<std::uint32_t>(img.width));
+    mix(static_cast<std::uint32_t>(img.height));
+    if (img.empty()) return h;
+    for (int gy = 0; gy < 32; ++gy) {
+        const int y = std::min(img.height - 1, (2 * gy + 1) * img.height / 64);
+        for (int gx = 0; gx < 32; ++gx) {
+            const int x = std::min(img.width - 1, (2 * gx + 1) * img.width / 64);
+            for (int c = 0; c < img.channels; ++c) {
+                std::uint32_t bits = 0;
+                const float v = img.at(x, y, c);
+                std::memcpy(&bits, &v, sizeof(bits));
+                mix(bits);
+            }
+        }
+    }
+    return h;
+}
+
+// Ring pixels at or above this are treated as clipped by the dust estimate.
+float spot_clip_level(const Image& img) {
+    if (img.pixels.empty()) return 1.0F;
+    return 0.98F * *std::max_element(img.pixels.begin(), img.pixels.end());
+}
+
+// Visualize Spots: local contrast of luma, normalised by its own local strength,
+// shown as neutral grey so dust and specks stand out on any subject.
+Image spot_visualization(const Image& src, const float threshold) {
+    Image out(src.width, src.height, 3);
+    if (src.empty()) return out;
+    const cv::Mat view(src.height, src.width, CV_32FC3, const_cast<float*>(src.pixels.data()));
+    cv::Mat luma;
+    cv::transform(view, luma, cv::Matx13f(0.2126F, 0.7152F, 0.0722F));
+    const double sigma = std::max(1.0, 0.01 * std::max(src.width, src.height));
+    cv::Mat low;
+    cv::GaussianBlur(luma, low, cv::Size(0, 0), sigma, sigma, cv::BORDER_REPLICATE);
+    const cv::Mat hp = luma - low;
+    cv::Mat strength;
+    cv::GaussianBlur(cv::abs(hp), strength, cv::Size(0, 0), sigma, sigma, cv::BORDER_REPLICATE);
+    const float gain = 0.5F + 4.0F * std::clamp(threshold, 0.0F, 1.0F);
+    for (int y = 0; y < src.height; ++y) {
+        for (int x = 0; x < src.width; ++x) {
+            const float v = 0.5F + 0.5F * std::tanh(hp.at<float>(y, x) / (strength.at<float>(y, x) + 1.0e-4F) * gain);
+            const float lin = v <= 0.04045F ? v / 12.92F : std::pow((v + 0.055F) / 1.055F, 2.4F);
+            for (int c = 0; c < 3; ++c) out.at(x, y, c) = lin;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+const EngineSession::HealedSource& EngineSession::healed_source(const Image& source, const std::vector<Spot>& spots) {
+    const std::string key = std::to_string(source.width) + 'x' + std::to_string(source.height) + '#' +
+                            std::to_string(source_fingerprint(source)) + '#' + spots_key(spots);
+    for (auto it = healed_source_cache_.begin(); it != healed_source_cache_.end(); ++it) {
+        if (it->key != key) continue;
+        healed_source_cache_.splice(healed_source_cache_.begin(), healed_source_cache_, it);
+        return healed_source_cache_.front();
+    }
+    HealedSource healed{key, source, {}};
+    healed.modes = apply_spots(healed.image, spots, spot_clip_level(source)).modes;
+    healed_source_cache_.push_front(std::move(healed));
+    while (healed_source_cache_.size() > 3) healed_source_cache_.pop_back();
+    return healed_source_cache_.front();
+}
+
+EngineSession::PipelineSource EngineSession::with_spots(const NativePreviewRenderRequest& request, const PipelineSource& source) {
+    if (request.spots.empty() || source.rgb_linear == nullptr) return source;
+    PipelineSource out = source;
+    out.rgb_linear = &healed_source(*source.rgb_linear, request.spots).image;
+    return out;
+}
+
+NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSourceRequest& request) {
+    NativeSpotSourceResponse response;
+    const std::string filename = resolve_filename(request.filename);
+    try {
+        if (filename.empty()) {
+            response.error = {
+                .code = "RAW_FILENAME_MISSING",
+                .user_message = "Select a photo before removing spots.",
+                .detail = "suggest_spot_source received an empty filename and no session file is currently selected.",
+            };
+            return response;
+        }
+        if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != filename ||
+            !preview_cache_.has_value() || preview_cache_->filename != filename) {
+            const auto decode = decode_raw_impl({.filename = filename, .draft_mode = true}, true);
+            if (!decode.ok) {
+                response.error = decode.error;
+                return response;
+            }
+        }
+        const Image& source = preview_cache_->rgb_linear;
+        const SpotPx px = spot_to_pixels(request.spot, source.width, source.height);
+        const Point2 offset = find_spot_source(source, px);
+        const float long_edge = static_cast<float>(std::max(1, std::max(source.width, source.height)));
+        response.source_dx = offset.x / long_edge;
+        response.source_dy = offset.y / long_edge;
+        response.ok = true;
+    } catch (const std::exception& ex) {
+        response.error = {
+            .code = "SPOT_SOURCE_FAILED",
+            .user_message = "A source for this spot could not be chosen.",
+            .detail = ex.what(),
+        };
+    }
+    enforce_session_cache_budget();
+    return response;
+}
+
 Image EngineSession::run_neutral_pipeline(
     const NativePreviewRenderRequest& request,
-    const PipelineSource& source,
+    const PipelineSource& source_in,
     const PipelineOptions& options,
     NativeEngineMetadata& engine) {
+    // Spots heal the scene-linear source before anything else sees it.
+    const PipelineSource source = with_spots(request, source_in);
     const std::string& p = options.stage_prefix;
     RenderPlan render_plan;
     {
@@ -3071,10 +3213,12 @@ Image EngineSession::run_neutral_pipeline(
 std::optional<Image> EngineSession::run_film_pipeline(
     const NativePreviewRenderRequest& request,
     const std::string& filename,
-    const PipelineSource& source,
+    const PipelineSource& source_in,
     const PipelineOptions& options,
     NativeEngineMetadata& engine,
     NativeError& error) {
+    // Spots heal the scene-linear source before anything else sees it.
+    const PipelineSource source = with_spots(request, source_in);
     const std::string& p = options.stage_prefix;
     FilmStockProfile stock_profile;
     std::optional<PrintStockProfile> print_stock_profile;
@@ -3752,6 +3896,26 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             }
         }
 
+        // Visualize Spots replaces the render with a grey map of the healed source.
+        const auto render_spot_visualization = [&]() {
+            const Image& source = request.spots.empty()
+                ? preview_cache_->rgb_linear
+                : healed_source(preview_cache_->rgb_linear, request.spots).image;
+            if (!request.spots.empty()) response.spot_modes = healed_source(preview_cache_->rgb_linear, request.spots).modes;
+            ScopedStageTimer stage(response.engine, "render_preview_visualize_spots");
+            const Image shown = apply_geometry(spot_visualization(source, request.visualize_spots_threshold), make_geometry_params(request));
+            const auto encoded = encode_preview_jpeg_bytes(shown, response.filename, &response.engine);
+            response.ok = encoded.ok;
+            response.status = encoded.status;
+            response.content_type = encoded.content_type;
+            response.jpeg_bytes = encoded.jpeg_bytes;
+            response.error = encoded.error;
+            finalize_engine_metadata(response.engine);
+        };
+        const auto report_spot_modes = [&]() {
+            if (!request.spots.empty()) response.spot_modes = healed_source(preview_cache_->rgb_linear, request.spots).modes;
+        };
+
         if (request.stock == "none") {
             // "None" is a neutral RAW development path, not a JPEG passthrough.
             // The old passthrough skipped Auto Balanced scene placement and every
@@ -3774,6 +3938,10 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
                 }
             }
 
+            if (request.visualize_spots) {
+                render_spot_visualization();
+                return response;
+            }
             SolverInput solver_input;
             ZoneMasks zone_masks;
             SpatialMasks spatial_masks;
@@ -3790,6 +3958,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
                 .spatial_masks = &spatial_masks,
             };
             const Image rendered = run_neutral_pipeline(request, source, PipelineOptions{}, response.engine);
+            report_spot_modes();
             {
                 ScopedStageTimer stage(response.engine, "render_preview_neutral_encode_jpeg");
                 const auto encoded = encode_preview_jpeg_bytes(rendered, response.filename, &response.engine);
@@ -3832,6 +4001,10 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             }
         }
 
+        if (request.visualize_spots) {
+            render_spot_visualization();
+            return response;
+        }
         const auto& preview = *preview_cache_;
 
         SolverInput solver_input;
@@ -3907,6 +4080,7 @@ NativePreviewRenderResponse EngineSession::render_preview(const NativePreviewRen
             finalize_engine_metadata(response.engine);
             return response;
         }
+        report_spot_modes();
         const Image rendered = std::move(*pipeline);
         {
             ScopedStageTimer stage(response.engine, "render_preview_encode_jpeg");
@@ -4069,6 +4243,7 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 preview_cache_.reset();
                 raw_preview_jpeg_cache_.reset();
                 preview_analysis_cache_.reset();
+                healed_source_cache_.clear();
 
                 const auto budget_override = parse_env_memory_budget_bytes("DFEE_NATIVE_EXPORT_MEMORY_BUDGET_MB");
                 const auto memory_snapshot = query_native_memory_snapshot();
@@ -4252,6 +4427,13 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                 append_export_trace(project_root_, "export_image:fullres_prefilm:start");
                 // Read before the full decode is freed below.
                 const bool rendered_input = is_rendered_input(decoded.metadata);
+                struct DropHealedDecode {
+                    std::optional<CachedDecode>& cache;
+                    bool armed = false;
+                    ~DropHealedDecode() {
+                        if (armed) cache.reset();
+                    }
+                } spot_healed_decode{full_decode_cache_};
                 Image fullres_prefilm;
                 {
                     ScopedStageTimer substage(response.engine, "export_image_render_prefilm_fullres");
@@ -4263,10 +4445,25 @@ NativeExportResponse EngineSession::export_image(const NativeExportRequest& requ
                         // the output is resampled to its exact size afterwards.
                         const int source_long = std::max(decoded.rgb_linear.width, decoded.rgb_linear.height);
                         const int max_edge = std::max(1, static_cast<int>(std::lround(source_long * export_render_plan.scale)));
-                        const Image reduced_source = resize_image_to_max_edge(decoded.rgb_linear, max_edge);
+                        Image reduced_source = resize_image_to_max_edge(decoded.rgb_linear, max_edge);
                         export_pixel_scale = static_cast<float>(reduced_source.width) /
                                              static_cast<float>(std::max(1, decoded.rgb_linear.width));
+                        if (!request.spots.empty()) {
+                            ScopedStageTimer spots_stage(response.engine, "export_image_spots");
+                            (void)apply_spots(reduced_source, request.spots, spot_clip_level(reduced_source));
+                        }
                         fullres_prefilm = apply_pre_film_preview_sliders(reduced_source, request, *render_plan);
+                    } else if (!request.spots.empty()) {
+                        // Heal the full decode in place (no second full-size copy). It is freed
+                        // right after this stage; the guard drops it on any early exit too, so a
+                        // healed decode is never reused.
+                        spot_healed_decode.armed = true;
+                        Image& healed = full_decode_cache_->decoded.rgb_linear;
+                        {
+                            ScopedStageTimer spots_stage(response.engine, "export_image_spots");
+                            (void)apply_spots(healed, request.spots, spot_clip_level(healed));
+                        }
+                        fullres_prefilm = apply_pre_film_preview_sliders(healed, request, *render_plan);
                     } else {
                         fullres_prefilm = apply_pre_film_preview_sliders(decoded.rgb_linear, request, *render_plan);
                     }
@@ -4985,6 +5182,7 @@ std::uint64_t EngineSession::estimated_session_cache_bytes() const {
         total += spatial_masks_bytes(proxy_source_cache_->spatial_masks);
     }
     if (research_geometry_checkpoint_) total += image_bytes(research_geometry_checkpoint_->image);
+    for (const auto& healed : healed_source_cache_) total += image_bytes(healed.image);
     if (research_post_film_checkpoint_) total += image_bytes(research_post_film_checkpoint_->image);
     if (research_proxy_geometry_checkpoint_) total += image_bytes(research_proxy_geometry_checkpoint_->image);
     if (research_recent_photo_) total += recent_photo_bytes(*research_recent_photo_);
@@ -5019,6 +5217,7 @@ void EngineSession::enforce_session_cache_budget() {
 
     // Research caches are disabled under an explicit session budget.
     research_geometry_checkpoint_.reset();
+    healed_source_cache_.clear();
     research_post_film_checkpoint_.reset();
     research_proxy_geometry_checkpoint_.reset();
     research_recent_photo_.reset();
@@ -5066,6 +5265,7 @@ void EngineSession::enforce_session_cache_budget() {
 }
 
 void EngineSession::clear_decode_caches() {
+    healed_source_cache_.clear();
     research_geometry_checkpoint_.reset();
     research_post_film_checkpoint_.reset();
     research_proxy_geometry_checkpoint_.reset();
