@@ -122,7 +122,7 @@ ApplicationWindow {
     Shortcut { sequence: "\\"; enabled: engine.hasBefore && !root.textEntry; onActivated: { root.compareMode = 0; root.peekBefore = !root.peekBefore; } }
     Shortcut { sequence: "B"; enabled: engine.hasBefore && !root.textEntry; onActivated: { root.peekBefore = false; root.compareMode = (root.compareMode + 1) % 3; } }
     Shortcut { sequence: "Ctrl+Z"; enabled: (canvas.spotMode || engine.canUndo) && !root.textEntry; onActivated: canvas.spotMode ? engine.undoSpotEdit() : engine.undo() }
-    Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; enabled: engine.canRedo && !canvas.spotMode && !root.textEntry; onActivated: engine.redo() }
+    Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; enabled: (canvas.spotMode || engine.canRedo) && !root.textEntry; onActivated: canvas.spotMode ? engine.redoSpotEdit() : engine.redo() }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: engine.hasImage && !root.textEntry; onActivated: engine.copyLook() }
     Shortcut { sequence: "Ctrl+Shift+V"; enabled: engine.hasImage && engine.hasCopiedLook && !root.textEntry; onActivated: engine.pasteLook() }
     Shortcut { sequence: "["; enabled: engine.hasImage && !canvas.spotMode && !root.textEntry; onActivated: root.cycleStock(-1) }

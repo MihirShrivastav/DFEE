@@ -226,10 +226,19 @@ crop, straighten or rotate.
 - **Clone** copies a nearby patch exactly, with no blending. Use it on hard edges
   and patterns.
 - Press **/** to try another patch for the selected spot.
+- **Feather** softens the edge of the repair. **Opacity** lets some of the original
+  show through, for a fix that looks too clean.
+- **Brush** paints over hairs, scratches and floaters: drag along the mark and the
+  whole stroke is healed from one patch. Drag the stroke to move it, or its dashed
+  copy to choose another patch.
+- **Find dust** looks for dust in plain areas such as sky and adds a spot for each
+  speck. Check the result: it can miss specks close together or on busy detail, and
+  may mark a small feature that is not dust. Undo removes all of them at once.
 - **Visualize** shows the photo as high-contrast outlines so faint dust stands out;
   **Threshold** shows fainter specks as it rises. It is a viewing aid only.
 - Hold **Space** and drag to move around a zoomed photo.
-- **Ctrl+Z** takes back the last spot while the tool is open. **Done** (or Enter)
+- **Undo** and **Redo** on the strip (or **Ctrl+Z** and **Ctrl+Shift+Z**) step through
+  your spot edits while the tool is open. **Done** (or Enter)
   keeps your spots as one History step; **Cancel** (or Esc) discards them.
 - To reuse spots on another frame from the same roll, right-click its thumbnail and
   choose **Sync Spots to This Photo**. This replaces that photo's spots.

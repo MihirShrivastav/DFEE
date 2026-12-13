@@ -35,6 +35,48 @@ private slots:
                      qPrintable(key));
     }
 
+    // A brushed stroke: anchored at its first point, the path stored as offsets in
+    // fractions of the long edge, dense points thinned, and parsed for the engine.
+    void stroke_is_built_and_parsed()
+    {
+        const int w = 6000, h = 4000;
+        QVariantList points;
+        for (int i = 0; i <= 100; ++i)       // 100 px along x, a point every pixel
+            points.append(QVariantMap{{"x", (1000.0 + i) / w}, {"y", 2000.0 / h}});
+        const QVariantMap stroke = makeStroke(QStringLiteral("b1"), points, 6.0 / w, w, h);
+        QCOMPARE(stroke.value("x").toDouble(), 1000.0 / w);
+        const QVariantList path = stroke.value("path").toList();
+        QVERIFY2(path.size() % 2 == 0 && path.size() >= 4, "path is a flat list of offset pairs");
+        QVERIFY2(path.size() / 2 <= 60, qPrintable(QString("dense points are thinned (%1)").arg(path.size() / 2)));
+        QCOMPARE(path.at(0).toDouble(), 0.0);
+        QVERIFY(qAbs(path.at(path.size() - 2).toDouble() - 100.0 / w) < 1e-9);   // the end point is kept
+        const auto engine = engineSpots({stroke});
+        QCOMPARE(engine.front().path.size(), static_cast<std::size_t>(path.size() / 2));
+        QVERIFY(qAbs(engine.front().path.back().x - 100.0F / w) < 1e-6F);
+        // A path survives updates and is clamped like the offsets.
+        const QVariantList moved = withSpotUpdated({stroke}, "b1", {{"x", 0.5}, {"path", QVariantList{0.0, 0.0, 3.0, 0.0}}});
+        const QVariantList clamped = moved.first().toMap().value("path").toList();
+        QCOMPARE(clamped.at(2).toDouble(), 1.0);
+    }
+
+    // Dust the engine found comes back as a stored spot under the id we give it.
+    void engine_spot_becomes_stored()
+    {
+        dfee::Spot s;
+        s.origin = "detected";
+        s.x = 0.25F; s.y = 0.5F; s.radius = 0.004F;
+        s.source_dx = 0.01F; s.source_dy = -0.02F;
+        const QVariantMap m = storedSpot(s, QStringLiteral("d1"));
+        QCOMPARE(m.value("id").toString(), QString("d1"));
+        QCOMPARE(m.value("origin").toString(), QString("detected"));
+        QCOMPARE(m.value("mode").toString(), QString("auto"));
+        QVERIFY(qAbs(m.value("source_dy").toDouble() + 0.02) < 1e-6);
+        QVERIFY(!m.contains("path"));
+        const auto back = engineSpots({m});
+        QCOMPARE(back.front().x, 0.25F);
+        QCOMPARE(back.front().origin, std::string("detected"));
+    }
+
     void spots_are_per_photo()
     {
         QVERIFY(isPerPhotoKey("spots"));

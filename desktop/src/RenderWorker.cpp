@@ -3,6 +3,7 @@
 #include "EngineController.h"
 #include "PreviewImageProvider.h"
 #include "ImageInfo.h"
+#include "SpotModel.h"
 
 #include "dfee/session.hpp"
 #include "dfee/bridge_types.hpp"
@@ -304,6 +305,27 @@ void RenderWorker::suggestSpotSource(const dfee::NativeSpotSourceRequest& reques
                        {"source_dy", static_cast<double>(response.source_dy)}, {"resample", !request.snap}};
     QMetaObject::invokeMethod(controller_, "onSpotSourceSuggested", Qt::QueuedConnection,
                               Q_ARG(QString, file), Q_ARG(QString, id), Q_ARG(QVariantMap, result));
+}
+
+void RenderWorker::findDust(const dfee::NativeFindDustRequest& request, const QString& file)
+{
+    QVariantList spots;
+    QString error;
+    try {
+        const dfee::NativeFindDustResponse response = session_->find_dust(request);
+        if (response.ok) {
+            for (const dfee::Spot& s : response.spots) spots.append(storedSpot(s, QString()));
+        } else {
+            error = QString::fromStdString(response.error.user_message.empty() ? response.error.code
+                                                                                 : response.error.user_message);
+            if (error.isEmpty()) error = QStringLiteral("the photo could not be read");
+        }
+    } catch (const std::exception& e) {
+        error = QString::fromUtf8(e.what());
+        qWarning().noquote() << "DFEE find dust failed" << e.what();
+    }
+    QMetaObject::invokeMethod(controller_, "onDustFound", Qt::QueuedConnection,
+                              Q_ARG(QString, file), Q_ARG(QVariantList, spots), Q_ARG(QString, error));
 }
 
 void RenderWorker::resolveAutoGrain(const dfee::NativePreviewRenderRequest& request)

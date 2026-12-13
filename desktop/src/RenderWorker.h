@@ -41,6 +41,8 @@ public slots:
 
     // Chooses a source patch for a newly placed spot (stored with it by the controller).
     void suggestSpotSource(const dfee::NativeSpotSourceRequest& request, const QString& file, const QString& id);
+    // Finds dust across the photo; the controller adds it as spots.
+    void findDust(const dfee::NativeFindDustRequest& request, const QString& file);
 
     // Stores a prefetch built on the prefetch thread into the session (fix 6b).
     void installPrefetch(const std::shared_ptr<dfee::EngineSession::PrefetchBuild>& build,

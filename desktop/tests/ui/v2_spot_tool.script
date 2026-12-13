@@ -1,7 +1,9 @@
 # Spot removal tool: Q opens the tool, a click places a spot (snapped to the speck
 # under it), Heal/Clone sets the selected spot's mode, Ctrl+Z inside the tool takes
-# back the last spot edit, Cancel puts back the photo's spots, and Done records the
-# whole session as one History step. Nothing reaches History before Done.
+# back the last spot edit (Undo/Redo on the strip, Ctrl+Shift+Z redoes), Feather and
+# Opacity edit the selected spot, Brush paints a stroke, Find dust adds spots, Cancel
+# puts back the photo's spots, and Done records the whole session as one History
+# step. Nothing reaches History before Done.
 open:${SAMPLE_A}
 waitfor:engine.hasImage=true,30000
 waitfor:engine.history.length=1,15000
@@ -36,6 +38,21 @@ key:90+ctrl
 wait:300
 expect:engine.spots.length=1
 expect:engine.history.length=1
+expect:engine.canRedoSpot=true
+click:spotRedoButton@0.5,0.5
+wait:300
+expect:engine.spots.length=2
+click:spotUndoButton@0.5,0.5
+wait:300
+expect:engine.spots.length=1
+key:90+ctrl+shift
+wait:300
+expect:engine.spots.length=2
+key:90+ctrl
+wait:300
+expect:engine.spots.length=1
+expect:engine.canRedoSpot=true
+expect:engine.history.length=1
 # Cancel: the photo goes back to no spots, and History is untouched.
 click:spotCancelButton@0.5,0.5
 wait:300
@@ -51,13 +68,35 @@ click:spotOverlay@0.58,0.62
 wait:300
 expect:engine.spots.length=2
 expect:engine.history.length=1
-waitfor:engine.spotModes.length=2,20000
+# The new spot is selected: Feather and Opacity edit it.
+click:spotOpacitySlider@0.3,0.5
+wait:300
+expect:engine.spots.1.opacity!=1
+click:spotFeatherSlider@0.9,0.5
+wait:300
+expect:engine.spots.1.feather!=0.5
+# Brush paints a stroke along the drag.
+click:spotToolControl_segment_1@0.5,0.5
+wait:200
+expect:photoCanvas.spotTool=brush
+drag:spotOverlay@0.30,0.70>0.42,0.74
+wait:300
+expect:engine.spots.length=3
+expect:engine.spots.2.path.length!=0
+click:spotToolControl_segment_0@0.5,0.5
+wait:200
+# Find dust runs on the engine and adds whatever it finds as one undo step.
+click:spotFindDustButton@0.5,0.5
+waitfor:engine.findingDust=false,30000
+expect:engine.history.length=1
+expect:engine.spots.3.origin=detected
+wait:2500
 shot:${TEMP}/spot_tool.png
 click:spotDoneButton@0.5,0.5
 wait:300
 expect:photoCanvas.spotMode=false
 expect:spotToolbar.visible=false
-expect:engine.spots.length=2
+expect:engine.spots.length!=0
 expect:engine.history.length=2
 expect:engine.history.0.label=Spot removal
 quit

@@ -986,6 +986,8 @@ void EngineController::setSpots(const QVariantList& list, bool record, const QSt
         } else {
             spotSession_.undo.append(spotSession_.gesture.value_or(before));
             spotSession_.gesture.reset();
+            spotSession_.redo.clear();
+            emit spotSessionChanged();
         }
         markEditsDirty();
     } else if (record) {
@@ -999,6 +1001,7 @@ void EngineController::beginSpotSession()
     spotSession_ = SpotSession{};
     spotSession_.active = true;
     spotSession_.start = spots();
+    emit spotSessionChanged();
 }
 
 void EngineController::commitSpotSession()
@@ -1006,6 +1009,7 @@ void EngineController::commitSpotSession()
     if (!spotSession_.active) return;
     const bool changed = spots() != spotSession_.start;
     spotSession_ = SpotSession{};
+    emit spotSessionChanged();
     if (changed) recordHistory(QStringLiteral("Spot removal"));
 }
 
@@ -1015,6 +1019,7 @@ void EngineController::cancelSpotSession()
     const QVariantList start = spotSession_.start;
     const bool changed = spots() != start;
     spotSession_ = SpotSession{};
+    emit spotSessionChanged();
     if (!changed) return;
     filmControls_.insert(QStringLiteral("spots"), start);
     emit filmControlsChanged();
@@ -1027,8 +1032,24 @@ bool EngineController::undoSpotEdit()
     if (!spotSession_.active || spotSession_.undo.isEmpty()) return false;
     const QVariantList previous = spotSession_.undo.takeLast();
     spotSession_.gesture.reset();
+    spotSession_.redo.append(spots());
     filmControls_.insert(QStringLiteral("spots"), previous);
     emit filmControlsChanged();
+    emit spotSessionChanged();
+    markEditsDirty();
+    scheduleRender();
+    return true;
+}
+
+bool EngineController::redoSpotEdit()
+{
+    if (!spotSession_.active || spotSession_.redo.isEmpty()) return false;
+    const QVariantList next = spotSession_.redo.takeLast();
+    spotSession_.gesture.reset();
+    spotSession_.undo.append(spots());
+    filmControls_.insert(QStringLiteral("spots"), next);
+    emit filmControlsChanged();
+    emit spotSessionChanged();
     markEditsDirty();
     scheduleRender();
     return true;
@@ -1079,12 +1100,13 @@ void EngineController::setVisualizeSpotsThreshold(double threshold)
     if (hasImage_ && visualizeSpots_) scheduleRender();
 }
 
-QString EngineController::addSpot(double x, double y, double radius, const QString& mode)
+QString EngineController::addSpot(double x, double y, double radius, const QString& mode, double feather, double opacity)
 {
     if (currentFile_.isEmpty()) return {};
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
     QVariantList list = spots();
-    QVariantMap spot = makeSpot(id, x, y, radius);
+    QVariantMap spot = withSpotUpdated({makeSpot(id, x, y, radius)}, id,
+        {{"feather", feather}, {"opacity", opacity}}).first().toMap();
     if (mode == QLatin1String("clone")) spot.insert(QStringLiteral("mode"), mode);
     list.append(spot);
     setSpots(list, true, QStringLiteral("spot_add:") + id);
@@ -1092,6 +1114,57 @@ QString EngineController::addSpot(double x, double y, double radius, const QStri
     // result is stored with the spot.
     requestSpotSource(spot, true);
     return id;
+}
+
+QString EngineController::addStroke(const QVariantList& points, double radius, const QString& mode,
+                                    double feather, double opacity)
+{
+    if (currentFile_.isEmpty() || points.isEmpty()) return {};
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    QVariantMap stroke = makeStroke(id, points, radius, imageInfo_.value(QStringLiteral("width")).toInt(),
+                                    imageInfo_.value(QStringLiteral("height")).toInt());
+    stroke = withSpotUpdated({stroke}, id, {{"feather", feather}, {"opacity", opacity}}).first().toMap();
+    if (mode == QLatin1String("clone")) stroke.insert(QStringLiteral("mode"), mode);
+    QVariantList list = spots();
+    list.append(stroke);
+    setSpots(list, true, QStringLiteral("spot_add:") + id);
+    requestSpotSource(stroke, false);   // a stroke is where it was painted: no snapping
+    return id;
+}
+
+void EngineController::findDust(double sensitivity)
+{
+    if (currentFile_.isEmpty() || findingDust_) return;
+    dfee::NativeFindDustRequest request;
+    request.filename = currentFile_.toStdString();
+    request.sensitivity = static_cast<float>(std::clamp(sensitivity, 0.0, 1.0));
+    request.existing = engineSpots(spots());
+    findingDust_ = true;
+    emit spotSessionChanged();
+    const QString file = currentFile_;
+    QMetaObject::invokeMethod(worker_, [worker = worker_, request, file]() {
+        worker->findDust(request, file);
+    }, Qt::QueuedConnection);
+}
+
+void EngineController::onDustFound(const QString& file, const QVariantList& found, const QString& error)
+{
+    findingDust_ = false;
+    emit spotSessionChanged();
+    if (file != currentFile_) return;
+    if (!error.isEmpty()) {
+        status_ = QStringLiteral("Find dust failed: ") + error;
+        emit statusChanged();
+        return;
+    }
+    status_ = found.isEmpty() ? QStringLiteral("No dust found.")
+        : found.size() == 1 ? QStringLiteral("Found 1 speck of dust.")
+        : QStringLiteral("Found %1 specks of dust.").arg(found.size());
+    emit statusChanged();
+    if (found.isEmpty()) return;
+    QVariantList list = spots();
+    list.append(withFreshIds(found, [] { return QUuid::createUuid().toString(QUuid::WithoutBraces).left(8); }));
+    setSpots(list, true, QStringLiteral("find_dust"));
 }
 
 void EngineController::updateSpot(const QString& id, const QVariantMap& fields)

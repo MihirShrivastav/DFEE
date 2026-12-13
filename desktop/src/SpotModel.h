@@ -17,12 +17,20 @@
 
 // A new spot with the engine's defaults: Auto mode, no source yet, feather 0.5, opacity 1.
 [[nodiscard]] QVariantMap makeSpot(const QString& id, double x, double y, double radius);
+// A brushed stroke through `points` (maps {x, y} in normalised source coordinates):
+// anchored at the first point, its path stored as a flat list of offsets from it
+// (dx0, dy0, dx1, dy1, ...) in fractions of the long edge. Points closer than a third
+// of the radius are thinned (the last is kept); at most 512 remain.
+[[nodiscard]] QVariantMap makeStroke(const QString& id, const QVariantList& points, double radius,
+                                     int sourceWidth, int sourceHeight);
 // The list with spot `id` changed by `fields` (only spot fields are taken; values are clamped).
 [[nodiscard]] QVariantList withSpotUpdated(QVariantList spots, const QString& id, const QVariantMap& fields);
 [[nodiscard]] QVariantList withoutSpot(QVariantList spots, const QString& id);
 // The same spots under new ids, for syncing to other photos.
 [[nodiscard]] QVariantList withFreshIds(QVariantList spots, const std::function<QString()>& newId);
 [[nodiscard]] std::vector<dfee::Spot> engineSpots(const QVariantList& spots);
+// An engine spot (such as dust Find dust returned) in stored form, under `id`.
+[[nodiscard]] QVariantMap storedSpot(const dfee::Spot& spot, const QString& id);
 
 // Crop, rotation and spots belong to one photo: Copy look, presets and Paste skip them.
 [[nodiscard]] bool isPerPhotoKey(const QString& key);

@@ -11,7 +11,7 @@ namespace {
 const QStringList& spotKeys()
 {
     static const QStringList keys{"id", "origin", "x", "y", "radius", "mode",
-                                  "source_dx", "source_dy", "feather", "opacity"};
+                                  "source_dx", "source_dy", "feather", "opacity", "path"};
     return keys;
 }
 
@@ -19,6 +19,12 @@ QVariant clampedSpotValue(const QString& key, const QVariant& value)
 {
     if (key == QLatin1String("id") || key == QLatin1String("origin") || key == QLatin1String("mode"))
         return value.toString();
+    if (key == QLatin1String("path")) {   // offsets, as fractions of the long edge
+        QVariantList out;
+        for (const QVariant& v : value.toList()) out.append(std::clamp(v.toDouble(), -1.0, 1.0));
+        if (out.size() % 2 != 0) out.removeLast();
+        return out;
+    }
     const double v = value.toDouble();
     if (key == QLatin1String("x") || key == QLatin1String("y")) return std::clamp(v, 0.0, 1.0);
     if (key == QLatin1String("radius")) return std::clamp(v, 0.0005, static_cast<double>(dfee::kMaxSpotRadius));
@@ -34,6 +40,42 @@ QVariantMap makeSpot(const QString& id, double x, double y, double radius)
             {"x", std::clamp(x, 0.0, 1.0)}, {"y", std::clamp(y, 0.0, 1.0)},
             {"radius", std::clamp(radius, 0.0005, static_cast<double>(dfee::kMaxSpotRadius))}, {"mode", QStringLiteral("auto")},
             {"source_dx", 0.0}, {"source_dy", 0.0}, {"feather", 0.5}, {"opacity", 1.0}};
+}
+
+QVariantMap makeStroke(const QString& id, const QVariantList& points, double radius, int sourceWidth, int sourceHeight)
+{
+    if (points.isEmpty()) return {};
+    const double w = std::max(1, sourceWidth), h = std::max(1, sourceHeight), longEdge = std::max(w, h);
+    const QVariantMap first = points.first().toMap();
+    const double ax = std::clamp(first.value("x").toDouble(), 0.0, 1.0);
+    const double ay = std::clamp(first.value("y").toDouble(), 0.0, 1.0);
+    QVariantMap stroke = makeSpot(id, ax, ay, radius);
+    // Offsets in pixels from the anchor, thinned to a spacing of a third of the radius.
+    std::vector<QPointF> px;
+    for (const QVariant& entry : points) {
+        const QVariantMap p = entry.toMap();
+        px.emplace_back((p.value("x").toDouble() - ax) * w, (p.value("y").toDouble() - ay) * h);
+    }
+    const double radiusPx = std::clamp(radius, 0.0005, static_cast<double>(dfee::kMaxSpotRadius)) * longEdge;
+    double spacing = std::max(1.0, radiusPx / 3.0);
+    std::vector<QPointF> kept;
+    for (;;) {
+        kept.assign(1, px.front());
+        for (std::size_t i = 1; i < px.size(); ++i) {
+            const QPointF d = px[i] - kept.back();
+            if (std::hypot(d.x(), d.y()) >= spacing) kept.push_back(px[i]);
+        }
+        if (kept.back() != px.back()) kept.push_back(px.back());
+        if (kept.size() <= 512) break;
+        spacing *= 2.0;
+    }
+    QVariantList path;
+    for (const QPointF& p : kept) {
+        path.append(std::clamp(p.x() / longEdge, -1.0, 1.0));
+        path.append(std::clamp(p.y() / longEdge, -1.0, 1.0));
+    }
+    stroke.insert(QStringLiteral("path"), path);
+    return stroke;
 }
 
 QVariantList withSpotUpdated(QVariantList spots, const QString& id, const QVariantMap& fields)
@@ -67,6 +109,27 @@ QVariantList withFreshIds(QVariantList spots, const std::function<QString()>& ne
     return spots;
 }
 
+QVariantMap storedSpot(const dfee::Spot& spot, const QString& id)
+{
+    QVariantMap m = makeSpot(id, spot.x, spot.y, spot.radius);
+    m.insert("origin", QString::fromStdString(spot.origin));
+    m.insert("mode", QString::fromUtf8(dfee::spot_mode_name(spot.mode).data(),
+                                       static_cast<qsizetype>(dfee::spot_mode_name(spot.mode).size())));
+    m.insert("source_dx", static_cast<double>(spot.source_dx));
+    m.insert("source_dy", static_cast<double>(spot.source_dy));
+    m.insert("feather", static_cast<double>(spot.feather));
+    m.insert("opacity", static_cast<double>(spot.opacity));
+    if (!spot.path.empty()) {
+        QVariantList path;
+        for (const dfee::Point2& p : spot.path) {
+            path.append(static_cast<double>(p.x));
+            path.append(static_cast<double>(p.y));
+        }
+        m.insert("path", path);
+    }
+    return m;
+}
+
 std::vector<dfee::Spot> engineSpots(const QVariantList& spots)
 {
     std::vector<dfee::Spot> out;
@@ -84,6 +147,9 @@ std::vector<dfee::Spot> engineSpots(const QVariantList& spots)
         s.source_dy = static_cast<float>(m.value("source_dy").toDouble());
         s.feather = static_cast<float>(m.value("feather", 0.5).toDouble());
         s.opacity = static_cast<float>(m.value("opacity", 1.0).toDouble());
+        const QVariantList path = m.value("path").toList();
+        for (qsizetype i = 0; i + 1 < path.size(); i += 2)
+            s.path.push_back({static_cast<float>(path.at(i).toDouble()), static_cast<float>(path.at(i + 1).toDouble())});
         out.push_back(std::move(s));
     }
     return out;

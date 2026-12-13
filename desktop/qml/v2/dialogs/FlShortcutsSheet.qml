@@ -56,6 +56,8 @@ FlSheet {
                 { keys: ["[", "]"], desc: "Smaller or larger brush" },
                 { keys: ["Delete"], desc: "Remove selected spot" },
                 { keys: ["/"], desc: "Try another source" },
+                { keys: ["Ctrl", "Z"], desc: "Undo spot edit" },
+                { keys: ["Ctrl", "Shift", "Z"], desc: "Redo spot edit" },
                 { keys: ["Space"], desc: "Hold and drag to pan" },
                 { keys: ["Enter"], desc: "Done" },
                 { keys: ["Esc"], desc: "Cancel" }

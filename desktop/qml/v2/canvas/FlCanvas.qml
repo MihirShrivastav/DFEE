@@ -36,6 +36,9 @@ Rectangle {
     property bool spotMode: false
     property real spotBrush: 0.01            // radius, fraction of the source long edge
     property string spotNewMode: "auto"
+    property string spotTool: "spot"          // "spot" (click a speck) or "brush" (paint)
+    property real spotFeather: 0.5            // for the next spot
+    property real spotOpacity: 1.0
     property string spotSelectedId: ""
     readonly property var selectedSpot: {
         const list = engine.spots;
@@ -328,6 +331,9 @@ Rectangle {
                 zoom: imageArea.zoom
                 brush: canvas.spotBrush
                 newMode: canvas.spotNewMode
+                tool: canvas.spotTool
+                newFeather: canvas.spotFeather
+                newOpacity: canvas.spotOpacity
                 selectedId: canvas.spotSelectedId
                 onSelectRequested: (id) => canvas.spotSelectedId = id
                 zoomed: imageArea.zoomed
@@ -556,7 +562,13 @@ Rectangle {
         spot: canvas.selectedSpot
         brush: canvas.spotBrush
         newMode: canvas.spotNewMode
+        tool: canvas.spotTool
+        newFeather: canvas.spotFeather
+        newOpacity: canvas.spotOpacity
         onBrushEdited: (r) => canvas.spotBrush = r
+        onFeatherEdited: (f) => canvas.spotFeather = f
+        onOpacityEdited: (o) => canvas.spotOpacity = o
+        onToolChosen: (t) => { canvas.spotTool = t; canvas.spotSelectedId = ""; }
         onModeChosen: (m) => canvas.chooseSpotMode(m)
         onCancelRequested: canvas.exitSpotMode(false)
         onDoneRequested: canvas.exitSpotMode(true)

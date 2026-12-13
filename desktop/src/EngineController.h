@@ -52,6 +52,10 @@ class EngineController : public QObject {
     Q_PROPERTY(QStringList spotModes READ spotModes NOTIFY spotModesChanged)
     Q_PROPERTY(bool visualizeSpots READ visualizeSpots WRITE setVisualizeSpots NOTIFY visualizeSpotsChanged)
     Q_PROPERTY(double visualizeSpotsThreshold READ visualizeSpotsThreshold WRITE setVisualizeSpotsThreshold NOTIFY visualizeSpotsChanged)
+    // Undo/Redo inside the spot tool's session, and Find dust running on the engine.
+    Q_PROPERTY(bool canUndoSpot READ canUndoSpot NOTIFY spotSessionChanged)
+    Q_PROPERTY(bool canRedoSpot READ canRedoSpot NOTIFY spotSessionChanged)
+    Q_PROPERTY(bool findingDust READ findingDust NOTIFY spotSessionChanged)
     Q_PROPERTY(bool grainResolving READ grainResolving NOTIFY grainResolvingChanged)
     Q_PROPERTY(bool currentStockMonochrome READ currentStockMonochrome NOTIFY stockChanged)
     // Print films print from colour negatives only (catalog group "negative"; "none" is not).
@@ -239,9 +243,21 @@ public:
     Q_INVOKABLE void commitSpotSession();
     Q_INVOKABLE void cancelSpotSession();
     Q_INVOKABLE bool undoSpotEdit();
+    Q_INVOKABLE bool redoSpotEdit();
+    bool canUndoSpot() const { return spotSession_.active && !spotSession_.undo.isEmpty(); }
+    bool canRedoSpot() const { return spotSession_.active && !spotSession_.redo.isEmpty(); }
+    bool findingDust() const { return findingDust_; }
     // Adds a spot where the user clicked; `radius` is how far to look. The engine
     // snaps it to the speck it finds there and picks a source patch.
-    Q_INVOKABLE QString addSpot(double x, double y, double radius, const QString& mode = QStringLiteral("auto"));
+    Q_INVOKABLE QString addSpot(double x, double y, double radius, const QString& mode = QStringLiteral("auto"),
+                                double feather = 0.5, double opacity = 1.0);
+    // Adds a brushed stroke through `points` ({x, y}, normalised source); healed from
+    // one source the engine chooses. Returns its id.
+    Q_INVOKABLE QString addStroke(const QVariantList& points, double radius, const QString& mode = QStringLiteral("auto"),
+                                  double feather = 0.5, double opacity = 1.0);
+    // Finds dust across the photo and adds it as spots, as one undo step.
+    // `sensitivity` 0..1: higher finds fainter dust.
+    Q_INVOKABLE void findDust(double sensitivity = 0.5);
     // Asks the engine for the next-best source for this spot ("/").
     Q_INVOKABLE void nextSpotSource(const QString& id);
     // fields: x, y, radius, mode, source_dx, source_dy, feather, opacity; "commit": false
@@ -342,6 +358,7 @@ public:
     Q_INVOKABLE void onScanAutoBalance(const QVariantMap& balance);
     Q_INVOKABLE void onSpotModes(const QStringList& modes);
     Q_INVOKABLE void onSpotSourceSuggested(const QString& file, const QString& id, const QVariantMap& result);
+    Q_INVOKABLE void onDustFound(const QString& file, const QVariantList& spots, const QString& error);
     Q_INVOKABLE void onBeforeReady(bool ok);
     Q_INVOKABLE void onHistogram(
         const QVariantList& r, const QVariantList& g, const QVariantList& b, const QVariantList& scope);
@@ -361,6 +378,7 @@ signals:
     void scanAutoBalanceChanged();
     void spotModesChanged();
     void visualizeSpotsChanged();
+    void spotSessionChanged();
     void paramsChanged();
     void filmControlsChanged();
     void grainResolvingChanged();
@@ -454,11 +472,13 @@ private:
         bool active = false;
         QVariantList start;                    // spots when the session began
         QList<QVariantList> undo;              // spots before each edit
+        QList<QVariantList> redo;              // spots before each undo, newest last
         std::optional<QVariantList> gesture;   // spots before an uncommitted drag
         QHash<QString, QList<QPointF>> tried;  // sources shown per spot, for "/"
     } spotSession_;
     void requestSpotSource(const QVariantMap& spot, bool snap);
     bool visualizeSpots_ = false;
+    bool findingDust_ = false;
     double visualizeSpotsThreshold_ = 0.5;
     QString stockId_ = "none";
 

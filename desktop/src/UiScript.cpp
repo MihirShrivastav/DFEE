@@ -165,6 +165,31 @@ void postClick(ScriptState& s, const QString& spec, bool doubleClick = false,
     }
 }
 
+// drag:<object>@x0,y0>x1,y1 — press, move in steps, release (left button).
+void postDrag(ScriptState& s, const QString& spec)
+{
+    const QString name = spec.section('@', 0, 0);
+    const QString path = spec.section('@', 1, 1);
+    auto* item = qobject_cast<QQuickItem*>(resolveRoot(s, name));
+    if (!item || !path.contains('>')) { fail(s, "drag:" + spec, "missing"); return; }
+    const auto at = [&](const QString& xy) {
+        return item->mapToScene(QPointF(item->width() * xy.section(',', 0, 0).toDouble(),
+                                        item->height() * xy.section(',', 1, 1).toDouble()));
+    };
+    const QPointF a = at(path.section('>', 0, 0)), b = at(path.section('>', 1, 1));
+    static ulong timestamp = 800000;
+    const auto post = [&](QEvent::Type type, QPointF p, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, p, p, s.window->mapToGlobal(p), button, held, Qt::NoModifier);
+        event.setTimestamp(timestamp += 20);
+        QCoreApplication::sendEvent(s.window, &event);
+    };
+    post(QEvent::MouseButtonPress, a, Qt::LeftButton, Qt::LeftButton);
+    constexpr int kSteps = 12;
+    for (int i = 1; i <= kSteps; ++i)
+        post(QEvent::MouseMove, a + (b - a) * (static_cast<double>(i) / kSteps), Qt::NoButton, Qt::LeftButton);
+    post(QEvent::MouseButtonRelease, b, Qt::LeftButton, Qt::NoButton);
+}
+
 // A mouse move with no button: drives HoverHandlers (enter on the target, leave
 // on whatever was hovered before).
 void postHover(ScriptState& s, const QString& spec)
@@ -231,6 +256,8 @@ void runNext(std::shared_ptr<ScriptState> s)
         postClick(*s, arg, true);
     } else if (verb == QLatin1String("rclick")) {  // rclick:<object>@fx,fy (right button)
         postClick(*s, arg, false, Qt::RightButton);
+    } else if (verb == QLatin1String("drag")) {  // drag:<object>@x0,y0>x1,y1
+        postDrag(*s, arg);
     } else if (verb == QLatin1String("hover")) {
         postHover(*s, arg);
     } else if (verb == QLatin1String("key")) {
