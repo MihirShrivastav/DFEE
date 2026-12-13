@@ -3,6 +3,7 @@
 #include "dfee/export_exif.hpp"
 #include "dfee/export_sharpening.hpp"
 #include "dfee/export_size.hpp"
+#include "dfee/spots.hpp"
 
 #include <array>
 #include <cstdint>
@@ -239,6 +240,10 @@ struct NativeRawPreviewResponse {
 
 struct NativePreviewRenderRequest {
     std::string filename;
+    // Spot removal, in normalised source coordinates; applied before the film stages.
+    std::vector<Spot> spots;
+    bool visualize_spots = false;
+    float visualize_spots_threshold = 0.5F;  // 0..1
     std::string stock;
     std::string effect_pipeline_version = "parity_v1";
     int scene_analysis_version = 1; // 2 enables exposure-referenced material behavior on filmic_v4

@@ -16,6 +16,8 @@
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
 #include "dfee/renderer.hpp"
+#include "dfee/geometry_map.hpp"
+#include "dfee/spots.hpp"
 #include "dfee/session.hpp"
 #include "dfee/solver.hpp"
 #include "dfee/tone_controls.hpp"
@@ -7241,6 +7243,63 @@ void test_paper_finish_keeps_black() {
     for (std::size_t px = 1; px < 16; ++px) check(lum(0) <= lum(px), "a black input stays the darkest matte output");
 }
 
+void test_geometry_map_matches_apply_geometry() {
+    const int src_w = 301;
+    const int src_h = 199;
+    dfee::Image image(src_w, src_h, 3);
+    std::fill(image.pixels.begin(), image.pixels.end(), 0.0F);
+    const dfee::Point2 dot{217.0F, 61.0F};
+    for (int c = 0; c < 3; ++c) image.at(217, 61, c) = 1.0F;
+
+    std::vector<dfee::GeometryParams> cases(7);
+    cases[1].flip_h = true;
+    cases[2].rotate_quadrant = 1;
+    cases[3].rotate_quadrant = 3; cases[3].flip_v = true;
+    cases[4].straighten_deg = 7.5F;
+    cases[5].straighten_deg = -12.0F;
+    cases[5].crop_x = 0.1F; cases[5].crop_y = 0.05F; cases[5].crop_w = 0.7F; cases[5].crop_h = 0.8F;
+    cases[6].rotate_quadrant = 2; cases[6].straighten_deg = 4.0F;
+    cases[6].crop_x = 0.2F; cases[6].crop_y = 0.2F; cases[6].crop_w = 0.5F; cases[6].crop_h = 0.5F;
+
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const auto& g = cases[i];
+        const std::string label = "geometry case " + std::to_string(i);
+        const dfee::Image out = dfee::apply_geometry(image, g);
+        check(dfee::geometry_output_size(src_w, src_h, g) == std::make_pair(out.width, out.height),
+              label + ": predicted size matches apply_geometry");
+        int bx = -1;
+        int by = -1;
+        float best = -1.0F;
+        for (int y = 0; y < out.height; ++y) {
+            for (int x = 0; x < out.width; ++x) {
+                if (out.at(x, y, 1) > best) { best = out.at(x, y, 1); bx = x; by = y; }
+            }
+        }
+        const dfee::Point2 mapped = dfee::map_source_to_output(g, src_w, src_h, dot);
+        check(mapped.x >= 0.0F && mapped.y >= 0.0F && mapped.x < static_cast<float>(out.width) &&
+                  mapped.y < static_cast<float>(out.height),
+              label + ": the dot stays inside the output");
+        check(best > 0.2F, label + ": the dot survives resampling");
+        check(std::hypot(mapped.x - static_cast<float>(bx), mapped.y - static_cast<float>(by)) <= 1.0F,
+              label + ": source-to-output lands on the dot (mapped " + std::to_string(mapped.x) + "," +
+                  std::to_string(mapped.y) + " found " + std::to_string(bx) + "," + std::to_string(by) + ")");
+        const dfee::Point2 back = dfee::map_output_to_source(g, src_w, src_h, mapped);
+        check(std::hypot(back.x - dot.x, back.y - dot.y) <= 0.01F, label + ": output-to-source round trips");
+    }
+    std::printf("test_geometry_map_matches_apply_geometry passed\n");
+}
+
+void test_spot_mode_names() {
+    for (const auto mode : {dfee::SpotMode::Auto, dfee::SpotMode::Repair, dfee::SpotMode::Heal, dfee::SpotMode::Clone}) {
+        const auto parsed = dfee::parse_spot_mode(dfee::spot_mode_name(mode));
+        check(parsed.has_value() && *parsed == mode, "spot mode name round-trips");
+    }
+    check(dfee::spot_mode_name(dfee::SpotMode::Repair) == "repair", "repair is spelled repair");
+    check(!dfee::parse_spot_mode("x").has_value(), "unknown spot mode is rejected");
+    std::printf("test_spot_mode_names passed\n");
+}
+
+
 int main() {
 #if defined(_WIN32) && defined(_DEBUG)
     // Route Debug CRT assert/error reporting to stderr instead of a modal dialog so
@@ -7408,6 +7467,8 @@ int main() {
         test_reversal_clear_film_is_white();
         test_reversal_raw_highlights_end_at_clear_film();
         test_reversal_tiff_exposure_headroom();
+        test_geometry_map_matches_apply_geometry();
+        test_spot_mode_names();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

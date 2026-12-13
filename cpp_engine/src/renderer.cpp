@@ -1,4 +1,5 @@
 #include "dfee/renderer.hpp"
+#include "dfee/geometry_map.hpp"
 #include "dfee/print_density.hpp"
 #include "dfee/characteristic_curve.hpp"
 #include "dfee/color_spaces.hpp"
@@ -1298,59 +1299,6 @@ void normalize_zero_mean_unit_variance(cv::Mat& mat) {
 
 }  // namespace
 
-namespace {
-
-// The largest axis-aligned rectangle inside a w x h frame rotated by straighten_deg
-// (closed form for the max-area inscribed rectangle).
-std::pair<int, int> straightened_inscribed_size(const int w, const int h, const float straighten_deg) {
-    const double a = std::fabs(static_cast<double>(straighten_deg)) * 3.14159265358979323846 / 180.0;
-    const double sin_a = std::fabs(std::sin(a));
-    const double cos_a = std::fabs(std::cos(a));
-    const double side_long = std::max(w, h);
-    const double side_short = std::min(w, h);
-    double wr = 0.0;
-    double hr = 0.0;
-    if (side_short <= 2.0 * sin_a * cos_a * side_long || std::fabs(sin_a - cos_a) < 1.0e-10) {
-        const double x = 0.5 * side_short;
-        if (w >= h) { wr = x / sin_a; hr = x / cos_a; }
-        else { wr = x / cos_a; hr = x / sin_a; }
-    } else {
-        const double cos_2a = cos_a * cos_a - sin_a * sin_a;
-        wr = (static_cast<double>(w) * cos_a - static_cast<double>(h) * sin_a) / cos_2a;
-        hr = (static_cast<double>(h) * cos_a - static_cast<double>(w) * sin_a) / cos_2a;
-    }
-    return {std::clamp(static_cast<int>(std::floor(wr)), 1, w), std::clamp(static_cast<int>(std::floor(hr)), 1, h)};
-}
-
-cv::Rect normalized_crop_rect(const int cols, const int rows, const float cx, const float cy, const float cw,
-                              const float ch) {
-    const int x = std::clamp(static_cast<int>(std::lround(cx * cols)), 0, cols - 1);
-    const int y = std::clamp(static_cast<int>(std::lround(cy * rows)), 0, rows - 1);
-    const int cwid = std::clamp(static_cast<int>(std::lround(cw * cols)), 1, cols - x);
-    const int chei = std::clamp(static_cast<int>(std::lround(ch * rows)), 1, rows - y);
-    return {x, y, cwid, chei};
-}
-
-}  // namespace
-
-std::pair<int, int> geometry_output_size(const int width, const int height, const GeometryParams& g) {
-    if (g.is_identity() || width <= 0 || height <= 0) return {width, height};
-    const int quadrant = ((g.rotate_quadrant % 4) + 4) % 4;
-    int w = quadrant % 2 == 1 ? height : width;
-    int h = quadrant % 2 == 1 ? width : height;
-    const float straighten = std::clamp(g.straighten_deg, -45.0F, 45.0F);
-    if (std::fabs(straighten) > 1.0e-3F) std::tie(w, h) = straightened_inscribed_size(w, h, straighten);
-    const float cx = std::clamp(g.crop_x, 0.0F, 1.0F);
-    const float cy = std::clamp(g.crop_y, 0.0F, 1.0F);
-    const float cw = std::clamp(g.crop_w, 0.0F, 1.0F - cx);
-    const float ch = std::clamp(g.crop_h, 0.0F, 1.0F - cy);
-    if (cw > 0.0F && ch > 0.0F && (cx > 0.0F || cy > 0.0F || cw < 1.0F || ch < 1.0F)) {
-        const cv::Rect rect = normalized_crop_rect(w, h, cx, cy, cw, ch);
-        return {rect.width, rect.height};
-    }
-    return {w, h};
-}
-
 Image apply_geometry(const Image& rgb, const GeometryParams& g) {
     if (g.is_identity() || rgb.channels != 3 || rgb.width <= 0 || rgb.height <= 0) {
         return rgb;
@@ -1402,8 +1350,8 @@ Image apply_geometry(const Image& rgb, const GeometryParams& g) {
     const float cw = std::clamp(g.crop_w, 0.0F, 1.0F - cx);
     const float ch = std::clamp(g.crop_h, 0.0F, 1.0F - cy);
     if (cw > 0.0F && ch > 0.0F && (cx > 0.0F || cy > 0.0F || cw < 1.0F || ch < 1.0F)) {
-        const cv::Rect rect = normalized_crop_rect(mat.cols, mat.rows, cx, cy, cw, ch);
-        mat = mat(rect).clone();
+        const IntRect rect = normalized_crop_rect(mat.cols, mat.rows, cx, cy, cw, ch);
+        mat = mat(cv::Rect(rect.x, rect.y, rect.width, rect.height)).clone();
     }
 
     return mat_to_rgb_image(mat);
