@@ -1,8 +1,17 @@
 #pragma once
 
+// Spot removal.
+//  - Repair (dust): the attenuation model of Zhou & Lin 2007, "Removal of Image
+//    Artifacts Due to Sensor Dust" (CVPR): I = alpha * U, alpha colourless and smooth.
+//  - Heal: Perez, Gangnet & Blake 2003, "Poisson Image Editing" (SIGGRAPH): a source
+//    patch plus a membrane that interpolates the boundary difference.
+
+#include "dfee/image.hpp"
+
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dfee {
 
@@ -30,5 +39,33 @@ struct Spot {
 
 [[nodiscard]] std::optional<SpotMode> parse_spot_mode(std::string_view name);
 [[nodiscard]] std::string_view spot_mode_name(SpotMode mode);
+
+// A spot in pixel units on the working image (pixel centres: x = nx * width - 0.5).
+struct SpotPx {
+    float cx = 0.0F;
+    float cy = 0.0F;
+    float r = 0.0F;
+    float feather = 0.5F;
+};
+
+// Dust attenuation estimate. alpha is the per-pixel (luma) attenuation over the
+// spot's bounding box [box_x, box_x + box_w) x [box_y, box_y + box_h), row-major;
+// 1 outside the disk.
+struct DustEstimate {
+    bool valid = false;
+    float alpha_min = 1.0F;
+    float alpha_spread = 0.0F;
+    std::vector<float> alpha;
+    int box_x = 0;
+    int box_y = 0;
+    int box_w = 0;
+    int box_h = 0;
+};
+
+[[nodiscard]] SpotPx spot_to_pixels(const Spot& spot, int width, int height);
+// clip_level: ring pixels at or above it make the estimate invalid.
+[[nodiscard]] DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, float clip_level);
+// U = I / alpha, blended by opacity and the spot's feather.
+void repair_dust(Image& linear, const SpotPx& spot, const DustEstimate& estimate, float opacity);
 
 }  // namespace dfee

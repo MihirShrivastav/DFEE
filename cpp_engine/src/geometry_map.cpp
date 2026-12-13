@@ -1,29 +1,10 @@
 #include "dfee/geometry_map.hpp"
-#include "dfee/spots.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <tuple>
 
 namespace dfee {
-
-std::optional<SpotMode> parse_spot_mode(const std::string_view name) {
-    if (name == "auto") return SpotMode::Auto;
-    if (name == "repair") return SpotMode::Repair;
-    if (name == "heal") return SpotMode::Heal;
-    if (name == "clone") return SpotMode::Clone;
-    return std::nullopt;
-}
-
-std::string_view spot_mode_name(const SpotMode mode) {
-    switch (mode) {
-        case SpotMode::Repair: return "repair";
-        case SpotMode::Heal: return "heal";
-        case SpotMode::Clone: return "clone";
-        case SpotMode::Auto: break;
-    }
-    return "auto";
-}
 
 std::pair<int, int> straightened_inscribed_size(const int w, const int h, const float straighten_deg) {
     const double a = std::fabs(static_cast<double>(straighten_deg)) * 3.14159265358979323846 / 180.0;

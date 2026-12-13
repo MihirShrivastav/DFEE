@@ -38,6 +38,7 @@
 #include <iterator>
 #include <limits>
 #include <numbers>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -7300,6 +7301,161 @@ void test_spot_mode_names() {
 }
 
 
+// Spot-removal fixtures: sum-of-sines texture (same in all channels) plus per-channel
+// Gaussian noise of sigma 0.004 around 0.18 linear.
+constexpr float kSpotNoise = 0.004F;
+
+dfee::Image spot_texture(const int size, const unsigned seed) {
+    dfee::Image img(size, size, 3);
+    std::mt19937 rng(seed);
+    std::normal_distribution<float> noise(0.0F, kSpotNoise);
+    constexpr float two_pi = 6.2831853F;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float fx = static_cast<float>(x);
+            const float fy = static_cast<float>(y);
+            const float base = 0.18F + 0.02F * std::sin(two_pi * fx / 7.3F + 0.4F) +
+                               0.02F * std::sin(two_pi * fy / 5.9F) + 0.015F * std::sin(two_pi * (fx + fy) / 9.1F) +
+                               0.01F * std::sin(two_pi * fx / 150.0F);
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) = base + noise(rng);
+        }
+    }
+    return img;
+}
+
+float spot_smoothstep(const float e0, const float e1, const float v) {
+    const float t = std::clamp((v - e0) / (e1 - e0), 0.0F, 1.0F);
+    return t * t * (3.0F - 2.0F * t);
+}
+
+// Multiplies a dust shadow into img: alpha(d) = 1 - depth_c * (1 - smoothstep(r/2, r, d)).
+void apply_dust(dfee::Image& img, const float cx, const float cy, const float r, const std::array<float, 3> depth) {
+    for (int y = 0; y < img.height; ++y) {
+        for (int x = 0; x < img.width; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+            const float fall = 1.0F - spot_smoothstep(0.5F * r, r, d);
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) *= 1.0F - depth[static_cast<std::size_t>(c)] * fall;
+        }
+    }
+}
+
+dfee::Spot centred_spot(const int size, const float cx, const float cy, const float r) {
+    dfee::Spot spot;
+    spot.id = "s1";
+    spot.x = (cx + 0.5F) / static_cast<float>(size);
+    spot.y = (cy + 0.5F) / static_cast<float>(size);
+    spot.radius = r / static_cast<float>(size);
+    return spot;
+}
+
+float disk_rms(const dfee::Image& a, const dfee::Image& b, const float cx, const float cy, const float r) {
+    double sum = 0.0;
+    int n = 0;
+    for (int y = 0; y < a.height; ++y) {
+        for (int x = 0; x < a.width; ++x) {
+            if (std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy) >= r) continue;
+            for (int c = 0; c < 3; ++c) {
+                const double e = a.at(x, y, c) - b.at(x, y, c);
+                sum += e * e;
+                ++n;
+            }
+        }
+    }
+    return static_cast<float>(std::sqrt(sum / std::max(1, n)));
+}
+
+float disk_highpass_correlation(const dfee::Image& a, const dfee::Image& b, const float cx, const float cy, const float r) {
+    auto highpass = [](const dfee::Image& img) {
+        cv::Mat g(img.height, img.width, CV_32F);
+        for (int y = 0; y < img.height; ++y)
+            for (int x = 0; x < img.width; ++x) g.at<float>(y, x) = img.at(x, y, 1);
+        cv::Mat low;
+        cv::GaussianBlur(g, low, cv::Size(0, 0), 2.0);
+        return cv::Mat(g - low);
+    };
+    const cv::Mat ha = highpass(a);
+    const cv::Mat hb = highpass(b);
+    double sab = 0, saa = 0, sbb = 0, sa = 0, sb = 0;
+    int n = 0;
+    for (int y = 0; y < a.height; ++y) {
+        for (int x = 0; x < a.width; ++x) {
+            if (std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy) >= r) continue;
+            const double va = ha.at<float>(y, x);
+            const double vb = hb.at<float>(y, x);
+            sab += va * vb; saa += va * va; sbb += vb * vb; sa += va; sb += vb; ++n;
+        }
+    }
+    const double cov = sab / n - (sa / n) * (sb / n);
+    const double var_a = saa / n - (sa / n) * (sa / n);
+    const double var_b = sbb / n - (sb / n) * (sb / n);
+    return static_cast<float>(cov / std::sqrt(std::max(1e-12, var_a * var_b)));
+}
+
+void test_repair_recovers_texture_under_dust() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, r = 24.0F;
+    const dfee::Image clean = spot_texture(size, 11);
+    dfee::Image dusty = clean;
+    apply_dust(dusty, cx, cy, r, {0.3F, 0.3F, 0.3F});
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, cx, cy, r), size, size);
+    check(std::fabs(px.cx - cx) < 1e-3F && std::fabs(px.cy - cy) < 1e-3F && std::fabs(px.r - r) < 1e-3F,
+          "spot_to_pixels maps normalised centre and radius to pixel centres");
+    const dfee::DustEstimate est = dfee::estimate_dust(dusty, px, 0.98F);
+    check(est.valid, "dust estimate is valid on a textured, unclipped background");
+    check(est.alpha_min >= 0.62F && est.alpha_min <= 0.78F,
+          "alpha_min near the true 0.7 (got " + std::to_string(est.alpha_min) + ")");
+    check(est.alpha_spread < 0.03F, "grey dust reads as colourless (spread " + std::to_string(est.alpha_spread) + ")");
+    dfee::Image repaired = dusty;
+    dfee::repair_dust(repaired, px, est, 1.0F);
+    const float rms = disk_rms(repaired, clean, cx, cy, r);
+    check(rms < 2.5F * kSpotNoise, "repair restores the texture (rms " + std::to_string(rms) + ")");
+    const float corr = disk_highpass_correlation(repaired, clean, cx, cy, r);
+    check(corr > 0.9F, "repair keeps the original detail (corr " + std::to_string(corr) + ")");
+    std::printf("test_repair_recovers_texture_under_dust passed\n");
+}
+
+void test_repair_rejects_coloured_or_clipped() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, r = 24.0F;
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, cx, cy, r), size, size);
+    dfee::Image coloured = spot_texture(size, 12);
+    apply_dust(coloured, cx, cy, r, {0.3F, 0.1F, 0.1F});
+    const dfee::DustEstimate est = dfee::estimate_dust(coloured, px, 0.98F);
+    check(est.alpha_spread > 0.08F, "coloured attenuation is flagged (spread " + std::to_string(est.alpha_spread) + ")");
+    std::printf("test_repair_rejects_coloured_or_clipped passed\n");
+}
+
+void test_repair_rejects_clipped_ring() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, r = 24.0F;
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, cx, cy, r), size, size);
+    dfee::Image clipped = spot_texture(size, 13);
+    apply_dust(clipped, cx, cy, r, {0.3F, 0.3F, 0.3F});
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+            if (d >= r && d <= 1.6F * r) for (int c = 0; c < 3; ++c) clipped.at(x, y, c) = 1.0F;
+        }
+    }
+    check(!dfee::estimate_dust(clipped, px, 0.98F).valid, "a clipped ring cannot anchor a repair");
+    std::printf("test_repair_rejects_clipped_ring passed\n");
+}
+
+void test_repair_identity_on_clean() {
+    constexpr int size = 160;
+    constexpr float cx = 80.0F, cy = 80.0F, r = 24.0F;
+    const dfee::Image clean = spot_texture(size, 14);
+    const dfee::SpotPx px = dfee::spot_to_pixels(centred_spot(size, cx, cy, r), size, size);
+    const dfee::DustEstimate est = dfee::estimate_dust(clean, px, 0.98F);
+    check(est.alpha_min > 0.95F, "no dust reads as alpha near 1 (got " + std::to_string(est.alpha_min) + ")");
+    dfee::Image repaired = clean;
+    dfee::repair_dust(repaired, px, est, 1.0F);
+    const float rms = disk_rms(repaired, clean, cx, cy, r);
+    check(rms < 0.5F * kSpotNoise, "repair leaves a clean patch nearly untouched (rms " + std::to_string(rms) + ")");
+    std::printf("test_repair_identity_on_clean passed\n");
+}
+
+
 int main() {
 #if defined(_WIN32) && defined(_DEBUG)
     // Route Debug CRT assert/error reporting to stderr instead of a modal dialog so
@@ -7469,6 +7625,10 @@ int main() {
         test_reversal_tiff_exposure_headroom();
         test_geometry_map_matches_apply_geometry();
         test_spot_mode_names();
+        test_repair_recovers_texture_under_dust();
+        test_repair_rejects_coloured_or_clipped();
+        test_repair_rejects_clipped_ring();
+        test_repair_identity_on_clean();
         test_print_auto_timing_exposure_invariance();
         test_print_gate_non_negative();
         test_print_inversion_follows_render_plan();

@@ -56,6 +56,7 @@ add_library(dfee_core STATIC
     src/renderer.cpp
     src/session.cpp
     src/solver.cpp
+    src/spots.cpp
 )
 
 if(DFEE_ENABLE_LIBRAW)
