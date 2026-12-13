@@ -24,6 +24,9 @@ enum class SpotMode { Auto, Repair, Heal, Clone };
 // One spot, in normalised source coordinates: after EXIF orientation, before
 // crop/straighten/rotate/flip. Positions are fractions of width and height;
 // radius and source offset are fractions of the long edge.
+// A painted stroke has a path: points as offsets from (x, y), in fractions of the
+// long edge; its area is every pixel within `radius` of the polyline. An empty
+// path is a round spot.
 struct Spot {
     std::string id;
     std::string origin = "manual";  // manual | detected
@@ -35,6 +38,7 @@ struct Spot {
     float source_dy = 0.0F;
     float feather = 0.5F;
     float opacity = 1.0F;
+    std::vector<Point2> path;
 
     bool operator==(const Spot&) const = default;
 };
@@ -43,12 +47,16 @@ struct Spot {
 [[nodiscard]] std::string_view spot_mode_name(SpotMode mode);
 
 // A spot in pixel units on the working image (pixel centres: x = nx * width - 0.5).
+// path: a stroke's points as pixel offsets from (cx, cy); empty for a round spot.
 struct SpotPx {
     float cx = 0.0F;
     float cy = 0.0F;
     float r = 0.0F;
     float feather = 0.5F;
+    std::vector<Point2> path;
 };
+// Distance from (x, y) to the spot's shape: its centre, or its stroke's polyline.
+[[nodiscard]] float spot_shape_distance(const SpotPx& spot, float x, float y);
 
 // Dust attenuation estimate. alpha is the per-pixel (luma) attenuation over the
 // spot's bounding box [box_x, box_x + box_w) x [box_y, box_y + box_h), row-major;
@@ -87,6 +95,16 @@ struct SpeckFit {
     float r = 0.0F;   // covers the speck with a small margin
 };
 [[nodiscard]] SpeckFit find_speck(const Image& linear, const SpotPx& search);
+
+// Dark dust specks across the whole frame, where the image is smooth enough to
+// show them (sky, plain walls). Dark round blobs are maxima of the scale-normalised
+// Laplacian of Gaussian of log luma (Lindeberg 1998), at a scale where the long edge
+// is at most 1600 px, above each scale's own noise; ridges and edges fail the
+// Hessian test of Lowe 2004; blobs near texture or strong edges, at the frame's
+// border or on near-black surroundings are left out. Each is fitted with find_speck
+// so its radius covers the soft shadow. sensitivity 0..1: higher finds fainter
+// dust. Strongest first, at most 400.
+[[nodiscard]] std::vector<SpeckFit> find_dust(const Image& linear, float sensitivity);
 
 // The pixel offset (dx, dy) from the spot to the source patch whose surround best
 // matches the spot's surround. Deterministic; the caller stores it.

@@ -2118,6 +2118,43 @@ void test_suggest_spot_snaps_to_speck() {
 }
 
 
+// Find dust on a sky with three soft specks, one already covered by a spot: the
+// other two come back as detected spots, each with a source.
+void test_find_dust_session() {
+    constexpr int w = 480, h = 320;
+    const double specks[3][3] = {{120.0, 80.0, 14.0}, {300.0, 120.0, 18.0}, {400.0, 230.0, 12.0}};
+    cv::Mat img(h, w, CV_16UC3);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            double v = 24000.0 + 20.0 * x + 10.0 * y;
+            for (const auto& sp : specks) {
+                const double d = std::hypot(x - sp[0], y - sp[1]);
+                v *= 1.0 - 0.2 * std::max(0.0, 1.0 - d / sp[2]);
+            }
+            const auto q = static_cast<std::uint16_t>(std::min(65535.0, v));
+            img.at<cv::Vec3w>(y, x) = cv::Vec3w(q, q, q);
+        }
+    std::filesystem::create_directories(kFixtureDir);
+    const auto file = kFixtureDir / "session_test_find_dust.tif";
+    expect(cv::imwrite(file.string(), img), "write dust fixture");
+    dfee::EngineSession session(kRepoRoot);
+    dfee::NativeFindDustRequest req;
+    req.filename = file.string();
+    req.sensitivity = 0.5F;
+    req.existing = {session_spot("old", (120.0F + 0.5F) / w, (80.0F + 0.5F) / h, 16.0F / w, dfee::SpotMode::Auto)};
+    const auto res = session.find_dust(req);
+    expect(res.ok, "find dust: " + res.error.detail);
+    std::cout << "  found " << res.spots.size() << " dust spots\n";
+    expect(res.spots.size() == 2, "the two uncovered specks are found");
+    for (const dfee::Spot& s : res.spots) {
+        expect(s.origin == "detected", "found dust is marked detected");
+        expect(s.source_dx != 0.0F || s.source_dy != 0.0F, "found dust has a source");
+        expect(std::hypot(s.x * w - 0.5 - 120.0, s.y * h - 0.5 - 80.0) > 10.0, "the covered speck is skipped");
+    }
+    std::filesystem::remove(file);
+    std::cout << "test_find_dust_session passed\n";
+}
+
 int main(int argc, char** argv) {
     try {
         if (argc == 3 && std::string(argv[1]) == "--post-film-checkpoint") {
@@ -2213,6 +2250,7 @@ int main(int argc, char** argv) {
         test_visualize_spots();
         test_suggest_spot_source();
         test_suggest_spot_snaps_to_speck();
+        test_find_dust_session();
         test_light_character_tiff_is_noop();
         test_analysis_v2_exposure_and_export();
         test_halation_desktop_control_path();

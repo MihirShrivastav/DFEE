@@ -72,6 +72,7 @@ public:
     [[nodiscard]] NativeLookProxyResponse render_look_proxy(const NativeLookProxyRequest& request);
     // Suggests a source patch for a spot on the photo's preview source.
     [[nodiscard]] NativeSpotSourceResponse suggest_spot_source(const NativeSpotSourceRequest& request);
+    [[nodiscard]] NativeFindDustResponse find_dust(const NativeFindDustRequest& request);
     [[nodiscard]] NativeExportResponse export_image(const NativeExportRequest& request);
     [[nodiscard]] NativeSessionCacheStateResponse cache_state() const;
     [[nodiscard]] CudaStatus cuda_status() const noexcept;

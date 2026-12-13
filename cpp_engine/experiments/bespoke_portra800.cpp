@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -316,6 +317,31 @@ int main(int argc, char** argv) {
             spot.id = "s" + std::to_string(n++);
             spot.x = x; spot.y = y; spot.radius = r;
             spot.mode = dfee::parse_spot_mode(mode).value_or(dfee::SpotMode::Auto);
+            req.spots.push_back(spot);
+        }
+    }
+
+    // DFEE_FIND_DUST=<sensitivity 0..1>: run Find dust on the photo, print what it
+    // found (and how long it took), and add those spots to the render. With
+    // DFEE_FIND_DUST_OUT=<file> the spots are also written, one per line
+    // "x y radius source_dx source_dy".
+    if (const char* fd = std::getenv("DFEE_FIND_DUST")) {
+        (void)session.render_preview(req);   // opens the photo and fills the decode cache
+        dfee::NativeFindDustRequest freq;
+        freq.filename = in_path;
+        freq.sensitivity = std::stof(fd);
+        freq.existing = req.spots;
+        const auto t0 = std::chrono::steady_clock::now();
+        const dfee::NativeFindDustResponse found = session.find_dust(freq);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        if (!found.ok) { std::cerr << "find dust failed: " << found.error.detail << "\n"; return 1; }
+        std::cout << "find_dust " << found.spots.size() << " spots in " << ms << " ms\n";
+        std::ofstream dump;
+        if (const char* fo = std::getenv("DFEE_FIND_DUST_OUT")) dump.open(fo);
+        int n = 0;
+        for (dfee::Spot spot : found.spots) {
+            spot.id = "d" + std::to_string(n++);
+            if (dump) dump << spot.x << ' ' << spot.y << ' ' << spot.radius << ' ' << spot.source_dx << ' ' << spot.source_dy << '\n';
             req.spots.push_back(spot);
         }
     }

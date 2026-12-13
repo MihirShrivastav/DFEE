@@ -3034,6 +3034,10 @@ std::string spots_key(const std::vector<Spot>& spots) {
         key += '|';
         key += s.origin;
         key += numbers;
+        for (const Point2& p : s.path) {
+            std::snprintf(numbers, sizeof(numbers), "%.6f,%.6f/", p.x, p.y);
+            key += numbers;
+        }
     }
     return key;
 }
@@ -3145,7 +3149,7 @@ NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSour
         SpotPx px = spot_to_pixels(request.spot, source.width, source.height);
         const float long_edge = static_cast<float>(std::max(1, std::max(source.width, source.height)));
         // The click's circle is where to look; the spot itself fits the speck found there.
-        if (const SpeckFit fit = request.snap ? find_speck(source, px) : SpeckFit{}; fit.found) {
+        if (const SpeckFit fit = request.snap && px.path.empty() ? find_speck(source, px) : SpeckFit{}; fit.found) {
             px.cx = fit.cx;
             px.cy = fit.cy;
             px.r = fit.r;
@@ -3164,6 +3168,60 @@ NativeSpotSourceResponse EngineSession::suggest_spot_source(const NativeSpotSour
         response.error = {
             .code = "SPOT_SOURCE_FAILED",
             .user_message = "A source for this spot could not be chosen.",
+            .detail = ex.what(),
+        };
+    }
+    enforce_session_cache_budget();
+    return response;
+}
+
+NativeFindDustResponse EngineSession::find_dust(const NativeFindDustRequest& request) {
+    NativeFindDustResponse response;
+    const std::string filename = resolve_filename(request.filename);
+    try {
+        if (filename.empty()) {
+            response.error = {
+                .code = "RAW_FILENAME_MISSING",
+                .user_message = "Select a photo before finding dust.",
+                .detail = "find_dust received an empty filename and no session file is currently selected.",
+            };
+            return response;
+        }
+        if (!draft_decode_cache_.has_value() || draft_decode_cache_->filename != filename ||
+            !preview_cache_.has_value() || preview_cache_->filename != filename) {
+            const auto decode = decode_raw_impl({.filename = filename, .draft_mode = true}, true);
+            if (!decode.ok) {
+                response.error = decode.error;
+                return response;
+            }
+        }
+        // The draft decode (half the RAW's size) keeps small specks several pixels wide;
+        // the 1024 px preview would shrink them to a pixel or two.
+        const Image& source = draft_decode_cache_->decoded.rgb_linear;
+        const float long_edge = static_cast<float>(std::max(1, std::max(source.width, source.height)));
+        std::vector<SpotPx> covered;
+        for (const Spot& s : request.existing) covered.push_back(spot_to_pixels(s, source.width, source.height));
+        for (const SpeckFit& fit : dfee::find_dust(source, request.sensitivity)) {
+            // Dust whose centre an existing spot already covers is left alone.
+            if (std::any_of(covered.begin(), covered.end(), [&](const SpotPx& c) {
+                    return spot_shape_distance(c, fit.cx, fit.cy) < c.r;
+                })) continue;
+            const SpotPx px{fit.cx, fit.cy, fit.r, 0.5F, {}};
+            Spot spot;
+            spot.origin = "detected";
+            spot.x = (fit.cx + 0.5F) / static_cast<float>(source.width);
+            spot.y = (fit.cy + 0.5F) / static_cast<float>(source.height);
+            spot.radius = fit.r / long_edge;
+            const Point2 offset = find_spot_source(source, px);
+            spot.source_dx = offset.x / long_edge;
+            spot.source_dy = offset.y / long_edge;
+            response.spots.push_back(std::move(spot));
+        }
+        response.ok = true;
+    } catch (const std::exception& ex) {
+        response.error = {
+            .code = "FIND_DUST_FAILED",
+            .user_message = "Dust could not be searched for on this photo.",
             .detail = ex.what(),
         };
     }

@@ -7544,6 +7544,162 @@ void test_find_speck_small_in_huge_circle() {
 }
 
 
+// Out-of-focus sensor dust: a soft shadow 20% deep at the centre that fades linearly
+// to nothing 60 px out (measured on real sky frames). The spot covers the whole
+// shadow, not just the dark core, so no ring is left.
+void apply_soft_dust(dfee::Image& img, const float cx, const float cy, const float extent, const float depth) {
+    for (int y = 0; y < img.height; ++y)
+        for (int x = 0; x < img.width; ++x) {
+            const float d = std::hypot(static_cast<float>(x) - cx, static_cast<float>(y) - cy);
+            const float a = 1.0F - depth * std::max(0.0F, 1.0F - d / extent);
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) *= a;
+        }
+}
+
+void test_find_speck_covers_soft_dust() {
+    dfee::Image img = spot_texture_wh(400, 400, 41, kSpotNoise, false, 0.0001F);
+    apply_soft_dust(img, 200.0F, 190.0F, 60.0F, 0.2F);
+    for (const float search_r : {40.0F, 70.0F, 120.0F}) {
+        const dfee::SpeckFit fit = dfee::find_speck(img, {205.0F, 195.0F, search_r, 0.5F});
+        const std::string tag = " (search r " + std::to_string(search_r) + ")";
+        check(fit.found, "soft dust found" + tag);
+        check(std::hypot(fit.cx - 200.0F, fit.cy - 190.0F) < 3.0F, "soft dust centred" + tag);
+        check(fit.r >= 54.0F && fit.r <= 80.0F, "spot covers the whole soft shadow (r " + std::to_string(fit.r) + ")" + tag);
+    }
+    std::printf("test_find_speck_covers_soft_dust passed\n");
+}
+
+// Snapped and removed, soft dust leaves no ring: in every 6 px ring out to the
+// shadow's edge the mean difference from the clean image stays within the noise.
+void test_soft_dust_removed_without_ring() {
+    constexpr int size = 400;
+    const dfee::Image clean = spot_texture_wh(size, size, 42, kSpotNoise, false, 0.0001F);
+    for (const char* mode : {"auto", "heal"}) {
+        dfee::Image img = clean;
+        apply_soft_dust(img, 200.0F, 190.0F, 60.0F, 0.2F);
+        const dfee::SpeckFit fit = dfee::find_speck(img, {205.0F, 195.0F, 70.0F, 0.5F});
+        check(fit.found, "soft dust found");
+        dfee::Spot spot = centred_spot(size, fit.cx, fit.cy, fit.r);
+        spot.mode = *dfee::parse_spot_mode(mode);
+        spot.source_dx = 150.0F / size;
+        dfee::apply_spots(img, {spot}, 0.98F);
+        float worst = 0.0F;
+        for (int k = 0; k < 66; k += 6) {
+            double sum = 0.0; int n = 0;
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x) {
+                    const float d = std::hypot(static_cast<float>(x) - 200.0F, static_cast<float>(y) - 190.0F);
+                    if (d < static_cast<float>(k) || d >= static_cast<float>(k + 6)) continue;
+                    sum += img.at(x, y, 1) - clean.at(x, y, 1); ++n;
+                }
+            worst = std::max(worst, static_cast<float>(std::fabs(sum / std::max(1, n))));
+        }
+        check(worst < 1.5F * kSpotNoise, std::string(mode) + ": no ring left (worst ring mean " + std::to_string(worst) + ")");
+    }
+    std::printf("test_soft_dust_removed_without_ring passed\n");
+}
+
+// A painted stroke: an irregular floater (a dark curved line) is healed along the
+// brushed path; pixels clear of the brush are untouched.
+dfee::Spot floater_stroke(const int size, std::vector<dfee::Point2>& line_px) {
+    line_px = {{60.0F, 120.0F}, {90.0F, 100.0F}, {120.0F, 110.0F}, {150.0F, 90.0F}, {170.0F, 95.0F}};
+    dfee::Spot s = centred_spot(size, line_px[0].x, line_px[0].y, 6.0F);
+    for (const dfee::Point2& p : line_px)
+        s.path.push_back({(p.x - line_px[0].x) / size, (p.y - line_px[0].y) / size});
+    return s;
+}
+
+float distance_to_polyline(const std::vector<dfee::Point2>& line, const float x, const float y) {
+    float best = std::numeric_limits<float>::max();
+    for (std::size_t i = 0; i + 1 < line.size(); ++i) {
+        const float vx = line[i + 1].x - line[i].x, vy = line[i + 1].y - line[i].y;
+        const float t = std::clamp(((x - line[i].x) * vx + (y - line[i].y) * vy) / (vx * vx + vy * vy), 0.0F, 1.0F);
+        best = std::min(best, std::hypot(x - line[i].x - t * vx, y - line[i].y - t * vy));
+    }
+    return best;
+}
+
+void test_stroke_heals_floater() {
+    constexpr int size = 240;
+    const dfee::Image clean = spot_texture_wh(size, size, 51, kSpotNoise, false, 0.0001F);
+    std::vector<dfee::Point2> line;
+    dfee::Spot stroke = floater_stroke(size, line);
+    dfee::Image img = clean;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            const float d = distance_to_polyline(line, static_cast<float>(x), static_cast<float>(y));
+            const float a = 1.0F - 0.45F * (1.0F - spot_smoothstep(1.5F, 3.0F, d));
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) *= a;
+        }
+    for (const char* mode : {"auto", "heal", "clone"}) {
+        dfee::Image out = img;
+        stroke.mode = *dfee::parse_spot_mode(mode);
+        const dfee::SpotApplyReport report = dfee::apply_spots(out, {stroke}, 0.98F);
+        check(report.modes.size() == 1 && report.modes[0] != "skipped", std::string(mode) + ": stroke applied");
+        check(report.modes[0] != "repair", std::string(mode) + ": strokes are never repaired");
+        double err = 0.0; int n = 0; float untouched = 0.0F;
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x) {
+                const float d = distance_to_polyline(line, static_cast<float>(x), static_cast<float>(y));
+                if (d < 3.0F) { err += std::fabs(out.at(x, y, 1) - clean.at(x, y, 1)); ++n; }
+                if (d > 8.0F)
+                    for (int c = 0; c < 3; ++c) untouched = std::max(untouched, std::fabs(out.at(x, y, c) - img.at(x, y, c)));
+            }
+        const float mean_err = static_cast<float>(err / std::max(1, n));
+        check(mean_err < 2.5F * kSpotNoise, std::string(mode) + ": floater removed (mean error " + std::to_string(mean_err) + ")");
+        check(untouched == 0.0F, std::string(mode) + ": pixels clear of the brush untouched (" + std::to_string(untouched) + ")");
+    }
+    std::printf("test_stroke_heals_floater passed\n");
+}
+
+// The source chosen for a stroke does not overlap the stroke itself.
+void test_stroke_source_clear_of_stroke() {
+    constexpr int size = 240;
+    const dfee::Image img = spot_texture_wh(size, size, 52, kSpotNoise, false, 0.0001F);
+    std::vector<dfee::Point2> line;
+    const dfee::Spot stroke = floater_stroke(size, line);
+    const dfee::SpotPx px = dfee::spot_to_pixels(stroke, size, size);
+    check(px.path.size() == line.size(), "stroke path converted to pixels");
+    check(std::fabs(px.path[3].x - (line[3].x - line[0].x)) < 0.01F, "stroke path in pixels from the anchor");
+    const dfee::Point2 off = dfee::find_spot_source(img, px);
+    float gap = std::numeric_limits<float>::max();
+    for (const dfee::Point2& p : line) gap = std::min(gap, distance_to_polyline(line, p.x + off.x, p.y + off.y));
+    check(gap > 2.0F * px.r, "stroke source clear of the stroke (gap " + std::to_string(gap) + ")");
+    std::printf("test_stroke_source_clear_of_stroke passed\n");
+}
+
+// Find dust: soft specks across a smooth sky are found, once each; the textured
+// ground and the dark skyline below it give nothing.
+void test_find_dust_on_sky_only() {
+    constexpr int w = 900, h = 600;
+    dfee::Image img = spot_texture_wh(w, h, 61, kSpotNoise, false, 0.00005F);
+    // Ground: a dark band with texture from y = 400 down.
+    const dfee::Image ground = spot_texture_wh(w, h, 62, 3.0F * kSpotNoise, true);
+    for (int y = 400; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            for (int c = 0; c < 3; ++c) img.at(x, y, c) = 0.25F * ground.at(x, y, c);
+    struct Dust { float x, y, extent, depth; };
+    const std::vector<Dust> dust = {{120, 90, 24, 0.20F}, {400, 60, 30, 0.12F}, {700, 150, 18, 0.25F},
+                                    {250, 260, 36, 0.08F}, {560, 300, 12, 0.30F}, {820, 320, 26, 0.15F}};
+    for (const Dust& d : dust) apply_soft_dust(img, d.x, d.y, d.extent, d.depth);
+    const std::vector<dfee::SpeckFit> found = dfee::find_dust(img, 0.5F);
+    for (const Dust& d : dust) {
+        int hits = 0;
+        for (const dfee::SpeckFit& f : found)
+            if (std::hypot(f.cx - d.x, f.cy - d.y) < 0.5F * d.extent) {
+                ++hits;
+                check(f.r >= 0.85F * d.extent && f.r <= 1.4F * d.extent + 3.0F,
+                      "found dust covers its shadow (r " + std::to_string(f.r) + " for extent " + std::to_string(d.extent) + ")");
+            }
+        check(hits == 1, "dust at " + std::to_string(d.x) + "," + std::to_string(d.y) + " found once (hits " + std::to_string(hits) + ")");
+    }
+    int ground_hits = 0;
+    for (const dfee::SpeckFit& f : found) if (f.cy > 380.0F) ++ground_hits;
+    check(ground_hits == 0, "nothing found on the ground or skyline (" + std::to_string(ground_hits) + ")");
+    check(found.size() == dust.size(), "no false dust on the sky (found " + std::to_string(found.size()) + ")");
+    std::printf("test_find_dust_on_sky_only passed\n");
+}
+
 // Repair chosen by hand on a nearly opaque blemish would multiply it into a bright
 // blob; it heals instead.
 void test_explicit_repair_heals_opaque_blemish() {
@@ -7967,6 +8123,11 @@ int main() {
         test_find_speck_dark_and_bright();
         test_find_speck_none_on_clean_texture();
         test_find_speck_small_in_huge_circle();
+        test_find_speck_covers_soft_dust();
+        test_soft_dust_removed_without_ring();
+        test_stroke_heals_floater();
+        test_stroke_source_clear_of_stroke();
+        test_find_dust_on_sky_only();
         test_explicit_repair_heals_opaque_blemish();
         test_source_off_frame_is_pulled_in();
         test_spot_radius_is_capped();

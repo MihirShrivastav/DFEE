@@ -192,6 +192,35 @@ Box box_around(const SpotPx& s, const float extent, const int width, const int h
     return b;
 }
 
+// Bounds of the shape's centre line: the stroke's points (or the centre), in pixels.
+struct Extent { float x0, y0, x1, y1; };
+Extent shape_extent(const SpotPx& s) {
+    Extent e{s.cx, s.cy, s.cx, s.cy};
+    for (const Point2& p : s.path) {
+        e.x0 = std::min(e.x0, s.cx + p.x); e.x1 = std::max(e.x1, s.cx + p.x);
+        e.y0 = std::min(e.y0, s.cy + p.y); e.y1 = std::max(e.y1, s.cy + p.y);
+    }
+    return e;
+}
+
+// The box holding everything within `margin` of the shape's centre line.
+Box shape_box(const SpotPx& s, const float margin, const int width, const int height) {
+    const Extent e = shape_extent(s);
+    Box b;
+    b.x0 = std::clamp(static_cast<int>(std::floor(e.x0 - margin)), 0, width);
+    b.y0 = std::clamp(static_cast<int>(std::floor(e.y0 - margin)), 0, height);
+    b.x1 = std::clamp(static_cast<int>(std::ceil(e.x1 + margin)) + 1, 0, width);
+    b.y1 = std::clamp(static_cast<int>(std::ceil(e.y1 + margin)) + 1, 0, height);
+    return b;
+}
+
+// Half the diagonal of the shape's bounds plus its radius: a shift of twice this
+// carries the shape clear of itself.
+float shape_reach(const SpotPx& s) {
+    const Extent e = shape_extent(s);
+    return 0.5F * std::hypot(e.x1 - e.x0, e.y1 - e.y0) + s.r;
+}
+
 // Mask-normalised Gaussian blur: the average of src over mask, weighted by the kernel.
 cv::Mat masked_blur(const cv::Mat& src, const cv::Mat& mask, const double sigma) {
     cv::Mat num;
@@ -293,8 +322,26 @@ float smoothstep(const float e0, const float e1, const float v) {
 
 SpotPx spot_to_pixels(const Spot& spot, const int width, const int height) {
     const float long_edge = static_cast<float>(std::max(width, height));
-    return {spot.x * static_cast<float>(width) - 0.5F, spot.y * static_cast<float>(height) - 0.5F,
-            std::min(spot.radius, kMaxSpotRadius) * long_edge, spot.feather};
+    SpotPx px{spot.x * static_cast<float>(width) - 0.5F, spot.y * static_cast<float>(height) - 0.5F,
+              std::min(spot.radius, kMaxSpotRadius) * long_edge, spot.feather, {}};
+    px.path.reserve(spot.path.size());
+    for (const Point2& p : spot.path) px.path.push_back({p.x * long_edge, p.y * long_edge});
+    return px;
+}
+
+float spot_shape_distance(const SpotPx& spot, const float x, const float y) {
+    const float px = x - spot.cx, py = y - spot.cy;
+    if (spot.path.empty()) return std::hypot(px, py);
+    if (spot.path.size() == 1) return std::hypot(px - spot.path[0].x, py - spot.path[0].y);
+    float best = std::numeric_limits<float>::max();
+    for (std::size_t i = 0; i + 1 < spot.path.size(); ++i) {
+        const Point2 a = spot.path[i], b = spot.path[i + 1];
+        const float vx = b.x - a.x, vy = b.y - a.y;
+        const float len2 = vx * vx + vy * vy;
+        const float t = len2 > 0.0F ? std::clamp(((px - a.x) * vx + (py - a.y) * vy) / len2, 0.0F, 1.0F) : 0.0F;
+        best = std::min(best, std::hypot(px - a.x - t * vx, py - a.y - t * vy));
+    }
+    return best;
 }
 
 namespace {
@@ -420,19 +467,304 @@ SpeckFit find_speck_scaled(const Image& linear, const SpotPx& search, const floa
     return fit;
 }
 
+// Out-of-focus dust is a soft shadow whose faint outer part the top-hat core misses
+// (on real sky frames the shadow fades out at about three times the core's reach).
+// The radial profile of log luma, against a plane fitted to a background annulus,
+// is walked outward until the shadow falls below a fraction of its depth or into
+// the background noise. Returns the shadow's extent in pixels, or 0 when the
+// surroundings are too busy to judge (the core fit is kept then).
+float soft_extent(const Image& linear, const SpeckFit& core, const float max_r) {
+    const float r_out = max_r;
+    const float r_bg = 0.8F * r_out;
+    const int x0 = std::max(0, static_cast<int>(std::floor(core.cx - r_out)));
+    const int y0 = std::max(0, static_cast<int>(std::floor(core.cy - r_out)));
+    const int x1 = std::min(linear.width - 1, static_cast<int>(std::ceil(core.cx + r_out)));
+    const int y1 = std::min(linear.height - 1, static_cast<int>(std::ceil(core.cy + r_out)));
+    const int step = std::max(1, static_cast<int>(std::ceil(r_out / 160.0F)));
+    const int bins = static_cast<int>(std::ceil(r_out / static_cast<float>(step)));
+    if (bins < 8) return 0.0F;
+    // Plane fit z = a + b*dx + c*dy over the background annulus (least squares).
+    struct Sample { float d; float dx; float dy; float z; };
+    std::vector<Sample> samples;
+    samples.reserve(static_cast<std::size_t>((x1 - x0) / step + 1) * static_cast<std::size_t>((y1 - y0) / step + 1));
+    for (int y = y0; y <= y1; y += step)
+        for (int x = x0; x <= x1; x += step) {
+            const float dx = static_cast<float>(x) - core.cx, dy = static_cast<float>(y) - core.cy;
+            const float d = std::hypot(dx, dy);
+            if (d > r_out) continue;
+            float v = 0.0F;
+            for (int c = 0; c < 3; ++c) v += kLuma[c] * linear.at(x, y, c);
+            samples.push_back({d, dx, dy, std::log(std::max(v, 1.0e-4F))});
+        }
+    cv::Mat A(0, 3, CV_64F), z(0, 1, CV_64F);
+    for (const Sample& s : samples)
+        if (s.d >= r_bg) {
+            const double row[3] = {1.0, s.dx, s.dy};
+            A.push_back(cv::Mat(1, 3, CV_64F, const_cast<double*>(row)).clone());
+            z.push_back(static_cast<double>(s.z));
+        }
+    if (A.rows < 24) return 0.0F;
+    cv::Mat plane;
+    if (!cv::solve(A, z, plane, cv::DECOMP_SVD)) return 0.0F;
+    const double pa = plane.at<double>(0), pb = plane.at<double>(1), pc = plane.at<double>(2);
+    // Per-ring medians of the residual; the background's spread sets the noise.
+    std::vector<std::vector<float>> rings(static_cast<std::size_t>(bins));
+    std::vector<float> bg;
+    for (const Sample& s : samples) {
+        float res = s.z - static_cast<float>(pa + pb * s.dx + pc * s.dy);
+        if (!core.dark) res = -res;
+        const int k = std::min(bins - 1, static_cast<int>(s.d / static_cast<float>(step)));
+        rings[static_cast<std::size_t>(k)].push_back(-res);   // shadow depth, positive
+        if (s.d >= r_bg) bg.push_back(res);
+    }
+    auto median = [](std::vector<float> v) {
+        if (v.empty()) return 0.0F;
+        const auto m = v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2);
+        std::nth_element(v.begin(), m, v.end());
+        return *m;
+    };
+    std::vector<float> absdev;
+    absdev.reserve(bg.size());
+    const float bg_med = median(bg);
+    for (const float v : bg) absdev.push_back(std::fabs(v - bg_med));
+    const float sigma = 1.4826F * median(absdev);
+    std::vector<float> depth(static_cast<std::size_t>(bins), 0.0F);
+    for (int k = 0; k < bins; ++k) depth[static_cast<std::size_t>(k)] = median(rings[static_cast<std::size_t>(k)]);
+    const float peak = std::max(depth[0], bins > 1 ? depth[1] : 0.0F);
+    // Too busy to read a profile: the shadow does not stand clear of the background.
+    if (peak < 3.0F * sigma) return 0.0F;
+    const float core_bin = core.r / static_cast<float>(step);
+    int run = 0;
+    for (int k = 0; k < bins; ++k) {
+        const auto ku = static_cast<std::size_t>(k);
+        const float floor_k = std::max(0.06F * peak, 2.5F * sigma / std::sqrt(static_cast<float>(std::max<std::size_t>(1, rings[ku].size()))));
+        if (static_cast<float>(k) >= 0.5F * core_bin && depth[ku] < floor_k) {
+            if (++run >= 3) return static_cast<float>((k - 2) * step);
+        } else {
+            run = 0;
+        }
+    }
+    return 0.0F;   // never fell off before the background annulus: not a bounded shadow
+}
+
+// Grows a core fit to the whole soft shadow around it, capped at cap_r.
+SpeckFit cover_soft_shadow(const Image& linear, SpeckFit fit, const float search_r, const float cap_r) {
+    if (!fit.found) return fit;
+    const float reach = std::max(1.0F, (fit.r - 1.5F) / 1.3F);
+    const float max_r = std::min(cap_r, std::max(6.0F * reach + 8.0F, 1.5F * search_r));
+    const float extent = soft_extent(linear, fit, max_r);
+    if (extent > 0.0F) fit.r = std::clamp(extent * 1.08F + 1.5F, fit.r, cap_r);
+    return fit;
+}
+
 }  // namespace
 
 SpeckFit find_speck(const Image& linear, const SpotPx& search) {
     if (linear.empty() || linear.channels != 3 || search.r < 1.5F) return {};
+    const float cap_r = kMaxSpotRadius * static_cast<float>(std::max(linear.width, linear.height));
     // Large search circles are scanned at a scale where the radius is 64 px, then
     // the speck is refined at full scale in a circle around what was found.
     constexpr float kScanRadius = 64.0F;
-    if (search.r <= kScanRadius) return find_speck_scaled(linear, search, 1.0F);
+    if (search.r <= kScanRadius) return cover_soft_shadow(linear, find_speck_scaled(linear, search, 1.0F), search.r, cap_r);
     const SpeckFit coarse = find_speck_scaled(linear, search, kScanRadius / search.r);
     if (!coarse.found) return coarse;
     const SpotPx refine{coarse.cx, coarse.cy, std::min(search.r, std::max(6.0F, 2.0F * coarse.r)), search.feather};
     const SpeckFit fine = find_speck_scaled(linear, refine, std::min(1.0F, kScanRadius / refine.r));
-    return fine.found ? fine : coarse;
+    return cover_soft_shadow(linear, fine.found ? fine : coarse, search.r, cap_r);
+}
+
+std::vector<SpeckFit> find_dust(const Image& linear, const float sensitivity) {
+    std::vector<SpeckFit> out;
+    if (linear.empty() || linear.channels != 3 || linear.width < 16 || linear.height < 16) return out;
+    const float sens = std::clamp(sensitivity, 0.0F, 1.0F);
+    const int long_edge = std::max(linear.width, linear.height);
+    const float scale = std::min(1.0F, 1600.0F / static_cast<float>(long_edge));
+    const Box all{0, 0, linear.width, linear.height};
+    const cv::Mat log_luma = log_luma_patch(linear, all, scale);
+    const int W = log_luma.cols, H = log_luma.rows;
+    // Sizes below are for a 1600 px long edge and scale with the scan.
+    const float unit = static_cast<float>(std::max(W, H)) / 1600.0F;
+    const auto odd = [](const float v) { const int i = std::max(3, static_cast<int>(std::lround(v))); return i | 1; };
+
+    // Busy: fine texture energy well above the local noise floor, or a steep step.
+    // The floor is the lower envelope of the energy over a wide window, so a noisier
+    // part of the sky is not mistaken for texture; it is held within 4x of the
+    // frame's mid-tone floor, so uniform texture (water, foliage) still counts.
+    cv::Mat fine;
+    cv::GaussianBlur(log_luma, fine, cv::Size(0, 0), 1.5);
+    fine = log_luma - fine;
+    cv::Mat energy;
+    const int ewin = odd(21.0F * unit);
+    cv::boxFilter(fine.mul(fine), energy, CV_32F, cv::Size(ewin, ewin));
+    std::vector<float> mid_energy;
+    for (int y = 0; y < H; y += 2)
+        for (int x = 0; x < W; x += 2) {
+            const float v = log_luma.at<float>(y, x);
+            if (v > -4.6F && v < -0.1F) mid_energy.push_back(energy.at<float>(y, x));
+        }
+    float global_floor = 1.6e-5F;
+    if (!mid_energy.empty()) {
+        const auto q = mid_energy.begin() + static_cast<std::ptrdiff_t>(mid_energy.size() / 4);
+        std::nth_element(mid_energy.begin(), q, mid_energy.end());
+        global_floor = std::max(global_floor, *q);
+    }
+    cv::Mat floor_map;
+    const int fwin = odd(121.0F * unit);
+    cv::erode(energy, floor_map, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(fwin, fwin)));
+    cv::GaussianBlur(floor_map, floor_map, cv::Size(0, 0), 40.0 * unit);
+    floor_map = cv::min(cv::max(floor_map, global_floor), 4.0F * global_floor);
+    cv::Mat busy = energy > 3.0F * floor_map;
+    {
+        cv::Mat soft, gx, gy, grad;
+        cv::GaussianBlur(log_luma, soft, cv::Size(0, 0), 2.0);
+        cv::Sobel(soft, gx, CV_32F, 1, 0, 3, 0.125);
+        cv::Sobel(soft, gy, CV_32F, 0, 1, 3, 0.125);
+        cv::magnitude(gx, gy, grad);
+        busy |= grad > 0.06F;
+    }
+    cv::Mat quiet;
+    cv::dilate(busy, quiet, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(odd(15.0F * unit), odd(15.0F * unit))));
+    quiet = quiet == 0;
+
+    // Dark round blobs: maxima of the scale-normalised Laplacian of Gaussian over
+    // space and scale (Lindeberg 1998, "Feature detection with automatic scale
+    // selection"). Positive at a dark blob; its scale gives its size.
+    constexpr int kScales = 12;
+    std::array<float, kScales> sigmas{};
+    for (int i = 0; i < kScales; ++i) sigmas[static_cast<std::size_t>(i)] = 2.0F * unit * std::pow(1.25F, static_cast<float>(i));
+    struct Blob { float v; int x; int y; float rad; };
+    std::vector<Blob> blobs;
+    const float floor_response = 0.012F - 0.006F * sens;
+    std::array<cv::Mat, 3> resp, blur;     // scales i - 1, i, i + 1
+    const auto level = [&](const int i, cv::Mat& r, cv::Mat& g) {
+        const float s = sigmas[static_cast<std::size_t>(i)];
+        cv::GaussianBlur(log_luma, g, cv::Size(0, 0), s);
+        cv::Laplacian(g, r, CV_32F, 3);
+        r *= s * s;
+    };
+    level(0, resp[1], blur[1]);
+    level(1, resp[2], blur[2]);
+    for (int i = 0; i < kScales; ++i) {
+        // resp[1] is scale i, resp[0] the one below (empty at 0), resp[2] the one above.
+        cv::Mat neighbourhood;
+        cv::dilate(resp[1], neighbourhood, cv::Mat::ones(3, 3, CV_8U));
+        for (int j : {0, 2}) {
+            if (resp[static_cast<std::size_t>(j)].empty()) continue;
+            cv::Mat d;
+            cv::dilate(resp[static_cast<std::size_t>(j)], d, cv::Mat::ones(3, 3, CV_8U));
+            neighbourhood = cv::max(neighbourhood, d);
+        }
+        // This scale's noise: the spread of the response over the quiet areas.
+        std::vector<float> q;
+        for (int y = 0; y < H; y += 3)
+            for (int x = 0; x < W; x += 3)
+                if (quiet.at<std::uint8_t>(y, x)) q.push_back(resp[1].at<float>(y, x));
+        float thr = floor_response;
+        if (q.size() > 64) {
+            const auto m = q.begin() + static_cast<std::ptrdiff_t>(q.size() / 2);
+            std::nth_element(q.begin(), m, q.end());
+            const float med = *m;
+            for (float& v : q) v = std::fabs(v - med);
+            std::nth_element(q.begin(), q.begin() + static_cast<std::ptrdiff_t>(q.size() / 2), q.end());
+            thr = std::max(thr, (7.0F - 3.0F * sens) * 1.4826F * q[q.size() / 2]);
+        }
+        const cv::Mat& r = resp[1];
+        const cv::Mat& g = blur[1];
+        const float rad = 1.414F * sigmas[static_cast<std::size_t>(i)];
+        for (int y = 1; y < H - 1; ++y)
+            for (int x = 1; x < W - 1; ++x) {
+                const float v = r.at<float>(y, x);
+                if (v <= thr || v < neighbourhood.at<float>(y, x)) continue;
+                // A blob, not a ridge or an edge: the Hessian's eigenvalues within 3x
+                // of each other (the test of Lowe 2004, section 4.1).
+                const float dxx = g.at<float>(y, x + 1) - 2.0F * g.at<float>(y, x) + g.at<float>(y, x - 1);
+                const float dyy = g.at<float>(y + 1, x) - 2.0F * g.at<float>(y, x) + g.at<float>(y - 1, x);
+                const float dxy = 0.25F * (g.at<float>(y + 1, x + 1) - g.at<float>(y + 1, x - 1) -
+                                           g.at<float>(y - 1, x + 1) + g.at<float>(y - 1, x - 1));
+                const float tr = dxx + dyy, det = dxx * dyy - dxy * dxy;
+                if (det <= 0.0F || tr * tr / det > 16.0F / 3.0F) continue;
+                blobs.push_back({v, x, y, rad});
+            }
+        resp[0] = resp[1]; blur[0] = blur[1];
+        resp[1] = resp[2]; blur[1] = blur[2];
+        if (i + 2 < kScales) level(i + 2, resp[2], blur[2]);
+        else { resp[2].release(); blur[2].release(); }
+    }
+    std::sort(blobs.begin(), blobs.end(), [](const Blob& a, const Blob& b) { return a.v > b.v; });
+
+    const auto median_of = [](std::vector<float>& v) {
+        if (v.empty()) return 0.0F;
+        const auto m = v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2);
+        std::nth_element(v.begin(), m, v.end());
+        return *m;
+    };
+    std::vector<Blob> kept;
+    for (const Blob& b : blobs) {
+        if (std::any_of(kept.begin(), kept.end(), [&](const Blob& k) {
+                return std::hypot(static_cast<float>(k.x - b.x), static_cast<float>(k.y - b.y)) < 0.8F * std::max(k.rad, b.rad);
+            })) continue;
+        if (static_cast<float>(std::min({b.x, b.y, W - 1 - b.x, H - 1 - b.y})) < b.rad + 3.0F) continue;
+        // Darker than its surroundings, which are not near black (dust there is invisible).
+        std::vector<float> inner, outer;
+        const int reach = static_cast<int>(std::ceil(3.0F * b.rad)) + 2;
+        const int pad = static_cast<int>(std::max(6.0F, 1.5F * b.rad));
+        // The blob's own extent is about twice its scale's radius; its steep rim may
+        // itself look busy, so the rings below start outside it.
+        const float ring_in = 2.0F * b.rad + 2.0F, ring_out = ring_in + static_cast<float>(pad);
+        // Clear of texture and edges by more than its own size.
+        const float clear_in = ring_in, clear_out = 3.0F * b.rad + 10.0F * unit;
+        int ring_n = 0, ring_busy = 0, near_busy = 0;
+        const int span = std::max({reach, static_cast<int>(ring_out), static_cast<int>(std::ceil(clear_out))});
+        for (int dy = -span; dy <= span; ++dy)
+            for (int dx = -span; dx <= span; ++dx) {
+                const int x = b.x + dx, y = b.y + dy;
+                if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                const float d = std::hypot(static_cast<float>(dx), static_cast<float>(dy));
+                if (d <= 0.7F * b.rad) inner.push_back(log_luma.at<float>(y, x));
+                else if (d > 2.0F * b.rad && d <= 3.0F * b.rad) outer.push_back(log_luma.at<float>(y, x));
+                if (d > ring_in && d <= ring_out) { ++ring_n; ring_busy += busy.at<std::uint8_t>(y, x) ? 1 : 0; }
+                if (d > clear_in && d <= clear_out && busy.at<std::uint8_t>(y, x)) ++near_busy;
+            }
+        if (near_busy > 0) continue;
+        const float outer_level = median_of(outer);
+        const float depth = inner.empty() ? 0.0F : outer_level - median_of(inner);
+        if (inner.empty() || outer.empty() || depth <= 0.0F || outer_level < std::log(0.02F)) continue;
+        // Dust lies on an even surround (its spread is the noise); a gap between cloud
+        // wisps or other bright detail has an uneven one. Only the bright side counts:
+        // a neighbouring speck darkens part of the surround and must not rule a speck out.
+        std::vector<float> above;
+        for (const float v : outer) if (v > outer_level) above.push_back(v - outer_level);
+        const float spread = above.empty() ? 0.0F : median_of(above) / 0.674F;   // half-normal median
+        const float noise = std::sqrt(floor_map.at<float>(b.y, b.x));
+        if (spread > std::max(0.35F * depth, 3.0F * noise)) continue;
+        // The ring around it is quiet (sky, a plain wall).
+        if (ring_n == 0 || static_cast<float>(ring_busy) > 0.1F * static_cast<float>(ring_n)) continue;
+        kept.push_back(b);
+        if (kept.size() >= 400) break;
+    }
+
+    // Each blob is fitted at full resolution (find_speck, with its soft-shadow
+    // extent), within bounds set by the blob's scale and its nearest neighbour.
+    for (const Blob& b : kept) {
+        float nearest = std::numeric_limits<float>::max();
+        for (const Blob& o : kept)
+            if (&o != &b) nearest = std::min(nearest, std::hypot(static_cast<float>(o.x - b.x), static_cast<float>(o.y - b.y)));
+        const float fx = (static_cast<float>(b.x) + 0.5F) / scale - 0.5F;
+        const float fy = (static_cast<float>(b.y) + 0.5F) / scale - 0.5F;
+        const float own = (2.0F * b.rad + 2.0F) / scale;            // the blob's own extent
+        const float hi = std::min((2.6F * b.rad + 2.0F) / scale, std::max(own, 0.9F * nearest / scale));
+        const float lo = std::min(hi, b.rad / scale);
+        SpeckFit fit = find_speck(linear, {fx, fy, std::max(3.0F, (1.5F * b.rad + 2.0F) / scale), 0.5F});
+        if (!fit.found || !fit.dark || std::hypot(fit.cx - fx, fit.cy - fy) > own) {
+            fit = SpeckFit{true, true, fx, fy, std::min(own, hi)};
+        }
+        fit.r = std::clamp(fit.r, std::max(1.5F, lo), std::max(1.5F, hi));
+        const bool duplicate = std::any_of(out.begin(), out.end(), [&](const SpeckFit& o) {
+            return std::hypot(o.cx - fit.cx, o.cy - fit.cy) < 0.6F * std::max(o.r, fit.r);
+        });
+        if (!duplicate) out.push_back(fit);
+    }
+    return out;
 }
 
 DustEstimate estimate_dust(const Image& linear, const SpotPx& spot, const float clip_level) {
@@ -626,18 +958,19 @@ void patch_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
     if (linear.channels != 3 || linear.empty() || spot.r < 0.5F) return;
     const float strength = std::clamp(opacity, 0.0F, 1.0F);
     if (strength <= 0.0F) return;
-    const Box box = box_around(spot, spot.r + 2.0F, linear.width, linear.height);
+    const Box box = shape_box(spot, spot.r + 2.0F, linear.width, linear.height);
     if (box.w() <= 0 || box.h() <= 0) return;
     // A source dragged partly off the frame would repeat the edge pixels into the
-    // spot: pull it back so its disk (and boundary band) lies in frame.
-    const auto pull_in = [&](const float offset, const float centre, const int extent) {
+    // spot: pull it back so its shape (and boundary band) lies in frame.
+    const Extent ext = shape_extent(spot);
+    const auto pull_in = [&](const float offset, const float lo_edge, const float hi_edge, const int extent) {
         const float margin = spot.r + 2.0F;
-        const float lo = margin - centre;
-        const float hi = static_cast<float>(extent - 1) - margin - centre;
+        const float lo = margin - lo_edge;
+        const float hi = static_cast<float>(extent - 1) - margin - hi_edge;
         return lo <= hi ? std::clamp(offset, lo, hi) : offset;
     };
-    const int ox = static_cast<int>(std::lround(pull_in(offset_px.x, spot.cx, linear.width)));
-    const int oy = static_cast<int>(std::lround(pull_in(offset_px.y, spot.cy, linear.height)));
+    const int ox = static_cast<int>(std::lround(pull_in(offset_px.x, ext.x0, ext.x1, linear.width)));
+    const int oy = static_cast<int>(std::lround(pull_in(offset_px.y, ext.y0, ext.y1, linear.height)));
 
     const cv::Mat target = image_view(linear)(cv::Rect(box.x0, box.y0, box.w(), box.h())).clone();
     cv::Mat source(box.h(), box.w(), CV_32FC3);
@@ -651,7 +984,7 @@ void patch_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
             const float* sp = &linear.pixels[(static_cast<std::size_t>(sy) * linear.width + sx) * 3];
             auto& out = source.at<cv::Vec3f>(y, x);
             out = cv::Vec3f(sp[0], sp[1], sp[2]);
-            const float d = std::hypot(static_cast<float>(box.x0 + x) - spot.cx, static_cast<float>(box.y0 + y) - spot.cy);
+            const float d = spot_shape_distance(spot, static_cast<float>(box.x0 + x), static_cast<float>(box.y0 + y));
             dist.at<float>(y, x) = d;
             if (d < spot.r) state.at<std::uint8_t>(y, x) = detail::kUnknown;
             else if (d < spot.r + 1.5F) state.at<std::uint8_t>(y, x) = detail::kKnown;
@@ -707,13 +1040,13 @@ void patch_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
 
 // Telea inpainting for spots too small to carry a ring or a source patch.
 void inpaint_small_spot(Image& linear, const SpotPx& spot) {
-    const Box box = box_around(spot, spot.r + 4.0F, linear.width, linear.height);
+    const Box box = shape_box(spot, spot.r + 4.0F, linear.width, linear.height);
     if (box.w() < 2 || box.h() < 2) return;
     cv::Mat mask(box.h(), box.w(), CV_8U, cv::Scalar(0));
     bool any = false;
     for (int y = 0; y < box.h(); ++y) {
         for (int x = 0; x < box.w(); ++x) {
-            const float d = std::hypot(static_cast<float>(box.x0 + x) - spot.cx, static_cast<float>(box.y0 + y) - spot.cy);
+            const float d = spot_shape_distance(spot, static_cast<float>(box.x0 + x), static_cast<float>(box.y0 + y));
             if (d < spot.r + 0.5F) { mask.at<std::uint8_t>(y, x) = 255; any = true; }
         }
     }
@@ -752,11 +1085,15 @@ void clone_spot(Image& linear, const SpotPx& spot, const Point2 offset_px, const
 
 Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vector<Point2>& tried) {
     const float r = std::max(0.5F, spot.r);
-    if (linear.channels != 3 || linear.empty()) return {2.2F * r, 0.0F};
+    const bool stroke = !spot.path.empty();
+    // A round spot's reach is its radius; a stroke's covers its whole path.
+    const float reach_px = stroke ? shape_reach(spot) : r;
+    if (linear.channels != 3 || linear.empty()) return {2.2F * reach_px, 0.0F};
     // Matching is about texture and level around the spot, so large spots search
-    // at a reduced scale where the radius is about 32 px.
-    const float scale = r > 32.0F ? 32.0F / r : 1.0F;
-    const Box region = box_around(spot, 5.9F * r + 3.0F, linear.width, linear.height);
+    // at a reduced scale where the radius is about 32 px (and a long stroke's
+    // reach about 200 px).
+    const float scale = std::min({1.0F, 32.0F / r, 200.0F / reach_px});
+    const Box region = shape_box(spot, 4.5F * reach_px + 1.4F * r + 3.0F, linear.width, linear.height);
     const cv::Mat full = image_view(linear)(cv::Rect(region.x0, region.y0, region.w(), region.h()));
     cv::Mat local;
     if (scale < 1.0F) {
@@ -784,15 +1121,25 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vect
     const float lcx = (spot.cx - static_cast<float>(region.x0) + 0.5F) * sx_scale - 0.5F;
     const float lcy = (spot.cy - static_cast<float>(region.y0) + 0.5F) * sy_scale - 0.5F;
     const float lr = std::max(0.5F, r * scale);
-    const int stride = std::max(1, static_cast<int>(std::lround(lr / 16.0F)));
-    const int reach = static_cast<int>(std::ceil(1.4F * lr));
+    const float lreach = stroke ? reach_px * scale : lr;
+    // The shape in the local frame, centred on the spot's anchor.
+    SpotPx lshape{lcx, lcy, lr, spot.feather, {}};
+    for (const Point2& p : spot.path) lshape.path.push_back({p.x * sx_scale, p.y * sy_scale});
+    const float band = stroke ? std::max(1.4F * lr, lr + 2.0F) : 1.4F * lr;
+    const int stride = std::max(1, static_cast<int>(std::lround((stroke ? std::max(lr, lreach / 8.0F) : lr) / 16.0F)));
     std::vector<cv::Point> ring_samples;
     std::vector<cv::Point> disk_samples;
-    for (int oy = -reach; oy <= reach; oy += stride) {
-        for (int ox = -reach; ox <= reach; ox += stride) {
-            const float d = std::hypot(static_cast<float>(ox), static_cast<float>(oy));
-            if (d < lr) disk_samples.emplace_back(ox, oy);
-            else if (d <= 1.4F * lr) ring_samples.emplace_back(ox, oy);
+    {
+        const Extent e = shape_extent(lshape);
+        const int ax0 = static_cast<int>(std::floor(e.x0 - band - lcx)), ax1 = static_cast<int>(std::ceil(e.x1 + band - lcx));
+        const int ay0 = static_cast<int>(std::floor(e.y0 - band - lcy)), ay1 = static_cast<int>(std::ceil(e.y1 + band - lcy));
+        for (int oy = ay0; oy <= ay1; oy += stride) {
+            for (int ox = ax0; ox <= ax1; ox += stride) {
+                const float d = stroke ? spot_shape_distance(lshape, lcx + static_cast<float>(ox), lcy + static_cast<float>(oy))
+                                       : std::hypot(static_cast<float>(ox), static_cast<float>(oy));
+                if (d < lr) disk_samples.emplace_back(ox, oy);
+                else if (d <= band) ring_samples.emplace_back(ox, oy);
+            }
         }
     }
     const int tcx = static_cast<int>(std::lround(lcx));
@@ -806,8 +1153,8 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vect
     for (const float distance : {2.2F, 3.0F, 4.5F}) {
         for (int step = 0; step < 24; ++step) {
             const float theta = static_cast<float>(step) * 6.2831853F / 24.0F;
-            const int dx = static_cast<int>(std::lround(distance * lr * std::cos(theta)));
-            const int dy = static_cast<int>(std::lround(distance * lr * std::sin(theta)));
+            const int dx = static_cast<int>(std::lround(distance * lreach * std::cos(theta)));
+            const int dy = static_cast<int>(std::lround(distance * lreach * std::sin(theta)));
             const int scx = tcx + dx;
             const int scy = tcy + dy;
             if (!inside(scx, scy)) continue;
@@ -830,7 +1177,9 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vect
                 const int sy = scy + o.y;
                 if (!inside(tx, ty) || !inside(sx, sy)) continue;
                 // Source-ring pixels that fall on the blemish say nothing about a match.
-                if (std::hypot(static_cast<float>(sx) - lcx, static_cast<float>(sy) - lcy) < lr) continue;
+                const float on_blemish = stroke ? spot_shape_distance(lshape, static_cast<float>(sx), static_cast<float>(sy))
+                                                : std::hypot(static_cast<float>(sx) - lcx, static_cast<float>(sy) - lcy);
+                if (on_blemish < lr) continue;
                 const float dl = low.at<float>(ty, tx) - low.at<float>(sy, sx);
                 const float dg = grad.at<float>(ty, tx) - grad.at<float>(sy, sx);
                 ssd += static_cast<double>(dl) * dl + static_cast<double>(dg) * dg;
@@ -848,7 +1197,7 @@ Point2 find_spot_source(const Image& linear, const SpotPx& spot, const std::vect
     if (!std::isfinite(best_score)) {
         // Nothing usable: step toward the frame centre.
         const float dir = spot.cx < 0.5F * static_cast<float>(linear.width) ? 1.0F : -1.0F;
-        return {dir * 2.2F * r, 0.0F};
+        return {dir * 2.2F * reach_px, 0.0F};
     }
     return {std::round(static_cast<float>(best_local.x) / sx_scale), std::round(static_cast<float>(best_local.y) / sy_scale)};
 }
@@ -863,9 +1212,12 @@ std::uint64_t spot_heal_working_bytes(const std::vector<Spot>& spots, const int 
     for (const Spot& spot : spots) {
         const SpotPx px = spot_to_pixels(spot, width, height);
         if (!(px.r > 0.0F)) continue;
-        const Box box = box_around(px, px.r + 2.0F, width, height);
+        const Box box = shape_box(px, px.r + 2.0F, width, height);
         const auto area = static_cast<std::uint64_t>(std::max(0, box.w())) * static_cast<std::uint64_t>(std::max(0, box.h()));
-        const auto unknown = static_cast<std::uint64_t>(3.14159265 * static_cast<double>(px.r) * px.r);
+        double length = 0.0;
+        for (std::size_t i = 0; i + 1 < px.path.size(); ++i)
+            length += std::hypot(px.path[i + 1].x - px.path[i].x, px.path[i + 1].y - px.path[i].y);
+        const auto unknown = std::min(area, static_cast<std::uint64_t>(3.14159265 * static_cast<double>(px.r) * px.r + 2.0 * px.r * length));
         largest = std::max(largest, area * kBytesPerBoxPixel + unknown * kBytesPerUnknown);
     }
     return largest;
@@ -881,9 +1233,10 @@ SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, const
     const float long_edge = static_cast<float>(std::max(linear.width, linear.height));
     for (const Spot& spot : spots) {
         const SpotPx px = spot_to_pixels(spot, linear.width, linear.height);
-        const bool outside = px.cx + px.r < 0.0F || px.cy + px.r < 0.0F ||
-                             px.cx - px.r > static_cast<float>(linear.width - 1) ||
-                             px.cy - px.r > static_cast<float>(linear.height - 1);
+        const Extent ext = shape_extent(px);
+        const bool outside = ext.x1 + px.r < 0.0F || ext.y1 + px.r < 0.0F ||
+                             ext.x0 - px.r > static_cast<float>(linear.width - 1) ||
+                             ext.y0 - px.r > static_cast<float>(linear.height - 1);
         if (!(px.r >= 0.5F) || outside || !std::isfinite(px.cx) || !std::isfinite(px.cy)) {
             ++report.skipped;
             report.modes.emplace_back("skipped");
@@ -896,6 +1249,8 @@ SpotApplyReport apply_spots(Image& linear, const std::vector<Spot>& spots, const
             continue;
         }
         SpotMode mode = spot.mode;
+        // Repair models a round dust shadow; a painted stroke is healed.
+        if (!px.path.empty() && mode != SpotMode::Clone) mode = SpotMode::Heal;
         DustEstimate est;
         if (mode == SpotMode::Auto || mode == SpotMode::Repair) {
             est = estimate_dust(linear, px, clip_level);

@@ -433,6 +433,21 @@ struct NativeSpotSourceResponse {
     NativeError error;
 };
 
+// Dust found across the frame (see find_dust), as ready-made spots.
+struct NativeFindDustRequest {
+    std::string filename;
+    float sensitivity = 0.5F;   // 0..1, higher finds fainter dust
+    // Spots already on the photo: dust they cover is not returned again.
+    std::vector<Spot> existing;
+};
+
+struct NativeFindDustResponse {
+    bool ok = false;
+    // origin "detected", mode Auto, with a source chosen; ids empty (the caller names them).
+    std::vector<Spot> spots;
+    NativeError error;
+};
+
 // The solver-resolved camera-grain values for the active RAW/stock pair.
 // This lets the UI materialize Auto grain into equivalent Custom controls
 // without rendering another preview or reimplementing stock/ISO logic in JS.
