@@ -41,6 +41,7 @@ private slots:
         QVERIFY(catalog.value("ultramax_400").upgraded);
         QVERIFY(catalog.value("vision3_250d").upgraded);
         QVERIFY(catalog.value("portra_400").upgraded);
+        QVERIFY(!catalog.value("tri_x_400").upgraded);
         QVERIFY(catalog.value("colorplus_200").upgraded);
         QVERIFY(catalog.value("ektar_100").upgraded);
         QVERIFY(catalog.value("pro_400h").upgraded);
@@ -52,7 +53,7 @@ private slots:
         QVERIFY(catalog.value("velvia_100").upgraded);
         QVERIFY(catalog.value("provia_100f").upgraded);
         QVERIFY(catalog.value("astia_100").upgraded);
-        QVERIFY(!catalog.value("ektachrome_100").upgraded);
+        QVERIFY(catalog.value("ektachrome_100").upgraded);
     }
 
     void groupLabels()
