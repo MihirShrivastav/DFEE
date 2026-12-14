@@ -1,4 +1,4 @@
-"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F): provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F, Velvia 50): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -174,6 +174,18 @@ def self_test() -> None:
     assert not eligible({"title": "Winter market / Fuji Astia Soft", "tags": ["fujiastiasoft"]}, a)
     assert not eligible({"title": "Astia 100F", "tags": ["xpro"]}, a)
     assert not eligible({"title": "Astia 100F", "tags": ["expired"]}, a)
+    v50 = FILMS["velvia_50"]
+    assert eligible({"title": "Monument Valley, Velvia 50", "tags": []}, v50)
+    assert eligible({"title": "Mamiya 7, RVP50", "tags": []}, v50)
+    assert eligible({"title": "Lake", "tags": ["velvia50", "4x5"]}, v50)
+    assert not eligible({"title": "Velvia 100 at f/8", "tags": []}, v50)
+    assert not eligible({"title": "Velvia 50", "tags": ["velvia100"]}, v50)
+    assert not eligible({"title": "X-T3 Velvia 50 film simulation", "tags": []}, v50)
+    assert not eligible({"title": "Velvia 50", "tags": ["fujifilmxt2"]}, v50)
+    assert not eligible({"title": "Velvia 50 cross processed", "tags": []}, v50)
+    assert not eligible({"title": "Velvia 500", "tags": []}, v50)
+    assert not eligible({"title": "Taipei / RVP50", "tags": ["e6toc41"]}, v50)
+    assert not eligible({"title": "Velvia 50 temple", "tags": ["instagramapp"]}, v50)
     assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
     assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
     items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
@@ -268,6 +280,23 @@ FILMS = {
         "openverse_queries": ["astia 100f", "astia100f", "astia 100", "fuji astia", "fujichrome astia",
                               "rap100f", "astia slide"],
         "min_year": 2003,          # RAP100F replaced Astia 100 (RAP) in 2003
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40},
+    },
+    "velvia_50": {
+        "claimed_film": "Fujichrome Velvia 50 (RVP 50, and the original RVP)",
+        "film_re": re.compile(r"velvia\s*-?\s*50(?!\d)|velvia50|\brvp\s*-?\s*50(?!\d)", re.I),
+        # As Provia 100F: other Fuji slides (Velvia 100/100F included) and Fuji digital cameras,
+        # whose "Velvia/Vivid" film simulation shares the name.
+        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|velvia\s*-?\s*100|velvia100|rvp\s*100|provia|\bastia\b|\brdp\b"
+                                r"|velvia\s*/\s*vivid|e-?6\s*-?to\s*-?c-?41|\betoc\b|instagram|iphoneography|hipstamatic|\bportra\b|portra\s*\d{3}|kodakportra|ektar|kodachrome|ektachrome|superia|cinestill"
+                                r"|redscale|lomochrome|expired|damaged"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco"
+                                r"|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b|classic\s*chrome", re.I),
+        "commons_queries": ['"Velvia 50"', '"RVP50"'],
+        "openverse_queries": ["velvia 50", "velvia50", "rvp50", "fuji velvia 50", "fujichrome velvia 50",
+                              "velvia 50 slide"],
+        "min_year": 1990,          # the original Velvia (RVP), "nearly identical" per AF3-0221E2
         "total": 400,
         "caps": {"landscape_fraction": 0.40},
     },
