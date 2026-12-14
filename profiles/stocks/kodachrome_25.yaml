@@ -118,10 +118,13 @@ compression:
   threshold: 0.42
   crosstalk: 0.18
 hue_chroma_gain:
-  red: 0.14
+  # Kodachrome 25 review r2: the K25 web-scan corpus runs denser in reds and
+  # blues and a little richer in greens than the K64 corpus (red C90 0.092
+  # vs 0.078, blue C50 0.051 vs 0.044). Directions only; see review 01.
+  red: 0.26
   orange: 0.03
-  blue: 0.08
-  green: -0.05
+  blue: 0.22
+  green: 0.04
 crossover:
   # K-14's separately formed dyes give Kodachrome a distinct palette, but
   # Kodak documented naturally reproduced subtle colors and scanner-friendly
