@@ -33,18 +33,20 @@ color_response:
   - -1.0
   midtone_bias_lab:
   - 0.0
-  - 0.35
-  - 1.0
+  - 0.0
+  - 0.2
   highlight_bias_lab:
-  - 0.35
-  - 0.25
-  - 1.1
+  - 0.15
+  - 0.15
+  - 0.4
   blue_cast_suppression: 0.18
   green_magenta_stabilization: 0.25
 hue_saturation_response:
+  # Fit r1 (2026-12-14): authored warm casts removed, yellow muting and red-orange compression
+  # eased; see astia100f-reversal-review-01.md.
   saturation_boost: 0.94
-  red_orange_midtone_compression: 0.38
-  yellow_green_muting: 0.12
+  red_orange_midtone_compression: 0.30
+  yellow_green_muting: 0.04
   cyan_blue_highlight_compression: 0.18
   neon_compression: 0.65
   highlight_desaturation: 0.38
@@ -114,8 +116,8 @@ crossover:
   # protected palette above provide its portrait-oriented character.
   shadow_cast_a: -0.01
   shadow_cast_b: -0.04
-  highlight_cast_a: 0.02
-  highlight_cast_b: 0.06
+  highlight_cast_a: 0.01
+  highlight_cast_b: 0.02
   exposure_sensitivity: 0.30
 characteristic_curve:
   # Fujichrome Astia 100F (RAP100F, E-6): Fujifilm documents its softest tones

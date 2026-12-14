@@ -168,7 +168,8 @@ compared with the fitted Provia 100F render of the same photo:
 
 - Reversal density from AF3-149E: done (`astia100f-reversal-data.md`).
 - References: Openverse register and metrics.
-- Next: colour fit, at most 4 authored rounds on the review set, with a review record.
+- Colour fit: done in 1 round (`astia100f-reversal-review-01.md`). The authored warm casts were
+  removed and yellow muting and red-orange compression eased. One tied flag was accepted.
 
 ## Source Register
 
