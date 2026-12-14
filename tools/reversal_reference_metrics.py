@@ -1,4 +1,4 @@
-"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F, Velvia 50): provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F, Velvia 50, Kodachrome 25): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -186,6 +186,17 @@ def self_test() -> None:
     assert not eligible({"title": "Velvia 500", "tags": []}, v50)
     assert not eligible({"title": "Taipei / RVP50", "tags": ["e6toc41"]}, v50)
     assert not eligible({"title": "Velvia 50 temple", "tags": ["instagramapp"]}, v50)
+    k25 = FILMS["kodachrome_25"]
+    assert eligible({"title": "Venice, Kodachrome 25", "tags": []}, k25)
+    assert eligible({"title": "Street", "tags": ["kodachrome25", "slide"]}, k25)
+    assert eligible({"title": "Canyon (PKM)", "tags": []}, k25)
+    assert not eligible({"title": "Kodachrome 64 slide", "tags": ["kodachrome 25"]}, k25)
+    assert not eligible({"title": "Kodachrome 25 preset", "tags": ["lightroom"]}, k25)
+    assert not eligible({"title": "Kodachrome 25", "tags": ["faded"]}, k25)
+    assert not eligible({"title": "Kodachrome 250 years", "tags": []}, k25)
+    assert not eligible({"title": "Glasvasen", "tags": ["d750", "gmic", "kodachrome25"]}, k25)
+    assert not eligible({"title": "Sunrise", "tags": ["alienskin", "kodachrome25"]}, k25)
+    assert not eligible({"title": "balcony views", "tags": ["kodachrome25", "panasonicgf1"]}, k25)
     assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
     assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
     items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
@@ -299,6 +310,23 @@ FILMS = {
         "min_year": 1990,          # the original Velvia (RVP), "nearly identical" per AF3-0221E2
         "total": 400,
         "caps": {"landscape_fraction": 0.40},
+    },
+    "kodachrome_25": {
+        "claimed_film": "Kodachrome 25 (KM, PKM)",
+        "film_re": re.compile(r"kodachrome\s*-?\s*25(?!\d)|kodachrome25|\bp?km\s*-?\s*135|\bpkm\b|\bkm\s*-?\s*25\b|\bk-?25\b", re.I),
+        # Other Kodachromes, other slide films, cross processing, aged or damaged slides, and
+        # digital "Kodachrome" looks (presets, apps, emulations, Fuji/Nikon recipes).
+        "exclude_re": re.compile(r"kodachrome\s*-?\s*(64|200|40|ii|x)\b|kodachrome(64|200|40)|\bk-?64\b|\bk-?200\b|\bpkr\b|\bpkl\b"
+                                r"|ektachrome|velvia|provia|astia|agfa|x-?pro|cross.?pro|\bc-?41\b|expired|damaged|faded"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco|recipe|instagram|iphoneography"
+                                r"|g'?mic|darktable|\bgimp\b|alien\s*skin|exposure\s*x|\bnik\b|colou?r\s*efex|film\s*look|filter"
+                                r"|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b|classic\s*chrome"
+                                r"|\bd\d{3,4}\b|\beos\s*\d|panasonic|lumix|\bgf\d|olympus\s*(e-?m|om-?d)|sony\s*a\d|\bilce|iphone|digital", re.I),
+        "commons_queries": ['"Kodachrome 25"'],
+        "openverse_queries": ["kodachrome 25", "kodachrome25", "kodachrome 25 slide", "pkm kodachrome"],
+        "min_year": 1974,          # Kodachrome 25 was introduced in 1974 (discontinued 2002)
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40, "vehicle": 60, "per_author": 20},
     },
 }
 K64 = FILMS["kodachrome_64"]["film_re"]
@@ -504,9 +532,12 @@ def select(items: list[dict], film: dict | None = None) -> list[dict]:
     ok.sort(key=lambda i: min([rank.get(s, 9) for s in i["subjects"]] or [9]))
     landscape_cap = int(caps.get("landscape_fraction", 1.0) * total)
     chosen, vehicles, city, landscape = [], 0, 0, 0
+    per_author: dict[str, int] = {}
     for i in ok:
         if len(chosen) >= total:
             break
+        if "per_author" in caps and per_author.get(i.get("author") or "", 0) >= caps["per_author"]:
+            continue   # one photographer's rolls (one camera, one scanner) must not be the corpus
         if "vehicle" in i["subjects"] and "vehicle" in caps:
             if vehicles >= caps["vehicle"]:
                 continue
@@ -519,6 +550,7 @@ def select(items: list[dict], film: dict | None = None) -> list[dict]:
             if landscape >= landscape_cap:
                 continue
             landscape += 1
+        per_author[i.get("author") or ""] = per_author.get(i.get("author") or "", 0) + 1
         chosen.append(i)
     return chosen
 
