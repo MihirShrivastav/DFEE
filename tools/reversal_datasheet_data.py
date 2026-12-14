@@ -17,6 +17,14 @@ prints a reversal_density YAML block for profiles/stocks/<stock>.yaml:
 An overlay PNG (the figure with the sampled points drawn over it) is written next to the
 output so the trace can be checked by eye.
 
+Sheets whose figures are raster images (Fujifilm's 2017 bulletins) are traced from the
+pixels instead ("raster": True): the axes are calibrated from the detected gridlines,
+gridlines and labels are masked out, and every ink pixel is assigned to the nearest of
+three guide curves read by eye from the figure (to every curve within half a line width
+of the nearest, where lines overlap). Each curve is then the per-bin median of its
+pixels, refined over a few passes. This is WebPlotDigitizer's manual-guide approach;
+its automatic mode separates curves by colour, and these figures are black only.
+
 Usage (python with PyMuPDF and numpy):
     python tools/reversal_datasheet_data.py STOCK PDF OVERLAY_PNG
 STOCK is a key of SHEETS below.
@@ -84,6 +92,46 @@ SHEETS = {
         "dye_split": True,
         "log_h_step": 0.1,
     },
+    "provia_100f": {
+        "source": "Fujifilm 163AR0129B (2017), FUJICHROME PROVIA100F Professional [RDP III] Product Information Bulletin (Japanese), page 6",
+        "page": 5,
+        "raster": True,
+        # 18. Characteristic Curves (Daylight, CR-56, Fuji FAD-30S ~ Status A): a 1930x1665 image.
+        # Gridlines every 0.5 log H from -3.5 (frame) to 1.0 and every 0.5 D from 0 to 4.0.
+        "curves_image": (1930, 1665),
+        "curves_grid": {"x": (-3.5, 0.5, 10), "y": (0.0, 0.5, 9)},
+        "curves_range": (-3.45, 0.95),
+        # Legend (bottom left) and the exposure/process box (top right); (x0, x1, y0, y1) in axis units.
+        "curves_exclude": [(-3.6, -2.3, -0.1, 1.25), (-1.35, 1.1, 2.55, 4.1)],
+        # Guides read by eye. R solid (lowest), B short dash, G long dash (highest D-max, the
+        # outer line down the shoulder); all three coincide below about D 1.9.
+        "curves_guides": {
+            "red": [(-3.45, 3.285), (-2.8, 3.27), (-2.4, 3.16), (-2.2, 3.045), (-2.0, 2.84), (-1.8, 2.43),
+                    (-1.6, 2.05), (-1.3, 1.5), (-1.0, 1.0), (-0.7, 0.55), (-0.4, 0.25), (0.0, 0.1), (0.95, 0.08)],
+            "green": [(-3.45, 3.415), (-2.8, 3.415), (-2.4, 3.32), (-2.2, 3.19), (-2.0, 2.97), (-1.8, 2.52),
+                      (-1.6, 2.1), (-1.3, 1.5), (-1.0, 1.0), (-0.7, 0.55), (-0.4, 0.25), (0.0, 0.1), (0.95, 0.08)],
+            "blue": [(-3.45, 3.33), (-2.8, 3.32), (-2.4, 3.205), (-2.2, 3.05), (-2.0, 2.85), (-1.8, 2.44),
+                     (-1.6, 2.06), (-1.3, 1.5), (-1.0, 1.0), (-0.7, 0.55), (-0.4, 0.25), (0.0, 0.1), (0.95, 0.08)],
+        },
+        # 21. Spectral dye density (separated exposure, CR-56), each dye normalised to peak 1.0:
+        # a 1884x1418 image, gridlines at 400..700 nm and D 0, 0.5, 1.0.
+        "dyes_image": (1884, 1418),
+        # A horizontal gridline must span 60% of the width: the flat dye tails near D 0 do not.
+        "dyes_grid": {"x": (400.0, 100.0, 4), "y": (0.0, 0.5, 3), "y_fill": 0.6},
+        "dyes_range": (392.0, 715.0),   # the plot frame's right edge sits near 722 nm
+        # The process box and the three dye names.
+        "dyes_exclude": [(612.0, 730.0, 1.03, 1.3), (415.0, 480.0, 0.6, 0.72), (515.0, 580.0, 0.6, 0.72),
+                         (630.0, 685.0, 0.6, 0.72)],
+        "dyes_guides": {
+            "yellow": [(392, 0.41), (420, 0.75), (445, 1.0), (470, 0.8), (495, 0.38), (520, 0.12), (550, 0.045),
+                       (600, 0.03), (660, 0.035), (720, 0.02)],
+            "magenta": [(392, 0.15), (420, 0.17), (435, 0.21), (455, 0.2), (480, 0.3), (500, 0.55), (520, 0.85),
+                        (543, 1.0), (565, 0.85), (590, 0.5), (620, 0.28), (650, 0.1), (680, 0.05), (720, 0.02)],
+            "cyan": [(392, 0.28), (420, 0.2), (450, 0.15), (495, 0.1), (520, 0.13), (560, 0.3), (600, 0.6),
+                     (630, 0.85), (660, 1.0), (690, 0.9), (720, 0.58)],
+        },
+        "log_h_step": 0.1,
+    },
 }
 
 
@@ -139,6 +187,125 @@ def to_axes(points: np.ndarray, frame, axes) -> np.ndarray:
     return np.stack([x, y], axis=1)
 
 
+def page_image(doc, page, size: tuple[int, int]) -> np.ndarray:
+    """The page image of this pixel size, as a grey array (0 = ink)."""
+    import fitz  # PyMuPDF
+    for info in page.get_image_info(xrefs=True):
+        if (info["width"], info["height"]) == tuple(size):
+            pix = fitz.Pixmap(doc, info["xref"])
+            return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3].mean(axis=2)
+    raise RuntimeError(f"no {size[0]}x{size[1]} image on page {page.number + 1}")
+
+
+def _gridlines(counts: np.ndarray, threshold: float) -> list[float]:
+    idx = np.where(counts > threshold)[0]
+    groups = np.split(idx, np.where(np.diff(idx) > 1)[0] + 1)
+    return [float(g.mean()) for g in groups if len(g)]
+
+
+def _regular(lines: list[float], count: int) -> list[float]:
+    """The `count` consecutive detected lines that are most evenly spaced (drops frame edges)."""
+    best = None
+    for i in range(len(lines) - count + 1):
+        sub = np.array(lines[i:i + count])
+        gaps = np.diff(sub)
+        spread = gaps.std() / gaps.mean()
+        if best is None or spread < best[0]:
+            best = (spread, sub)
+    if best is None or best[0] > 0.03:   # Provia's dye figure: 509 and 496 px (the raster is not quite even)
+        raise RuntimeError(f"no {count} evenly spaced gridlines among {lines}")
+    return list(best[1])
+
+
+def raster_trace(grey: np.ndarray, grid: dict, x_range, exclude, guides: dict, overlay=None):
+    """Curves traced from a raster figure: {name: (N, 2) array of (x, y) in axis units}.
+
+    grid: {"x": (first value, step, count), "y": (...)}: gridlines, x increasing rightward and
+    y increasing upward. Returns also the pixel<->axis calibration for the overlay.
+    """
+    ink = grey < 60
+    h, w = ink.shape
+    xs = _regular(_gridlines(ink.sum(axis=0), 0.3 * h), grid["x"][2])
+    ys = _regular(_gridlines(ink.sum(axis=1), grid.get("y_fill", 0.3) * w), grid["y"][2])
+    xv = grid["x"][0] + grid["x"][1] * np.arange(grid["x"][2])
+    yv = grid["y"][0] + grid["y"][1] * np.arange(grid["y"][2])[::-1]   # top row is the largest value
+    bx = np.polyfit(xv, xs, 1)
+    by = np.polyfit(yv, ys, 1)
+    clean = ink.copy()
+    for p in xs:
+        clean[:, max(0, int(p) - 6):int(p) + 7] = False
+    for p in ys:
+        clean[max(0, int(p) - 6):int(p) + 7, :] = False
+    rows, cols = np.nonzero(clean)
+    px_x = (cols - bx[1]) / bx[0]
+    px_y = (rows - by[1]) / by[0]
+    keep = (px_x >= x_range[0]) & (px_x <= x_range[1])
+    for x0, x1, y0, y1 in exclude:
+        keep &= ~((px_x >= x0) & (px_x <= x1) & (px_y >= y0) & (px_y <= y1))
+    cols, rows, px_x, px_y = cols[keep], rows[keep], px_x[keep], px_y[keep]
+
+    # Line width in pixels: the median vertical run of ink in flat stretches is close to it.
+    line_px = 10.0
+    bins = np.arange(np.floor(cols.min()), np.ceil(cols.max()) + 1, 6.0)   # 6-pixel column bins
+    centres = (bins[:-1] + bins[1:]) / 2
+    which = np.clip(np.digitize(cols, bins) - 1, 0, len(centres) - 1)
+    names = list(guides)
+    curve_rows = {n: np.interp((centres - bx[1]) / bx[0], *np.array(guides[n]).T) * by[0] + by[1] for n in names}
+    for _ in range(6):
+        # Normal distance in pixels: vertical distance scaled by the curve's local slope.
+        dist = []
+        for n in names:
+            r = curve_rows[n]
+            slope = np.gradient(r, centres)
+            dist.append(np.abs(rows - r[which]) / np.sqrt(1.0 + slope[which] ** 2))
+        dist = np.array(dist)
+        nearest = dist.min(axis=0)
+        closest = dist.argmin(axis=0)
+        stack = np.array([curve_rows[n] for n in names])   # (curves, bins)
+        new = {}
+        for k, n in enumerate(names):
+            # A pixel counts for this curve if it is the nearest, or if this curve coincides
+            # (within half a line width, vertically) with the nearest one in that bin.
+            together = np.abs(stack[k][which] - stack[closest, which]) < line_px / 2
+            mine = ((closest == k) | (together & (dist[k] <= nearest + line_px / 2))) & (dist[k] <= 3 * line_px)
+            med = np.full(len(centres), np.nan)
+            for b in np.unique(which[mine]):
+                sel = mine & (which == b)
+                if sel.sum() >= 3:
+                    med[b] = np.median(rows[sel])
+            ok = ~np.isnan(med)
+            new[n] = np.interp(centres, centres[ok], med[ok])
+        curve_rows = new
+    out = {}
+    for n in names:
+        x = (centres - bx[1]) / bx[0]
+        y = (curve_rows[n] - by[1]) / by[0]
+        sel = (x >= x_range[0]) & (x <= x_range[1])
+        out[n] = np.stack([x[sel], y[sel]], axis=1)
+    if overlay is not None:
+        overlay.append((grey, bx, by, out))
+    return out
+
+
+def save_raster_overlay(figures, path: str) -> None:
+    """The figures side by side, ink grey, each traced curve drawn in its colour."""
+    import fitz  # PyMuPDF
+    colours = {"red": (220, 0, 0), "green": (0, 150, 0), "blue": (0, 0, 230),
+               "cyan": (0, 170, 200), "magenta": (200, 0, 160), "yellow": (200, 160, 0)}
+    panels = []
+    for grey, bx, by, curves in figures:
+        rgb = np.where(grey[..., None] < 60, 150, 255).astype(np.uint8).repeat(3, axis=2)
+        for name, pts in curves.items():
+            for x, y in pts:
+                c, r = int(round(bx[0] * x + bx[1])), int(round(by[0] * y + by[1]))
+                rgb[max(0, r - 2):r + 3, max(0, c - 2):c + 3] = colours[name]
+        panels.append(rgb[::2, ::2])
+    height = max(p.shape[0] for p in panels)
+    panels = [np.pad(p, ((0, height - p.shape[0]), (0, 20), (0, 0)), constant_values=255) for p in panels]
+    img = np.ascontiguousarray(np.concatenate(panels, axis=1))
+    fitz.Pixmap(fitz.csRGB, img.shape[1], img.shape[0], img.tobytes(), False).save(path)
+
+
 def band_density(wl: np.ndarray, dye: np.ndarray, band: dict[int, float]) -> float:
     w = np.array(sorted(band))
     weights = 10.0 ** (np.array([band[k] for k in w]) - 5.0)
@@ -153,12 +320,20 @@ def main() -> None:
     sheet = SHEETS[stock]
     page = fitz.open(pdf)[sheet["page"]]
 
-    curves = [to_axes(p, sheet["curves_frame"], sheet["curves_axes"]) for p in polylines(page, sheet["curves_frame"], sheet.get("curve_min_items", 8),
-                                                                                   width=sheet.get("curve_width"))]
-    if len(curves) != 3:
-        raise RuntimeError(f"expected three characteristic curves, found {len(curves)}")
-    curves.sort(key=lambda c: -c[0, 1])
-    named = dict(zip(sheet["curve_order_by_dmax"], curves))
+    raster = sheet.get("raster", False)
+    figures: list = []
+    if raster:
+        doc = page.parent
+        named = raster_trace(page_image(doc, page, sheet["curves_image"]), sheet["curves_grid"], sheet["curves_range"],
+                             sheet["curves_exclude"], sheet["curves_guides"], figures)
+        curves = list(named.values())
+    else:
+        curves = [to_axes(p, sheet["curves_frame"], sheet["curves_axes"]) for p in polylines(page, sheet["curves_frame"], sheet.get("curve_min_items", 8),
+                                                                                       width=sheet.get("curve_width"))]
+        if len(curves) != 3:
+            raise RuntimeError(f"expected three characteristic curves, found {len(curves)}")
+        curves.sort(key=lambda c: -c[0, 1])
+        named = dict(zip(sheet["curve_order_by_dmax"], curves))
     lo = max(c[0, 0] for c in curves)
     hi = min(c[-1, 0] for c in curves)
     step = sheet["log_h_step"]
@@ -174,15 +349,19 @@ def main() -> None:
     aim_log_h = {n: float(np.interp(-aim[i], -named[n][:, 1], named[n][:, 0])) for i, n in enumerate(("red", "green", "blue"))}
 
     dye_page = fitz.open(pdf)[sheet.get("dyes_page", sheet["page"])]
-    dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], sheet.get("dye_min_items", 15),
-                                                                                       width=sheet.get("dye_width"), split=sheet.get("dye_split", False))]
-    # The visual neutral never drops below 0.3; of the dyes, yellow peaks blue, magenta green, cyan red.
-    dye_paths = [p for p in dye_paths if p[:, 1].min() < 0.3]
-    if len(dye_paths) != 3:
-        raise RuntimeError(f"expected three dye paths (C, M, Y), found {len(dye_paths)}")
-    peak = {i: p[np.argmax(p[:, 1]), 0] for i, p in enumerate(dye_paths)}
-    order = sorted(peak, key=peak.get)
-    dyes = {name: dye_paths[i] for name, i in zip(("yellow", "magenta", "cyan"), order)}
+    if raster:
+        dyes = raster_trace(page_image(dye_page.parent, dye_page, sheet["dyes_image"]), sheet["dyes_grid"], sheet["dyes_range"],
+                            sheet["dyes_exclude"], sheet["dyes_guides"], figures)
+    else:
+        dye_paths = [to_axes(p, sheet["dyes_frame"], sheet["dyes_axes"]) for p in polylines(dye_page, sheet["dyes_frame"], sheet.get("dye_min_items", 15),
+                                                                                           width=sheet.get("dye_width"), split=sheet.get("dye_split", False))]
+        # The visual neutral never drops below 0.3; of the dyes, yellow peaks blue, magenta green, cyan red.
+        dye_paths = [p for p in dye_paths if p[:, 1].min() < 0.3]
+        if len(dye_paths) != 3:
+            raise RuntimeError(f"expected three dye paths (C, M, Y), found {len(dye_paths)}")
+        peak = {i: p[np.argmax(p[:, 1]), 0] for i, p in enumerate(dye_paths)}
+        order = sorted(peak, key=peak.get)
+        dyes = {name: dye_paths[i] for name, i in zip(("yellow", "magenta", "cyan"), order)}
     own = {"cyan": "red", "magenta": "green", "yellow": "blue"}
     matrix = []
     for channel in ("red", "green", "blue"):
@@ -192,27 +371,30 @@ def main() -> None:
                           band_density(p[:, 0], p[:, 1], STATUS_A[own[dye]]))
 
     # Overlay for checking the trace by eye.
-    shape = page.new_shape()
-    for name, colour in (("red", (1, 0, 0)), ("green", (0, 0.6, 0)), ("blue", (0, 0, 1))):
-        x0, y0, x1, y1 = sheet["curves_frame"]
-        ax0, ax1, ay0, ay1 = sheet["curves_axes"]
-        for e, d in zip(grid, tables[name]):
-            shape.draw_circle(fitz.Point(x0 + (e - ax0) / (ax1 - ax0) * (x1 - x0), y1 - (d - ay0) / (ay1 - ay0) * (y1 - y0)), 1.4)
-            shape.finish(color=colour, width=0.5)
-    shape.commit()
-    if "dyes_page" in sheet:
-        clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
-                         sheet["curves_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+    if raster:
+        save_raster_overlay(figures, overlay)
     else:
-        clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
-                         sheet["dyes_frame"][2] + 10, sheet["curves_frame"][3] + 30)
-    page.get_pixmap(dpi=150, clip=clip).save(overlay)
+        shape = page.new_shape()
+        for name, colour in (("red", (1, 0, 0)), ("green", (0, 0.6, 0)), ("blue", (0, 0, 1))):
+            x0, y0, x1, y1 = sheet["curves_frame"]
+            ax0, ax1, ay0, ay1 = sheet["curves_axes"]
+            for e, d in zip(grid, tables[name]):
+                shape.draw_circle(fitz.Point(x0 + (e - ax0) / (ax1 - ax0) * (x1 - x0), y1 - (d - ay0) / (ay1 - ay0) * (y1 - y0)), 1.4)
+                shape.finish(color=colour, width=0.5)
+        shape.commit()
+        if "dyes_page" in sheet:
+            clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
+                             sheet["curves_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+        else:
+            clip = fitz.Rect(sheet["curves_frame"][0] - 40, sheet["curves_frame"][1] - 10,
+                             sheet["dyes_frame"][2] + 10, sheet["curves_frame"][3] + 30)
+        page.get_pixmap(dpi=150, clip=clip).save(overlay)
 
     def fmt(values) -> str:
         return "[" + ", ".join(f"{v:.3f}" for v in values) + "]"
 
     print("reversal_density:")
-    print(f"  # {sheet['source']}: Characteristic Curves (Status A), read from the PDF's vector paths")
+    print(f"  # {sheet['source']}: Characteristic Curves (Status A), read from the PDF's " + ("figure pixels" if raster else "vector paths"))
     print("  # by tools/reversal_datasheet_data.py. log_h is log10 lux-seconds.")
     print(f"  log_h: {fmt(grid)}")
     for name in ("red", "green", "blue"):
