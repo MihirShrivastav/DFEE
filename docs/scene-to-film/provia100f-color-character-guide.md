@@ -195,7 +195,8 @@ A render fails the Provia 100F character if any of these holds on the 19-photo r
 
 - Reversal density from 163AR0129B: done (`provia100f-reversal-data.md`).
 - References: Openverse register and metrics, and the Darkroom gallery measured locally.
-- Next: colour fit, at most 4 authored rounds on the review set, with a review record.
+- Colour fit: done in 4 rounds, r3 kept (`provia100f-reversal-review-01.md`). Greens up,
+  orange and red-orange held back for natural skin, four marginal flags accepted.
 
 ## Source Register
 

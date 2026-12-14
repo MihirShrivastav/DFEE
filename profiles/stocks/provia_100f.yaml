@@ -43,8 +43,8 @@ color_response:
   green_magenta_stabilization: 0.25
 hue_saturation_response:
   saturation_boost: 1.12
-  red_orange_midtone_compression: 0.20
-  yellow_green_muting: 0.10
+  red_orange_midtone_compression: 0.26
+  yellow_green_muting: 0.04
   cyan_blue_highlight_compression: 0.16
   neon_compression: 0.55
   highlight_desaturation: 0.20
@@ -107,8 +107,10 @@ compression:
   threshold: 0.45
   crosstalk: 0.35
 hue_chroma_gain:
+  # Fit r3 (2026-12-14): greens up, oranges down; see provia100f-reversal-review-01.md.
   blue: 0.04
-  green: 0.03
+  green: 0.28
+  orange: -0.03
 crossover:
   # Provia is Fujifilm's neutral, faithful general-purpose transparency. Its
   # characteristic color is clean primaries plus delicate pastels, not an
