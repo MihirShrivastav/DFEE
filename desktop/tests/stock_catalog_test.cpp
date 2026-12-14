@@ -47,7 +47,12 @@ private slots:
         QVERIFY(catalog.value("vision3_500t").upgraded);
         QVERIFY(catalog.value("fuji_eterna_250d").upgraded);
         QVERIFY(catalog.value("cinestill_400d").upgraded);
-        QVERIFY(!catalog.value("velvia_50").upgraded);
+        QVERIFY(catalog.value("kodachrome_25").upgraded);
+        QVERIFY(catalog.value("velvia_50").upgraded);
+        QVERIFY(catalog.value("velvia_100").upgraded);
+        QVERIFY(catalog.value("provia_100f").upgraded);
+        QVERIFY(catalog.value("astia_100").upgraded);
+        QVERIFY(!catalog.value("ektachrome_100").upgraded);
     }
 
     void groupLabels()
