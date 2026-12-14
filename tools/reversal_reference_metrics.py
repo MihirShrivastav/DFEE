@@ -1,4 +1,4 @@
-"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F): provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -162,6 +162,18 @@ def self_test() -> None:
     assert not eligible({"title": "Provia 100F expired 2009", "tags": []}, p)
     assert not eligible({"title": "Provia 100 RDP II", "tags": []}, p)
     assert not eligible({"title": "Provia 100F", "tags": ["sooc", "jpeg"]}, p)
+    a = FILMS["astia_100"]
+    assert eligible({"title": "Beach, Astia 100F", "tags": []}, a)
+    assert eligible({"title": "Mamiya 7, RAP100F", "tags": []}, a)
+    assert eligible({"title": "Portrait", "tags": ["fujichrome astia", "slide"]}, a)
+    assert eligible({"title": "Street", "tags": ["astia100f"]}, a)
+    assert not eligible({"title": "Ostia Antica", "tags": ["velvia 100"]}, a)
+    assert not eligible({"title": "Bastia harbour, Astia 100F", "tags": ["provia"]}, a)
+    assert not eligible({"title": "X-T4 Astia film simulation", "tags": []}, a)
+    assert not eligible({"title": "Astia/Soft", "tags": ["fujifilmxt3"]}, a)
+    assert not eligible({"title": "Winter market / Fuji Astia Soft", "tags": ["fujiastiasoft"]}, a)
+    assert not eligible({"title": "Astia 100F", "tags": ["xpro"]}, a)
+    assert not eligible({"title": "Astia 100F", "tags": ["expired"]}, a)
     assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
     assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
     items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
@@ -239,6 +251,23 @@ FILMS = {
         "openverse_queries": ["provia 100f", "provia100f", "provia 100", "fuji provia 100f", "fujichrome provia 100f",
                               "rdp iii", "rdpiii", "provia 100f slide"],
         "min_year": 2000,          # RDP III replaced RDP II in 2000
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40},
+    },
+    "astia_100": {
+        "claimed_film": "Fujichrome Astia 100F (RAP100F)",
+        "film_re": re.compile(r"\bastia\s*-?\s*100\s*f?(?!\d)|\bastia100f?|\brap\s*-?\s*100\s*f?\b|fuji(chrome|film)?\s*astia\b", re.I),
+        # As Provia 100F: other Fuji slides and Fuji digital cameras, whose "ASTIA/Soft" film
+        # simulation shares the name.
+        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|velvia|provia|\brdp\b|\brvp\b|astia\s*[/-]?\s*soft"
+                                r"|\bportra\b|portra\s*\d{3}|kodakportra|ektar|kodachrome|ektachrome|superia|cinestill"
+                                r"|redscale|lomochrome|expired|damaged"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco"
+                                r"|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b|classic\s*chrome", re.I),
+        "commons_queries": ['"Astia 100F"', '"Astia 100"', '"RAP100F"'],
+        "openverse_queries": ["astia 100f", "astia100f", "astia 100", "fuji astia", "fujichrome astia",
+                              "rap100f", "astia slide"],
+        "min_year": 2003,          # RAP100F replaced Astia 100 (RAP) in 2003
         "total": 400,
         "caps": {"landscape_fraction": 0.40},
     },
