@@ -113,6 +113,49 @@ SHEETS = {
         "dye_min_items": 3,
         "log_h_step": 0.1,
     },
+    "velvia_50": {
+        "source": "Fujifilm datasheet_velvia50_01 (Japanese), FUJICHROME Velvia 50 Professional [RVP 50] Product Information Bulletin, page 6",
+        "page": 5,
+        "raster": True,
+        # 18. Characteristic Curves (Daylight, CR-56, Fuji FAD-30S ~ Status A): a 1874x1488 image, the
+        # same scanned figure as the English AF3-0221E2 (page 8). Gridlines every 0.5 log H from -3.0
+        # to 1.5 (both frame edges) and every 0.5 D from 0 (frame).
+        "curves_image": (1874, 1488),
+        "curves_grid": {"x": (-3.0, 0.5, 10), "y": (0.0, 0.5, 8)},   # x: -3.0 (frame) to 1.5 (frame)
+        "curves_range": (-2.8, 1.05),
+        # The exposure/process box (top right) and the legend (bottom left); (x0, x1, y0, y1) in axis units.
+        "curves_exclude": [(-0.9, 1.2, 3.05, 4.1), (-3.0, -2.2, 0.45, 1.0)],
+        # Guides read by eye. R solid (lowest D-max), G long dash (highest), B short dash; all three
+        # coincide below about D 3.0.
+        "curves_guides": {
+            "red": [(-2.82, 3.35), (-1.96, 3.30), (-1.82, 3.23), (-1.69, 3.12), (-1.64, 3.02), (-1.47, 2.66),
+                    (-1.28, 2.25), (-1.01, 1.56), (-0.74, 1.07), (-0.47, 0.66), (-0.20, 0.39), (0.07, 0.21),
+                    (0.34, 0.14), (0.61, 0.148), (1.07, 0.156)],
+            "green": [(-2.82, 3.81), (-2.36, 3.76), (-2.09, 3.68), (-1.96, 3.61), (-1.82, 3.48), (-1.69, 3.20),
+                      (-1.64, 3.04), (-1.47, 2.66), (-1.28, 2.25), (-1.01, 1.56), (-0.74, 1.07), (-0.47, 0.66),
+                      (-0.20, 0.39), (0.07, 0.21), (0.34, 0.14), (0.61, 0.148), (1.07, 0.156)],
+            "blue": [(-2.82, 3.70), (-2.36, 3.67), (-2.09, 3.58), (-1.96, 3.50), (-1.82, 3.37), (-1.69, 3.15),
+                     (-1.64, 3.03), (-1.47, 2.66), (-1.28, 2.25), (-1.01, 1.56), (-0.74, 1.07), (-0.47, 0.66),
+                     (-0.20, 0.39), (0.07, 0.21), (0.34, 0.14), (0.61, 0.148), (1.07, 0.156)],
+        },
+        # 21. Spectral dye density (separated exposure, CR-56), each dye normalised to peak 1.0: a
+        # 1835x1209 image, gridlines at 400..700 nm and D 0.5, 1.0 (D 0 is the frame).
+        "dyes_image": (1835, 1209),
+        "dyes_grid": {"x": (400.0, 100.0, 4), "y": (0.0, 0.5, 3), "y_fill": 0.6},
+        "dyes_range": (382.0, 716.0),
+        # The process box and the three dye names.
+        "dyes_exclude": [(545.0, 700.0, 1.05, 1.3), (418.0, 473.0, 0.6, 0.72), (519.0, 573.0, 0.6, 0.72),
+                         (633.0, 687.0, 0.6, 0.73)],
+        "dyes_guides": {
+            "yellow": [(381, 0.55), (391, 0.45), (400, 0.5), (423, 0.75), (448, 1.0), (469, 0.856), (492, 0.47),
+                       (517, 0.21), (548, 0.096), (590, 0.033), (652, 0.018), (718, 0.012)],
+            "magenta": [(381, 0.346), (395, 0.18), (400, 0.11), (413, 0.148), (429, 0.19), (448, 0.195), (500, 0.585),
+                        (545, 1.0), (590, 0.52), (610, 0.21), (673, 0.023), (718, 0.01)],
+            "cyan": [(381, 0.283), (393, 0.19), (423, 0.106), (465, 0.054), (475, 0.046), (506, 0.085), (527, 0.148),
+                     (548, 0.294), (590, 0.523), (623, 0.835), (660, 1.0), (700, 0.8), (718, 0.617)],
+        },
+        "log_h_step": 0.1,
+    },
     "provia_100f": {
         "source": "Fujifilm 163AR0129B (2017), FUJICHROME PROVIA100F Professional [RDP III] Product Information Bulletin (Japanese), page 6",
         "page": 5,
