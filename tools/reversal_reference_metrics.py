@@ -1,4 +1,4 @@
-"""Reversal-film reference corpora (Kodachrome 64, Velvia 100): provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -145,6 +145,23 @@ def self_test() -> None:
     assert not eligible({"title": "LR/ACR Preset: Fuji Velvia 100 at 80", "tags": ["lightroom"]}, v)
     assert not eligible({"title": "Rawtherapee film simulation fuji velvia 100", "tags": []}, v)
     assert eligible({"title": "Kodachrome 64 slide, Utah", "tags": []}, FILMS["kodachrome_64"])
+    # Provia 100F: its names, and the Fuji digital cameras whose default film simulation is "Provia".
+    p = FILMS["provia_100f"]
+    assert eligible({"title": "Lake, Provia 100F", "tags": []}, p)
+    assert eligible({"title": "Mamiya 7, RDP III", "tags": []}, p)
+    assert eligible({"title": "Street", "tags": ["provia100f", "fujifilm"]}, p)
+    assert eligible({"title": "Fuji Provia 100 slide", "tags": []}, p)
+    assert eligible({"title": "Fujichrome Provia 100F (RDPIII)", "tags": ["portrait"]}, p)
+    assert not eligible({"title": "Provia 400X sunset", "tags": []}, p)
+    assert not eligible({"title": "Provia 100F", "tags": ["xpro"]}, p)
+    assert not eligible({"title": "Provia 100F cross processed", "tags": []}, p)
+    assert not eligible({"title": "X-T3, Provia 100 film simulation", "tags": []}, p)
+    assert not eligible({"title": "Provia 100F", "tags": ["fujifilmxt2"]}, p)
+    assert not eligible({"title": "Provia 100F", "tags": ["x100f"]}, p)
+    assert not eligible({"title": "Provia 100F", "tags": ["velvia50"]}, p)
+    assert not eligible({"title": "Provia 100F expired 2009", "tags": []}, p)
+    assert not eligible({"title": "Provia 100 RDP II", "tags": []}, p)
+    assert not eligible({"title": "Provia 100F", "tags": ["sooc", "jpeg"]}, p)
     assert flickr_id("https://www.flickr.com/photos/someone/5340216871/") == "5340216871"
     assert flickr_id("https://commons.wikimedia.org/wiki/File:X.jpg") is None
     items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
@@ -207,6 +224,23 @@ FILMS = {
         "min_year": 2005,          # RVP100 was introduced in 2005 (Velvia 100F, a different film, in 2003)
         "total": 400,
         "caps": {"landscape_fraction": 0.40},   # Velvia is a landscape film: keep people, flora, city in play
+    },
+    "provia_100f": {
+        "claimed_film": "Fujichrome Provia 100F (RDP III)",
+        "film_re": re.compile(r"provia\s*-?\s*100\s*f?(?!\d)|provia100f?|\brdp\s*-?\s*(iii|3)\b|\brdpiii\b", re.I),
+        # As Velvia 100, plus: Provia 400F/400X and the earlier RDP II, and Fuji digital cameras,
+        # whose default film simulation is called Provia (X-series, GFX, straight-from-camera JPEGs).
+        "exclude_re": re.compile(r"x-?pro|cross.?pro|\bc-?41\b|velvia|\bastia\b|provia\s*400|\brdp\s*-?\s*ii\b|\brxp\b|\brhp\b"
+                                r"|\bportra\b|portra\s*\d{3}|kodakportra|ektar|kodachrome|ektachrome|superia|cinestill"
+                                r"|redscale|lomochrome|expired|damaged"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco"
+                                r"|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b|classic\s*chrome", re.I),
+        "commons_queries": ['"Provia 100F"', '"Provia 100"', '"RDP III"'],
+        "openverse_queries": ["provia 100f", "provia100f", "provia 100", "fuji provia 100f", "fujichrome provia 100f",
+                              "rdp iii", "rdpiii", "provia 100f slide"],
+        "min_year": 2000,          # RDP III replaced RDP II in 2000
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40},
     },
 }
 K64 = FILMS["kodachrome_64"]["film_re"]
