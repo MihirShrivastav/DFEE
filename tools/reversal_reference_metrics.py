@@ -1,4 +1,4 @@
-"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F, Velvia 50, Kodachrome 25): provenance register and colour metrics.
+"""Reversal-film reference corpora (Kodachrome 64, Velvia 100, Provia 100F, Astia 100F, Velvia 50, Kodachrome 25, Ektachrome E100): provenance register and colour metrics.
 
 The same measure() is used for reference scans and for FilmLab renders, so the two can be
 compared family by family (docs/superpowers/specs/2026-12-12-reversal-pipeline-design.md).
@@ -186,6 +186,20 @@ def self_test() -> None:
     assert not eligible({"title": "Velvia 500", "tags": []}, v50)
     assert not eligible({"title": "Taipei / RVP50", "tags": ["e6toc41"]}, v50)
     assert not eligible({"title": "Velvia 50 temple", "tags": ["instagramapp"]}, v50)
+    e1 = FILMS["ektachrome_100"]
+    assert eligible({"title": "Lisbon on Ektachrome E100", "tags": []}, e1)
+    assert eligible({"title": "Coast", "tags": ["ektachromee100", "35mm"]}, e1)
+    assert eligible({"title": "Bridge", "tags": ["kodak e100", "slide"]}, e1)
+    assert eligible({"title": "Market", "tags": ["ektachrome100", "nikonf3"]}, e1)
+    assert not eligible({"title": "Valley, Ektachrome E100VS", "tags": []}, e1)
+    assert not eligible({"title": "Kodak E100G", "tags": []}, e1)
+    assert not eligible({"title": "Dad 1978", "tags": ["ektachrome100"]}, e1)
+    assert not eligible({"title": "Shot on Ektachrome 100D 7294", "tags": []}, e1)
+    assert not eligible({"title": "Ektachrome 100 Plus", "tags": ["epp"]}, e1)
+    assert not eligible({"title": "E100 xpro", "tags": ["ektachrome e100", "crossprocessed"]}, e1)
+    assert not eligible({"title": "Passage", "tags": ["crossed", "ektachrome100"]}, e1)
+    assert not eligible({"title": "Pier", "tags": ["ektachrome e100", "lightroom preset"]}, e1)
+    assert not eligible({"title": "Fall", "tags": ["ektachrome e100", "x-t4", "recipe"]}, e1)
     k25 = FILMS["kodachrome_25"]
     assert eligible({"title": "Venice, Kodachrome 25", "tags": []}, k25)
     assert eligible({"title": "Street", "tags": ["kodachrome25", "slide"]}, k25)
@@ -327,6 +341,30 @@ FILMS = {
         "min_year": 1974,          # Kodachrome 25 was introduced in 1974 (discontinued 2002)
         "total": 400,
         "caps": {"landscape_fraction": 0.40, "vehicle": 60, "per_author": 20},
+    },
+    "ektachrome_100": {
+        "claimed_film": "Kodak Ektachrome E100 (2018 reintroduction, E-6)",
+        # E100 by name, or "Ektachrome 100" (the 2018 film's common tag). Older Ektachromes
+        # sold as 100 (EPN, 100 Plus, Elite, E100S/SW/G/GX/VS) and the 100D cinema stock are
+        # excluded below, as is any frame dated 1950-2017 in its text.
+        "film_re": re.compile(r"ektachrome\s*-?\s*e\s*-?\s*100(?![a-z0-9])|ektachromee100(?![a-z0-9])"
+                              r"|kodak\s*-?\s*e\s*-?\s*100(?![a-z0-9])|kodake100(?![a-z0-9])"
+                              r"|ektachrome\s*-?\s*100(?![a-z0-9])|ektachrome100(?![a-z0-9])", re.I),
+        "exclude_re": re.compile(r"e\s*-?\s*100\s*-?\s*(g|gx|vs|s|sw)\b|e100(g|gx|vs|s|sw)|\bepn\b|\bepp\b|100\s*plus|100plus|elite"
+                                r"|100\s*d\b|100d\b|7294|5294|\bvnf\b|ektachrome\s*-?\s*(64|160|200|400|320|50)\b"
+                                r"|\b(19[5-9]\d|200\d|201[0-7])\b"
+                                r"|kodachrome|velvia|provia|astia|agfa|x-?pro|cross.?pro|\bcrossed\b|\bc-?41\b|e-?6\s*-?to\s*-?c-?41|\betoc\b"
+                                r"|expired|damaged|faded|redscale|lomochrome|\bportra\b|ektar|superia|cinestill"
+                                r"|dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco|recipe|instagram|iphoneography|hipstamatic"
+                                r"|g'?mic|darktable|\bgimp\b|alien\s*skin|exposure\s*x|\bnik\b|colou?r\s*efex|film\s*look|filter"
+                                r"|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b|classic\s*chrome"
+                                r"|\bd\d{3,4}\b|\beos\s*r?\d|panasonic|lumix|\bgf\d|olympus\s*(e-?m|om-?d)|sony\s*a\d|\bilce|iphone|digital", re.I),
+        "commons_queries": ['"Ektachrome E100"', '"Kodak E100"'],
+        "openverse_queries": ["ektachrome e100", "kodak ektachrome e100", "ektachromee100", "kodak e100",
+                              "ektachrome 100", "ektachrome100", "e100 slide film"],
+        "min_year": 2018,          # E100 was reintroduced in 2018 (E-4000, August 2018)
+        "total": 400,
+        "caps": {"landscape_fraction": 0.40, "per_author": 20},
     },
 }
 K64 = FILMS["kodachrome_64"]["film_re"]
@@ -578,7 +616,7 @@ def run_corpus(register_path: str, work: str, out_path: str, stock: str = "kodac
             img.thumbnail((256, 256))
             img.save(os.path.join(work, "crops", f"ref_{kept:02d}.jpg"), quality=85)
             kept += 1
-        time.sleep(0.4 if "staticflickr.com" in (item["rendition_url"] or "") else 1.5)
+        time.sleep(0.4 if re.search(r"staticflickr\.com|cdn\.assets\.lomography\.com", item["rendition_url"] or "") else 1.5)
     metrics = [r["metrics"] for r in results]
     eras = sorted({r["era"] for r in results})
     sources = sorted({r["source"] for r in results})
