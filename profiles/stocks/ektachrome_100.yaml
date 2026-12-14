@@ -107,9 +107,14 @@ compression:
   threshold: 0.48
   crosstalk: 0.28
 hue_chroma_gain:
+  # Ektachrome E100 review r4: cooler and cleaner than Provia 100F in both E100 corpora
+  # (blue C50 0.050/0.044 vs 0.041, cyan and yellow lower, highlights less coloured).
   red: 0.08
   magenta: 0.06
-  orange: 0.04
+  orange: -0.10
+  yellow: 0.06
+  cyan: -0.05
+  blue: 0.07
 crossover:
   # Kodak specifies neutral balance, a consistent gray scale, and low D-min
   # whites. E100's character is clean tonal separation, not a blue shadow or
@@ -117,7 +122,7 @@ crossover:
   shadow_cast_a: 0.0
   shadow_cast_b: -0.02
   highlight_cast_a: 0.0
-  highlight_cast_b: 0.01
+  highlight_cast_b: 0.0
   exposure_sensitivity: 0.32
 characteristic_curve:
   # Kodak Ektachrome E100 (E-6): low contrast, low D-min, and extended
