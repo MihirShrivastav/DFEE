@@ -92,6 +92,27 @@ SHEETS = {
         "dye_split": True,
         "log_h_step": 0.1,
     },
+    "astia_100": {
+        "source": "Fujifilm AF3-149E (2003), FUJICHROME ASTIA 100F Professional [RAP100F] Product Information Bulletin, page 8",
+        "page": 7,
+        # 20. Characteristic Curves: gridlines -3.0 at x 105.78 and 1.0 at 280.01 (43.56 per log H), so
+        # the frame's left edge 84.00 is -3.5; D 0.5 at y 349.73 and 3.5 at 219.07 (43.55 per D), so D 0
+        # is 371.51 and D 4 is 197.29. R solid, G dash-dot, B dashed, width 1.0, four Beziers each.
+        "curves_frame": (84.00, 197.29, 280.01, 371.51),
+        "curves_axes": (-3.5, 1.0, 0.0, 4.0),
+        "curve_min_items": 3,
+        "curve_width": 1.0,
+        # B, G, R are ordered by their density at the dense end (path tops D 3.51, 3.45, 3.30).
+        "curve_order_by_dmax": ("blue", "green", "red"),
+        # 23. Spectral Dye Density: gridlines 400..700 nm at x 348.57..525.76 (59.06 per 100 nm), D 1.0
+        # at y 500.35 and 0.5 at 559.88, D 0 at 619.40. The frame is the plot box, 380.1..720.6 nm and
+        # D 0..1.238. The three dyes are separate paths of 5-7 Beziers.
+        "dyes_frame": (336.84, 472.00, 537.95, 619.40),
+        "dyes_axes": (380.14, 720.64, 0.0, 1.238),
+        "dye_width": 1.0,
+        "dye_min_items": 3,
+        "log_h_step": 0.1,
+    },
     "provia_100f": {
         "source": "Fujifilm 163AR0129B (2017), FUJICHROME PROVIA100F Professional [RDP III] Product Information Bulletin (Japanese), page 6",
         "page": 5,
