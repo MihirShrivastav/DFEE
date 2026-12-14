@@ -101,7 +101,8 @@ compared with the Velvia 100 render of the same photo:
 
 - Reversal density from the RVP 50 bulletin: done (`velvia50-reversal-data.md`).
 - References: Openverse register and metrics.
-- Next: colour fit, at most 4 authored rounds on the review set, with a review record.
+- Colour fit: done, r1 kept after 3 rounds (`velvia50-reversal-review-01.md`). Cool families
+  were raised and warm ones lowered. Yellow and orange flags are ruled on there.
 
 ## Source Register
 

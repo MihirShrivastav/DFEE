@@ -117,12 +117,14 @@ compression:
   threshold: 0.42
   crosstalk: 0.40
 hue_chroma_gain:
-  green: 0.11
-  blue: 0.05
+  # Fit r1 (2026-12-14): cool families up, warm down; see velvia50-reversal-review-01.md.
+  green: 0.18
+  blue: 0.20
+  cyan: 0.15
   magenta: 0.05
-  yellow: 0.07
-  red: 0.09
-  orange: 0.06
+  yellow: 0.15
+  red: 0.02
+  orange: -0.08
 crossover:
   # Velvia 50 achieves its look through ultra-high chroma and density while
   # retaining neutral grays from highlights through deep shadows. Red/green
