@@ -21,6 +21,7 @@
     "fuji_eterna_250d":  {"group": "negative", "iso": 250,  "blurb": "Soft cinema color: teal greens, crimson reds", "upgraded": true},
     "ektachrome_100":    {"group": "slide",    "iso": 100,  "blurb": "Clean, cool slide color with bright blues"},
     "kodachrome_64":     {"group": "slide",    "iso": 64,   "blurb": "Rich reds and deep contrast of the classic slide", "upgraded": true},
+    "kodachrome_25":     {"group": "slide",    "iso": 25,   "blurb": "Kodachrome at its finest grain: dense reds, deep blues"},
     "velvia_50":         {"group": "slide",    "iso": 50,   "blurb": "Intense saturation and deep blacks"},
     "velvia_100":        {"group": "slide",    "iso": 100,  "blurb": "Vivid slide color, a touch gentler than Velvia 50"},
     "provia_100f":       {"group": "slide",    "iso": 100,  "blurb": "Neutral, accurate slide color"},

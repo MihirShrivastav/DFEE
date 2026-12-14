@@ -1,0 +1,165 @@
+stock_id: kodachrome_25
+stock_name: Kodak Kodachrome 25
+stock_type: color_reversal
+adaptation:
+  base_iso: 25
+  default_strength: 0.9
+  camera_cast_compensation_sensitivity: 0.6
+  highlight_stress_sensitivity: 0.75
+  shadow_noise_sensitivity: 0.5
+tone_response:
+  toe_strength: 0.56
+  toe_length: 0.26
+  midtone_contrast: 1.11
+  shoulder_strength: 0.70
+  highlight_rolloff_start: 0.70
+  black_density_floor: 0.002
+  # RAW is neutral-developed before film. This keeps Kodachrome's steep tonal
+  # character without applying its full reversal curve twice on that baseline.
+  raw_baseline_strength: 0.82
+  profile_strength_toe_sensitivity: 0.22
+  profile_strength_midtone_sensitivity: 0.16
+  profile_strength_shoulder_sensitivity: 0.25
+  profile_strength_rolloff_sensitivity: 0.06
+  channel_toe_mult:
+  - 1.0
+  - 1.0
+  - 1.2
+  channel_shoulder_mult:
+  - 1.0
+  - 1.0
+  - 1.25
+  channel_midtone_mult:
+  - 1.03
+  - 1.02
+  - 0.95
+color_response:
+  shadow_bias_lab:
+  - -0.08
+  - -0.16
+  - -0.28
+  midtone_bias_lab:
+  - 0.0
+  - 0.22
+  - 0.38
+  highlight_bias_lab:
+  - 0.10
+  - 0.16
+  - 0.22
+  blue_cast_suppression: 0.2
+  green_magenta_stabilization: 0.35
+hue_saturation_response:
+  saturation_boost: 1.05
+  red_orange_midtone_compression: 0.22
+  yellow_green_muting: 0.08
+  cyan_blue_highlight_compression: 0.20
+  neon_compression: 0.6
+  highlight_desaturation: 0.32
+grain:
+  size: 0.22
+  strength: 0.18
+  granularity: 0.0243
+  granularity_source: "Kodachrome 25: Kodachrome 64's fitted G scaled by Kodak E-55 diffuse rms granularity, 9 (K25) against 10 (K64). Not a Print Grain Index."
+  chroma_strength: 0.02
+  peak_zone: lower_mid_to_mid
+  texture_masking: 0.7
+  family: color_reversal_fine
+  target_pgi_35mm_4x6: 30
+  clumpiness: 0.34
+  micro_grit: 0.15
+  layer_correlation: 0.86
+  shadow_response: 0.52
+  midtone_response: 0.82
+  highlight_response: 0.22
+  underexposure_coarsening: 0.20
+  overexposure_smoothing: 0.32
+halation:
+  trigger: specular_only
+  # K-14's rem-jet backing was designed to suppress reflective halos and
+  # preserve sharpness. Leave only a negligible scanner/lens residual.
+  strength: 0.015
+  threshold: 0.88
+  radius_inner: 2
+  radius_outer: 7
+  warm_core:
+  - 1.0
+  - 0.55
+  - 0.2
+  red_fringe:
+  - 0.95
+  - 0.15
+  - 0.05
+chroma_coupling:
+  hi_rolloff_start: 0.72
+  hi_rolloff_rate: 2.8
+  hi_compression: 0.65
+  sh_rolloff_start: 0.16
+  sh_compression: 0.5
+  hi_hue_conv_rad: 0.15
+  hi_hue_conv_str: 0.12
+dye_contamination:
+  r_to_g: 0.0
+  g_to_r: 0.0
+  b_to_g: 0.0
+  b_to_r: 0.0
+  r_to_b: 0.0
+  g_to_b: 0.0
+color_character:
+  highlight_hold_sensitivity: 0.88
+  shadow_retention_sensitivity: 0.52
+  emulsion_density_sensitivity: 0.75
+  palette:
+    range_sensitivity: 0.82
+density:
+  strength: 0.70
+  low_luma_limit: 0.12
+compression:
+  strength: 0.74
+  threshold: 0.42
+  crosstalk: 0.18
+hue_chroma_gain:
+  red: 0.14
+  orange: 0.03
+  blue: 0.08
+  green: -0.05
+crossover:
+  # K-14's separately formed dyes give Kodachrome a distinct palette, but
+  # Kodak documented naturally reproduced subtle colors and scanner-friendly
+  # common dye behavior. Keep the warm density bias restrained, not a grade.
+  shadow_cast_a: -0.01
+  shadow_cast_b: -0.04
+  highlight_cast_a: 0.05
+  highlight_cast_b: 0.08
+  exposure_sensitivity: 0.40
+authored_character:
+  # Kodachrome 25 (starting from Kodachrome 64's palette): dense crimson reds, copper skin, rich golden yellows, deep
+  # ultramarine blues; greens and cyans muted and dark, which makes the reds sing.
+  # Authored starting point for review, not a measurement: see
+  # docs/film-look-development/v2-stock-color-profiles.md.
+  default_edit_json: '{"version":2,"palette":{"red":{"hue":-10.5,"chroma":0.064,"depth":-0.052},"orange":{"hue":-3.0,"chroma":0.064,"depth":-0.026},"yellow":{"hue":-4.5,"chroma":0.064,"depth":-0.026},"green":{"hue":-4.5,"chroma":-0.24,"depth":-0.019},"cyan":{"hue":4.5,"chroma":-0.032,"depth":-0.052},"blue":{"hue":4.5,"chroma":0.064,"depth":-0.078},"magenta":{"hue":-4.5}}}'
+characteristic_curve:
+  # Kodak Kodachrome 64 (KR/PKR, K-14): a distinctly dense, contrast-forward
+  # transparency with deep but graded blacks. Its published sensitometric
+  # curves have substantial toe and shoulder. These parameters are authored
+  # for the developed-input renderer and are not measured film latitude.
+  gamma: 1.38
+  latitude_stops: 7.4
+  toe_onset: 2.15
+  toe_hardness: 1.05
+  shoulder_onset: 1.8
+  shoulder_hardness: 0.92
+  d_min: 0.036
+  d_max: 0.985
+  # Per-channel curve crossover: moderate warm highlights, cool shadows (starting point, review).
+  channel_gamma_mult: [1.03, 1.0, 0.97]
+reversal_density:
+  # Kodak E-55 (June 2009), KODACHROME 25, 64, and 200 Professional Film, page 3: Characteristic Curves (Status A), read from the PDF's vector paths
+  # by tools/reversal_datasheet_data.py. log_h is log10 lux-seconds.
+  log_h: [-1.700, -1.600, -1.500, -1.400, -1.300, -1.200, -1.100, -1.000, -0.900, -0.800, -0.700, -0.600, -0.500, -0.400, -0.300, -0.200, -0.100, 0.000, 0.100, 0.200, 0.300, 0.400, 0.500, 0.600]
+  red: [3.736, 3.682, 3.589, 3.447, 3.278, 3.088, 2.879, 2.660, 2.431, 2.193, 1.953, 1.720, 1.505, 1.313, 1.133, 0.966, 0.814, 0.681, 0.575, 0.481, 0.394, 0.324, 0.270, 0.212]
+  green: [3.410, 3.341, 3.238, 3.093, 2.929, 2.752, 2.559, 2.348, 2.120, 1.889, 1.663, 1.451, 1.255, 1.084, 0.935, 0.800, 0.676, 0.562, 0.475, 0.402, 0.336, 0.282, 0.241, 0.194]
+  blue: [3.313, 3.245, 3.142, 2.989, 2.803, 2.603, 2.400, 2.191, 1.972, 1.756, 1.555, 1.372, 1.209, 1.059, 0.918, 0.786, 0.666, 0.558, 0.469, 0.397, 0.337, 0.290, 0.249, 0.197]
+  # Derived: each layer 1.0 above its own clear film (log H R/G/B -0.344/-0.466/-0.493).
+  aim: [1.212, 1.194, 1.197]
+  # Derived: Status A rows (R, G, B) x dye columns (C, M, Y) from the Spectral-Dye-Density paths.
+  crosstalk: [1.000, 0.208, 0.001, 0.051, 1.000, 0.066, 0.119, 0.275, 1.000]

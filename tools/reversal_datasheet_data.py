@@ -57,6 +57,21 @@ SHEETS = {
         "dyes_axes": (400.0, 700.0, 0.0, 1.0),
         "log_h_step": 0.1,
     },
+    "kodachrome_25": {
+        "source": "Kodak E-55 (June 2009), KODACHROME 25, 64, and 200 Professional Film, page 3",
+        "page": 2,
+        # Characteristic Curves: frame x 86.6..271.1 = log E -2..2 (tick labels -2.0 at 86.5, 2.0 at
+        # 270.8), y 319.9..135.4 = D 0..4.
+        "curves_frame": (86.6, 135.4, 271.1, 319.9),
+        "curves_axes": (-2.0, 2.0, 0.0, 4.0),
+        # R, G, B are ordered by their density at the dense (left) end: R highest (labels on the figure).
+        "curve_order_by_dmax": ("red", "green", "blue"),
+        # Spectral-Dye-Density: x 368.4..552.7 = 400..700 nm; D 0 at y 318.0 and 1.0 at 190.5 (tick
+        # labels), so the frame top 133.7 is D 1.445.
+        "dyes_frame": (368.4, 133.7, 552.7, 318.0),
+        "dyes_axes": (400.0, 700.0, 0.0, 1.445),
+        "log_h_step": 0.1,
+    },
     "ektachrome_100": {
         "source": "Kodak Alaris E-4000 (August 2018), KODAK PROFESSIONAL EKTACHROME Film E100, pages 3-4",
         "page": 2,

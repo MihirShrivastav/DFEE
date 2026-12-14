@@ -35,6 +35,7 @@ STOCKS = {
     "eastman_double_x": ("Eastman", KODAK, "Double-X", "5222", "#2a2a2e", "#ffffff", 46),
     # Kodak reversal
     "ektachrome_100": ("Kodak", ("#161616", "#FAB617"), "Ektachrome", "E100", "#f4c518", "#161616", 40),
+    "kodachrome_25": ("Kodak", KODAK, "Kodachrome", "25", "#6b1d14", "#ffffff", 40),
     "kodachrome_64": ("Kodak", KODAK, "Kodachrome", "64", "#a5111a", "#ffffff", 40),
     # Fuji colour negative
     "superia_400": ("Fujifilm", FUJI, "Superia", "400", "#17643a", "#ffffff"),
