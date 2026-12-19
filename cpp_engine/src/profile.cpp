@@ -285,6 +285,8 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
         "characteristic_curve.shoulder_onset", "characteristic_curve.shoulder_hardness",
         "characteristic_curve.d_min", "characteristic_curve.d_max",
         "negative.toe_start", "negative.toe_span", "negative.shoulder_start", "negative.shoulder_span",
+        // Black-and-white negative stage: scalars of the bw_negative_density block.
+        "bw_negative_density.base_fog", "bw_negative_density.normal_minutes", "bw_negative_density.speed_iso",
     };
     static const std::unordered_set<std::string> kArrayFields{
         "tone_response.channel_toe_mult", "tone_response.channel_shoulder_mult", "tone_response.channel_midtone_mult",
@@ -295,12 +297,16 @@ void validate_native_film_stock_contract(const FilmStockProfile& profile) {
     static const std::unordered_set<std::string> kStringFields{
         "stock_id", "stock_name", "stock_type", "grain.family", "grain.peak_zone", "grain.default_model", "grain.granularity_source", "halation.trigger",
         "authored_character.default_edit_json",
+        "bw_negative_density.reference_developer", "bw_negative_density.grey_weights_source",
     };
     static const std::unordered_set<std::string> kVariableArrayFields{
         "scan.fade_base_oklab",
         // Reversal density stage (slides): data-sheet curves, aim and a 3x3 crosstalk.
         "reversal_density.log_h", "reversal_density.red", "reversal_density.green", "reversal_density.blue",
         "reversal_density.aim", "reversal_density.crosstalk",
+        // Black-and-white negative stage: data-sheet curve family and push table.
+        "bw_negative_density.log_h", "bw_negative_density.development_minutes", "bw_negative_density.density",
+        "bw_negative_density.push_minutes",
         "color_character.palette.anchors",
         "color_character.palette.anchor_weights",
     };

@@ -1,0 +1,3425 @@
+{
+ "register": "register.json",
+ "stock": "tri_x_400",
+ "mono": true,
+ "residual_chroma_max": 4.0,
+ "band_edges": [
+  0.0,
+  0.2,
+  0.4,
+  0.6,
+  0.8,
+  1.0
+ ],
+ "measured": 121,
+ "failed": 0,
+ "stopped_at_time_budget": false,
+ "elapsed_s": 272.5,
+ "dropped_not_mono": 0,
+ "filter_tagged": 10,
+ "counts": {
+  "main": 107,
+  "pushed": 4
+ },
+ "aggregate": {
+  "black_p1": {
+   "median": 0.08467250941472017,
+   "q25": 0.0,
+   "q75": 0.13710023177604486,
+   "n": 107
+  },
+  "black_p5": {
+   "median": 0.149577115554618,
+   "q25": 0.106976392902889,
+   "q75": 0.2068313073883546,
+   "n": 107
+  },
+  "hi_p95": {
+   "median": 0.9491192543991548,
+   "q25": 0.8975468647207331,
+   "q75": 0.9940481562027597,
+   "n": 107
+  },
+  "hi_p99": {
+   "median": 0.9910688966343142,
+   "q25": 0.9669812664762278,
+   "q75": 0.9999999934735462,
+   "n": 107
+  },
+  "top_decile_sep": {
+   "median": 0.09329930776154416,
+   "q25": 0.038008757373190094,
+   "q75": 0.14393593606784238,
+   "n": 107
+  },
+  "mid_slope_25_75": {
+   "median": 0.7947367076692703,
+   "q25": 0.6417425675129007,
+   "q75": 0.96394501572449,
+   "n": 107
+  },
+  "local_gradient": {
+   "median": 0.04328381511574902,
+   "q25": 0.0303380763018333,
+   "q75": 0.05737594230882249,
+   "n": 107
+  },
+  "shadow_gradient_energy": {
+   "median": 0.039475132390098866,
+   "q25": 0.0237631895138959,
+   "q75": 0.05340213844173759,
+   "n": 107
+  },
+  "residual_chroma": {
+   "median": 3.6718749168608705e-06,
+   "q25": 3.4249956056066593e-06,
+   "q75": 0.1358030261728345,
+   "n": 107
+  },
+  "band_occupancy": [
+   {
+    "median": 0.11126117435204837,
+    "q25": 0.04464666394386946,
+    "q75": 0.21043836248395378,
+    "n": 107
+   },
+   {
+    "median": 0.2147665869430419,
+    "q25": 0.1410836393902073,
+    "q75": 0.2795716057939569,
+    "n": 107
+   },
+   {
+    "median": 0.1818940281030445,
+    "q25": 0.12284706023010336,
+    "q75": 0.24065129819123643,
+    "n": 107
+   },
+   {
+    "median": 0.17910269654723304,
+    "q25": 0.1113334562772858,
+    "q75": 0.2484325976966914,
+    "n": 107
+   },
+   {
+    "median": 0.19431584362139917,
+    "q25": 0.11518427668342339,
+    "q75": 0.2932199320434944,
+    "n": 107
+   }
+  ]
+ },
+ "aggregate_pushed": {
+  "black_p1": {
+   "median": 0.1256329101405089,
+   "q25": 0.09692582747976125,
+   "q75": 0.16911062103069782,
+   "n": 4
+  },
+  "black_p5": {
+   "median": 0.23283174129525328,
+   "q25": 0.19532612534364008,
+   "q75": 0.24980562430663228,
+   "n": 4
+  },
+  "hi_p95": {
+   "median": 0.8744831002875836,
+   "q25": 0.8350054401838738,
+   "q75": 0.9164466302115871,
+   "n": 4
+  },
+  "hi_p99": {
+   "median": 0.9776111952463189,
+   "q25": 0.9336449823506272,
+   "q75": 0.9918137115264256,
+   "n": 4
+  },
+  "top_decile_sep": {
+   "median": 0.15231209629278342,
+   "q25": 0.0789506342648725,
+   "q75": 0.2477423680963874,
+   "n": 4
+  },
+  "mid_slope_25_75": {
+   "median": 0.5515903627772428,
+   "q25": 0.46696244115498636,
+   "q75": 0.6201414707952266,
+   "n": 4
+  },
+  "local_gradient": {
+   "median": 0.0302402815662194,
+   "q25": 0.024248891413054988,
+   "q75": 0.03514736307657344,
+   "n": 4
+  },
+  "shadow_gradient_energy": {
+   "median": 0.03228629581507096,
+   "q25": 0.01947457852469562,
+   "q75": 0.049383959910094304,
+   "n": 4
+  },
+  "residual_chroma": {
+   "median": 3.259547934812752e-06,
+   "q25": 3.1123989231184318e-06,
+   "q75": 3.4159627769356017e-06,
+   "n": 4
+  },
+  "band_occupancy": [
+   {
+    "median": 0.030972900390625002,
+    "q25": 0.016097080417530607,
+    "q75": 0.19702818966581892,
+    "n": 4
+   },
+   {
+    "median": 0.18018514092688817,
+    "q25": 0.14989746236689475,
+    "q75": 0.22874801949113843,
+    "n": 4
+   },
+   {
+    "median": 0.22907592773437502,
+    "q25": 0.16983596837492682,
+    "q75": 0.287722408059649,
+    "n": 4
+   },
+   {
+    "median": 0.1538237435821485,
+    "q25": 0.09103533921252928,
+    "q75": 0.27623549330291025,
+    "n": 4
+   },
+   {
+    "median": 0.06683444879777721,
+    "q25": 0.05422142868578015,
+    "q75": 0.19007077185463567,
+    "n": 4
+   }
+  ]
+ },
+ "by_source": {
+  "commons": {
+   "black_p1": {
+    "median": 0.9999999934735462,
+    "q25": 0.9999999934735462,
+    "q75": 0.9999999934735462,
+    "n": 6
+   },
+   "black_p5": {
+    "median": 0.9999999934735462,
+    "q25": 0.9999999934735462,
+    "q75": 0.9999999934735462,
+    "n": 6
+   },
+   "hi_p95": {
+    "median": 0.9999999934735462,
+    "q25": 0.9999999934735462,
+    "q75": 0.9999999934735462,
+    "n": 6
+   },
+   "hi_p99": {
+    "median": 0.9999999934735462,
+    "q25": 0.9999999934735462,
+    "q75": 0.9999999934735462,
+    "n": 6
+   },
+   "top_decile_sep": {
+    "median": 0.0,
+    "q25": 0.0,
+    "q75": 0.0,
+    "n": 6
+   },
+   "mid_slope_25_75": {
+    "median": 0.0,
+    "q25": 0.0,
+    "q75": 0.0,
+    "n": 6
+   },
+   "local_gradient": {
+    "median": 0.0,
+    "q25": 0.0,
+    "q75": 0.0,
+    "n": 6
+   },
+   "shadow_gradient_energy": {
+    "median": 0.0,
+    "q25": 0.0,
+    "q75": 0.0,
+    "n": 6
+   },
+   "residual_chroma": {
+    "median": 3.7273995535313417e-06,
+    "q25": 3.7273995535313417e-06,
+    "q75": 3.7273995535313417e-06,
+    "n": 6
+   },
+   "band_occupancy": [
+    {
+     "median": 0.0,
+     "q25": 0.0,
+     "q75": 0.0,
+     "n": 6
+    },
+    {
+     "median": 0.0,
+     "q25": 0.0,
+     "q75": 0.0,
+     "n": 6
+    },
+    {
+     "median": 0.0,
+     "q25": 0.0,
+     "q75": 0.0,
+     "n": 6
+    },
+    {
+     "median": 0.0,
+     "q25": 0.0,
+     "q75": 0.0,
+     "n": 6
+    },
+    {
+     "median": 1.0,
+     "q25": 1.0,
+     "q75": 1.0,
+     "n": 6
+    }
+   ]
+  },
+  "openverse": {
+   "black_p1": {
+    "median": 0.08467250941472017,
+    "q25": 0.0,
+    "q75": 0.12855780415488874,
+    "n": 101
+   },
+   "black_p5": {
+    "median": 0.149577115554618,
+    "q25": 0.10668067695902776,
+    "q75": 0.19573495947946423,
+    "n": 101
+   },
+   "hi_p95": {
+    "median": 0.9452880353505668,
+    "q25": 0.8975468647207331,
+    "q75": 0.9910688966343142,
+    "n": 101
+   },
+   "hi_p99": {
+    "median": 0.9880873963836092,
+    "q25": 0.9668092407682431,
+    "q75": 0.9999999934735462,
+    "n": 101
+   },
+   "top_decile_sep": {
+    "median": 0.09390046594340762,
+    "q25": 0.04541961880509604,
+    "q75": 0.1537584654336248,
+    "n": 101
+   },
+   "mid_slope_25_75": {
+    "median": 0.797375845080612,
+    "q25": 0.6544233498471612,
+    "q75": 0.9816359543501643,
+    "n": 101
+   },
+   "local_gradient": {
+    "median": 0.0459385918103502,
+    "q25": 0.03161568932729952,
+    "q75": 0.05762148148370968,
+    "n": 101
+   },
+   "shadow_gradient_energy": {
+    "median": 0.03998654266696194,
+    "q25": 0.025169281360192954,
+    "q75": 0.054367153912611065,
+    "n": 101
+   },
+   "residual_chroma": {
+    "median": 3.649606321937808e-06,
+    "q25": 3.4249956056066593e-06,
+    "q75": 0.3230607675355177,
+    "n": 101
+   },
+   "band_occupancy": [
+    {
+     "median": 0.11953602342158859,
+     "q25": 0.051466028877668525,
+     "q75": 0.21935161614520332,
+     "n": 101
+    },
+    {
+     "median": 0.21794120155204025,
+     "q25": 0.15482546909492273,
+     "q75": 0.28007046568627453,
+     "n": 101
+    },
+    {
+     "median": 0.19289426285174358,
+     "q25": 0.13281645569620254,
+     "q75": 0.24472336065573772,
+     "n": 101
+    },
+    {
+     "median": 0.18836280817317363,
+     "q25": 0.13187939110070257,
+     "q75": 0.2526905487804878,
+     "n": 101
+    },
+    {
+     "median": 0.18688348121085596,
+     "q25": 0.112890625,
+     "q75": 0.27931783536585364,
+     "n": 101
+    }
+   ]
+  }
+ },
+ "items": [
+  {
+   "title": "Naples - Quartieri Spagnoli (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.7859839817507106,
+   "hi_p99": 0.9847608552064885,
+   "top_decile_sep": 0.3179816426726615,
+   "mid_slope_25_75": 0.6975099528750643,
+   "local_gradient": 0.04755223414036718,
+   "band_occupancy": [
+    0.31075634057971013,
+    0.3055059523809524,
+    0.22412331780538303,
+    0.11232531055900621,
+    0.04728907867494824
+   ],
+   "shadow_gradient_energy": 0.029527227102123337,
+   "residual_chroma": 0.5400069503083145
+  },
+  {
+   "title": "My Girls, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11491827559830724,
+   "black_p5": 0.24353474066508884,
+   "hi_p95": 0.9581468807735076,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.08436821092231217,
+   "mid_slope_25_75": 0.7120737666082688,
+   "local_gradient": 0.024890411264358148,
+   "band_occupancy": [
+    0.03775390625,
+    0.1847509765625,
+    0.28585693359375,
+    0.2616748046875,
+    0.22996337890625
+   ],
+   "shadow_gradient_energy": 0.030386665743607273,
+   "residual_chroma": 3.5713962722430263e-06
+  },
+  {
+   "title": "Naples - Quartieri Spagnoli 2 (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.810575466444496,
+   "hi_p99": 0.9787861419734557,
+   "top_decile_sep": 0.2890694675898978,
+   "mid_slope_25_75": 0.7148621372603113,
+   "local_gradient": 0.0540937012463028,
+   "band_occupancy": [
+    0.3595967294900222,
+    0.27472976718403547,
+    0.20256721175166298,
+    0.1103416019955654,
+    0.05276468957871397
+   ],
+   "shadow_gradient_energy": 0.033842928471948724,
+   "residual_chroma": 0.5824370635590875
+  },
+  {
+   "title": "The Boats of Kotor (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city",
+    "vehicle",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.13440923051771406,
+   "hi_p95": 0.9219060107593575,
+   "hi_p99": 0.9851036453012394,
+   "top_decile_sep": 0.1585414411295497,
+   "mid_slope_25_75": 0.71614437939688,
+   "local_gradient": 0.06634863731571869,
+   "band_occupancy": [
+    0.19180175391974488,
+    0.3970937786045413,
+    0.1674786665485576,
+    0.13271030796940975,
+    0.11091549295774648
+   ],
+   "shadow_gradient_energy": 0.04686507888935343,
+   "residual_chroma": 3.4363120661647386e-06
+  },
+  {
+   "title": "Kotor Motion (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11491827559830724,
+   "black_p5": 0.1912512983834251,
+   "hi_p95": 0.9158314606550066,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.09390046594340762,
+   "mid_slope_25_75": 0.9205909240778722,
+   "local_gradient": 0.06882106662491401,
+   "band_occupancy": [
+    0.05654274004683841,
+    0.23586797423887587,
+    0.1818940281030445,
+    0.232903981264637,
+    0.29279127634660423
+   ],
+   "shadow_gradient_energy": 0.06690120548621896,
+   "residual_chroma": 3.4136697976520486e-06
+  },
+  {
+   "title": "Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.4377090091546685,
+   "local_gradient": 0.030597129149577133,
+   "band_occupancy": [
+    0.21935161614520332,
+    0.13423844686369737,
+    0.12055341915061354,
+    0.1331551992874638,
+    0.392701318553022
+   ],
+   "shadow_gradient_energy": 0.018701446056484945,
+   "residual_chroma": 0.3230607675355177
+  },
+  {
+   "title": "Cassino - Pool (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16375794590570905,
+   "black_p5": 0.23075046682656053,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9731459266841492,
+   "top_decile_sep": 0.10320238677616356,
+   "mid_slope_25_75": 0.7931237078321487,
+   "local_gradient": 0.05450052903360277,
+   "band_occupancy": [
+    0.024365115571776157,
+    0.2482816301703163,
+    0.2605307177615572,
+    0.2541704683698297,
+    0.21265206812652068
+   ],
+   "shadow_gradient_energy": 0.06028469877550928,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "Girl Walking Dog. Minneapolis. Leica M6, Tri-x 400. 21120002",
+   "source": "openverse",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.24353474066508884,
+   "black_p5": 0.27274099897138065,
+   "hi_p95": 0.9219060107593575,
+   "hi_p99": 0.9370488926020886,
+   "top_decile_sep": 0.018178901948357473,
+   "mid_slope_25_75": 0.9890639772656314,
+   "local_gradient": 0.03205582734965648,
+   "band_occupancy": [
+    0.0010845588235294118,
+    0.2372095588235294,
+    0.1575110294117647,
+    0.09049632352941177,
+    0.5136985294117647
+   ],
+   "shadow_gradient_energy": 0.03545592871565702,
+   "residual_chroma": 3.4363120661647386e-06
+  },
+  {
+   "title": "'Please' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.1301621154988517,
+   "mid_slope_25_75": 0.8978772334516645,
+   "local_gradient": 0.05612892914063175,
+   "band_occupancy": [
+    0.14113101750547047,
+    0.23136966630196937,
+    0.20410284463894968,
+    0.2545473194748359,
+    0.16884915207877463
+   ],
+   "shadow_gradient_energy": 0.043154007535629195,
+   "residual_chroma": 3.4814852844883272e-06
+  },
+  {
+   "title": "Dmitry Samarov - Hack - TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11491827559830724,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.03584649961522257,
+   "mid_slope_25_75": 0.9889037413373621,
+   "local_gradient": 0.035981434608737844,
+   "band_occupancy": [
+    0.19296875,
+    0.3317569444444444,
+    0.15269097222222222,
+    0.13472569444444443,
+    0.1878576388888889
+   ],
+   "shadow_gradient_energy": 0.01978103898461056,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Young Man's Blues - TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "portrait",
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.008931096839231989,
+   "mid_slope_25_75": 1.372656258518158,
+   "local_gradient": 0.05763243023338368,
+   "band_occupancy": [
+    0.31899960063897764,
+    0.0937400159744409,
+    0.07306060303514376,
+    0.23865814696485624,
+    0.2755416333865815
+   ],
+   "shadow_gradient_energy": 0.0397295761278055,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "I Prefer, Occupy Wall Street, Zuccotti Park, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12855780415488874,
+   "black_p5": 0.16375794590570905,
+   "hi_p95": 0.8853053082647973,
+   "hi_p99": 0.9880873963836092,
+   "top_decile_sep": 0.17402384605187549,
+   "mid_slope_25_75": 0.6544233498471612,
+   "local_gradient": 0.040481873534921387,
+   "band_occupancy": [
+    0.07788818359375,
+    0.21146728515625,
+    0.30044677734375,
+    0.29730712890625,
+    0.112890625
+   ],
+   "shadow_gradient_energy": 0.04261526721197974,
+   "residual_chroma": 3.299886633905866e-06
+  },
+  {
+   "title": "70 Pine Street, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.8545136499470242,
+   "hi_p99": 0.9671532921842124,
+   "top_decile_sep": 0.15935705961183733,
+   "mid_slope_25_75": 0.9151030968059967,
+   "local_gradient": 0.03894715407869419,
+   "band_occupancy": [
+    0.18417108883647798,
+    0.26640625,
+    0.23603822720125786,
+    0.20641705974842767,
+    0.10696737421383648
+   ],
+   "shadow_gradient_energy": 0.03186477994629509,
+   "residual_chroma": 3.1851138248455e-06
+  },
+  {
+   "title": "Gaia Street Art in LES on Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.2090360851544455,
+   "hi_p95": 0.8327938123094925,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.2853118889983749,
+   "mid_slope_25_75": 0.34016332374750635,
+   "local_gradient": 0.046368410252803874,
+   "band_occupancy": [
+    0.04444525761124122,
+    0.1818757318501171,
+    0.5610399590163935,
+    0.15520711358313818,
+    0.05743193793911007
+   ],
+   "shadow_gradient_energy": 0.06292475689357613,
+   "residual_chroma": 3.1041553149007867e-06
+  },
+  {
+   "title": "'3282' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.8730212855775503,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.1537584654336248,
+   "mid_slope_25_75": 0.7947367076692703,
+   "local_gradient": 0.05933965848679205,
+   "band_occupancy": [
+    0.263456157822355,
+    0.3349575567885427,
+    0.15730861036025356,
+    0.14464678079701554,
+    0.0996308942318332
+   ],
+   "shadow_gradient_energy": 0.03353171193431854,
+   "residual_chroma": 3.2540991776937663e-06
+  },
+  {
+   "title": "'Ocean Fog' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.20462652962226371,
+   "black_p5": 0.2519647482199762,
+   "hi_p95": 0.9491192543991548,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.009041937757262142,
+   "mid_slope_25_75": 0.8424273230204731,
+   "local_gradient": 0.007551575332865367,
+   "band_occupancy": [
+    0.00759174944812362,
+    0.15482546909492273,
+    0.1296564569536424,
+    0.1446433498896247,
+    0.5632829746136865
+   ],
+   "shadow_gradient_energy": 0.01605891277530878,
+   "residual_chroma": 3.5377466964167563e-06
+  },
+  {
+   "title": "'Exit' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.690814361745465,
+   "mid_slope_25_75": 0.11188745289017715,
+   "local_gradient": 0.02174585260760438,
+   "band_occupancy": [
+    0.7613753801635811,
+    0.15091755986653674,
+    0.01343859804529483,
+    0.009072253225854076,
+    0.06519620869873329
+   ],
+   "shadow_gradient_energy": 0.011055025560357767,
+   "residual_chroma": 3.6718749168608705e-06
+  },
+  {
+   "title": "In Motion -TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.09692582747976125,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.05088073907439139,
+   "mid_slope_25_75": 1.444150230423966,
+   "local_gradient": 0.04903303352552,
+   "band_occupancy": [
+    0.34406099899057646,
+    0.13342343624033765,
+    0.07135066289995867,
+    0.11484733315719231,
+    0.3363175687119349
+   ],
+   "shadow_gradient_energy": 0.024986114089455596,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "'2800A' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1776377719172259,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9340252383495988,
+   "top_decile_sep": 0.02427841749138593,
+   "mid_slope_25_75": 0.8179863466291046,
+   "local_gradient": 0.023628559540447056,
+   "band_occupancy": [
+    0.050008119998818906,
+    0.15779003159417723,
+    0.11844125549945375,
+    0.1805666282812177,
+    0.4931939646263324
+   ],
+   "shadow_gradient_energy": 0.030511833544997098,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "Casino - Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.9951391714308336,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.058689102405648286,
+   "mid_slope_25_75": 1.0897426881999777,
+   "local_gradient": 0.06705690993323093,
+   "band_occupancy": [
+    0.1984375,
+    0.1548492431640625,
+    0.150238037109375,
+    0.2463226318359375,
+    0.250152587890625
+   ],
+   "shadow_gradient_energy": 0.06700255013002361,
+   "residual_chroma": 1.4658905670802036
+  },
+  {
+   "title": "kodak tri-x 400 - 004-Edit",
+   "source": "openverse",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.14478795444392764,
+   "black_p5": 0.1684161239007182,
+   "hi_p95": 0.8668630696559106,
+   "hi_p99": 0.9880873963836092,
+   "top_decile_sep": 0.16776856800328943,
+   "mid_slope_25_75": 0.9805199152685196,
+   "local_gradient": 0.05127707247559477,
+   "band_occupancy": [
+    0.14261563231850116,
+    0.3128183548009368,
+    0.14930840163934425,
+    0.25298594847775174,
+    0.14227166276346603
+   ],
+   "shadow_gradient_energy": 0.033500268037202234,
+   "residual_chroma": 3.231145040761452e-06
+  },
+  {
+   "title": "kodak tri-x 400 - 003-Edit",
+   "source": "openverse",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16375794590570905,
+   "black_p5": 0.20462652962226371,
+   "hi_p95": 0.9791293496198366,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.08720958521171662,
+   "mid_slope_25_75": 0.7039670814997583,
+   "local_gradient": 0.06624579760596407,
+   "band_occupancy": [
+    0.04444525761124122,
+    0.1643406030444965,
+    0.1648748536299766,
+    0.3754830210772834,
+    0.25085626463700234
+   ],
+   "shadow_gradient_energy": 0.06286817156461466,
+   "residual_chroma": 3.649606321937808e-06
+  },
+  {
+   "title": "kodak tri-x 400 - 002-Edit",
+   "source": "openverse",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.13440923051771406,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.9761387842948419,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.03584649961522257,
+   "mid_slope_25_75": 0.5487548655782524,
+   "local_gradient": 0.06986502774232042,
+   "band_occupancy": [
+    0.06261343676814989,
+    0.08471531030444965,
+    0.11588846604215457,
+    0.406989168618267,
+    0.32979361826697895
+   ],
+   "shadow_gradient_energy": 0.08368859857510305,
+   "residual_chroma": 3.638459287926889e-06
+  },
+  {
+   "title": "'Tom' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.1684161239007182,
+   "hi_p95": 0.9731459266841492,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.07815519450103126,
+   "mid_slope_25_75": 0.9203745455586414,
+   "local_gradient": 0.04423871445056641,
+   "band_occupancy": [
+    0.07212816455696203,
+    0.1666376582278481,
+    0.13281645569620254,
+    0.22125791139240505,
+    0.40715981012658226
+   ],
+   "shadow_gradient_energy": 0.06138070684907194,
+   "residual_chroma": 3.6273037146059827e-06
+  },
+  {
+   "title": "Wicked TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.09692582747976125,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.08416853281853953,
+   "mid_slope_25_75": 0.9473701161804604,
+   "local_gradient": 0.06586186943165054,
+   "band_occupancy": [
+    0.3115799753289474,
+    0.20526058799342106,
+    0.19577508223684212,
+    0.14459035773026316,
+    0.1427939967105263
+   ],
+   "shadow_gradient_energy": 0.04974039497427204,
+   "residual_chroma": 3.7052146875286643e-06
+  },
+  {
+   "title": "Inescapable Rhythms -TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.05088073907439139,
+   "mid_slope_25_75": 0.7970566941136101,
+   "local_gradient": 0.05679389505934914,
+   "band_occupancy": [
+    0.10389428336980307,
+    0.07483588621444201,
+    0.12371102297592998,
+    0.14602707877461707,
+    0.5515317286652078
+   ],
+   "shadow_gradient_energy": 0.08518554199268767,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Piney Woods TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "landscape",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.09329930776154416,
+   "mid_slope_25_75": 0.5590952529505511,
+   "local_gradient": 0.06515676972861624,
+   "band_occupancy": [
+    0.5836880054992468,
+    0.16551489623096838,
+    0.07013733491290422,
+    0.050341509075219754,
+    0.13031825428166088
+   ],
+   "shadow_gradient_energy": 0.030917832217164678,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "American Society for Quality TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.09692582747976125,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.00595183727078652,
+   "mid_slope_25_75": 1.0994850049407963,
+   "local_gradient": 0.0583091053435652,
+   "band_occupancy": [
+    0.13041440217391304,
+    0.11514945652173914,
+    0.24396739130434783,
+    0.19439198369565217,
+    0.31607676630434783
+   ],
+   "shadow_gradient_energy": 0.07733801528739737,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "375 Lexington and Chrysler Building, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.9279705707325966,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.1334637313062782,
+   "mid_slope_25_75": 0.9934418449629876,
+   "local_gradient": 0.05140249824643122,
+   "band_occupancy": [
+    0.1244717963836478,
+    0.46279481132075473,
+    0.07554785770440252,
+    0.1885342963836478,
+    0.14865123820754716
+   ],
+   "shadow_gradient_energy": 0.016811700145897474,
+   "residual_chroma": 3.4589170922372838e-06
+  },
+  {
+   "title": "Chrysler Building, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.9521308389754415,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.12390367241369715,
+   "mid_slope_25_75": 0.45332579001185574,
+   "local_gradient": 0.05766355833788642,
+   "band_occupancy": [
+    0.3826356132075472,
+    0.37765084512578617,
+    0.0735971894654088,
+    0.04142590408805032,
+    0.12469044811320755
+   ],
+   "shadow_gradient_energy": 0.025169281360192954,
+   "residual_chroma": 3.5489720866873507e-06
+  },
+  {
+   "title": "Empire State Building, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.906700685712002,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.1395345062557355,
+   "mid_slope_25_75": 0.7538427611680459,
+   "local_gradient": 0.05651445438038921,
+   "band_occupancy": [
+    0.06858526357827475,
+    0.20486970846645366,
+    0.227109125399361,
+    0.3249700479233227,
+    0.17446585463258785
+   ],
+   "shadow_gradient_energy": 0.07330713701194005,
+   "residual_chroma": 3.3796357539193943e-06
+  },
+  {
+   "title": "Central Park, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "sky"
+   ],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15433999280125654,
+   "black_p5": 0.26861827523126264,
+   "hi_p95": 0.7857637531721932,
+   "hi_p99": 0.842119447827538,
+   "top_decile_sep": 0.09129507327739061,
+   "mid_slope_25_75": 0.5589344824826786,
+   "local_gradient": 0.025382378702409048,
+   "band_occupancy": [
+    0.0206103515625,
+    0.1968310546875,
+    0.25175537109375,
+    0.49395263671875,
+    0.0368505859375
+   ],
+   "shadow_gradient_energy": 0.04104364959362219,
+   "residual_chroma": 2.9288554767336384e-06
+  },
+  {
+   "title": "Clouds, St. Michaels, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.13979123303437566,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.9521308389754415,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.0935220319135811,
+   "mid_slope_25_75": 0.880279520246717,
+   "local_gradient": 0.018273300361763976,
+   "band_occupancy": [
+    0.08472821821036107,
+    0.2868009222919937,
+    0.2496443288854003,
+    0.19506475667189954,
+    0.18376177394034537
+   ],
+   "shadow_gradient_energy": 0.00868746577075212,
+   "residual_chroma": 3.5489720866873507e-06
+  },
+  {
+   "title": "One Madison Park, NYC, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.1684161239007182,
+   "black_p5": 0.21778650104232838,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.05393628393658301,
+   "mid_slope_25_75": 0.5513162280025653,
+   "local_gradient": 0.029168296173704904,
+   "band_occupancy": [
+    0.03045767716535433,
+    0.12600885826771654,
+    0.32082923228346455,
+    0.32638779527559053,
+    0.19631643700787402
+   ],
+   "shadow_gradient_energy": 0.03378066366969652,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Empire State Building, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.2221287419254177,
+   "hi_p95": 0.9731459266841492,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.041917317227318174,
+   "mid_slope_25_75": 0.8037624357328709,
+   "local_gradient": 0.03509818443002975,
+   "band_occupancy": [
+    0.04133544921875,
+    0.10897216796875,
+    0.206396484375,
+    0.103984375,
+    0.5393115234375
+   ],
+   "shadow_gradient_energy": 0.07440489085951064,
+   "residual_chroma": 3.6273037146059827e-06
+  },
+  {
+   "title": "'Alexandria' / Pentax K1000: 50mm (f/2.0) / Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.857605165328036,
+   "hi_p99": 0.9340252383495988,
+   "top_decile_sep": 0.11683255268838866,
+   "mid_slope_25_75": 0.5467524312240946,
+   "local_gradient": 0.03448458320033432,
+   "band_occupancy": [
+    0.06195520581113802,
+    0.09226316585956416,
+    0.13742055084745763,
+    0.4106726694915254,
+    0.29768840799031476
+   ],
+   "shadow_gradient_energy": 0.05848381311270961,
+   "residual_chroma": 3.196637120345014e-06
+  },
+  {
+   "title": "'Kodak Tri-X 400' of Canada Line Arriving at Bridgeport Station",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "vehicle",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9791293496198366,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.15477774317652682,
+   "mid_slope_25_75": 0.8608214962985021,
+   "local_gradient": 0.06077060629119111,
+   "band_occupancy": [
+    0.3836090087890625,
+    0.2249176025390625,
+    0.1693939208984375,
+    0.102239990234375,
+    0.1198394775390625
+   ],
+   "shadow_gradient_energy": 0.03431128511206717,
+   "residual_chroma": 3.694109774960094e-06
+  },
+  {
+   "title": "The Backup Sea King in Kodak Tri-X 400 Tones",
+   "source": "openverse",
+   "subjects": [
+    "city",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.26861827523126264,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.15788054564600817,
+   "mid_slope_25_75": 0.4881349306555747,
+   "local_gradient": 0.03652301506258735,
+   "band_occupancy": [
+    0.030023193359375,
+    0.10093994140625,
+    0.237335205078125,
+    0.49234619140625,
+    0.13935546875
+   ],
+   "shadow_gradient_energy": 0.059398236353133786,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Dedicated to all the Kodak TRI-X 400 fans out there",
+   "source": "openverse",
+   "subjects": [
+    "landscape",
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.2090360851544455,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.05088073907439139,
+   "mid_slope_25_75": 0.9816359543501643,
+   "local_gradient": 0.034356872454853214,
+   "band_occupancy": [
+    0.0448480702764977,
+    0.1818368375576037,
+    0.33016633064516127,
+    0.07175619239631337,
+    0.371392569124424
+   ],
+   "shadow_gradient_energy": 0.052503272466323726,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "WWII German Cemetery in Caira, near Cassino, Italy (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.12855780415488874,
+   "hi_p95": 0.9154836885987763,
+   "hi_p99": 0.9517857162600806,
+   "top_decile_sep": 0.08835758276452121,
+   "mid_slope_25_75": 1.095658857006962,
+   "local_gradient": 0.03718051770616043,
+   "band_occupancy": [
+    0.14682472153465345,
+    0.36141321163366336,
+    0.15840037128712872,
+    0.07337175123762377,
+    0.2599899443069307
+   ],
+   "shadow_gradient_energy": 0.049515716244850475,
+   "residual_chroma": 0.5675287657574714
+  },
+  {
+   "title": "Dinner Will Be Served (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.15906639817048582,
+   "hi_p95": 0.9671532921842124,
+   "hi_p99": 0.9791293496198366,
+   "top_decile_sep": 0.042080457017747985,
+   "mid_slope_25_75": 0.6528188846563859,
+   "local_gradient": 0.04625948121514351,
+   "band_occupancy": [
+    0.06427839578454332,
+    0.14451112412177985,
+    0.37013685597189694,
+    0.20593530444964872,
+    0.21513831967213115
+   ],
+   "shadow_gradient_energy": 0.0719281474759063,
+   "residual_chroma": 3.6049667673203797e-06
+  },
+  {
+   "title": "Imaginary Window into An Imaginary Soul - TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "landscape",
+    "vehicle"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.09939927280060934,
+   "mid_slope_25_75": 1.0797781145880807,
+   "local_gradient": 0.04083018062266499,
+   "band_occupancy": [
+    0.4201826568455224,
+    0.1669320567215596,
+    0.09300637278570524,
+    0.17245216986333267,
+    0.14742674378388004
+   ],
+   "shadow_gradient_energy": 0.02472857499463978,
+   "residual_chroma": 3.7052146875286643e-06
+  },
+  {
+   "title": "File:Tri-x 400 grain2NoProfile.png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.9999999934735462,
+   "black_p5": 0.9999999934735462,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.0,
+   "local_gradient": 0.0,
+   "band_occupancy": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "shadow_gradient_energy": 0.0,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "File:\u0414\u044b\u043c\u043e\u0432\u0430\u044f \u0437\u0430\u0432\u0435\u0441\u0430 Smoke shroud (48963464296).png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.835905244813697,
+   "hi_p99": 0.9127904082618296,
+   "top_decile_sep": 0.13334993353502067,
+   "mid_slope_25_75": 0.7431762652332565,
+   "local_gradient": 0.009143049782314528,
+   "band_occupancy": [
+    0.13890518707482993,
+    0.4052565192743764,
+    0.20208120748299319,
+    0.17256519274376417,
+    0.08119189342403628
+   ],
+   "shadow_gradient_energy": 0.0038958087490955588,
+   "residual_chroma": 3.1157528505656238e-06
+  },
+  {
+   "title": "File:Tri-x 400 grain1.png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.9999999934735462,
+   "black_p5": 0.9999999934735462,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.0,
+   "local_gradient": 0.0,
+   "band_occupancy": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "shadow_gradient_energy": 0.0,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "File:Tri-x 400 grain1NoProfile.png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.9999999934735462,
+   "black_p5": 0.9999999934735462,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.0,
+   "local_gradient": 0.0,
+   "band_occupancy": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "shadow_gradient_energy": 0.0,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "File:Tri-x 400 grain2.png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.9999999934735462,
+   "black_p5": 0.9999999934735462,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.0,
+   "local_gradient": 0.0,
+   "band_occupancy": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "shadow_gradient_energy": 0.0,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "File:Tri-x 400 grain2NoProfile.png",
+   "source": "commons",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.9999999934735462,
+   "black_p5": 0.9999999934735462,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.0,
+   "local_gradient": 0.0,
+   "band_occupancy": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "shadow_gradient_energy": 0.0,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "The arcade - Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15906639817048582,
+   "black_p5": 0.3289692791902611,
+   "hi_p95": 0.9127904082618296,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.15814291138906267,
+   "mid_slope_25_75": 0.4689367163091658,
+   "local_gradient": 0.037781784520105596,
+   "band_occupancy": [
+    0.013648034037558685,
+    0.11137030516431926,
+    0.26379107981220656,
+    0.4724801936619718,
+    0.13871038732394367
+   ],
+   "shadow_gradient_energy": 0.038371481175548484,
+   "residual_chroma": 3.4023345851736536e-06
+  },
+  {
+   "title": "Marina City (Corn Cobs), Chicago, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.8296794708935323,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.5687187621120873,
+   "mid_slope_25_75": 0.11009882813529143,
+   "local_gradient": 0.059651897155275635,
+   "band_occupancy": [
+    0.7007429897314376,
+    0.19491755529225907,
+    0.027033965244865718,
+    0.023916370458135862,
+    0.05338911927330174
+   ],
+   "shadow_gradient_energy": 0.05660002858314849,
+   "residual_chroma": 3.092546902351629e-06
+  },
+  {
+   "title": "Flatiron Building, NYC, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.9671532921842124,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.06006976159110844,
+   "mid_slope_25_75": 0.7152704115799219,
+   "local_gradient": 0.05661738919654265,
+   "band_occupancy": [
+    0.08825541338582678,
+    0.14845718503937008,
+    0.33114173228346455,
+    0.2089517716535433,
+    0.22319389763779526
+   ],
+   "shadow_gradient_energy": 0.08056024522858635,
+   "residual_chroma": 3.6049667673203797e-06
+  },
+  {
+   "title": "Bergdorf Goodman Windows, Kodak Tri-X 400 Pushed to 1600",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.21342250571902163,
+   "black_p5": 0.24353474066508884,
+   "hi_p95": 0.8514193358544341,
+   "hi_p99": 0.9641534938583236,
+   "top_decile_sep": 0.21332911930817622,
+   "mid_slope_25_75": 0.544246243071807,
+   "local_gradient": 0.03529489901620452,
+   "band_occupancy": [
+    0.002557266982622433,
+    0.3244989139020537,
+    0.395623518957346,
+    0.203663112164297,
+    0.07365718799368089
+   ],
+   "shadow_gradient_energy": 0.023528942036519736,
+   "residual_chroma": 3.173580071913363e-06
+  },
+  {
+   "title": "\u6c60\u888b\u897f\u53e3\u516c\u5712 Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.149577115554618,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.9551400440214246,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.14334497198534946,
+   "mid_slope_25_75": 0.7489780278372639,
+   "local_gradient": 0.053730857565151106,
+   "band_occupancy": [
+    0.0968494404582632,
+    0.2630436708300115,
+    0.3032708831605988,
+    0.2193580771842797,
+    0.11747792836684678
+   ],
+   "shadow_gradient_energy": 0.046385312696815784,
+   "residual_chroma": 3.560188598990804e-06
+  },
+  {
+   "title": "Manny (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.9063522334082915,
+   "hi_p99": 0.975795366795427,
+   "top_decile_sep": 0.26981113739529405,
+   "mid_slope_25_75": 0.558603348359458,
+   "local_gradient": 0.03482962871388061,
+   "band_occupancy": [
+    0.25280669524392735,
+    0.4234953467449895,
+    0.16458385309171183,
+    0.07988402773052701,
+    0.07923007718884428
+   ],
+   "shadow_gradient_energy": 0.018551363899251,
+   "residual_chroma": 0.5495040260401403
+  },
+  {
+   "title": "Stone ship (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [
+    "vehicle"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11491827559830724,
+   "black_p5": 0.15906639817048582,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.10619524438685624,
+   "mid_slope_25_75": 0.8594637309642206,
+   "local_gradient": 0.053204550391670054,
+   "band_occupancy": [
+    0.08782567330210773,
+    0.2739900468384075,
+    0.23203307962529274,
+    0.2023528981264637,
+    0.20379830210772834
+   ],
+   "shadow_gradient_energy": 0.04225071653386278,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "\u6c60\u888b\u897f\u53e3\u516c\u5712 Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.18674120037930622,
+   "black_p5": 0.24353474066508884,
+   "hi_p95": 0.8234419955796484,
+   "hi_p99": 0.9249395333601158,
+   "top_decile_sep": 0.12971462003792156,
+   "mid_slope_25_75": 0.7550285538674126,
+   "local_gradient": 0.025425632275979757,
+   "band_occupancy": [
+    0.01826630643399179,
+    0.23923731065639117,
+    0.10102016712433932,
+    0.5574785189122154,
+    0.08399769687306227
+   ],
+   "shadow_gradient_energy": 0.025076549408768616,
+   "residual_chroma": 3.069297341690901e-06
+  },
+  {
+   "title": "\u5fa1\u8336\u30ce\u6c34\u6a4b Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12855780415488874,
+   "black_p5": 0.21778650104232838,
+   "hi_p95": 0.7762740262659842,
+   "hi_p99": 0.8514193358544341,
+   "top_decile_sep": 0.10379123647244826,
+   "mid_slope_25_75": 0.6501053667476585,
+   "local_gradient": 0.017966231247244186,
+   "band_occupancy": [
+    0.040068503262763164,
+    0.2208233678802374,
+    0.23701538370685327,
+    0.4737834765405852,
+    0.028309268609560928
+   ],
+   "shadow_gradient_energy": 0.020309364353457943,
+   "residual_chroma": 2.8934834658298826e-06
+  },
+  {
+   "title": "\u5fa1\u8336\u30ce\u6c34 Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.8606938971172283,
+   "hi_p99": 0.9127904082618296,
+   "top_decile_sep": 0.08622820409013987,
+   "mid_slope_25_75": 0.877077699430261,
+   "local_gradient": 0.04796334238929194,
+   "band_occupancy": [
+    0.12341290932175865,
+    0.20457229751675673,
+    0.1946031535122686,
+    0.29621386600525584,
+    0.1811977736439602
+   ],
+   "shadow_gradient_energy": 0.05315064403524188,
+   "residual_chroma": 3.2081500675439314e-06
+  },
+  {
+   "title": "Two Guggenheims, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1776377719172259,
+   "black_p5": 0.332889981838499,
+   "hi_p95": 0.9880873963836092,
+   "hi_p99": 0.9880873963836092,
+   "top_decile_sep": 0.005969763230413427,
+   "mid_slope_25_75": 0.5117586310070095,
+   "local_gradient": 0.02403117115926626,
+   "band_occupancy": [
+    0.012939760220125785,
+    0.06889740566037736,
+    0.12198309748427673,
+    0.09392197327044025,
+    0.7022577633647799
+   ],
+   "shadow_gradient_energy": 0.048403903217368954,
+   "residual_chroma": 3.6829965413508743e-06
+  },
+  {
+   "title": "pas de deux TRI-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.014896348172306784,
+   "mid_slope_25_75": 0.9154364048064014,
+   "local_gradient": 0.052615836824912866,
+   "band_occupancy": [
+    0.21073190789473684,
+    0.24063322368421053,
+    0.17289884868421052,
+    0.2334498355263158,
+    0.14228618421052633
+   ],
+   "shadow_gradient_energy": 0.054367153912611065,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-6",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.03827313607535347,
+   "black_p5": 0.2029292766529824,
+   "hi_p95": 0.9452880353505668,
+   "hi_p99": 0.9907589401873591,
+   "top_decile_sep": 0.09932760030170562,
+   "mid_slope_25_75": 0.612907142625245,
+   "local_gradient": 0.061363174609859496,
+   "band_occupancy": [
+    0.0493395618556701,
+    0.11058634020618557,
+    0.2680444587628866,
+    0.3543943298969072,
+    0.2176353092783505
+   ],
+   "shadow_gradient_energy": 0.060578293838423024,
+   "residual_chroma": 0.9206496866580623
+  },
+  {
+   "title": "\u6c60\u888b\u897f\u53e3\u516c\u5712 Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.20462652962226371,
+   "black_p5": 0.34458381826887613,
+   "hi_p95": 0.7794404747268089,
+   "hi_p99": 0.8171926856612102,
+   "top_decile_sep": 0.06317543399359449,
+   "mid_slope_25_75": 0.47411111920314664,
+   "local_gradient": 0.03725878441527891,
+   "band_occupancy": [
+    0.00902796232320548,
+    0.11193049281011014,
+    0.5348052676646884,
+    0.32407284377122275,
+    0.020163433430773318
+   ],
+   "shadow_gradient_energy": 0.04059078668004637,
+   "residual_chroma": 2.905286080825488e-06
+  },
+  {
+   "title": "First Trial, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.1702511903919146,
+   "local_gradient": 0.01442249350538076,
+   "band_occupancy": [
+    0.11126117435204837,
+    0.03162046862606384,
+    0.00915028476286435,
+    0.011994340472056081,
+    0.8359737317869673
+   ],
+   "shadow_gradient_energy": 0.043167181267649415,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "\u96fb\u5f71\u516c\u5712 \u897f\u9580\u753a Taipei, Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9219060107593575,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.12410461629477398,
+   "mid_slope_25_75": 0.9124157304788999,
+   "local_gradient": 0.06009102523095091,
+   "band_occupancy": [
+    0.15246405055068354,
+    0.2147665869430419,
+    0.21002746035964212,
+    0.24602120057873447,
+    0.17672070156789796
+   ],
+   "shadow_gradient_energy": 0.04407151517588691,
+   "residual_chroma": 3.4363120661647386e-06
+  },
+  {
+   "title": "Grooming Teo (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1912512983834251,
+   "black_p5": 0.22644986327406913,
+   "hi_p95": 0.8818880154936224,
+   "hi_p99": 0.975795366795427,
+   "top_decile_sep": 0.13402934755841966,
+   "mid_slope_25_75": 0.7459780311971568,
+   "local_gradient": 0.030977523414269105,
+   "band_occupancy": [
+    0.016110177261613692,
+    0.3848181540342298,
+    0.2453468826405868,
+    0.20686888753056235,
+    0.14685589853300735
+   ],
+   "shadow_gradient_energy": 0.021847237784301764,
+   "residual_chroma": 0.5798909755501866
+  },
+  {
+   "title": "Stables - Grey horse 2 (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.07059352725954837,
+   "black_p5": 0.10727210884675024,
+   "hi_p95": 0.8541611992485428,
+   "hi_p99": 0.9397241162934354,
+   "top_decile_sep": 0.19565724434768994,
+   "mid_slope_25_75": 0.7449421388493291,
+   "local_gradient": 0.034526661681516496,
+   "band_occupancy": [
+    0.28453967524509804,
+    0.28007046568627453,
+    0.22876838235294117,
+    0.13211167279411765,
+    0.07450980392156863
+   ],
+   "shadow_gradient_energy": 0.023196143625057557,
+   "residual_chroma": 0.5767998020101891
+  },
+  {
+   "title": "\u5fa1\u8336\u30ce\u6c34 Tokyo, Japan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.876096321059849,
+   "hi_p99": 0.906700685712002,
+   "top_decile_sep": 0.06147843541498266,
+   "mid_slope_25_75": 1.1344758822230774,
+   "local_gradient": 0.06660929912745676,
+   "band_occupancy": [
+    0.2371740927746774,
+    0.16960093896713616,
+    0.0892240233855966,
+    0.30204919242920836,
+    0.20195175244338145
+   ],
+   "shadow_gradient_energy": 0.06315153003728502,
+   "residual_chroma": 3.265561051681385e-06
+  },
+  {
+   "title": "\u96fb\u5f71\u516c\u5712 \u897f\u9580\u753a Taipei, Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.8975468647207331,
+   "hi_p99": 0.9188699906537311,
+   "top_decile_sep": 0.03356468238893384,
+   "mid_slope_25_75": 1.5520427754050163,
+   "local_gradient": 0.03161568932729952,
+   "band_occupancy": [
+    0.3251727345203295,
+    0.025304869046564503,
+    0.023223196622080493,
+    0.15939188590663478,
+    0.4669073139043907
+   ],
+   "shadow_gradient_energy": 0.02433023540273424,
+   "residual_chroma": 3.3455157977121417e-06
+  },
+  {
+   "title": "Budvar castle (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.15906639817048582,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9791293496198366,
+   "top_decile_sep": 0.12152418429180056,
+   "mid_slope_25_75": 0.8992383987216619,
+   "local_gradient": 0.05942006425048604,
+   "band_occupancy": [
+    0.09539666276346605,
+    0.28506659836065573,
+    0.13592652224824356,
+    0.3054778981264637,
+    0.17813231850117095
+   ],
+   "shadow_gradient_energy": 0.06179364415411438,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "\u5fe0\u99dd\u570b\u5b85 Taipei, Taiwan / Kodak TRI-X 400 / Lomo LC-A 120",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.8637798602852782,
+   "hi_p99": 0.9701507662048742,
+   "top_decile_sep": 0.19704642072157386,
+   "mid_slope_25_75": 0.8420873730612934,
+   "local_gradient": 0.051416730329363176,
+   "band_occupancy": [
+    0.2739672603522369,
+    0.26771741560473955,
+    0.20582507390019128,
+    0.1673522617184589,
+    0.0851379884243734
+   ],
+   "shadow_gradient_energy": 0.03432093235855817,
+   "residual_chroma": 3.2196526787418576e-06
+  },
+  {
+   "title": "\u5fe0\u99dd\u570b\u5b85 Taipei, Taiwan / Kodak TRI-X 400 / Lomo LC-A 120",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.8730212855775503,
+   "hi_p99": 0.9581468807735076,
+   "top_decile_sep": 0.15977450723169095,
+   "mid_slope_25_75": 0.741351709039306,
+   "local_gradient": 0.02579201088863568,
+   "band_occupancy": [
+    0.5186973694015947,
+    0.19765506619966713,
+    0.09065255731922399,
+    0.09333780460541025,
+    0.09965720247410388
+   ],
+   "shadow_gradient_energy": 0.012407618635415176,
+   "residual_chroma": 3.2540991776937663e-06
+  },
+  {
+   "title": "Delicious, colorful berries..... (Tri-X 400)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.9279705707325966,
+   "hi_p99": 0.9821176331531958,
+   "top_decile_sep": 0.10909634757564546,
+   "mid_slope_25_75": 0.885465050628171,
+   "local_gradient": 0.06605158302120928,
+   "band_occupancy": [
+    0.1262661007025761,
+    0.2941598360655738,
+    0.24472336065573772,
+    0.1546326112412178,
+    0.1802180913348946
+   ],
+   "shadow_gradient_energy": 0.05511390621781937,
+   "residual_chroma": 3.4589170922372838e-06
+  },
+  {
+   "title": "1049 Nostalgia - Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.12855780415488874,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.24279324117829038,
+   "mid_slope_25_75": 0.47859995102858255,
+   "local_gradient": 0.060150258518324,
+   "band_occupancy": [
+    0.11393650995970797,
+    0.24350122858822112,
+    0.43346858425565965,
+    0.11840828783662255,
+    0.09068538935978869
+   ],
+   "shadow_gradient_energy": 0.055464861537285325,
+   "residual_chroma": 3.7052146875286643e-06
+  },
+  {
+   "title": "ricoh gr1v film tri-x 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15051625910806793,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.7969003619626266,
+   "hi_p99": 0.9183050181852183,
+   "top_decile_sep": 0.1808222426292183,
+   "mid_slope_25_75": 0.7211724678365415,
+   "local_gradient": 0.03584739191548596,
+   "band_occupancy": [
+    0.14978947368421053,
+    0.42685380116959065,
+    0.18921637426900584,
+    0.18662573099415206,
+    0.04751461988304093
+   ],
+   "shadow_gradient_energy": 0.019170539459685613,
+   "residual_chroma": 1.0245505904779244
+  },
+  {
+   "title": "Montecassino Abbey (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.9521308389754415,
+   "hi_p99": 0.9731459266841492,
+   "top_decile_sep": 0.0391206883345504,
+   "mid_slope_25_75": 1.0596563058090667,
+   "local_gradient": 0.04777443747398174,
+   "band_occupancy": [
+    0.139375,
+    0.22045731707317073,
+    0.2148971036585366,
+    0.14595274390243904,
+    0.27931783536585364
+   ],
+   "shadow_gradient_energy": 0.058872003509394234,
+   "residual_chroma": 3.5489720866873507e-06
+  },
+  {
+   "title": "\u6c60\u888b\u897f\u53e3\u516c\u5712 \u6771\u4eac Tokyo / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.13440923051771406,
+   "hi_p95": 0.9097468208582129,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.11853361896680592,
+   "mid_slope_25_75": 1.050723548257563,
+   "local_gradient": 0.0748035415612265,
+   "band_occupancy": [
+    0.1854866093837659,
+    0.2483206366079074,
+    0.1295988720583459,
+    0.2505425635574453,
+    0.1860513183925355
+   ],
+   "shadow_gradient_energy": 0.04929275888007956,
+   "residual_chroma": 3.39098991880676e-06
+  },
+  {
+   "title": "\u5357\u6ff1\u516c\u5712 \u82b1\u84ee Hualien, Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.9219060107593575,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.04847884900212973,
+   "mid_slope_25_75": 0.8263230994154428,
+   "local_gradient": 0.026021930877018137,
+   "band_occupancy": [
+    0.08081244279091741,
+    0.12940325390498125,
+    0.1646182124191691,
+    0.22281645849942422,
+    0.402349632385508
+   ],
+   "shadow_gradient_energy": 0.04623749220895881,
+   "residual_chroma": 3.4363120661647386e-06
+  },
+  {
+   "title": "\u9ad8\u96c4\u611b\u6cb3 Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.8975468647207331,
+   "hi_p99": 0.9309991350432057,
+   "top_decile_sep": 0.10443693087151606,
+   "mid_slope_25_75": 0.6919231651729603,
+   "local_gradient": 0.03520958125906801,
+   "band_occupancy": [
+    0.051466028877668525,
+    0.19802831665042667,
+    0.26727345203295244,
+    0.3155985177311247,
+    0.1676336847078277
+   ],
+   "shadow_gradient_energy": 0.03776326604313946,
+   "residual_chroma": 3.3455157977121417e-06
+  },
+  {
+   "title": "\u9ad8\u96c4\u611b\u6cb3 Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.15433999280125654,
+   "hi_p95": 0.9158314606550066,
+   "hi_p99": 0.9581468807735076,
+   "top_decile_sep": 0.07897822016220746,
+   "mid_slope_25_75": 0.8373046231696282,
+   "local_gradient": 0.030079023454089467,
+   "band_occupancy": [
+    0.08509758762216907,
+    0.16367333982933238,
+    0.19289426285174358,
+    0.19953420734047894,
+    0.35880060235627603
+   ],
+   "shadow_gradient_energy": 0.03998654266696194,
+   "residual_chroma": 3.4136697976520486e-06
+  },
+  {
+   "title": "\u9ad8\u96c4\u611b\u6cb3 Taiwan / Kodak TRI-X 400 / Nikon FM2",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.8853053082647973,
+   "hi_p99": 0.9581468807735076,
+   "top_decile_sep": 0.1850425352902073,
+   "mid_slope_25_75": 1.055181614039872,
+   "local_gradient": 0.03862981894349201,
+   "band_occupancy": [
+    0.30494655564413736,
+    0.22757403962559425,
+    0.14436988809165263,
+    0.245020964360587,
+    0.07808855227802876
+   ],
+   "shadow_gradient_energy": 0.022310861545310152,
+   "residual_chroma": 3.299886633905866e-06
+  },
+  {
+   "title": "Tuscany - Cetona (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0422014986852639,
+   "black_p5": 0.13440923051771406,
+   "hi_p95": 0.8547286474010041,
+   "hi_p99": 0.9668092407682431,
+   "top_decile_sep": 0.1839850453823063,
+   "mid_slope_25_75": 0.8014705083476213,
+   "local_gradient": 0.08426926174956101,
+   "band_occupancy": [
+    0.21014481707317073,
+    0.15575838414634147,
+    0.29583079268292684,
+    0.2526905487804878,
+    0.08557545731707317
+   ],
+   "shadow_gradient_energy": 0.055140609349812894,
+   "residual_chroma": 0.594794223470264
+  },
+  {
+   "title": "Alley in Cetona, Tuscany. (35mm Kodak Tri-X 400 in Finol)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.09890115034934613,
+   "hi_p95": 0.9427431266757557,
+   "hi_p99": 0.9937059871092488,
+   "top_decile_sep": 0.09956494905189517,
+   "mid_slope_25_75": 1.1391762051681362,
+   "local_gradient": 0.05745052431876279,
+   "band_occupancy": [
+    0.20483022836538461,
+    0.313525390625,
+    0.14868539663461539,
+    0.09142878605769231,
+    0.24153019831730768
+   ],
+   "shadow_gradient_energy": 0.04773809000056938,
+   "residual_chroma": 0.596267873125576
+  },
+  {
+   "title": "Minolta SRT-202 + MC Rokkor 58mm f/1.2 + Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11491827559830724,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.702510745354253,
+   "hi_p99": 0.7952249133221942,
+   "top_decile_sep": 0.1418739672458471,
+   "mid_slope_25_75": 0.5742389147006344,
+   "local_gradient": 0.015375315200818258,
+   "band_occupancy": [
+    0.1973681640625,
+    0.4426416015625,
+    0.20787353515625,
+    0.14271728515625,
+    0.0093994140625
+   ],
+   "shadow_gradient_energy": 0.006891253603021218,
+   "residual_chroma": 2.6185382480391315e-06
+  },
+  {
+   "title": "Smoke Break Outside the Tavern - TRI-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.18906858835307472,
+   "mid_slope_25_75": 0.7954792473963916,
+   "local_gradient": 0.04328381511574902,
+   "band_occupancy": [
+    0.3229314824945295,
+    0.2719741520787746,
+    0.20838347921225384,
+    0.09399275164113785,
+    0.10271813457330416
+   ],
+   "shadow_gradient_energy": 0.02540867175958663,
+   "residual_chroma": 3.7052146875286643e-06
+  },
+  {
+   "title": "Lomo Lc a + Tri-X 400@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.011912597089936972,
+   "mid_slope_25_75": 1.5311783941012709,
+   "local_gradient": 0.07009564515686242,
+   "band_occupancy": [
+    0.4456882806271592,
+    0.13139634452416807,
+    0.078107006820799,
+    0.07982697020698615,
+    0.2649813978208876
+   ],
+   "shadow_gradient_energy": 0.03074176414024103,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "LEICA minilux Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.2477587084976901,
+   "black_p5": 0.3051912764097841,
+   "hi_p95": 0.9731459266841492,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.06900085843034043,
+   "mid_slope_25_75": 0.6991820073235918,
+   "local_gradient": 0.10391071430873798,
+   "band_occupancy": [
+    0.0031557268137124635,
+    0.16708743024182832,
+    0.23268594797295303,
+    0.322312280390941,
+    0.27475861458056516
+   ],
+   "shadow_gradient_energy": 0.0814425204373608,
+   "residual_chroma": 3.638459287926889e-06
+  },
+  {
+   "title": "Photographer at Work - Tri X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.05389471451550998,
+   "mid_slope_25_75": 1.2660531899762177,
+   "local_gradient": 0.06033036266483705,
+   "band_occupancy": [
+    0.3047983704620462,
+    0.13402949669966996,
+    0.15133302392739273,
+    0.17644131600660065,
+    0.23339779290429044
+   ],
+   "shadow_gradient_energy": 0.03429159929785255,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Kim Studio City, CA Mamiya RZ67 110mm Sekor-Z Kodak Tri-X 400 Rodinal 1+25 7 mins. @ 68 degrees",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.7983723735418167,
+   "hi_p99": 0.8998983338038979,
+   "top_decile_sep": 0.16830335366415283,
+   "mid_slope_25_75": 0.8488311091708662,
+   "local_gradient": 0.044438496236154375,
+   "band_occupancy": [
+    0.2695230887306528,
+    0.21794120155204025,
+    0.25849038502536986,
+    0.20468063787148766,
+    0.04936468682044941
+   ],
+   "shadow_gradient_energy": 0.038304353401516375,
+   "residual_chroma": 2.9758528431392542e-06
+  },
+  {
+   "title": "kodak TRI-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.6764032384905269,
+   "hi_p99": 0.7699314124797201,
+   "top_decile_sep": 0.18021908276230825,
+   "mid_slope_25_75": 0.6470743091839584,
+   "local_gradient": 0.019298577575409512,
+   "band_occupancy": [
+    0.2588305360729379,
+    0.12446066411967079,
+    0.5256505293569785,
+    0.08557779425088544,
+    0.005480476199527348
+   ],
+   "shadow_gradient_energy": 0.01993951798485094,
+   "residual_chroma": 2.521225143173044e-06
+  },
+  {
+   "title": "Dmitry Samarov - TRI X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.020870643853709625,
+   "mid_slope_25_75": 1.1118650742520417,
+   "local_gradient": 0.03145229913027409,
+   "band_occupancy": [
+    0.19341264204545455,
+    0.21556107954545456,
+    0.15003551136363635,
+    0.19444957386363637,
+    0.2465411931818182
+   ],
+   "shadow_gradient_energy": 0.020846781590430307,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Bordeaux: La grosse Cloche Minox 35 GTE, Kodak tri X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.13440923051771406,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.9491192543991548,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.051199250934726104,
+   "mid_slope_25_75": 0.9009302704636194,
+   "local_gradient": 0.0459385918103502,
+   "band_occupancy": [
+    0.08321848353446054,
+    0.3188977407270459,
+    0.180741836326898,
+    0.20157913804759076,
+    0.21556280136400477
+   ],
+   "shadow_gradient_energy": 0.03978228181256537,
+   "residual_chroma": 3.5377466964167563e-06
+  },
+  {
+   "title": "Lomo Lc a + Tri-X 400@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.8655907564293783,
+   "local_gradient": 0.0241322811862278,
+   "band_occupancy": [
+    0.37813358136238817,
+    0.1272366905837541,
+    0.06868042637375617,
+    0.043866448164880265,
+    0.3820828535152213
+   ],
+   "shadow_gradient_energy": 0.008583188988266231,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Canonet QL 19 + Tri-X 400@800@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.4171921966207053,
+   "local_gradient": 0.03861063778555835,
+   "band_occupancy": [
+    0.2280833850060531,
+    0.08654442377535654,
+    0.08210056987628074,
+    0.14042430684737356,
+    0.46284731449493605
+   ],
+   "shadow_gradient_energy": 0.03357653763949152,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Cirkel Kaffe - Tri-X 400",
+   "source": "openverse",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.13440923051771406,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.9521308389754415,
+   "hi_p99": 0.9821176331531958,
+   "top_decile_sep": 0.07541694744119376,
+   "mid_slope_25_75": 1.0781472370630794,
+   "local_gradient": 0.03798931289371212,
+   "band_occupancy": [
+    0.25033665105386416,
+    0.2219445257611241,
+    0.19979508196721313,
+    0.13187939110070257,
+    0.196044350117096
+   ],
+   "shadow_gradient_energy": 0.014092232385933734,
+   "residual_chroma": 3.5489720866873507e-06
+  },
+  {
+   "title": "Canonet QL 19 + Tri-X 400@800@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.451911691584271,
+   "local_gradient": 0.0673975655844177,
+   "band_occupancy": [
+    0.33856704166297574,
+    0.1720812295154575,
+    0.11724909203649571,
+    0.09574216789204831,
+    0.2763604688930227
+   ],
+   "shadow_gradient_energy": 0.02443920584752548,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Kodak Tri X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.857605165328036,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.16636708580324833,
+   "mid_slope_25_75": 0.7382020797171636,
+   "local_gradient": 0.01823217463833965,
+   "band_occupancy": [
+    0.16522574921135647,
+    0.22949773264984227,
+    0.2939841285488959,
+    0.22266857255520506,
+    0.08862381703470032
+   ],
+   "shadow_gradient_energy": 0.013258426171135559,
+   "residual_chroma": 3.196637120345014e-06
+  },
+  {
+   "title": "Lomo Lc a Tri-X 400@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9611513603711991,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.10865554095194219,
+   "mid_slope_25_75": 1.0064586702796505,
+   "local_gradient": 0.05942494437729733,
+   "band_occupancy": [
+    0.6298240174801429,
+    0.0836876605545221,
+    0.07425369829037116,
+    0.07523547996574836,
+    0.13699914370921545
+   ],
+   "shadow_gradient_energy": 0.012183701356331018,
+   "residual_chroma": 3.582595169938085e-06
+  },
+  {
+   "title": "Braun Paxina 29 + Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.2221287419254177,
+   "black_p5": 0.27274099897138065,
+   "hi_p95": 0.9910688966343142,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.008937788771153143,
+   "mid_slope_25_75": 0.8947111549852884,
+   "local_gradient": 0.03560543729592807,
+   "band_occupancy": [
+    0.0019240702479338843,
+    0.14415547520661157,
+    0.14361053719008265,
+    0.2421745867768595,
+    0.4681353305785124
+   ],
+   "shadow_gradient_energy": 0.053653632848233296,
+   "residual_chroma": 3.694109774960094e-06
+  },
+  {
+   "title": "Kodak Tri - X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.029849227268672007,
+   "mid_slope_25_75": 1.2149444969891923,
+   "local_gradient": 0.01848250761165923,
+   "band_occupancy": [
+    0.12452681388012618,
+    0.31214757492113565,
+    0.19954160094637224,
+    0.050345031545741326,
+    0.3134389787066246
+   ],
+   "shadow_gradient_energy": 0.01538102706027141,
+   "residual_chroma": 3.716311257377723e-06
+  },
+  {
+   "title": "Lomo Lc a + Tri-X 400@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.7823231378076958,
+   "local_gradient": 0.04834805023498242,
+   "band_occupancy": [
+    0.35943543862757255,
+    0.08463253314435881,
+    0.0655911359140166,
+    0.06589748132400272,
+    0.4244434109900493
+   ],
+   "shadow_gradient_energy": 0.027553114837368338,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "First Trial, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.01190367454157304,
+   "local_gradient": 0.016731406972839192,
+   "band_occupancy": [
+    0.14078986810551558,
+    0.040448890887290166,
+    0.020634742206235013,
+    0.011810551558752998,
+    0.7863159472422062
+   ],
+   "shadow_gradient_energy": 0.06342236678987533,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-14",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1477806530069658,
+   "black_p5": 0.18674120037930622,
+   "hi_p95": 0.9515707389861375,
+   "hi_p99": 0.9875323370527129,
+   "top_decile_sep": 0.32794367033048366,
+   "mid_slope_25_75": 0.3708296545795251,
+   "local_gradient": 0.029438239629307594,
+   "band_occupancy": [
+    0.06305071721311475,
+    0.3944127817622951,
+    0.4236904456967213,
+    0.0322265625,
+    0.08661949282786885
+   ],
+   "shadow_gradient_energy": 0.027320020589409237,
+   "residual_chroma": 0.64836326413428
+  },
+  {
+   "title": "Mother's Love - Kodak TRI X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.19609140904339376,
+   "black_p5": 0.22282142369940838,
+   "hi_p95": 0.9127407584864622,
+   "hi_p99": 0.9603337396350624,
+   "top_decile_sep": 0.09102628850661676,
+   "mid_slope_25_75": 0.797375845080612,
+   "local_gradient": 0.06589554906527906,
+   "band_occupancy": [
+    0.011277810304449649,
+    0.27907274590163933,
+    0.23692915690866512,
+    0.2692476580796253,
+    0.20347262880562061
+   ],
+   "shadow_gradient_energy": 0.048869553545067265,
+   "residual_chroma": 0.8638992134955
+  },
+  {
+   "title": "Lomo Lc a + Tri-X 400@3200 + filtro vermelho",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": true,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.9403015324097483,
+   "local_gradient": 0.05882576506636697,
+   "band_occupancy": [
+    0.4248420291138867,
+    0.09090707768624325,
+    0.06148315469335932,
+    0.06734062656863614,
+    0.35542711193787463
+   ],
+   "shadow_gradient_energy": 0.01605956930322843,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Kodak Tri X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.9821176331531958,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.04185311270003855,
+   "mid_slope_25_75": 1.3257258744417446,
+   "local_gradient": 0.01589302695385041,
+   "band_occupancy": [
+    0.3233586356466877,
+    0.16814865930599368,
+    0.10572013012618296,
+    0.13513160488958992,
+    0.26764097003154574
+   ],
+   "shadow_gradient_energy": 0.010497146962464864,
+   "residual_chroma": 3.6607448573758285e-06
+  },
+  {
+   "title": "First Trial, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.9491192543991548,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.1024531287528131,
+   "mid_slope_25_75": 0.3550049497463801,
+   "local_gradient": 0.01816394627564625,
+   "band_occupancy": [
+    0.07631084735576923,
+    0.037131911057692306,
+    0.094140625,
+    0.49876802884615384,
+    0.2936485877403846
+   ],
+   "shadow_gradient_energy": 0.03422771505134713,
+   "residual_chroma": 3.5377466964167563e-06
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-13",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16414472050686935,
+   "black_p5": 0.1912512983834251,
+   "hi_p95": 0.9342348905874017,
+   "hi_p99": 0.9731459266841492,
+   "top_decile_sep": 0.0968361272130992,
+   "mid_slope_25_75": 1.0837419918608544,
+   "local_gradient": 0.03688188264369069,
+   "band_occupancy": [
+    0.07305412371134021,
+    0.4448421391752577,
+    0.11767074742268041,
+    0.14435567010309278,
+    0.22007731958762886
+   ],
+   "shadow_gradient_energy": 0.022761892163282928,
+   "residual_chroma": 0.7295405488334789
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-11",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10727210884675024,
+   "black_p5": 0.15822702361593088,
+   "hi_p95": 0.8197380662812503,
+   "hi_p99": 0.9955698072319612,
+   "top_decile_sep": 0.322815493259783,
+   "mid_slope_25_75": 0.3325589817063729,
+   "local_gradient": 0.03793053345098227,
+   "band_occupancy": [
+    0.11953602342158859,
+    0.52666433299389,
+    0.23000254582484725,
+    0.06873727087576374,
+    0.05505982688391039
+   ],
+   "shadow_gradient_energy": 0.025228066039062132,
+   "residual_chroma": 0.7933101353387833
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.21611102507509128,
+   "black_p5": 0.2893844529811696,
+   "hi_p95": 0.9251497630950033,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.140053261762345,
+   "mid_slope_25_75": 0.5697545273513096,
+   "local_gradient": 0.051186084536673226,
+   "band_occupancy": [
+    0.005304680315570398,
+    0.13102302244163722,
+    0.3011503154090638,
+    0.38015262249326426,
+    0.18236935934046433
+   ],
+   "shadow_gradient_energy": 0.04954407112392661,
+   "residual_chroma": 0.7802179544117602
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-12",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10727210884675024,
+   "black_p5": 0.16414472050686935,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.04541961880509604,
+   "mid_slope_25_75": 0.6364108258418429,
+   "local_gradient": 0.04973358946045518,
+   "band_occupancy": [
+    0.09717597336065574,
+    0.33259477459016396,
+    0.31324923155737705,
+    0.08208888319672131,
+    0.17489113729508196
+   ],
+   "shadow_gradient_energy": 0.046001238183618245,
+   "residual_chroma": 0.7101600394075431
+  },
+  {
+   "title": "Namsan Park - Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.008931096839231989,
+   "mid_slope_25_75": 1.0090503912466815,
+   "local_gradient": 0.07816445440062914,
+   "band_occupancy": [
+    0.11014623202784853,
+    0.20801838384458288,
+    0.22200401635180242,
+    0.17910269654723304,
+    0.2807286712285331
+   ],
+   "shadow_gradient_energy": 0.07175554467045274,
+   "residual_chroma": 0.3268518729555018
+  },
+  {
+   "title": "Namsan Park - Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.014896348172306784,
+   "mid_slope_25_75": 1.0925573575456022,
+   "local_gradient": 0.09041599926461977,
+   "band_occupancy": [
+    0.15666840549469657,
+    0.13801180357380302,
+    0.13475917231785775,
+    0.18836280817317363,
+    0.382197810440469
+   ],
+   "shadow_gradient_energy": 0.09831697027149593,
+   "residual_chroma": 0.27160232494611547
+  },
+  {
+   "title": "Namsan Park - Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.22821271187279982,
+   "hi_p95": 0.9970251851547624,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.03284670128933376,
+   "mid_slope_25_75": 0.7521598018440702,
+   "local_gradient": 0.03149536885709961,
+   "band_occupancy": [
+    0.03352187684324295,
+    0.1793345402845541,
+    0.17771163412330676,
+    0.3272883488293596,
+    0.2821435999195366
+   ],
+   "shadow_gradient_energy": 0.039475132390098866,
+   "residual_chroma": 0.33987066860170767
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-9",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.11542934480661163,
+   "black_p5": 0.17341916666473706,
+   "hi_p95": 0.9791293496198366,
+   "hi_p99": 0.9986901111177443,
+   "top_decile_sep": 0.036896826411829786,
+   "mid_slope_25_75": 0.7313381304170103,
+   "local_gradient": 0.047201527391117264,
+   "band_occupancy": [
+    0.08558634020618557,
+    0.44687822164948454,
+    0.19818298969072165,
+    0.061771907216494844,
+    0.2075805412371134
+   ],
+   "shadow_gradient_energy": 0.0429822374505294,
+   "residual_chroma": 0.7106663201188657
+  },
+  {
+   "title": "First Trial, Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.9701507662048742,
+   "hi_p99": 0.9791293496198366,
+   "top_decile_sep": 0.01797798924863747,
+   "mid_slope_25_75": 0.7768436060321615,
+   "local_gradient": 0.013116679711698186,
+   "band_occupancy": [
+    0.06661979391107785,
+    0.0842575582318387,
+    0.12060284411784718,
+    0.15415466497319938,
+    0.5743651387660369
+   ],
+   "shadow_gradient_energy": 0.02796968151314261,
+   "residual_chroma": 3.616139549178357e-06
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-10",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.07059352725954837,
+   "black_p5": 0.21699667911797685,
+   "hi_p95": 0.9485587217790551,
+   "hi_p99": 0.9770318274568169,
+   "top_decile_sep": 0.06098955001724704,
+   "mid_slope_25_75": 0.6578682243599383,
+   "local_gradient": 0.04878050956765886,
+   "band_occupancy": [
+    0.043184156378600826,
+    0.23052662037037036,
+    0.36103073559670784,
+    0.1709426440329218,
+    0.19431584362139917
+   ],
+   "shadow_gradient_energy": 0.04912945213941987,
+   "residual_chroma": 0.8787958462453119
+  },
+  {
+   "title": "Kodak Tri-X 400",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.19939091628981703,
+   "black_p5": 0.24699171326957636,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9617157083302161,
+   "top_decile_sep": 0.048353434379133864,
+   "mid_slope_25_75": 0.8413486535547112,
+   "local_gradient": 0.057301360298882185,
+   "band_occupancy": [
+    0.011025116822429907,
+    0.23512704439252335,
+    0.2555162091121495,
+    0.22340099299065422,
+    0.274930636682243
+   ],
+   "shadow_gradient_energy": 0.05471455308239612,
+   "residual_chroma": 0.8190551135875789
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-4",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08560292538599629,
+   "black_p5": 0.13478450692529054,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 1.406063669637085,
+   "local_gradient": 0.05762148148370968,
+   "band_occupancy": [
+    0.23591140907145494,
+    0.3385672420045674,
+    0.11728268007488214,
+    0.04952937294376325,
+    0.25870929590533226
+   ],
+   "shadow_gradient_energy": 0.041601931511404885,
+   "residual_chroma": 0.8375261025943501
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-8",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.20382795771483608,
+   "black_p5": 0.2599276461180645,
+   "hi_p95": 0.9725888001909568,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.1445269001503353,
+   "mid_slope_25_75": 0.5298514455064826,
+   "local_gradient": 0.04821407887594635,
+   "band_occupancy": [
+    0.009081181131966336,
+    0.3936142522486046,
+    0.33602298252210044,
+    0.13492591414331298,
+    0.12635566995401568
+   ],
+   "shadow_gradient_energy": 0.03459857343834411,
+   "residual_chroma": 1.0992177836561585
+  },
+  {
+   "title": "1406 Fujica film Tri-X 400-5",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.21812699323063928,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.04769722053582559,
+   "mid_slope_25_75": 0.7170021809297366,
+   "local_gradient": 0.036433072667395094,
+   "band_occupancy": [
+    0.03876891962421712,
+    0.22245237473903967,
+    0.25514418058455113,
+    0.2967510438413361,
+    0.18688348121085596
+   ],
+   "shadow_gradient_energy": 0.044130712892811605,
+   "residual_chroma": 0.8612727225205454
+  },
+  {
+   "title": "Tri-X 400 @ 3200; 2hr 1+75 Rodinal (1 of 36)",
+   "source": "openverse",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.8975468647207331,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.3509821144610209,
+   "mid_slope_25_75": 0.23511103540452433,
+   "local_gradient": 0.020848429544992806,
+   "band_occupancy": [
+    0.6641064110070257,
+    0.16353922716627634,
+    0.06015442037470726,
+    0.052188231850117096,
+    0.060011709601873534
+   ],
+   "shadow_gradient_energy": 0.007311487989223271,
+   "residual_chroma": 3.3455157977121417e-06
+  }
+ ]
+}

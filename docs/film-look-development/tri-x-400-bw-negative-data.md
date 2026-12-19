@@ -53,12 +53,12 @@ Overlays (resampled points drawn over the printed lines; each row labelled at it
 | `log_h` | −3.40 … +0.30, step 0.1 | manufacturer axis | The overlap of the four traced curves. |
 | `development_minutes` | 6, 7, 9, 11 | manufacturer | Read from the legend text. |
 | `density` rows | see block | manufacturer | Traced paths, diffuse visual, base + fog included. |
-| `base_fog` | 0.316 | manufacturer | Lowest traced density of the 6-minute curve, at log H −3.40. The curve still rises slightly there (0.322 at −3.30), so the true base + fog may be a little lower. |
+| `base_fog` | 0.316 | traced lower bound | Lowest traced density of the 6-minute curve, at log H −3.40. The curve still rises slightly there (0.322 at −3.30), so the true base + fog may be a little lower. |
 | `normal_minutes` | 6 | manufacturer | Page 3 small-tank table, T-MAX at 68 °F; Kodak's starting point aims at CI 0.56. |
 | `push_minutes` 0 | 6 | manufacturer | As normal. |
-| `push_minutes` +1 (EI 800) | 6 | manufacturer guidance | Page 5 text: "underexpose by one stop and use normal processing times". No EI 800 T-MAX time is printed. Task 6 decides whether Push +1 keeps the normal time. |
+| `push_minutes` +1 (EI 800) | 6 | manufacturer guidance (text) | Page 5 text: "underexpose by one stop and use normal processing times". No EI 800 T-MAX time is printed. Push +1 keeps the normal time (see Push table). |
 | `push_minutes` +2 (EI 1600) | 8.75 | manufacturer | Page 6 small-tank table, T-MAX at 68 °F: 8 3/4 min. EI 3200 is "NR" at 68 °F. |
-| `push_minutes` −1, −2 | null | not printed | Task 6 derives pull times from the contrast-index chart (page 9). |
+| `push_minutes` −1, −2 | 4.74, 3.79 | derived | Not printed. From the page 9 contrast-index chart (see Push table). |
 | `speed_iso` | 400 | manufacturer | Box speed. |
 | `spectral` | upper curve, 300–665 nm | manufacturer curve | See the legend finding below. Past about 665 nm the curve leaves the bottom of the figure (log sensitivity 0), so the red tail is unknown. |
 
@@ -87,6 +87,61 @@ therefore takes the upper curve as D 0.3 above fog and reports the contradiction
 matters to Task 2. The gap between the two curves runs from 0.991 (605 nm) to 1.132 (405 nm)
 over 400–620 nm, so the choice of curve tilts the shape by up to about 0.14 log units. The
 lower curve is kept as a comment in the output below.
+
+## Push table
+
+The profile's `push_minutes` (stops −2..+2) are `[3.79, 4.74, 6.00, 6.00, 8.75]`.
+
+| Stop | Minutes | Kind | Source |
+| --- | --- | --- | --- |
+| −2 | 3.79 | derived | Contrast-index chart, T-MAX line, extended below its printed range (method below) |
+| −1 | 4.74 | derived | As −2 |
+| 0 | 6.00 | manufacturer | p. 3 small-tank table, T-MAX at 68 °F (aim CI 0.56) |
+| +1 (EI 800) | 6.00 | manufacturer guidance (text) | p. 5: "underexpose by one stop and use normal processing times" |
+| +2 (EI 1600) | 8.75 | manufacturer | p. 6 small-tank table, T-MAX at 68 °F: 8 3/4 min |
+
+EI 3200 (+3) is outside the control's −2..+2 range. In T-MAX developer it is "NR" at 68 °F
+(8 1/4 min at 75 °F only), so it is not used.
+
+**Push +1 develops exactly as normal.** This follows Kodak's own guidance and is kept. The +1
+sweep step therefore renders like 0 for Tri-X.
+
+**Pull times (derived).** Kodak prints no pull times. They are read off the **Contrast Index
+Curves** figure (p. 9, small tank, 20 °C, diffuse visual), whose T-MAX line is traced from the
+PDF's vector path. Legend samples were matched to curves by dash pattern and stroke width,
+because HC-110 (B) and D-76 (1:1) share a dash pattern. The script was a scratch driver over
+`tools/bw_datasheet_data.py`'s helpers. Axis ticks: 0 min at x 365.92 and 25 min at x 519.58;
+CI 0.0 at y 258.48 and 1.0 at y 104.73.
+
+- **Traced T-MAX line.** Points (min, CI): (5.42, 0.520), (6.50, 0.584), (8.13, 0.681),
+  (10.83, 0.856).
+  - The least-squares straight line is CI = 0.1805 + 0.0621 t. Its largest residual is 0.005.
+  - It reads CI 0.554 at 6 min, against Kodak's aim of 0.56 and the curve family's window
+    gradient of 0.557.
+  - It reads CI 0.721 at 8.75 min.
+- **Target CI for a pull of n stops:** CI_n = CI_6 × 1.80 / (1.80 + 0.30 n).
+  - Contrast index is chosen so the negative's density range fits the paper's log exposure
+    range, so the CI is in proportion to 1 / (negative exposure range).
+  - Kodak's normal development assumes an average scene of 2.20 log luminance (Jones) less
+    about 0.40 flare, which leaves 1.80.
+  - Overexposing by n stops and pulling is taken as fitting a range 0.30 n longer onto the
+    same paper. The paper's range cancels in the ratio.
+  - Sources:
+    - The contrast index itself is defined in Niederpruem, Nelson and Yule, "Contrast Index",
+      *Photographic Science and Engineering* 10 (1966).
+    - The range relationship, worked as 1.05 / (2.20 − 0.40) = 0.58, is from an informal forum
+      write-up, not a primary source:
+      <https://www.photrio.com/forum/threads/methodology-and-curve-interpretation.189935>.
+  - Trust: derived. This is a common sensitometric rule of thumb. It is not a Kodak pull
+    table.
+- **Results.** Pull −1: target CI 0.475, giving **4.74 min**. Pull −2: target CI 0.416, giving
+  **3.79 min**. Both lie below the line's lowest printed time (5.42 min), so the line is
+  extended. Kodak also warns that tank times under 5 minutes may give poor uniformity.
+- **What the engine does with them.** The engine extrapolates the curve family below 6 min by
+  its own CI trend (rows 6 and 7 min, 0.054 per minute). At 4.74 and 3.79 min this gives CIs of
+  about 0.49 and 0.44. These sit slightly above the chart targets, because the chart's line
+  is steeper than the family's 6–7-minute step. The ratios to normal (0.88, 0.79) lie inside
+  the engine's [0.75, 1.25] cap.
 
 ## Grey weights
 

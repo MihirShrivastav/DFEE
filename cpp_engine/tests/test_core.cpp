@@ -7393,14 +7393,18 @@ void test_bw_scan_reference_slope() {
 // see the black-and-white stage's Auto scan exactly as they saw the generic negative stage's.
 void test_bw_auto_scan_visible_to_other_stages() {
     const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
-    const auto old_stock = dfee::load_film_stock_profile(stocks / "tri_x_400.yaml");
+    // Tri-X 400 with its bw_negative_density.* keys erased runs the generic negative stage.
+    auto old_stock = dfee::load_film_stock_profile(stocks / "tri_x_400.yaml");
+    const auto strip = [](auto& map) {
+        for (auto it = map.begin(); it != map.end();)
+            it = it->first.rfind("bw_negative_density.", 0) == 0 ? map.erase(it) : std::next(it);
+    };
+    strip(old_stock.numeric_arrays);
+    strip(old_stock.numeric_values);
+    strip(old_stock.string_values);
     for (const float ev : {2.0F, -1.5F}) {
         const auto bw = reversal_test::solve(bw_test::tri_x_fixture(), ev).film_response;
         const auto old = reversal_test::solve(old_stock, ev).film_response;
-        if (old.use_bw_negative_stage) {
-            std::cout << "  note: tri_x_400 already has its block; old-path comparison skipped\n";
-            return;
-        }
         check(bw.use_bw_negative_stage && old.use_negative_stage, "the comparison is black-and-white stage against negative stage");
         check(dfee::scan_recentre_ev(old) != 0.0F, "Auto scan prints the negative back");
         check(dfee::scan_recentre_ev(bw) == dfee::scan_recentre_ev(old), "the stage reports the same print-back to later stages");

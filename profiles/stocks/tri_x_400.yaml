@@ -41,9 +41,12 @@ color_response:
   - 0.0
   blue_cast_suppression: 0.0
   green_magenta_stabilization: 0.0
-  pan_weight_r: 0.33
-  pan_weight_g: 0.51
-  pan_weight_b: 0.16
+  # Derived: grey weights from Kodak F-4017 p. 8 spectral sensitivity (upper curve, D 0.3
+  # above fog) x Mallett-Yuksel 2019 sRGB reflectances x D65, normalised to sum 1
+  # (tools/bw_grey_weights.py; docs/film-look-development/tri-x-400-bw-negative-data.md).
+  pan_weight_r: 0.1853
+  pan_weight_g: 0.3643
+  pan_weight_b: 0.4504
 hue_saturation_response:
   saturation_boost: 1.0
   red_orange_midtone_compression: 1.0
@@ -115,3 +118,36 @@ characteristic_curve:
   d_min: 0.016
   d_max: 0.984
   channel_gamma_mult: [1.0, 1.0, 1.0]
+# Black-and-white negative stage (filmic_v5). For this stock the density curve below replaces
+# characteristic_curve and the generic negative curve; those stay for older pipelines.
+# Source: Kodak F-4017 (2016), KODAK PROFESSIONAL TRI-X 320 and 400 Films,
+# https://kodakprofessional.com/sites/default/files/wysiwyg/film/f4017_trix_320400.pdf
+# Read from the PDF's vector paths by tools/bw_datasheet_data.py; trust per number in
+# docs/film-look-development/tri-x-400-bw-negative-data.md. No accuracy claim.
+bw_negative_density:
+  # Manufacturer axis: absolute log10 lux-seconds, the overlap of the four traced curves.
+  log_h: [-3.40, -3.30, -3.20, -3.10, -3.00, -2.90, -2.80, -2.70, -2.60, -2.50, -2.40, -2.30, -2.20, -2.10, -2.00, -1.90, -1.80, -1.70, -1.60, -1.50, -1.40, -1.30, -1.20, -1.10, -1.00, -0.90, -0.80, -0.70, -0.60, -0.50, -0.40, -0.30, -0.20, -0.10, 0.00, 0.10, 0.20, 0.30]
+  # Manufacturer: p. 8 characteristic curves, 35 mm, T-MAX Developer (legend text).
+  development_minutes: [6.00, 7.00, 9.00, 11.00]
+  # Manufacturer curves (traced): diffuse visual density incl. base + fog, one row per time.
+  density: [0.316, 0.322, 0.328, 0.337, 0.349, 0.366, 0.389, 0.418, 0.455, 0.498, 0.546, 0.598, 0.650, 0.703, 0.758, 0.812, 0.868, 0.924, 0.982, 1.041, 1.103, 1.165, 1.227, 1.289, 1.351, 1.413, 1.475, 1.535, 1.595, 1.654, 1.712, 1.769, 1.825, 1.879, 1.931, 1.982, 2.031, 2.078, 0.333, 0.340, 0.348, 0.359, 0.373, 0.393, 0.421, 0.458, 0.503, 0.554, 0.610, 0.669, 0.729, 0.790, 0.852, 0.914, 0.976, 1.038, 1.102, 1.166, 1.234, 1.303, 1.371, 1.438, 1.504, 1.570, 1.634, 1.698, 1.761, 1.822, 1.882, 1.939, 1.995, 2.051, 2.106, 2.158, 2.208, 2.257, 0.360, 0.370, 0.382, 0.396, 0.416, 0.444, 0.482, 0.531, 0.589, 0.655, 0.728, 0.804, 0.881, 0.958, 1.035, 1.111, 1.188, 1.265, 1.341, 1.418, 1.497, 1.577, 1.656, 1.732, 1.807, 1.880, 1.951, 2.019, 2.085, 2.149, 2.212, 2.274, 2.337, 2.397, 2.455, 2.511, 2.566, 2.620, 0.386, 0.400, 0.416, 0.435, 0.461, 0.497, 0.545, 0.606, 0.677, 0.759, 0.850, 0.945, 1.041, 1.135, 1.228, 1.319, 1.411, 1.502, 1.593, 1.683, 1.773, 1.863, 1.952, 2.039, 2.122, 2.201, 2.276, 2.347, 2.415, 2.481, 2.546, 2.612, 2.677, 2.743, 2.807, 2.869, 2.930, 2.991]
+  # Traced lower bound: lowest traced density of the 6-min curve (log H -3.40); the curve
+  # still rises there, so the true base + fog may be a little lower.
+  base_fog: 0.316
+  # Manufacturer: p. 3 small-tank table, T-MAX Developer at 68 F (aim CI 0.56).
+  normal_minutes: 6
+  # Stops -2..+2 (minutes):
+  #   -2 = 3.79, -1 = 4.74: derived. Target CI = traced 6-min CI x 1.80 / (1.80 + 0.30 n)
+  #        (average scene 2.20 log less 0.40 flare; a pull of n stops lengthens the range at
+  #        fixed paper exposure range), read off the T-MAX line of the p. 9 Contrast Index
+  #        Curves extended below its lowest printed time (5.42 min). Kodak warns tank times
+  #        under 5 min may give poor uniformity.
+  #    0 = 6: manufacturer (normal).
+  #   +1 = 6: manufacturer guidance (text): p. 5, "underexpose by one stop and use normal
+  #        processing times" (EI 800). Push +1 therefore develops as normal.
+  #   +2 = 8.75: manufacturer, p. 6 small-tank EI 1600 table, T-MAX at 68 F (8 3/4 min).
+  push_minutes: [3.79, 4.74, 6.00, 6.00, 8.75]
+  # Manufacturer: box speed.
+  speed_iso: 400
+  reference_developer: "KODAK PROFESSIONAL T-MAX Developer, small tank, 20 C, agitation at 30 s"
+  grey_weights_source: "Kodak F-4017 p. 8 Spectral Sensitivity Curves, via tools/bw_grey_weights.py"

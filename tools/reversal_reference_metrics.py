@@ -302,6 +302,14 @@ def mono_self_test() -> None:
         assert not PUSHED.search(t), t
     assert is_pushed("TMax 100 shot at EI 400", 100) and not is_pushed("Tri-X 400 EI 400", 400)
     assert is_pushed("HP5+ @1600", 400) and not is_pushed("HP5+ in D-76 1+1", 400)
+    assert not is_pushed("Tri-X 400 @2015", 400) and not is_pushed("Paris @2019, Tri-X 400", 400)
+    assert is_pushed("TMax 100 @200", 100) and is_pushed("Tri-X 400 @ 3200", 400)
+    # Time budget: past the deadline the page loops stop before sending a request.
+    global _DEADLINE
+    _DEADLINE = time.monotonic() - 1.0
+    assert _past_deadline() and openverse_items("tri-x 400") == []
+    _DEADLINE = None
+    assert not _past_deadline()
     for t in ("red filter", "orange filter", "Wratten 25", "R25", "deep red filter", "filter: orange", "Wratten 21"):
         assert FILTER_TAG.search(t), t
     for t in ("yellow filter", "HP5+", "ND filter", "Tri-X 400 at red rock"):
@@ -311,6 +319,15 @@ def mono_self_test() -> None:
 
 
 # ---- Register (Wikimedia Commons) ----
+
+# Wall-clock deadline (time.monotonic()) of a time-budgeted run, or None. Past it, page loops stop
+# and _fetch gives up instead of backing off (a 429 Retry-After can otherwise hold a run for minutes).
+_DEADLINE: float | None = None
+
+
+def _past_deadline(extra: float = 0.0) -> bool:
+    return _DEADLINE is not None and time.monotonic() + extra > _DEADLINE
+
 
 def _fetch(url: str) -> bytes:
     """GET with the polite user agent; backs off on 429/503 (Retry-After, else 10 s, 20 s, ...)."""
@@ -325,6 +342,8 @@ def _fetch(url: str) -> bytes:
             if exc.code not in (429, 503) or attempt == 5:
                 raise
             wait = float(exc.headers.get("Retry-After") or 10 * (attempt + 1))
+            if _past_deadline(min(wait, 120)):
+                raise
             time.sleep(min(wait, 120))
     raise RuntimeError("unreachable")
 
@@ -541,14 +560,17 @@ FILMS.update({
 # (recorded as a tag and left out of the main aggregate).
 PUSHED = re.compile(r"\bpush(ed|ing)?\b|@\s*(800|1000|1250|1600|2400|3200|6400|12800)\b|(?<!\w)\+[1-3](?![\d.])"
                     r"|\bEI\s*-?\s*(800|1000|1250|1600|2400|3200|6400|12800)\b", re.I)
-_SPEED = re.compile(r"(?:\bEI|\biso|\basa|@)\s*-?\s*(\d{2,5})\b", re.I)
+# "@" is also a date or count ("@2015"), so its branch takes only standard film speeds (2000 and
+# 2500 left out: they read as years); EI / ISO / ASA take any number.
+_ISO_AT = r"25|32|40|50|64|80|100|125|160|200|250|320|400|500|640|800|1000|1250|1600|3200|6400|12800"
+_SPEED = re.compile(r"(?:(?:\bEI|\biso|\basa)\s*-?\s*(\d{2,5})|@\s*(" + _ISO_AT + r"))\b", re.I)
 FILTER_TAG = re.compile(r"\b(red|orange|deep\s*red)\s*(lens\s*)?filter\b|\bfilter\s*[:=]?\s*(red|orange)\b"
                         r"|\bwratten\s*-?\s*(25|23a?|21|29)\b|\b[ro]-?(25a?|23a?|21)\b", re.I)
 
 
 def is_pushed(text: str, box_iso: int) -> bool:
     """Pushed by name, or rated at 2x the box speed or more (T-Max 100 at EI 200 and up)."""
-    return bool(PUSHED.search(text)) or any(int(s) >= 2 * box_iso for s in _SPEED.findall(text))
+    return bool(PUSHED.search(text)) or any(int(a or b) >= 2 * box_iso for a, b in _SPEED.findall(text))
 
 
 K64 = FILMS["kodachrome_64"]["film_re"]
@@ -610,7 +632,7 @@ def _year(date: str) -> int | None:
 def commons_items(query: str) -> list[dict]:
     titles: list[str] = []
     offset = 0
-    while offset is not None and len(titles) < 600:
+    while offset is not None and len(titles) < 600 and not _past_deadline():
         d = _api({"action": "query", "list": "search", "srsearch": query, "srnamespace": 6,
                   "srlimit": 100, "sroffset": offset})
         if "query" not in d:   # Commons may refuse deep offsets; keep what was listed
@@ -621,6 +643,8 @@ def commons_items(query: str) -> list[dict]:
         time.sleep(2.0)
     items = []
     for i in range(0, len(titles), 40):
+        if _past_deadline():
+            break
         d = _api({"action": "query", "titles": "|".join(titles[i:i + 40]), "prop": "imageinfo|categories",
                   "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 800, "cllimit": "max"})
         for page in d["query"]["pages"].values():
@@ -657,6 +681,8 @@ def openverse_items(query: str) -> list[dict]:
     """Anonymous Openverse image search (at most 240 results a query), Flickr results only."""
     items = []
     for page in range(1, 13):
+        if _past_deadline():
+            break
         url = "https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(
             {"q": query, "page": page, "page_size": 20, "source": "flickr"})
         try:
@@ -688,11 +714,17 @@ def openverse_items(query: str) -> list[dict]:
 
 def build_register(out_path: str, stock: str = "kodachrome_64") -> None:
     film = FILMS[stock]
-    found = []
-    for q in film["commons_queries"]:
-        found += commons_items(q)
-    for q in film["openverse_queries"]:
-        found += openverse_items(q)
+    global _DEADLINE
+    found, start, skipped = [], time.monotonic(), []
+    if film.get("mono"):
+        _DEADLINE = start + RUN_BUDGET_S
+    for kind, q in [("commons", q) for q in film["commons_queries"]] + [("openverse", q) for q in film["openverse_queries"]]:
+        if film.get("mono") and time.monotonic() - start > RUN_BUDGET_S:
+            skipped.append(q)   # the run's time budget is spent; later queries are not sent
+            continue
+        found += commons_items(q) if kind == "commons" else openverse_items(q)
+    if skipped:
+        print("time budget reached; queries not sent:", skipped)
     kept = [i for i in found if eligible(i, film)]
     unique = dedupe(kept)
     items = []
@@ -708,7 +740,8 @@ def build_register(out_path: str, stock: str = "kodachrome_64") -> None:
         items.append(i)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"stock": stock, "sources": {"commons": film["commons_queries"], "openverse": film["openverse_queries"]},
-                   "built": time.strftime("%Y-%m-%d"), "count": len(items),
+                   "built": time.strftime("%Y-%m-%d"), "count": len(items), "queries_skipped_at_time_budget": skipped,
+                   "elapsed_s": round(time.monotonic() - start, 1),
                    "dropped": {"excluded": len(found) - len(kept), "duplicate": len(kept) - len(unique)},
                    "by_source": {s: sum(1 for i in items if i["source"] == s) for s in ("commons", "openverse")},
                    "items": items}, f, indent=1)
@@ -845,6 +878,10 @@ def select(items: list[dict], film: dict | None = None) -> list[dict]:
 
 
 BOX_ISO = {"tri_x_400": 400, "tmax_100": 100, "hp5_plus": 400}
+# Research runs take at most about 5-6 minutes each: a monochrome corpus run measures at most
+# MONO_PER_SOURCE items per source and stops fetching after RUN_BUDGET_S seconds.
+MONO_PER_SOURCE = 150
+RUN_BUDGET_S = 330.0
 DEFAULT_MONO_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "film-look-development")
 
 
@@ -863,7 +900,17 @@ def run_corpus_mono(register_path: str, work: str, out_path: str, stock: str) ->
     reg = json.load(open(register_path, encoding="utf-8"))
     os.makedirs(os.path.join(work, "crops"), exist_ok=True)
     recs, kept, failed = [], 0, 0
+    global _DEADLINE
+    start, per_source, budget_stop = time.monotonic(), {}, False
+    _DEADLINE = start + RUN_BUDGET_S
     for item in select(reg["items"], FILMS[stock]):
+        src = item.get("source", "commons")
+        if per_source.get(src, 0) >= MONO_PER_SOURCE:
+            continue
+        if time.monotonic() - start > RUN_BUDGET_S:
+            budget_stop = True
+            break
+        per_source[src] = per_source.get(src, 0) + 1
         try:
             img = Image.open(io.BytesIO(_fetch(item["rendition_url"]))).convert("RGB")
         except Exception as exc:  # noqa: BLE001 - one bad file does not stop the corpus
@@ -885,7 +932,8 @@ def run_corpus_mono(register_path: str, work: str, out_path: str, stock: str) ->
     out = {
         "register": os.path.basename(register_path), "stock": stock, "mono": True,
         "residual_chroma_max": MONO_RESIDUAL_MAX, "band_edges": list(MONO_BAND_EDGES),
-        "measured": len(recs), "failed": failed,
+        "measured": len(recs), "failed": failed, "stopped_at_time_budget": budget_stop,
+        "elapsed_s": round(time.monotonic() - start, 1),
         "dropped_not_mono": len(recs) - len(neutral),
         "filter_tagged": sum(1 for r_ in neutral if r_["filter_tag"]),
         "counts": {"main": len(main), "pushed": len(pushed)},
