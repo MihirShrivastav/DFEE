@@ -79,4 +79,71 @@ struct BwNegativeTables {
 // Absolute log10 exposure of a metered mid-grey: log10(0.8 / speed_iso) + 1.0.
 [[nodiscard]] float bw_grey_log_h(const BwNegativeTables& t);
 
+// ---- Scan: negative density -> display (design step 4) ----
+//
+// One density-to-display contrast (the scan's "grade") is shared by every black-and-white
+// stock; it is never set per stock. It is calibrated once, as a normal darkroom print:
+//
+//   - Kodak designs normal development for a negative of contrast index about 0.56-0.58
+//     printed on a normal (grade 2) paper with a diffusion enlarger (Kodak's starting-point
+//     development recommendations aim at CI 0.56; spec 2026-12-20-bw-negative-stage-design.md,
+//     "Calibrating the grade"). kBwReferenceCI = 0.57, the middle of 0.56-0.58. [manufacturer]
+//   - Grade 2 paper: ILFORD MULTIGRADE IV RC fact sheet (December 2001, p. 2): filter 2 =
+//     ISO R110, i.e. log exposure range 1.05-1.14 (ISO 6846:1992 table 2), nominal 1.10.
+//     Kodak POLYMAX II RC (G-26, June 2005, p. 3/4) agrees: filter 2 = R110 to R120, grade 2
+//     centred on LER 1.05.                                                          [manufacturer]
+//   - ISO 6846:1992 clause 6.2 defines the range between T (density 0.04 above D-min) and S
+//     (0.90 of the maximum net density D_N); the introduction defines the paper's average
+//     gradient as the slope of the line T-S. With D_N = 2.00 (glossy RC: Dmax about 2.05 over
+//     a paper white about 0.05, as the G-26 and MULTIGRADE IV RC curves show), the average
+//     gradient is (0.90 * 2.00 - 0.04) / 1.10 = 1.60.                                   [derived]
+//   - A print's slope against scene log H is the paper gradient times the negative gradient:
+//     kBwReferencePrintGradient = 1.60 * 0.57 = 0.912 (display log10 per scene log10 H), and
+//     kBwScanGrade = kBwReferencePrintGradient / kBwReferenceCI = 1.60.                 [derived]
+//   The ISO value is the T-S average gradient, not a traced mid-scale tangent: real paper
+//   curves are somewhat steeper at mid-scale. No per-stock adjustment is allowed.
+//
+// Scan of a pixel (grey_linear_rel_mid = scene grey / 0.18):
+//   log H = grey_log_h + log10(rel);  D = curve(log H)
+//   pin_density = curve(grey_log_h + log10(2) * recentre_ev)       (Auto scan; 0 when off)
+//   display = 0.18 * 10^(grade * (D - pin_density))                 (denser negative = brighter)
+//   Black point: the unexposed film (the developed curve's lowest density, base + fog) prints
+//   black. Over the first kBwBlackToeDensity of density above it the print is multiplied by
+//   t * (2 - t), t = (D - D_min) / kBwBlackToeDensity, which reaches 0 at D_min with no floor
+//   and joins the straight print with zero slope change in the multiplier at t = 1.
+//   Above 0.18 the highlight rolloff divides log10(display / 0.18) by 1 + 0.30 * rolloff, as
+//   the reversal stage does. The result is clamped to [0, 1].
+inline constexpr float kBwReferenceCI = 0.57F;
+inline constexpr float kBwReferencePaperGradient = 1.60F;
+inline constexpr float kBwReferencePrintGradient = kBwReferencePaperGradient * kBwReferenceCI;
+inline constexpr float kBwScanGrade = kBwReferencePrintGradient / kBwReferenceCI;
+// ISO 6 speed point: 0.10 above base + fog is the first printable shadow density (Zone I);
+// below it the print falls to the paper's black.                                        [authored]
+inline constexpr float kBwBlackToeDensity = 0.10F;
+
+struct BwScanSettings {
+    float contrast = 0.0F;           // -1..1, scales the grade by +-15 %
+    float highlight_rolloff = 0.0F;  // -1..1, as ReversalSettings
+    float push_stops = 0.0F;         // -2..2
+    float recentre_ev = 0.0F;        // Auto scan; 0 when off
+};
+
+struct BwDevelopedCurve {            // built once per plan
+    std::vector<float> log_h, density;   // the curve at the selected development time
+    float pin_density = 0.0F;            // density printed at display mid-grey
+    float grade = 0.0F;                  // kBwScanGrade * (1 + 0.15 * contrast)
+    float highlight_rolloff = 0.0F;
+    float grey_log_h = 0.0F;
+};
+
+// Samples the curve developed for settings.push_stops once (uniform log H steps over the
+// stage's range) and resolves the scan constants.
+[[nodiscard]] BwDevelopedCurve bw_develop(const BwNegativeTables& t, const BwScanSettings& s);
+
+// The sampled developed curve at absolute log10 H: linear between samples, flat beyond.
+[[nodiscard]] float bw_curve_density(const BwDevelopedCurve& c, float log_h);
+
+// Scene grey / 0.18 -> display linear in [0, 1]. See the scan comment above.
+[[nodiscard]] float bw_scan_pixel(const BwDevelopedCurve& c, float grey_linear_rel_mid);
+
 }  // namespace dfee

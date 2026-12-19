@@ -859,6 +859,29 @@ RenderPlan RenderPlanSolver::solve(
                         .push_stops = push.stops,
                     };
                 }
+            } else if (stock_profile.stock_type == StockType::Monochrome) {
+                // Black-and-white negative with data-sheet curves
+                // (2026-12-20-bw-negative-stage-design.md): the curve at the Push/Pull development
+                // time replaces the generic negative curve, the characteristic curve and the
+                // development-push approximation. Auto scan becomes the scan's density pin, so
+                // the generic recentring is off. Stocks without the block keep today's path.
+                if (auto tables = load_bw_negative_tables(stock_profile)) {
+                    plan.film_response.use_negative_stage = false;
+                    plan.film_response.recentre_ref_ev = 0.0F;
+                    plan.film_response.use_bw_negative_stage = true;
+                    // As the slide stage: only Strength scales it (TIFF input is set by the session).
+                    plan.film_response.tone_response_strength = std::clamp(profile_strength, 0.0F, 1.0F);
+                    // The pushed characteristic curve is unused on this path; keep it unpushed.
+                    plan.film_response.characteristic_curve = map_characteristic_curve(
+                        authored, controls.film_contrast, controls.highlight_rolloff, controls.shadow_lift);
+                    plan.film_response.characteristic_curve.monotone_shoulder = true;
+                    plan.film_response.bw_curve = std::make_shared<const BwDevelopedCurve>(bw_develop(*tables, BwScanSettings{
+                        .contrast = std::clamp(controls.film_contrast / 100.0F - 1.0F, -1.0F, 1.0F),
+                        .highlight_rolloff = std::clamp(controls.highlight_rolloff / 100.0F - 1.0F, -1.0F, 1.0F),
+                        .push_stops = push.stops,
+                        .recentre_ev = controls.scan_auto ? std::clamp(controls.film_exposure_ev, lo, hi) : 0.0F,
+                    }));
+                }
             }
         }
         // Shadow Lift drives a black-preserving toe in the renderer (not d_min).
@@ -1104,9 +1127,10 @@ RenderPlan RenderPlanSolver::solve(
     // granularity, or is derived from its display-grain strength until calibrated.
     const float stock_granularity = get_numeric(
         stock_profile.numeric_values, "grain.granularity", kGranularityPerStrength * stock_grain_strength);
-    // A slide's grain is drawn on the display image until the reversal stage models it.
+    // A slide's grain is drawn on the display image until the reversal stage models it; so is
+    // the black-and-white stage's, which does not take the negative-grain field.
     const bool grain_on_negative = controls.negative_stage && stock_granularity > 0.0F &&
-        !plan.film_response.use_reversal_stage;
+        !plan.film_response.use_reversal_stage && !plan.film_response.use_bw_negative_stage;
     if (controls.negative_stage) {
         correlated_grain = true;
     }

@@ -7311,6 +7311,174 @@ void test_bw_stage_leaves_other_stocks() {
     }
 }
 
+namespace bw_test {
+dfee::BwDevelopedCurve develop(float push, float recentre_ev = 0.0F) {
+    dfee::BwScanSettings s;
+    s.push_stops = push;
+    s.recentre_ev = recentre_ev;
+    return dfee::bw_develop(synthetic_tables(), s);
+}
+// d log10(display) / d log10(H) at `rel` (scene / mid-grey), central difference.
+float scan_slope(const dfee::BwDevelopedCurve& c, float rel) {
+    constexpr float kStep = 0.05F;   // log10 H
+    const float hi = dfee::bw_scan_pixel(c, rel * std::pow(10.0F, kStep));
+    const float lo = dfee::bw_scan_pixel(c, rel * std::pow(10.0F, -kStep));
+    return (std::log10(hi) - std::log10(lo)) / (2.0F * kStep);
+}
+// Developed density at `ev` stops from the grey exposure.
+float density_at_ev(const dfee::BwDevelopedCurve& c, float ev) {
+    return dfee::bw_curve_density(c, c.grey_log_h + std::log10(2.0F) * ev);
+}
+// A plan that runs only the black-and-white stage, at full strength.
+dfee::FilmResponsePlan stage_plan(const dfee::BwDevelopedCurve& c) {
+    dfee::FilmResponsePlan plan;
+    plan.use_bw_negative_stage = true;
+    plan.bw_curve = std::make_shared<const dfee::BwDevelopedCurve>(c);
+    plan.tone_response_strength = 1.0F;
+    plan.scene_midtone_anchor = 0.18F;
+    plan.scene_exposure_shift = 0.0F;
+    return plan;
+}
+float stage_out(const dfee::FilmResponsePlan& plan, float v) {
+    dfee::Image img(1, 1, 3);
+    img.pixels = {v, v, v};
+    const auto out = dfee::FilmRenderer().apply_film_tone_response(img, plan);
+    check(out.pixels[0] == out.pixels[1] && out.pixels[1] == out.pixels[2], "the black-and-white stage writes grey");
+    return out.pixels[0];
+}
+// Tri-X 400's profile with the synthetic family as its bw_negative_density block.
+dfee::FilmStockProfile tri_x_fixture() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    auto stock = dfee::load_film_stock_profile(stocks / "tri_x_400.yaml");
+    const auto strip = [](auto& map) {
+        for (auto it = map.begin(); it != map.end();)
+            it = it->first.rfind("bw_negative_density.", 0) == 0 ? map.erase(it) : std::next(it);
+    };
+    strip(stock.numeric_arrays);
+    strip(stock.numeric_values);
+    strip(stock.string_values);
+    const auto block = synthetic_profile();
+    for (const auto& [k, v] : block.numeric_arrays) stock.numeric_arrays[k] = v;
+    for (const auto& [k, v] : block.numeric_values) stock.numeric_values[k] = v;
+    return stock;
+}
+}  // namespace bw_test
+
+void test_bw_scan_reference_slope() {
+    // A straight-line negative of contrast index kBwReferenceCI, one development time.
+    std::vector<float> log_h;
+    std::vector<float> row;
+    for (int i = 0; i <= 50; ++i) {
+        log_h.push_back(-4.0F + 0.1F * static_cast<float>(i));
+        row.push_back(bw_test::kBaseFog + dfee::kBwReferenceCI * (log_h.back() + 4.0F));
+    }
+    const auto t = dfee::build_bw_negative_tables(log_h, {6.0F}, {row}, bw_test::kBaseFog, 6.0F,
+                                                  {6.0F, 6.0F, 6.0F, 6.0F, 6.0F}, 400.0F);
+    const auto c = dfee::bw_develop(t, dfee::BwScanSettings{});   // Film contrast neutral: grade multiplier 1
+    check(std::abs(c.grade - dfee::kBwScanGrade) < 1e-6F, "neutral Film contrast uses the shared scan grade");
+    const float slope = bw_test::scan_slope(c, 1.0F);
+    check(std::abs(slope - dfee::kBwReferencePrintGradient) < 1e-3F,
+          "a reference-contrast negative prints the reference mid-scale gradient");
+    check(std::abs(dfee::bw_scan_pixel(c, 1.0F) - 0.18F) < 1e-5F, "mid-grey prints at display mid-grey");
+}
+
+void test_bw_push_raises_upper_contrast() {
+    const auto normal = bw_test::develop(0.0F);
+    const auto pushed = bw_test::develop(1.0F);
+    const float range0 = bw_test::density_at_ev(normal, 2.0F) - bw_test::density_at_ev(normal, -2.0F);
+    const float range1 = bw_test::density_at_ev(pushed, 2.0F) - bw_test::density_at_ev(pushed, -2.0F);
+    check(range1 > range0, "a push raises the negative's density range");
+    const float shadow_gain = bw_test::density_at_ev(pushed, -3.0F) - bw_test::density_at_ev(normal, -3.0F);
+    check(shadow_gain < range1 - range0, "a push adds less shadow density than contrast");
+}
+
+void test_bw_midgrey_pinned_across_push() {
+    for (const float recentre : {0.0F, -1.0F}) {
+        const float ref = dfee::bw_scan_pixel(bw_test::develop(0.0F, recentre), std::exp2(recentre));
+        for (const float push : {-2.0F, -1.0F, 1.0F, 2.0F}) {
+            const float v = dfee::bw_scan_pixel(bw_test::develop(push, recentre), std::exp2(recentre));
+            check(std::abs(v - ref) < 1e-4F, "Push/Pull never changes the printed mid-grey");
+        }
+    }
+}
+
+void test_bw_auto_scan_recentres_not_contrast() {
+    const auto normal = bw_test::develop(0.0F, -1.0F);
+    check(std::abs(dfee::bw_scan_pixel(normal, 0.5F) - 0.18F) < 1e-3F, "Auto scan prints a stop-under negative's grey at 0.18");
+    const auto pushed = bw_test::develop(1.0F, -1.0F);
+    check(bw_test::scan_slope(pushed, 0.5F) > bw_test::scan_slope(normal, 0.5F), "Auto scan keeps a pushed negative contrastier");
+}
+
+void test_bw_no_floor_and_shadow_lift() {
+    const auto c = bw_test::develop(0.0F);
+    check(dfee::bw_scan_pixel(c, std::exp2(-8.0F)) < 0.002F, "eight stops under prints black, not a grey floor");
+    float previous = dfee::bw_scan_pixel(c, 1.0F);
+    for (int i = 1; i <= 40; ++i) {
+        const float v = dfee::bw_scan_pixel(c, std::exp2(-0.25F * static_cast<float>(i)));
+        check(v < previous || previous == 0.0F, "black-and-white shadows darken strictly until black");
+        check(v >= 0.0F, "black-and-white shadows stay non-negative");
+        previous = v;
+    }
+    auto plan = bw_test::stage_plan(c);
+    const float flat = bw_test::stage_out(plan, 0.02F);
+    plan.shadow_lift_norm = 0.5F;
+    check(bw_test::stage_out(plan, 0.0F) == 0.0F, "Shadow lift keeps true black");
+    check(bw_test::stage_out(plan, 0.02F) > flat, "Shadow lift lifts the shadows");
+}
+
+void test_bw_stage_extremes_finite() {
+    for (const float push : {-2.0F, 0.0F, 2.0F}) {
+        const auto c = bw_test::develop(push);
+        const auto plan = bw_test::stage_plan(c);
+        float previous = -1.0F;
+        for (const float v : {0.0F, 1e-12F, 0.18F * std::exp2(-8.0F), 0.18F, 0.18F * std::exp2(8.0F), 1e6F}) {
+            const float direct = dfee::bw_scan_pixel(c, v / 0.18F);
+            const float out = bw_test::stage_out(plan, v);
+            check(std::isfinite(direct) && direct >= 0.0F && direct <= 1.0F, "bw scan is finite in [0,1] at extremes");
+            check(std::isfinite(out) && out >= 0.0F && out <= 1.0F, "bw stage is finite in [0,1] at extremes");
+            check(out >= previous, "bw stage is monotone in input");
+            previous = out;
+        }
+    }
+}
+
+void test_bw_stage_film_exposure_once() {
+    const auto stock = bw_test::tri_x_fixture();
+    const auto solve = [&](float ev, bool scan_auto) {
+        auto controls = reversal_test::v5_controls(ev);
+        controls.scan_auto = scan_auto;
+        dfee::SolverInput input;
+        input.tonal_distribution.midtone_anchor = 0.18F;
+        input.provenance.input_kind = "developed_raw";
+        return dfee::RenderPlanSolver().solve(input, stock, controls);
+    };
+    const auto plan0 = solve(0.0F, false);
+    const auto plan1 = solve(1.0F, false);
+    const auto& f = plan1.film_response;
+    check(f.use_bw_negative_stage && f.bw_curve != nullptr, "a monochrome stock with the block uses the black-and-white stage");
+    check(!f.use_negative_stage && f.recentre_ref_ev == 0.0F && !f.use_reversal_stage, "the generic negative stage is off");
+    check(f.tone_response_strength == 1.0F, "the stage runs at Strength");
+    check(!plan1.material_effects.grain_on_negative, "black-and-white grain keeps its display stage");
+    // Film exposure +1 reaches the stage as a pixel one stop brighter (the pre-film gain).
+    const float placement = std::exp2(f.scene_exposure_shift);
+    const float once = dfee::bw_scan_pixel(*f.bw_curve, 2.0F * placement);
+    const float twice = dfee::bw_scan_pixel(*f.bw_curve, 4.0F * placement);
+    const float out = reversal_test::tone_out(plan1, 0.36F);
+    check(std::abs(out - once) < 2e-3F * std::max(once, 0.18F), "Film exposure +1 prints one stop of the developed curve brighter");
+    check(std::abs(out - twice) > 0.02F, "Film exposure is not applied twice");
+    check(std::abs(out - reversal_test::tone_out(plan0, 0.36F)) < 1e-6F, "Film exposure does not also move the stage placement");
+    check(out > reversal_test::tone_out(plan0, 0.18F) + 0.02F, "a stop over without Auto scan prints brighter");
+    const auto auto1 = solve(1.0F, true);
+    check(auto1.film_response.use_bw_negative_stage && auto1.film_response.recentre_ref_ev == 0.0F,
+          "Auto scan recentres inside the black-and-white curve, not the generic negative stage");
+    check(std::abs(reversal_test::tone_out(auto1, 0.36F) - reversal_test::tone_out(plan0, 0.18F)) < 2e-3F,
+          "Auto scan prints a stop-over negative back to normal");
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto plain = reversal_test::solve(dfee::load_film_stock_profile(stocks / "delta_400.yaml"), 0.0F);
+    check(!plain.film_response.use_bw_negative_stage && plain.film_response.use_negative_stage,
+          "a monochrome stock without the block keeps today's path");
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -8371,6 +8539,13 @@ int main() {
         test_reversal_raw_highlights_end_at_clear_film();
         test_reversal_tiff_exposure_headroom();
         test_bw_stage_leaves_other_stocks();
+        test_bw_scan_reference_slope();
+        test_bw_push_raises_upper_contrast();
+        test_bw_midgrey_pinned_across_push();
+        test_bw_auto_scan_recentres_not_contrast();
+        test_bw_no_floor_and_shadow_lift();
+        test_bw_stage_extremes_finite();
+        test_bw_stage_film_exposure_once();
         test_geometry_map_matches_apply_geometry();
         test_spot_mode_names();
         test_repair_recovers_texture_under_dust();

@@ -2,6 +2,7 @@
 
 #include "dfee/develop_scan.hpp"
 #include "dfee/reversal_density.hpp"
+#include "dfee/bw_negative_density.hpp"
 
 #include <memory>
 #include "dfee/print_density.hpp"
@@ -208,6 +209,12 @@ struct FilmResponsePlan {
     bool use_reversal_stage = false;
     std::shared_ptr<const ReversalDensityTables> reversal_tables;
     ReversalSettings reversal_settings;
+    // Black-and-white negative stage (monochrome stocks with bw_negative_density tables,
+    // filmic_v5): the data-sheet curve at the Push/Pull development time, scanned with the
+    // shared grade. Replaces the negative stage and the characteristic curve; Auto scan is
+    // folded into bw_curve->pin_density, so recentre_ref_ev stays 0.
+    bool use_bw_negative_stage = false;
+    std::shared_ptr<const BwDevelopedCurve> bw_curve;
     // Light character: OKLab {a, b} cast applied before the film (developed RAW only).
     std::array<float, 2> light_cast_ab{0.0F, 0.0F};
     // Shadow Lift for the characteristic-curve (filmic_v4) path, normalized to

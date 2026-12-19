@@ -1518,6 +1518,50 @@ Image apply_reversal_stage(const Image& rgb_linear, const FilmResponsePlan& resp
     return out;
 }
 
+// Black-and-white negative stage (FilmResponsePlan::use_bw_negative_stage): the panchromatic
+// grey (channel 0, already converted) through the data-sheet curve at the development time and
+// the shared scan grade (bw_scan_pixel). Placement, the rendered-input blend, Shadows and the
+// exposure headroom are the slide stage's.
+Image apply_bw_negative_stage(const Image& rgb_linear, const FilmResponsePlan& response) {
+    const float tone_k = std::clamp(response.tone_response_strength, 0.0F, 1.0F);
+    if (tone_k <= 0.0F) return rgb_linear;
+    const BwDevelopedCurve& curve = *response.bw_curve;
+    const float scale = 0.18F / std::max(response.scene_midtone_anchor, 1e-6F) * std::exp2(response.scene_exposure_shift);
+    constexpr int kN = 4096;
+    constexpr float kLo = -6.0F, kHi = 3.0F;   // log10 of exposure relative to mid-grey
+    std::vector<float> lut(kN);
+    for (int i = 0; i < kN; ++i) {
+        const float x = kLo + (kHi - kLo) * static_cast<float>(i) / static_cast<float>(kN - 1);
+        lut[static_cast<std::size_t>(i)] = bw_scan_pixel(curve, std::pow(10.0F, x));
+    }
+    const auto print_at = [&](float v) {
+        const float x = std::log10(std::max(v * scale, 1e-9F) / 0.18F);
+        const float fx = std::clamp((x - kLo) / (kHi - kLo), 0.0F, 1.0F) * static_cast<float>(kN - 1);
+        const int i0 = std::min(static_cast<int>(fx), kN - 2);
+        const float f = fx - static_cast<float>(i0);
+        return lut[static_cast<std::size_t>(i0)] * (1.0F - f) + lut[static_cast<std::size_t>(i0) + 1U] * f;
+    };
+    const float lift = std::clamp(response.shadow_lift_norm, -1.0F, 1.0F);
+    const bool do_shadow = std::abs(lift) > 1.0e-3F;
+    const float headroom = response.preserve_film_exposure_headroom
+        ? smoothstep01(0.0F, 1.0F, response.material_exposure_ev) : 0.0F;
+    Image out(rgb_linear.width, rgb_linear.height, 3);
+    parallel_for_index(static_cast<std::ptrdiff_t>(rgb_linear.pixel_count()), [&](std::ptrdiff_t pidx) {
+        const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
+        const float grey = std::max(rgb_linear.pixels[b], 0.0F);
+        const float k = headroom > 0.0F ? tone_k + (1.0F - tone_k) * headroom * smoothstep01(0.5F, 1.0F, grey) : tone_k;
+        const float in_tone = std::pow(grey, 1.0F / 2.2F);
+        const float print_tone = std::pow(print_at(grey), 1.0F / 2.2F);
+        float tone = std::max(0.0F, in_tone + k * (print_tone - in_tone));
+        if (do_shadow) tone = std::clamp(shadow_toe(std::clamp(tone, 0.0F, 1.0F), lift), 0.0F, 1.0F);
+        const float v = std::pow(tone, 2.2F);
+        out.pixels[b + 0U] = v;
+        out.pixels[b + 1U] = v;
+        out.pixels[b + 2U] = v;
+    });
+    return out;
+}
+
 }  // namespace
 
 Image FilmRenderer::apply_film_tone_response(
@@ -1530,6 +1574,9 @@ Image FilmRenderer::apply_film_tone_response(
 
     if (response.use_reversal_stage && response.reversal_tables) {
         return apply_reversal_stage(rgb_linear, response);   // before `toned`: no dead full frame
+    }
+    if (response.use_bw_negative_stage && response.bw_curve) {
+        return apply_bw_negative_stage(rgb_linear, response);
     }
     Image toned(rgb_linear.width, rgb_linear.height, 3);
     constexpr std::size_t kToneLutSize = 16384U;

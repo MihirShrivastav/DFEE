@@ -19,6 +19,17 @@ constexpr float kContrastWindow = 2.0F;      // ... and spans 2.0 log H
 constexpr float kMaxContrastRatio = 1.25F;   // extrapolation cap beyond the last published time
 constexpr float kMinContrastRatio = 0.75F;   // ... and below the first
 constexpr float kSearchMargin = 5.0F;        // log H searched beyond the table for the CI window
+// Scan (see the header): Film contrast and Highlight rolloff ranges as ReversalSettings.
+constexpr float kScanContrastRange = 0.15F;
+constexpr float kRolloffRange = 0.30F;
+constexpr float kMidGrey = 0.18F;
+constexpr float kLog10Two = 0.30103F;
+constexpr float kMinRelative = 1e-30F;
+// Developed-curve sampling: the stage's LUT spans -6..+3 log H about grey and Auto scan moves
+// the pin by at most 3 stops (0.9 log H), so -8..+5 covers both with margin. 0.005 log H steps.
+constexpr float kSampleBelowGrey = 8.0F;
+constexpr float kSampleAboveGrey = 5.0F;
+constexpr float kSampleStep = 0.005F;
 
 [[noreturn]] void fail(const std::string& what) { throw std::runtime_error("bw_negative_density: " + what); }
 
@@ -210,5 +221,51 @@ float bw_density_at(const BwNegativeTables& t, float minutes, float log_h) { ret
 float bw_contrast_index(const BwNegativeTables& t, float minutes) { return window_gradient(develop(t, minutes), t); }
 
 float bw_grey_log_h(const BwNegativeTables& t) { return std::log10(0.8F / t.speed_iso) + kGreyAboveSpeedPoint; }
+
+BwDevelopedCurve bw_develop(const BwNegativeTables& t, const BwScanSettings& s) {
+    BwDevelopedCurve c;
+    c.grey_log_h = bw_grey_log_h(t);
+    const auto finite_or_zero = [](float v) { return std::isfinite(v) ? v : 0.0F; };
+    c.grade = kBwScanGrade * (1.0F + kScanContrastRange * std::clamp(finite_or_zero(s.contrast), -1.0F, 1.0F));
+    c.highlight_rolloff = std::clamp(finite_or_zero(s.highlight_rolloff), -1.0F, 1.0F);
+    // The development time is fixed per plan: build the developed curve once (the CI solve and
+    // bisection run here, not per sample) and sample it on a uniform log H grid.
+    const Developed curve = develop(t, bw_development_minutes(t, finite_or_zero(s.push_stops)));
+    const float lo = c.grey_log_h - kSampleBelowGrey;
+    const int n = static_cast<int>(std::lround((kSampleBelowGrey + kSampleAboveGrey) / kSampleStep)) + 1;
+    c.log_h.resize(static_cast<std::size_t>(n));
+    c.density.resize(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i) {
+        const float x = lo + kSampleStep * static_cast<float>(i);
+        c.log_h[static_cast<std::size_t>(i)] = x;
+        c.density[static_cast<std::size_t>(i)] = curve(x);
+    }
+    c.pin_density = bw_curve_density(c, c.grey_log_h + kLog10Two * finite_or_zero(s.recentre_ev));
+    return c;
+}
+
+float bw_curve_density(const BwDevelopedCurve& c, float log_h) {
+    if (c.log_h.empty()) return 0.0F;
+    if (!(log_h > c.log_h.front())) return c.density.front();   // also NaN: the unexposed end
+    if (log_h >= c.log_h.back()) return c.density.back();
+    const auto it = std::upper_bound(c.log_h.begin(), c.log_h.end(), log_h);
+    const std::size_t i = static_cast<std::size_t>(it - c.log_h.begin()) - 1U;
+    const float f = (log_h - c.log_h[i]) / (c.log_h[i + 1] - c.log_h[i]);
+    return c.density[i] + f * (c.density[i + 1] - c.density[i]);
+}
+
+float bw_scan_pixel(const BwDevelopedCurve& c, float grey_linear_rel_mid) {
+    if (c.density.empty()) return 0.0F;
+    const float rel = grey_linear_rel_mid > kMinRelative ? grey_linear_rel_mid : kMinRelative;
+    const float d = bw_curve_density(c, c.grey_log_h + std::log10(rel));
+    // A denser negative passes less light to the paper, which then prints lighter.
+    float log_display = c.grade * (d - c.pin_density);
+    if (log_display > 0.0F) log_display /= 1.0F + kRolloffRange * c.highlight_rolloff;
+    float display = kMidGrey * std::pow(10.0F, log_display);
+    // Unexposed film (the curve's lowest density, base + fog) prints black: no floor.
+    const float toe = (d - c.density.front()) / kBwBlackToeDensity;
+    if (toe < 1.0F) display *= std::max(toe, 0.0F) * (2.0F - std::max(toe, 0.0F));
+    return std::clamp(display, 0.0F, 1.0F);
+}
 
 }  // namespace dfee
