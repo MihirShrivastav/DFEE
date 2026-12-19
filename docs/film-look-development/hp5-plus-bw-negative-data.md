@@ -79,6 +79,34 @@ list keeps the printed values and treats one axis unit as one log10 unit of sens
 2850 K tungsten. If the true scale differs, the spectral shape after `10**x` changes, and so
 do the grey weights. Task 2 should record this assumption with the weights.
 
+## Grey weights
+
+Trust label: **derived** (computed from the traced wedge outline; not a manufacturer value).
+
+```yaml
+color_response:
+  pan_weight_r: 0.1344
+  pan_weight_g: 0.3332
+  pan_weight_b: 0.5324
+```
+
+Method: `tools/bw_grey_weights.py hp5_plus SPECTRAL_YAML --tungsten-2850`. The wedge
+spectrogram is to 2850 K tungsten, so `S` is `10**wedge(λ)` divided by the Planck 2850 K
+spectrum (an equal-energy basis), then integrated against the Mallett–Yuksel sRGB primaries
+under D65 over 380–720 nm at 5 nm and normalised to sum to 1. The formula, colour-science
+version, licence and API page are recorded in the Tri-X 400 note.
+
+Assumptions:
+- **One axis unit is one log10 unit of sensitivity** (the wedge-units assumption above).
+  Ilford does not state the wedge constant or zero. As a spread check, halving or doubling
+  the axis scale moves the weights to (0.1403, 0.3198, 0.5399) and (0.1322, 0.3657, 0.5021).
+- The trace spans 355–655 nm; `S` is 0 above 655 nm. The outline is at 0.023 there and
+  falling, so the cut loses little.
+- Skipping the Planck division would give (0.2218, 0.4559, 0.3223); it is the largest single
+  influence on this stock's weights.
+
+No accuracy claim.
+
 ## Traced output
 
 Tool output, verbatim (Task 8 pastes the block and Task 2 reads the `spectral:` list):

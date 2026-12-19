@@ -80,6 +80,25 @@ The gap between the two spectral curves runs from 0.900 (455 nm) to 1.222 (620 n
 400–620 nm, so the choice of curve tilts the shape by up to about 0.3 log units. The lower curve is
 kept as a comment in the output below.
 
+## Grey weights
+
+Trust label: **derived** (computed from the traced `spectral:` list; not a manufacturer value).
+
+```yaml
+color_response:
+  pan_weight_r: 0.1749
+  pan_weight_g: 0.3885
+  pan_weight_b: 0.4366
+```
+
+Method: `tools/bw_grey_weights.py tmax_100 SPECTRAL_YAML`. The same computation as the Tri-X
+400 note ("Grey weights" there records the formula, colour-science version, licence and API
+page): `S` is `10**log_sensitivity` from the upper curve (D 0.3 above D-min), integrated
+against the Mallett–Yuksel sRGB primaries under D65 over 380–720 nm at 5 nm, then
+normalised to sum to 1. The printed curve runs 400–695 nm, so `S` is 0 for 380–395 nm
+(the curve is high there, 1.5 log at 400 nm, so this drops a little blue weight); the red end
+is covered through 695 nm. Effective exposure 1.4 s, D-76, diffuse visual. No accuracy claim.
+
 ## Traced output
 
 Tool output, verbatim (Task 7 pastes the block and Task 2 reads the `spectral:` list):

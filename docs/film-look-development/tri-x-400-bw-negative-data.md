@@ -88,6 +88,42 @@ matters to Task 2. The gap between the two curves runs from 0.991 (605 nm) to 1.
 over 400–620 nm, so the choice of curve tilts the shape by up to about 0.14 log units. The
 lower curve is kept as a comment in the output below.
 
+## Grey weights
+
+Trust label: **derived** (computed from the traced `spectral:` list; not a manufacturer value).
+
+```yaml
+color_response:
+  pan_weight_r: 0.1853
+  pan_weight_g: 0.3643
+  pan_weight_b: 0.4504
+```
+
+Method (`tools/bw_grey_weights.py tri_x_400 SPECTRAL_YAML`): for each linear-sRGB primary,
+`w_c = Σ S(λ)·R_c(λ)·E_D65(λ)` over 380–720 nm at 5 nm, then the three weights are
+normalised to sum to 1. `S` is `10**log_sensitivity` from the upper curve (D 0.3 above fog),
+interpolated linearly in log. `R_c` is the Mallett–Yuksel reflectance spectrum of the unit
+primary. `E_D65` is the CIE D65 relative spectral power.
+
+Assumptions:
+- **The red tail beyond about 665 nm is unknown.** The curve leaves the printed figure there,
+  so `S` is treated as 0 above 665 nm. The curve is already at log sensitivity 0.11 at
+  665 nm, against about 2.4 in the main band, so adding a plausible tail (−1.0 at 670 nm,
+  −3.0 at 700 nm) leaves the weights unchanged at four decimals.
+- The upper curve is used because the sensitivity definition (reciprocal exposure for D 0.3
+  above fog) selects it; the legend's labelling is recorded above as contradicting this.
+- Effective exposure 0.5 s, diffuse visual, as printed on the sheet.
+
+Tooling record (Step 1 check, 2026-12-20):
+- colour-science 0.4.7, installed into the research venv (not in the repo).
+- Licence: BSD-3-Clause (package metadata, and the `LICENSE` in its dist-info).
+- API: `colour.recovery.RGB_to_sd_Mallett2019(RGB)` takes linear sRGB (domain 1) and
+  returns a reflectance `SpectralDistribution`; `colour.SDS_ILLUMINANTS["D65"]` exists.
+  <https://colour.readthedocs.io/en/develop/generated/colour.recovery.RGB_to_sd_Mallett2019.html>
+
+No accuracy claim is made: these are weights implied by a printed sensitivity curve and an
+upsampling method, not a measured response to any scene.
+
 ## Traced output
 
 Tool output, verbatim (Task 6 pastes the block and Task 2 reads the `spectral:` list):
