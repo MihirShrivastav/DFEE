@@ -7364,22 +7364,69 @@ dfee::FilmStockProfile tri_x_fixture() {
 }
 }  // namespace bw_test
 
-void test_bw_scan_reference_slope() {
-    // A straight-line negative of contrast index kBwReferenceCI, one development time.
+namespace bw_test {
+// A straight-line negative of contrast index kBwReferenceCI, one development time, scanned with
+// Film contrast neutral (grade multiplier 1).
+dfee::BwDevelopedCurve reference_curve() {
     std::vector<float> log_h;
     std::vector<float> row;
     for (int i = 0; i <= 50; ++i) {
         log_h.push_back(-4.0F + 0.1F * static_cast<float>(i));
-        row.push_back(bw_test::kBaseFog + dfee::kBwReferenceCI * (log_h.back() + 4.0F));
+        row.push_back(kBaseFog + dfee::kBwReferenceCI * (log_h.back() + 4.0F));
     }
-    const auto t = dfee::build_bw_negative_tables(log_h, {6.0F}, {row}, bw_test::kBaseFog, 6.0F,
+    const auto t = dfee::build_bw_negative_tables(log_h, {6.0F}, {row}, kBaseFog, 6.0F,
                                                   {6.0F, 6.0F, 6.0F, 6.0F, 6.0F}, 400.0F);
-    const auto c = dfee::bw_develop(t, dfee::BwScanSettings{});   // Film contrast neutral: grade multiplier 1
+    return dfee::bw_develop(t, dfee::BwScanSettings{});
+}
+}  // namespace bw_test
+
+void test_bw_scan_reference_slope() {
+    const auto c = bw_test::reference_curve();
     check(std::abs(c.grade - dfee::kBwScanGrade) < 1e-6F, "neutral Film contrast uses the shared scan grade");
     const float slope = bw_test::scan_slope(c, 1.0F);
     check(std::abs(slope - dfee::kBwReferencePrintGradient) < 1e-3F,
           "a reference-contrast negative prints the reference mid-scale gradient");
     check(std::abs(dfee::bw_scan_pixel(c, 1.0F) - 0.18F) < 1e-5F, "mid-grey prints at display mid-grey");
+}
+
+// Stages after the film (halation and bloom sources, colour placement, the print-back readout)
+// see the black-and-white stage's Auto scan exactly as they saw the generic negative stage's.
+void test_bw_auto_scan_visible_to_other_stages() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const auto old_stock = dfee::load_film_stock_profile(stocks / "tri_x_400.yaml");
+    for (const float ev : {2.0F, -1.5F}) {
+        const auto bw = reversal_test::solve(bw_test::tri_x_fixture(), ev).film_response;
+        const auto old = reversal_test::solve(old_stock, ev).film_response;
+        if (old.use_bw_negative_stage) {
+            std::cout << "  note: tri_x_400 already has its block; old-path comparison skipped\n";
+            return;
+        }
+        check(bw.use_bw_negative_stage && old.use_negative_stage, "the comparison is black-and-white stage against negative stage");
+        check(dfee::scan_recentre_ev(old) != 0.0F, "Auto scan prints the negative back");
+        check(dfee::scan_recentre_ev(bw) == dfee::scan_recentre_ev(old), "the stage reports the same print-back to later stages");
+        check(bw.recentre_ref_ev == old.recentre_ref_ev, "print_back_ev reads the same value");
+        check(dfee::colour_stage_exposure_ev(bw) == dfee::colour_stage_exposure_ev(old), "colour placement is unchanged");
+        dfee::FilmicHalationSource source;
+        source.glow = {0.25F, 1.0F};
+        check(dfee::exposed_halation_source(source, bw).glow == dfee::exposed_halation_source(source, old).glow,
+              "the halation source is printed back as before");
+    }
+}
+
+void test_bw_paper_highlight_toe() {
+    const auto c = bw_test::reference_curve();
+    float previous = dfee::bw_scan_pixel(c, 1.0F);
+    for (int i = 1; i <= 16; ++i) {
+        const float v = dfee::bw_scan_pixel(c, std::exp2(0.25F * static_cast<float>(i)));
+        check(v > previous && v <= 1.0F, "highlights keep separating up to +4 EV, below paper white");
+        previous = v;
+    }
+    const float s2 = bw_test::scan_slope(c, 4.0F);
+    const float s3 = bw_test::scan_slope(c, 8.0F);
+    const float s4 = bw_test::scan_slope(c, 16.0F);
+    check(s4 < s3 && s3 < s2, "the paper toe flattens toward white");
+    check(s4 > 0.0F && s4 < 0.1F * dfee::kBwReferencePrintGradient, "the highlight slope tends to 0 at the top");
+    check(dfee::bw_scan_pixel(c, 1e6F) <= 1.0F, "far highlights stay at or below paper white");
 }
 
 void test_bw_push_raises_upper_contrast() {
@@ -7469,7 +7516,7 @@ void test_bw_stage_film_exposure_once() {
     check(std::abs(out - reversal_test::tone_out(plan0, 0.36F)) < 1e-6F, "Film exposure does not also move the stage placement");
     check(out > reversal_test::tone_out(plan0, 0.18F) + 0.02F, "a stop over without Auto scan prints brighter");
     const auto auto1 = solve(1.0F, true);
-    check(auto1.film_response.use_bw_negative_stage && auto1.film_response.recentre_ref_ev == 0.0F,
+    check(auto1.film_response.use_bw_negative_stage && !auto1.film_response.use_negative_stage,
           "Auto scan recentres inside the black-and-white curve, not the generic negative stage");
     check(std::abs(reversal_test::tone_out(auto1, 0.36F) - reversal_test::tone_out(plan0, 0.18F)) < 2e-3F,
           "Auto scan prints a stop-over negative back to normal");
@@ -8540,6 +8587,8 @@ int main() {
         test_reversal_tiff_exposure_headroom();
         test_bw_stage_leaves_other_stocks();
         test_bw_scan_reference_slope();
+        test_bw_auto_scan_visible_to_other_stages();
+        test_bw_paper_highlight_toe();
         test_bw_push_raises_upper_contrast();
         test_bw_midgrey_pinned_across_push();
         test_bw_auto_scan_recentres_not_contrast();

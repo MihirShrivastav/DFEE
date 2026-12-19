@@ -1552,7 +1552,9 @@ Image apply_bw_negative_stage(const Image& rgb_linear, const FilmResponsePlan& r
         const float k = headroom > 0.0F ? tone_k + (1.0F - tone_k) * headroom * smoothstep01(0.5F, 1.0F, grey) : tone_k;
         const float in_tone = std::pow(grey, 1.0F / 2.2F);
         const float print_tone = std::pow(print_at(grey), 1.0F / 2.2F);
-        float tone = std::max(0.0F, in_tone + k * (print_tone - in_tone));
+        // (1 - k) * in + k * print, not in + k * (print - in): a far highlight's large in_tone
+        // would cancel the print's precision at full strength.
+        float tone = std::max(0.0F, (1.0F - k) * in_tone + k * print_tone);
         if (do_shadow) tone = std::clamp(shadow_toe(std::clamp(tone, 0.0F, 1.0F), lift), 0.0F, 1.0F);
         const float v = std::pow(tone, 2.2F);
         out.pixels[b + 0U] = v;

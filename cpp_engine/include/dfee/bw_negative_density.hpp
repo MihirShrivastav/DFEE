@@ -112,7 +112,18 @@ struct BwNegativeTables {
 //   t * (2 - t), t = (D - D_min) / kBwBlackToeDensity, which reaches 0 at D_min with no floor
 //   and joins the straight print with zero slope change in the multiplier at t = 1.
 //   Above 0.18 the highlight rolloff divides log10(display / 0.18) by 1 + 0.30 * rolloff, as
-//   the reversal stage does. The result is clamped to [0, 1].
+//   the reversal stage does.
+//   White point: the paper's highlight toe, shared by every stock. Above kBwPaperToeStart the
+//   print approaches paper white (display 1) as s + (1 - s) * (1 - exp(-(y - s) / (1 - s))):
+//   value and slope continuous at the start, strictly increasing, slope -> 0, never past 1.
+//   The result is clamped to [0, 1].
+//
+// kBwPaperToeStart = 0.50, a print density of 0.30 above paper white (10^-0.30). The grade-2
+// curves of ILFORD MULTIGRADE IV RC (fact sheet, December 2001, p. 2) and Kodak POLYMAX II RC
+// (G-26, p. 7) bend from the straight line into the toe over roughly their lowest 0.3 density
+// above D-min; ISO 6846:1992 puts the lightest printable highlight (point T) at 0.04 above
+// D-min, inside that toe. Read from the curves' shape, not traced.               [authored]
+// It sits well above mid-grey (0.18), so grey and the mid-scale slope are untouched.
 inline constexpr float kBwReferenceCI = 0.57F;
 inline constexpr float kBwReferencePaperGradient = 1.60F;
 inline constexpr float kBwReferencePrintGradient = kBwReferencePaperGradient * kBwReferenceCI;
@@ -120,6 +131,8 @@ inline constexpr float kBwScanGrade = kBwReferencePrintGradient / kBwReferenceCI
 // ISO 6 speed point: 0.10 above base + fog is the first printable shadow density (Zone I);
 // below it the print falls to the paper's black.                                        [authored]
 inline constexpr float kBwBlackToeDensity = 0.10F;
+// Display value where the paper's highlight toe starts (see the scan comment).        [authored]
+inline constexpr float kBwPaperToeStart = 0.50F;
 
 struct BwScanSettings {
     float contrast = 0.0F;           // -1..1, scales the grade by +-15 %

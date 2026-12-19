@@ -863,11 +863,13 @@ RenderPlan RenderPlanSolver::solve(
                 // Black-and-white negative with data-sheet curves
                 // (2026-12-20-bw-negative-stage-design.md): the curve at the Push/Pull development
                 // time replaces the generic negative curve, the characteristic curve and the
-                // development-push approximation. Auto scan becomes the scan's density pin, so
-                // the generic recentring is off. Stocks without the block keep today's path.
+                // development-push approximation. Auto scan becomes the scan's density pin
+                // (recentre_ref_ev, within the same latitude limits). Stocks without the block
+                // keep today's path.
                 if (auto tables = load_bw_negative_tables(stock_profile)) {
+                    // recentre_ref_ev stays as computed: scan_recentre_ev reports it to the
+                    // halation, colour and print-back readers; the stage itself uses the pin.
                     plan.film_response.use_negative_stage = false;
-                    plan.film_response.recentre_ref_ev = 0.0F;
                     plan.film_response.use_bw_negative_stage = true;
                     // As the slide stage: only Strength scales it (TIFF input is set by the session).
                     plan.film_response.tone_response_strength = std::clamp(profile_strength, 0.0F, 1.0F);
@@ -879,7 +881,7 @@ RenderPlan RenderPlanSolver::solve(
                         .contrast = std::clamp(controls.film_contrast / 100.0F - 1.0F, -1.0F, 1.0F),
                         .highlight_rolloff = std::clamp(controls.highlight_rolloff / 100.0F - 1.0F, -1.0F, 1.0F),
                         .push_stops = push.stops,
-                        .recentre_ev = controls.scan_auto ? std::clamp(controls.film_exposure_ev, lo, hi) : 0.0F,
+                        .recentre_ev = plan.film_response.recentre_ref_ev,
                     }));
                 }
             }

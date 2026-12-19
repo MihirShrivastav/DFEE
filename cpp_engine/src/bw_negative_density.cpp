@@ -265,6 +265,12 @@ float bw_scan_pixel(const BwDevelopedCurve& c, float grey_linear_rel_mid) {
     // Unexposed film (the curve's lowest density, base + fog) prints black: no floor.
     const float toe = (d - c.density.front()) / kBwBlackToeDensity;
     if (toe < 1.0F) display *= std::max(toe, 0.0F) * (2.0F - std::max(toe, 0.0F));
+    // The paper's highlight toe: above kBwPaperToeStart the print approaches paper white
+    // exponentially (C1 at the start, slope -> 0, never past 1).
+    if (display > kBwPaperToeStart) {
+        constexpr float kSpan = 1.0F - kBwPaperToeStart;
+        display = kBwPaperToeStart + kSpan * (1.0F - std::exp(-(display - kBwPaperToeStart) / kSpan));
+    }
     return std::clamp(display, 0.0F, 1.0F);
 }
 

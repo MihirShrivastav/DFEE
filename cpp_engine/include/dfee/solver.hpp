@@ -211,8 +211,9 @@ struct FilmResponsePlan {
     ReversalSettings reversal_settings;
     // Black-and-white negative stage (monochrome stocks with bw_negative_density tables,
     // filmic_v5): the data-sheet curve at the Push/Pull development time, scanned with the
-    // shared grade. Replaces the negative stage and the characteristic curve; Auto scan is
-    // folded into bw_curve->pin_density, so recentre_ref_ev stays 0.
+    // shared grade. Replaces the negative stage and the characteristic curve. Auto scan is
+    // applied as bw_curve->pin_density; recentre_ref_ev keeps the same value so the stages
+    // after the film (scan_recentre_ev, print_back_ev) see the print-back as before.
     bool use_bw_negative_stage = false;
     std::shared_ptr<const BwDevelopedCurve> bw_curve;
     // Light character: OKLab {a, b} cast applied before the film (developed RAW only).
@@ -227,7 +228,7 @@ struct FilmResponsePlan {
 // Stops the scan prints the negative back by (filmic_v5 with Auto scan; 0 otherwise). Stages
 // that read exposure after the scan (colour placement, the halation source) subtract it.
 [[nodiscard]] inline float scan_recentre_ev(const FilmResponsePlan& film) {
-    return film.use_negative_stage ? film.recentre_ref_ev : 0.0F;
+    return film.use_negative_stage || film.use_bw_negative_stage ? film.recentre_ref_ev : 0.0F;
 }
 
 // Exposure the colour stages place each pixel at: the printed placement under filmic_v5,
