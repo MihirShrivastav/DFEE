@@ -12,6 +12,7 @@
 #include "dfee/develop_scan.hpp"
 #include "dfee/print_density.hpp"
 #include "dfee/reversal_density.hpp"
+#include "dfee/bw_negative_density.hpp"
 #include "dfee/profile.hpp"
 #include "dfee/raw_decode.hpp"
 #include "dfee/raw_development.hpp"
@@ -6832,6 +6833,180 @@ void test_print_density_identity_at_zero_strength() {
     check(out.pixels == in.pixels, "print strength 0 is exact identity");
 }
 
+// ---- Black-and-white negative density ----
+namespace bw_test {
+constexpr float kBaseFog = 0.25F;
+// Straight line of `slope` with a soft toe (softplus) starting near log H -2.6.
+float synthetic_row(float slope, float log_h) {
+    constexpr float kWidth = 0.15F;
+    return kBaseFog + slope * kWidth * std::log1p(std::exp((log_h + 2.6F) / kWidth));
+}
+std::vector<float> synthetic_log_h() {
+    std::vector<float> log_h;
+    for (int i = 0; i <= 30; ++i) log_h.push_back(-3.0F + 0.1F * static_cast<float>(i));
+    return log_h;
+}
+// Two development times, 6 and 10 min, slopes 0.50 and 0.70; +2 at 14 min (beyond the last
+// row) and -2 at 4 min (below the first).
+dfee::BwNegativeTables synthetic_tables() {
+    const auto log_h = synthetic_log_h();
+    std::vector<std::vector<float>> density(2);
+    for (const float e : log_h) {
+        density[0].push_back(synthetic_row(0.50F, e));
+        density[1].push_back(synthetic_row(0.70F, e));
+    }
+    return dfee::build_bw_negative_tables(log_h, {6.0F, 10.0F}, density, kBaseFog, 6.0F, {4.0F, 5.0F, 6.0F, 8.0F, 14.0F}, 400.0F);
+}
+dfee::FilmStockProfile synthetic_profile() {
+    dfee::FilmStockProfile p;
+    const auto log_h = synthetic_log_h();
+    std::vector<double> flat;
+    for (const float slope : {0.50F, 0.70F})
+        for (const float e : log_h) flat.push_back(synthetic_row(slope, e));
+    p.numeric_arrays["bw_negative_density.log_h"] = std::vector<double>(log_h.begin(), log_h.end());
+    p.numeric_arrays["bw_negative_density.development_minutes"] = {6.0, 10.0};
+    p.numeric_arrays["bw_negative_density.density"] = flat;
+    p.numeric_arrays["bw_negative_density.push_minutes"] = {4.0, 5.0, 6.0, 8.0, 14.0};
+    p.numeric_values["bw_negative_density.base_fog"] = kBaseFog;
+    p.numeric_values["bw_negative_density.normal_minutes"] = 6.0;
+    p.numeric_values["bw_negative_density.speed_iso"] = 400.0;
+    return p;
+}
+template <typename F>
+void expect_bw_error(F f, const std::string& what) {
+    bool threw = false;
+    try {
+        f();
+    } catch (const std::runtime_error& e) {
+        threw = std::string(e.what()).find("bw_negative_density") != std::string::npos;
+    }
+    check(threw, what + " throws a runtime_error naming bw_negative_density");
+}
+}  // namespace bw_test
+
+void test_bw_tables_round_trip() {
+    const auto t = bw_test::synthetic_tables();
+    for (std::size_t r = 0; r < t.minutes.size(); ++r)
+        for (std::size_t i = 0; i < t.log_h.size(); ++i)
+            check(std::abs(dfee::bw_density_at(t, t.minutes[r], t.log_h[i]) - t.density[r][i]) < 1e-4F,
+                  "bw density at a published time equals the row at the table points");
+    const auto loaded = dfee::load_bw_negative_tables(bw_test::synthetic_profile());
+    check(loaded.has_value() && loaded->minutes.size() == 2 && loaded->density[1].size() == t.log_h.size(),
+          "bw loader splits the flat density into one row per time");
+    check(std::abs(loaded->density[1][7] - t.density[1][7]) < 1e-6F && loaded->push_minutes[4] == 14.0F &&
+              loaded->speed_iso == 400.0F && loaded->normal_minutes == 6.0F && loaded->base_fog == bw_test::kBaseFog,
+          "bw loader reads every field");
+    check(std::abs(dfee::bw_grey_log_h(t) - (std::log10(0.8F / 400.0F) + 1.0F)) < 1e-5F,
+          "bw grey sits 1.0 log H above the ISO 6 speed point");
+    for (int s = -2; s <= 2; ++s)
+        check(dfee::bw_development_minutes(t, static_cast<float>(s)) == t.push_minutes[static_cast<std::size_t>(s + 2)],
+              "bw development time at whole stops is the push table");
+    check(std::abs(dfee::bw_development_minutes(t, 1.5F) - 11.0F) < 1e-5F, "bw development time is linear between stops");
+}
+
+void test_bw_interpolation_between_times() {
+    const auto t = bw_test::synthetic_tables();
+    for (std::size_t i = 0; i < t.log_h.size(); ++i) {
+        const float d = dfee::bw_density_at(t, 8.0F, t.log_h[i]);
+        check(d >= t.density[0][i] - 1e-6F && d <= t.density[1][i] + 1e-6F, "bw density at the mid time lies between the rows");
+    }
+    const float ci0 = dfee::bw_contrast_index(t, 6.0F);
+    const float ci1 = dfee::bw_contrast_index(t, 10.0F);
+    const float mid = dfee::bw_contrast_index(t, 8.0F);
+    check(ci0 > 0.4F && ci0 < 0.5F && ci1 > 0.55F && ci1 < 0.7F, "bw contrast index follows the straight-line slope");
+    check(mid > ci0 && mid < ci1, "bw contrast index at the mid time lies strictly between the rows");
+}
+
+void test_bw_extrapolation_capped_monotone() {
+    const auto t = bw_test::synthetic_tables();
+    const float ci_first = dfee::bw_contrast_index(t, t.minutes.front());
+    const float ci_last = dfee::bw_contrast_index(t, t.minutes.back());
+    for (const float minutes : {dfee::bw_development_minutes(t, 2.0F), 30.0F}) {
+        check(minutes > t.minutes.back(), "+2 lies beyond the last row");
+        float previous = -1.0F;
+        for (int i = 0; i <= 400; ++i) {
+            const float e = -3.5F + 0.01F * static_cast<float>(i);
+            const float d = dfee::bw_density_at(t, minutes, e);
+            check(std::isfinite(d) && d >= previous, "bw extrapolated density is non-decreasing in log H");
+            check(d >= t.base_fog, "bw extrapolated density stays at or above base + fog");
+            previous = d;
+        }
+        const float ci = dfee::bw_contrast_index(t, minutes);
+        check(ci > ci_last && ci <= 1.25F * ci_last, "bw push contrast rises, capped at 1.25x the last row");
+    }
+    for (const float minutes : {dfee::bw_development_minutes(t, -2.0F), 1.0F}) {
+        check(minutes < t.minutes.front(), "-2 lies below the first row");
+        float previous = -1.0F;
+        for (int i = 0; i <= 400; ++i) {
+            const float e = -3.5F + 0.01F * static_cast<float>(i);
+            const float d = dfee::bw_density_at(t, minutes, e);
+            check(std::isfinite(d) && d >= previous, "bw pulled density is non-decreasing in log H");
+            check(d >= t.base_fog, "bw pulled density stays at or above base + fog");
+            previous = d;
+        }
+        check(dfee::bw_density_at(t, minutes, -3.5F) <= t.density[0].front() + 1e-6F, "bw pull does not lift the unexposed film's density");
+        const float ci = dfee::bw_contrast_index(t, minutes);
+        check(ci < ci_first && ci >= 0.75F * ci_first, "bw pull contrast falls, capped at 0.75x the first row");
+    }
+    const float g = dfee::bw_grey_log_h(t);
+    check(std::abs(dfee::bw_density_at(t, 14.0F, g) - dfee::bw_density_at(t, 10.0F, g)) < 1e-3F,
+          "bw extrapolation pivots about the grey exposure");
+}
+
+void test_bw_tables_reject_malformed() {
+    const auto log_h = bw_test::synthetic_log_h();
+    const std::vector<float> row(log_h.size(), 0.5F);
+    bw_test::expect_bw_error([&] {
+        (void)dfee::build_bw_negative_tables(log_h, {6.0F, 10.0F}, {row, std::vector<float>(log_h.size() - 1, 0.5F)}, 0.25F, 6.0F,
+                                             {4.0F, 5.0F, 6.0F, 8.0F, 14.0F}, 400.0F);
+    }, "row length mismatch");
+    bw_test::expect_bw_error([&] {
+        (void)dfee::build_bw_negative_tables(log_h, {10.0F, 6.0F}, {row, row}, 0.25F, 6.0F, {4.0F, 5.0F, 6.0F, 8.0F, 14.0F}, 400.0F);
+    }, "non-increasing minutes");
+    bw_test::expect_bw_error([&] {
+        (void)dfee::build_bw_negative_tables(log_h, {6.0F, 6.0F}, {row, row}, 0.25F, 6.0F, {4.0F, 5.0F, 6.0F, 8.0F, 14.0F}, 400.0F);
+    }, "repeated minutes");
+    auto p = bw_test::synthetic_profile();
+    p.numeric_arrays["bw_negative_density.push_minutes"] = {5.0, 6.0, 8.0, 14.0};
+    bw_test::expect_bw_error([&] { (void)dfee::load_bw_negative_tables(p); }, "push_minutes of size 4");
+    p = bw_test::synthetic_profile();
+    p.numeric_arrays["bw_negative_density.density"].pop_back();
+    bw_test::expect_bw_error([&] { (void)dfee::load_bw_negative_tables(p); }, "flat density of the wrong length");
+    p = bw_test::synthetic_profile();
+    p.numeric_values.erase("bw_negative_density.speed_iso");
+    bw_test::expect_bw_error([&] { (void)dfee::load_bw_negative_tables(p); }, "missing speed_iso");
+    p = bw_test::synthetic_profile();
+    p.numeric_arrays.erase("bw_negative_density.log_h");
+    bw_test::expect_bw_error([&] { (void)dfee::load_bw_negative_tables(p); }, "a block without log_h");
+}
+
+void test_bw_weights_sum_to_one() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    for (const char* name : {"tri_x_400", "tmax_100", "hp5_plus"}) {
+        const auto profile = dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml"));
+        if (!dfee::load_bw_negative_tables(profile)) {
+            std::cout << "  note: " << name << " has no bw_negative_density block yet; grey-weight check skipped\n";
+            continue;
+        }
+        double sum = 0.0;
+        for (const char* key : {"color_response.pan_weight_r", "color_response.pan_weight_g", "color_response.pan_weight_b"}) {
+            const auto it = profile.numeric_values.find(key);
+            check(it != profile.numeric_values.end(), std::string(name) + ": has " + key);
+            sum += it->second;
+        }
+        check(std::abs(sum - 1.0) < 1e-4, std::string(name) + ": grey weights sum to 1");
+    }
+}
+
+void test_bw_untouched_stocks_have_no_block() {
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    for (const char* name : {"tmax_400", "delta_100", "delta_400", "delta_3200", "fp4_plus_125", "pan_f_plus_50",
+                             "neopan_acros_100", "eastman_double_x"}) {
+        check(!dfee::load_bw_negative_tables(dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml"))).has_value(),
+              std::string(name) + ": no bw_negative_density block");
+    }
+}
+
 // ---- Reversal density (slides) ----
 namespace reversal_test {
 // Synthetic slide: D-max about 3.75, clear film about 0.15, the same curve in all three layers.
@@ -8132,6 +8307,12 @@ int main() {
         test_print_density_identity_at_zero_strength();
         test_print_density_dispatch();
         test_reversal_density_tables();
+        test_bw_tables_round_trip();
+        test_bw_interpolation_between_times();
+        test_bw_extrapolation_capped_monotone();
+        test_bw_tables_reject_malformed();
+        test_bw_weights_sum_to_one();
+        test_bw_untouched_stocks_have_no_block();
         test_reversal_stock_tables_load();
         test_reversal_plan_rules();
         test_reversal_stage_exposure_is_real();

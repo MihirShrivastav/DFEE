@@ -1,0 +1,214 @@
+#include "dfee/bw_negative_density.hpp"
+
+#include "dfee/monotone_cubic.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace dfee {
+namespace {
+
+// Mid-grey above the ISO 6 speed point, in log10 H: H_g = 8 / S (ISO 2720 meter calibration,
+// K = 12.5) against H_m = 0.8 / S (ISO 6), a ratio of 10, about 3 1/3 stops.
+constexpr float kGreyAboveSpeedPoint = 1.0F;
+constexpr float kSpeedPointRise = 0.10F;     // contrast-index window starts 0.1 above base + fog
+constexpr float kContrastWindow = 2.0F;      // ... and spans 2.0 log H
+constexpr float kMaxContrastRatio = 1.25F;   // extrapolation cap beyond the last published time
+constexpr float kMinContrastRatio = 0.75F;   // ... and below the first
+constexpr float kSearchMargin = 5.0F;        // log H searched beyond the table for the CI window
+
+[[noreturn]] void fail(const std::string& what) { throw std::runtime_error("bw_negative_density: " + what); }
+
+const char* const kPrefix = "bw_negative_density.";
+
+std::vector<float> read_array(const FilmStockProfile& p, const std::string& name) {
+    const std::string key = kPrefix + name;
+    const auto it = p.numeric_arrays.find(key);
+    if (it == p.numeric_arrays.end()) throw std::runtime_error("stock profile is missing " + key);
+    std::vector<float> out;
+    out.reserve(it->second.size());
+    for (const double v : it->second) out.push_back(static_cast<float>(v));
+    return out;
+}
+
+float read_value(const FilmStockProfile& p, const std::string& name) {
+    const std::string key = kPrefix + name;
+    const auto it = p.numeric_values.find(key);
+    if (it == p.numeric_values.end()) throw std::runtime_error("stock profile is missing " + key);
+    return static_cast<float>(it->second);
+}
+
+template <typename Map>
+bool has_block_key(const Map& map) {
+    return std::any_of(map.begin(), map.end(), [](const auto& kv) { return kv.first.rfind(kPrefix, 0) == 0; });
+}
+
+// One published curve: a monotone cubic over log H, flat beyond the ends.
+struct Row {
+    const std::vector<float>* x = nullptr;
+    const std::vector<float>* y = nullptr;
+    std::vector<float> m;
+    float operator()(float v) const { return detail::hermite(*x, *y, m, v); }
+};
+
+Row make_row(const BwNegativeTables& t, std::size_t i) {
+    Row r;
+    r.x = &t.log_h;
+    r.y = &t.density[i];
+    r.m = detail::monotone_tangents(t.log_h, t.density[i]);
+    return r;
+}
+
+// Mean gradient over kContrastWindow log H from the point kSpeedPointRise above the curve's
+// own base + fog (its density at the low end). 0 when the curve never rises that far.
+template <typename F>
+float window_gradient(const F& f, const BwNegativeTables& t) {
+    const float lo = t.log_h.front() - kSearchMargin;
+    const float hi = t.log_h.back() + kSearchMargin;
+    const float target = f(lo) + kSpeedPointRise;
+    if (f(hi) < target) return 0.0F;
+    const float x = detail::bisect_increasing(f, target, lo, hi);
+    return (f(x + kContrastWindow) - f(x)) / kContrastWindow;
+}
+
+// The curve developed for a given time: a blend of two rows, or one row contrast-scaled.
+struct Developed {
+    Row a;
+    Row b;
+    float w = 0.0F;           // blend toward b
+    bool scaled = false;      // beyond the published range: a, contrast-scaled
+    float k = 1.0F;           // density-above-base_fog scale
+    float shift = 0.0F;       // log H shift that keeps the grey density
+    float base_fog = 0.0F;
+
+    float operator()(float v) const {
+        if (scaled) return std::max(base_fog, base_fog + k * (a(v + shift) - base_fog));
+        const float da = a(v);
+        return w <= 0.0F ? da : da + w * (b(v) - da);
+    }
+};
+
+Developed develop(const BwNegativeTables& t, float minutes) {
+    Developed d;
+    d.base_fog = t.base_fog;
+    const std::size_t n = t.minutes.size();
+    const bool below = minutes < t.minutes.front();
+    const bool above = minutes > t.minutes.back();
+    if (!below && !above) {
+        if (n == 1 || minutes >= t.minutes.back()) {
+            d.a = make_row(t, n - 1);
+            return d;
+        }
+        const auto it = std::upper_bound(t.minutes.begin(), t.minutes.end(), minutes);
+        const std::size_t i = static_cast<std::size_t>(it - t.minutes.begin()) - 1U;
+        d.a = make_row(t, i);
+        d.b = make_row(t, i + 1);
+        d.w = (minutes - t.minutes[i]) / (t.minutes[i + 1] - t.minutes[i]);
+        return d;
+    }
+    const std::size_t nearest = below ? 0U : n - 1U;
+    d.a = make_row(t, nearest);
+    if (n == 1) return d;   // no time trend to extrapolate from: the one published curve
+    const std::size_t other = below ? 1U : n - 2U;
+    const Row r_other = make_row(t, other);
+    const float ci_near = window_gradient(d.a, t);
+    const float ci_other = window_gradient(r_other, t);
+    if (!(ci_near > 0.0F)) return d;
+    const float per_minute = (ci_near - ci_other) / (t.minutes[nearest] - t.minutes[other]);
+    const float ci_target = ci_near + per_minute * (minutes - t.minutes[nearest]);
+    d.k = std::clamp(ci_target / ci_near, kMinContrastRatio, kMaxContrastRatio);
+    d.scaled = true;
+    // Pivot about grey: find where the row's density above base_fog is e(grey) / k.
+    const float grey = bw_grey_log_h(t);
+    const float above_fog = d.a(grey) - t.base_fog;
+    if (above_fog > 0.0F && d.k != 1.0F) {
+        const float x = detail::bisect_increasing(d.a, t.base_fog + above_fog / d.k, t.log_h.front(), t.log_h.back());
+        d.shift = x - grey;
+    }
+    return d;
+}
+
+bool finite_positive(float v) { return std::isfinite(v) && v > 0.0F; }
+
+}  // namespace
+
+BwNegativeTables build_bw_negative_tables(std::vector<float> log_h, std::vector<float> minutes,
+                                          std::vector<std::vector<float>> density, float base_fog,
+                                          float normal_minutes, std::array<float, 5> push_minutes, float speed_iso) {
+    if (log_h.size() < 2) fail("log_h needs at least 2 points");
+    for (std::size_t i = 0; i < log_h.size(); ++i) {
+        if (!std::isfinite(log_h[i]) || (i > 0 && !(log_h[i] > log_h[i - 1]))) fail("log_h must be finite and increase");
+    }
+    if (minutes.empty()) fail("development_minutes is empty");
+    for (std::size_t i = 0; i < minutes.size(); ++i) {
+        if (!finite_positive(minutes[i]) || (i > 0 && !(minutes[i] > minutes[i - 1])))
+            fail("development_minutes must be positive and increase");
+    }
+    if (density.size() != minutes.size()) fail("density needs one row per development time");
+    for (const auto& row : density) {
+        if (row.size() != log_h.size()) fail("density row length mismatch with log_h");
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            if (!std::isfinite(row[i]) || (i > 0 && row[i] < row[i - 1])) fail("density rows must be finite and not fall with exposure");
+        }
+    }
+    if (!std::isfinite(base_fog) || base_fog < 0.0F) fail("base_fog must be finite and non-negative");
+    if (!finite_positive(normal_minutes)) fail("normal_minutes must be positive");
+    if (!finite_positive(speed_iso)) fail("speed_iso must be positive");
+    for (std::size_t i = 0; i < push_minutes.size(); ++i) {
+        if (!finite_positive(push_minutes[i]) || (i > 0 && push_minutes[i] < push_minutes[i - 1]))
+            fail("push_minutes must be positive and not fall with push");
+    }
+    BwNegativeTables t;
+    t.log_h = std::move(log_h);
+    t.minutes = std::move(minutes);
+    t.density = std::move(density);
+    t.base_fog = base_fog;
+    t.normal_minutes = normal_minutes;
+    t.push_minutes = push_minutes;
+    t.speed_iso = speed_iso;
+    return t;
+}
+
+std::optional<BwNegativeTables> load_bw_negative_tables(const FilmStockProfile& profile) {
+    if (!has_block_key(profile.numeric_arrays) && !has_block_key(profile.numeric_values) &&
+        !has_block_key(profile.string_values)) {
+        return std::nullopt;
+    }
+    auto log_h = read_array(profile, "log_h");
+    auto minutes = read_array(profile, "development_minutes");
+    const auto flat = read_array(profile, "density");
+    const auto push = read_array(profile, "push_minutes");
+    if (push.size() != 5) fail("push_minutes must have 5 values (stops -2..+2), has " + std::to_string(push.size()));
+    if (flat.size() != minutes.size() * log_h.size()) {
+        fail("density has " + std::to_string(flat.size()) + " values, expected development_minutes x log_h = " +
+             std::to_string(minutes.size() * log_h.size()));
+    }
+    std::vector<std::vector<float>> density(minutes.size());
+    for (std::size_t r = 0; r < minutes.size(); ++r) {
+        const auto first = flat.begin() + static_cast<std::ptrdiff_t>(r * log_h.size());
+        density[r].assign(first, first + static_cast<std::ptrdiff_t>(log_h.size()));
+    }
+    std::array<float, 5> push_minutes{};
+    std::copy(push.begin(), push.end(), push_minutes.begin());
+    return build_bw_negative_tables(std::move(log_h), std::move(minutes), std::move(density), read_value(profile, "base_fog"),
+                                    read_value(profile, "normal_minutes"), push_minutes, read_value(profile, "speed_iso"));
+}
+
+float bw_development_minutes(const BwNegativeTables& t, float push_stops) {
+    const float s = std::isfinite(push_stops) ? std::clamp(push_stops, -2.0F, 2.0F) : 0.0F;
+    const float f = s + 2.0F;
+    const std::size_t i = std::min(static_cast<std::size_t>(f), std::size_t{3});
+    const float frac = f - static_cast<float>(i);
+    return t.push_minutes[i] + (t.push_minutes[i + 1] - t.push_minutes[i]) * frac;
+}
+
+float bw_density_at(const BwNegativeTables& t, float minutes, float log_h) { return develop(t, minutes)(log_h); }
+
+float bw_contrast_index(const BwNegativeTables& t, float minutes) { return window_gradient(develop(t, minutes), t); }
+
+float bw_grey_log_h(const BwNegativeTables& t) { return std::log10(0.8F / t.speed_iso) + kGreyAboveSpeedPoint; }
+
+}  // namespace dfee
