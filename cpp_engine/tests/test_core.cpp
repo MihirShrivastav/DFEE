@@ -7263,6 +7263,54 @@ void test_reversal_tiff_exposure_headroom() {
     check(reversal_test::tone_out(plan, 0.18F) > 0.0F, "headroom off still renders");
 }
 
+// Byte-identity golden for the stocks the black-and-white negative stage must not touch. The
+// expected hashes were captured from the code before the stage existed (6c9bfdf0); they are
+// not a rebaseline.
+void test_bw_stage_leaves_other_stocks() {
+    constexpr int kW = 64, kH = 16;
+    dfee::Image ramp(kW, kH, 3);
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x) {
+            const float v = 0.18F * std::exp2(-8.0F + 11.0F * static_cast<float>(x) / static_cast<float>(kW - 1)) *
+                            (1.0F + 0.02F * static_cast<float>(y));
+            ramp.at(x, y, 0) = v * 1.10F;
+            ramp.at(x, y, 1) = v;
+            ramp.at(x, y, 2) = v * 0.85F;
+        }
+    }
+    dfee::ZoneMasks zone_masks;
+    for (auto& zone : zone_masks.zones) zone = dfee::LuminanceImage(kW, kH);
+    zone_masks.exposure_ev = dfee::LuminanceImage(kW, kH);
+    dfee::SpatialMasks spatial_masks;
+    spatial_masks.grain_receptivity_mask = dfee::LuminanceImage(kW, kH);
+    spatial_masks.halation_source_mask = dfee::LuminanceImage(kW, kH);
+    spatial_masks.halation_receiver_mask = dfee::LuminanceImage(kW, kH);
+    const std::filesystem::path stocks = std::filesystem::path(DFEE_REPO_ROOT) / "profiles" / "stocks";
+    const std::array<std::pair<const char*, std::uint64_t>, 11> expected{{
+        {"tmax_400", 1944728871977996643ULL},
+        {"delta_100", 6649554397868618674ULL},
+        {"delta_400", 848793634870764150ULL},
+        {"delta_3200", 9033340689732346851ULL},
+        {"fp4_plus_125", 4858539306513030595ULL},
+        {"pan_f_plus_50", 9646574362295706508ULL},
+        {"neopan_acros_100", 10645509563001886853ULL},
+        {"eastman_double_x", 9703054462148889595ULL},
+        {"portra_400", 13629108838490842522ULL},
+        {"provia_100f", 13759133876656243810ULL},
+        {"kodachrome_25", 17698245229692521315ULL},
+    }};
+    std::vector<std::uint64_t> got;
+    for (const auto& [name, hash] : expected) {
+        const auto plan = reversal_test::solve(dfee::load_film_stock_profile(stocks / (std::string(name) + ".yaml")), 0.0F);
+        got.push_back(print_test::image_hash(dfee::FilmRenderer().render(ramp, zone_masks, spatial_masks, plan)));
+        if (got.back() != hash) std::cout << "  bw byte-identity: " << name << " hash " << got.back() << "ULL\n";
+    }
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        check(got[i] == expected[i].second,
+              std::string(expected[i].first) + ": filmic_v5 render is byte-identical to before the black-and-white stage");
+    }
+}
+
 void test_print_density_dispatch() {
     const dfee::FilmRenderer renderer;
     const auto in = print_test::ramp_image(16, 16);
@@ -8322,6 +8370,7 @@ int main() {
         test_reversal_clear_film_is_white();
         test_reversal_raw_highlights_end_at_clear_film();
         test_reversal_tiff_exposure_headroom();
+        test_bw_stage_leaves_other_stocks();
         test_geometry_map_matches_apply_geometry();
         test_spot_mode_names();
         test_repair_recovers_texture_under_dust();
