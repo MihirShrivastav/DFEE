@@ -3,6 +3,7 @@
 usage:
     python tools/lomography_reference_register.py --self-test
     python tools/lomography_reference_register.py STOCK FILM_SLUG OUT_REGISTER.json [MAX_PHOTOS]
+    python tools/lomography_reference_register.py STOCK OUT_REGISTER.json [MAX_PHOTOS]   (tri_x_400, tmax_100, hp5_plus: LOMO_FILMS)
 
 Example:
     python tools/lomography_reference_register.py ektachrome_100 871911977-kodak-ektachrome-e100 \
@@ -37,6 +38,32 @@ LISTING_PAGES = 25   # spread the sample over the whole listing, a few photos pe
 LOMO_EXCLUDE = re.compile(r"double\s*-?\s*exp|multi(ple)?\s*-?\s*exp|\bdx\b|\bpush(ed)?\b|\bpull(ed)?\b|[+-]\s*\d\s*stops?"
                           r"|film\s*-?\s*soup|souped|infrared|\bir\b|split\s*-?\s*zer|sprocket|light\s*-?\s*leak|bleach"
                           r"|caffenol|\becn\b|\bcolorkiller\b|\bpurple\b.*\blomo|lomochrome|turquoise|metropolis", re.I)
+
+
+# Film pages of the black-and-white stocks (the "Recent" listing of each is sampled). Found by search on
+# 2026-12-20 (lomography.com film pages are behind a Cloudflare challenge for scripted clients, so
+# these slugs were not confirmed by a fetch from this tool):
+#   Kodak Tri-X 400       https://www.lomography.com/films/871911232-kodak-tri-x-400/photos        (about 56,000 photos)
+#   Kodak T-Max 100       https://www.lomography.com/films/871912688-kodak-t-max-100/photos        (about 20,500 photos)
+#   Ilford HP5 Plus 400   https://www.lomography.com/films/871911956-ilford-hp5-plus-400/photos    (about 164,000 photos)
+# Lomography also lists pushed variants as films of their own; pass one as FILM_SLUG for a pushed-only register
+# (its film field carries "pushed to ..."), e.g.
+#   871962578-ilford-hp5-plus-400-pushed-to-800, 871966223-ilford-hp5-plus-400-pushed-to-1600,
+#   871966611-ilford-hp5-plus-400-pushed-to-12800.
+LOMO_FILMS = {
+    "tri_x_400": "871911232-kodak-tri-x-400",
+    "tmax_100": "871912688-kodak-t-max-100",
+    "hp5_plus": "871911956-ilford-hp5-plus-400",
+}
+# As LOMO_EXCLUDE for the black-and-white stocks, where pushing is recorded (item["pushed"]) and measured
+# separately rather than excluded; pulls, soups and the rest still drop the frame.
+LOMO_EXCLUDE_MONO = re.compile(LOMO_EXCLUDE.pattern.replace(r"|\bpush(ed)?\b", ""), re.I)
+
+
+def film_matches(film_field: str | None, slug: str) -> bool:
+    """The photo's Film field is the slug's film, ignoring case, spaces and hyphens ("Tri-X" vs "tri x")."""
+    norm = lambda t: re.sub(r"[^a-z0-9]", "", t.lower())  # noqa: E731
+    return bool(film_field) and norm(film_field) == norm(slug.split("-", 1)[1])
 
 
 def _field(page: str, label: str) -> str | None:
@@ -81,7 +108,8 @@ def listing_ids(page: str, slug: str) -> list[str]:
 
 def build(stock: str, slug: str, out_path: str, max_photos: int = 150) -> None:
     film = r.FILMS[stock]
-    film_name = slug.split("-", 1)[1].replace("-", " ")   # "871911977-kodak-ektachrome-e100" -> "kodak ektachrome e100"
+    mono = bool(film.get("mono"))
+    lomo_exclude = LOMO_EXCLUDE_MONO if mono else LOMO_EXCLUDE
     items, excluded, wrong_film = [], 0, 0
     # The newest uploads come in whole rolls from a few members, so the sample is spread over the
     # whole "Recent" listing: LISTING_PAGES evenly spaced pages, a few photos from each.
@@ -111,7 +139,7 @@ def build(stock: str, slug: str, out_path: str, max_photos: int = 150) -> None:
             continue
         finally:
             time.sleep(PAUSE)
-        if (item["film_field"] or "").lower() != film_name:
+        if not film_matches(item["film_field"], slug):
             wrong_film += 1
             continue
         # Uncaptioned photos get "Camera · Film · Lens · Country" as their description; film
@@ -121,7 +149,7 @@ def build(stock: str, slug: str, out_path: str, max_photos: int = 150) -> None:
             if known:
                 desc = desc.replace(known, " ")
         free = " ".join([desc, " ".join(item["tags"])])
-        if (film["exclude_re"] is not None and film["exclude_re"].search(free)) or LOMO_EXCLUDE.search(free):
+        if (film["exclude_re"] is not None and film["exclude_re"].search(free)) or lomo_exclude.search(free):
             excluded += 1
             continue
         item["claimed_film"] = film["claimed_film"]
@@ -129,6 +157,9 @@ def build(stock: str, slug: str, out_path: str, max_photos: int = 150) -> None:
         text = " ".join([item["title"], free])
         item["subjects"] = r._subjects(text)
         item["flags"] = [f for f, pat in (("possibly_edited", r.EDITED), ("possibly_faded", r.FADED)) if pat.search(free)]
+        if mono:   # the film field counts: Lomography's pushed variants are named "... (pushed to 1600)"
+            item["pushed"] = r.is_pushed(f"{item['film_field']} {free}", r.BOX_ISO[stock])
+            item["filter_tag"] = bool(r.FILTER_TAG.search(free))
         items.append(item)
     out = {"stock": stock, "sources": {"lomography": [f"{BASE}/films/{slug}/photos?order=recent"]},
            "built": time.strftime("%Y-%m-%d"), "count": len(items),
@@ -160,12 +191,26 @@ def self_test() -> None:
         free = t
         assert LOMO_EXCLUDE.search(free) or r.FILMS["ektachrome_100"]["exclude_re"].search(free), t
     assert not LOMO_EXCLUDE.search("color slide beach summer")
+    # Black-and-white stocks: the three film pages, matched on the film field with hyphens ignored,
+    # and push tags recorded instead of excluded.
+    assert set(LOMO_FILMS) == {"tri_x_400", "tmax_100", "hp5_plus"}, LOMO_FILMS
+    for stock, field in (("tri_x_400", "Kodak Tri-X 400"), ("tmax_100", "Kodak T-Max 100"), ("hp5_plus", "Ilford HP5 Plus 400")):
+        assert film_matches(field, LOMO_FILMS[stock]), (stock, field)
+        assert film_matches(field.lower().replace("-", " "), LOMO_FILMS[stock]), (stock, field)
+    assert not film_matches("Kodak Tri-X 400 (pushed to 1600)", LOMO_FILMS["tri_x_400"])
+    assert not film_matches("Kodak T-Max 400", LOMO_FILMS["tmax_100"])
+    assert not film_matches(None, LOMO_FILMS["hp5_plus"])
+    assert LOMO_EXCLUDE.search("pushed to 1600") and not LOMO_EXCLUDE_MONO.search("pushed to 1600 +2 EI 800")
+    assert LOMO_EXCLUDE_MONO.search("film soup") and LOMO_EXCLUDE_MONO.search("pulled one stop")
+    assert not LOMO_EXCLUDE_MONO.search("street portrait, red filter, D-76 1+1")
     print("self-test passed")
 
 
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         self_test()
+    elif len(sys.argv) >= 3 and sys.argv[1] in LOMO_FILMS and sys.argv[2].endswith(".json"):
+        build(sys.argv[1], LOMO_FILMS[sys.argv[1]], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 150)
     elif len(sys.argv) >= 4:
         build(sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 150)
     else:

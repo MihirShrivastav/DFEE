@@ -18,6 +18,15 @@ untrusted data):
         WORK_DIR/crops and deletes the rest.
     python tools/reversal_reference_metrics.py measure IMAGE [IMAGE ...]
         Prints the metrics of local images (renders), as JSON.
+    python tools/reversal_reference_metrics.py measure --stock STOCK --mono REGISTER.json WORK_DIR [OUT.json]
+        Black-and-white stocks (tri_x_400, tmax_100, hp5_plus): monochrome tone metrics on OKLab L per
+        image (black_p1/p5, hi_p95/p99, top_decile_sep, mid_slope_25_75, local_gradient, band_occupancy[5],
+        shadow_gradient_energy, residual_chroma) and their median/IQR aggregates. Pushed frames
+        are aggregated apart, red/orange-filter frames are left out of the main aggregate, and frames whose
+        residual_chroma exceeds MONO_RESIDUAL_MAX are dropped as not black and white. OUT defaults to
+        docs/film-look-development/STOCK-reference-metrics.json. `corpus --stock STOCK` does the same.
+    python tools/reversal_reference_metrics.py measure --mono IMAGE [IMAGE ...]
+        Prints the monochrome tone metrics of local images (renders), as JSON.
 
 Families (OKLCH, documented here because the guide's failure criteria are phrased in them):
 - neutral: C < 0.02 (excluded from the families; used for the cast);
@@ -216,7 +225,89 @@ def self_test() -> None:
     items = [{"flickr_id": "1", "source": "openverse"}, {"flickr_id": "1", "source": "commons"},
              {"flickr_id": None, "source": "commons"}]
     assert len(dedupe(items)) == 2 and dedupe(items)[0]["source"] == "commons"
+    mono_self_test()
     print("self-test passed")
+
+
+def _grey_oklab_l(v: np.ndarray) -> np.ndarray:
+    """OKLab L of sRGB grey level(s) v in 0..255 (continuous), independent of srgb_to_oklab."""
+    c = np.asarray(v, dtype=np.float64) / 255.0
+    return np.cbrt(np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4))
+
+
+def mono_self_test() -> None:
+    # Five equal band occupancies on a ramp that is uniform in OKLab L.
+    target = np.linspace(0.0, 1.0, 1000)
+    lin = target ** 3
+    enc = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * lin ** (1 / 2.4) - 0.055)
+    ramp_l = np.tile(np.round(enc * 255).astype(np.uint8)[None, :, None], (40, 1, 3))
+    m = measure_mono(ramp_l)
+    assert len(m["band_occupancy"]) == 5 and abs(sum(m["band_occupancy"]) - 1.0) < 1e-9, m["band_occupancy"]
+    assert all(abs(o - 0.2) < 0.02 for o in m["band_occupancy"]), m["band_occupancy"]
+    assert is_mono(m), m["residual_chroma"]
+    # Mid slope within 2 % of the analytic value on a ramp linear in sRGB level (256 levels x 4 columns).
+    lv = np.repeat(np.arange(256, dtype=np.uint8), 4)
+    ramp_s = np.tile(lv[None, :, None], (40, 1, 3))
+    m = measure_mono(ramp_s)
+    analytic = float(_grey_oklab_l(255 * 0.75) - _grey_oklab_l(255 * 0.25)) / 0.5
+    assert abs(m["mid_slope_25_75"] - analytic) / analytic < 0.02, (m["mid_slope_25_75"], analytic)
+    assert abs(m["black_p1"] - float(_grey_oklab_l(255 * 0.01))) < 0.02, m["black_p1"]
+    assert abs(m["hi_p99"] - float(_grey_oklab_l(255 * 0.99))) < 0.02, m["hi_p99"]
+    assert m["hi_p99"] > m["hi_p95"] > m["black_p5"] > m["black_p1"] and m["top_decile_sep"] > 0.0
+    # Local gradient: an L ramp over 512 px has a mean Sobel step of 1/512 per pixel.
+    flat = np.full((64, 64, 3), 128, np.uint8)
+    assert measure_mono(flat)["local_gradient"] < 1e-9 and measure_mono(flat)["shadow_gradient_energy"] < 1e-9
+    wide = np.tile(np.round(np.interp(np.linspace(0, 1, 512), target, enc) * 255).astype(np.uint8)[None, :, None], (32, 1, 3))
+    assert abs(measure_mono(wide)["local_gradient"] - 1 / 512) / (1 / 512) < 0.08, measure_mono(wide)["local_gradient"]
+    # A slight warm paper/scanner cast stays in; a sepia-toned ramp is rejected by residual_chroma.
+    g = ramp_s.astype(np.float64)
+    warm = np.clip(g * np.array([1.0, 0.985, 0.955]), 0, 255).astype(np.uint8)
+    sepia = np.clip(g * np.array([1.0, 0.82, 0.60]), 0, 255).astype(np.uint8)
+    mw, ms = measure_mono(warm), measure_mono(sepia)
+    assert is_mono(mw), mw["residual_chroma"]
+    assert not is_mono(ms) and ms["residual_chroma"] > MONO_RESIDUAL_MAX, ms["residual_chroma"]
+    assert not is_mono(measure_mono(np.tile(np.array([200, 30, 40], np.uint8), (40, 40, 1))))
+
+    # Corpus entries: the film is named with its box speed, and other films / toning / chromogenics are out.
+    for key, yes, no in (
+            ("tri_x_400", ["Kodak Tri-X 400", "Tri-X 400 on a Leica", "TriX400", "street, 400TX", "TX 400"],
+             ["Tri-X 320", "Kodak Tri-X", "T-Max 400"]),
+            ("tmax_100", ["TMax 100", "T-Max 100", "Kodak T-MAX 100 Professional", "TMX 100"],
+             ["T-Max 400", "TMax 3200", "Tri-X 400"]),
+            ("hp5_plus", ["HP5+", "Ilford HP5 Plus 400", "HP5 Plus", "hp5"],
+             ["HP5 Plus 400 xp2", "FP4 Plus", "HP50"])):
+        f = FILMS[key]
+        assert f["mono"] and f["total"] >= 250 and "per_author" in f["caps"], key
+        for t in yes:
+            assert f["film_re"].search(t), (key, t)
+        for t in no:
+            assert not f["film_re"].search(t), (key, t)
+    tx, tm, hp = FILMS["tri_x_400"], FILMS["tmax_100"], FILMS["hp5_plus"]
+    assert eligible({"title": "Harbour, Kodak Tri-X 400", "tags": ["ilford d76", "leica"]}, tx)
+    assert eligible({"title": "Portrait", "tags": ["hp5+", "pushed to 1600"]}, hp)
+    assert eligible({"title": "Trees, TMax 100", "tags": ["red filter"]}, tm)
+    for title, tags, film in (
+            ("Tri-X 400 sepia toned", [], tx), ("Tri-X 400 selenium toning", [], tx), ("Tri-X 400 lith print", [], tx),
+            ("Tri-X 400 cyanotype", [], tx), ("Tri-X 400 vs HP5+", [], tx), ("Tri-X 400 and T-Max 100", [], tx),
+            ("HP5+ vs Tri-X 400", [], hp), ("T-Max 100 xp2 super", [], tm), ("HP5+", ["bw400cn"], hp),
+            ("HP5+ infrared", [], hp), ("Tri-X 400 film soup", [], tx), ("Tri-X 400 cross processed", [], tx),
+            ("Tri-X 400 lightroom preset", [], tx), ("Tri-X 400 film simulation", [], tx),
+            ("Tri-X 400", ["fujifilmxt4", "acros"], tx), ("Tri-X 400 silver efex", [], tx),
+            ("Tri-X 400 pulled to 200", [], tx), ("TMax 100 expired", [], tm), ("HP5+ double exposure", [], hp)):
+        assert not eligible({"title": title, "tags": tags}, film), (title, tags)
+    # Pushed and filter detection.
+    for t in ("pushed to 1600", "Tri-X @3200", "HP5+ +2", "EI 800", "shot at EI 1600", "push processed"):
+        assert PUSHED.search(t), t
+    for t in ("Tri-X 400", "HP5+", "400TX street", "T-Max 100 at box speed", "Tri-X 320"):
+        assert not PUSHED.search(t), t
+    assert is_pushed("TMax 100 shot at EI 400", 100) and not is_pushed("Tri-X 400 EI 400", 400)
+    assert is_pushed("HP5+ @1600", 400) and not is_pushed("HP5+ in D-76 1+1", 400)
+    for t in ("red filter", "orange filter", "Wratten 25", "R25", "deep red filter", "filter: orange", "Wratten 21"):
+        assert FILTER_TAG.search(t), t
+    for t in ("yellow filter", "HP5+", "ND filter", "Tri-X 400 at red rock"):
+        assert not FILTER_TAG.search(t), t
+    agg = aggregate_mono([{"metrics": measure_mono(ramp_s), "pushed": False, "filter_tag": False}] * 3)
+    assert agg["black_p1"]["median"] == agg["black_p1"]["q25"] and len(agg["band_occupancy"]) == 5, agg
 
 
 # ---- Register (Wikimedia Commons) ----
@@ -367,6 +458,99 @@ FILMS = {
         "caps": {"landscape_fraction": 0.40, "per_author": 20},
     },
 }
+# ---- Black-and-white negative stocks (docs/superpowers/specs/2026-12-20-bw-negative-stage-design.md) ----
+
+# Digital conversions and film-simulation looks: the Kodachrome 25 list, minus the bare word "filter"
+# (a red or orange lens filter is recorded as a tag, not a reason to drop the frame) and plus the
+# black-and-white conversion tools.
+BW_DIGITAL = (r"dxo|filmpack|preset|emulat|simulat|lightroom|rawtherapee|vsco|recipe|instagram|iphoneography|hipstamatic"
+              r"|g'?mic|darktable|\bgimp\b|alien\s*skin|exposure\s*x|\bnik\b|colou?r\s*efex|silver\s*efex|film\s*look"
+              r"|app\s*filter|digital\s*filter|filter\s*pack|\bx-?(t|e|h|s|a)\d|xt\d|fujifilmx|\bx100|\bgfx|\bsooc\b|\bjpe?g\b"
+              r"|classic\s*chrome|\bd\d{3,4}\b|\beos\s*r?\d|panasonic|lumix|\bgf\d"
+              r"|olympus\s*(e-?m|om-?d)|sony\s*a\d|\bilce|iphone|digital|b\s*&\s*w\s*conversion|bw\s*conversion")
+# Toning, lith, sepia, cyanotype and other treatments that move the neutral tone scale.
+BW_TONING = (r"sepia|\btoned|toning|selenium|gold\s*ton|\blith\b|\blith\s*print|cyanotype|van\s*dyke|split\s*-?\s*ton|blue\s*ton"
+             r"|caffenol|bleach|duotone|tinted|colou?r\s*graded")
+# Chromogenic black-and-white, infrared, film soup, cross processing, aged film, double exposure, pulls.
+BW_PROCESS = (r"xp\s*-?\s*2|bw\s*-?\s*400\s*-?\s*cn|\bc-?41\b|chromogenic|\bt400cn|\bcn400"
+              r"|infrared|\bir\s*(film|\d{3})|\bir\b|film\s*soup|souped|x-?pro\b|cross.?pro|redscale"
+              r"|expired|damaged|faded|double\s*-?\s*exp|multi(ple)?\s*-?\s*exp|\bpull(ed)?\b|reversal|slide\s*film|\be-?6\b")
+# Each film's own names; every other stock's patterns are excluded from a stock's corpus.
+BW_FAMILIES = {
+    "tri_x_400": r"tri\s*-?\s*x|\btrix|\btx\s*-?\s*400|(?<!\d)400\s*-?\s*tx\b",
+    "tmax_100": r"\bt\s*-?\s*max\s*-?\s*(100|400|3200|p3200)(?!\d)|\btmx\s*-?\s*(100|400)|\btmy\b|\btmz\b|\bp3200",
+    "hp5_plus": r"\bhp\s*-?\s*[1-5](?!\d)|\bfp\s*-?\s*4|\bpan\s*f\b|delta\s*-?\s*(100|400|3200)|\bsfx\b|kentmere|ilford\s*(delta|fp4|pan\s*f|sfx|ortho)",
+}
+BW_OTHER_FILMS = (r"\bacros\b|apx\b|agfa|plus-?x|double-?x|panatomic|rollei|retro\s*80|fomapan|\bfoma\b|cinestill|bwxx|adox|orwo|ferrania"
+                  r"|lomography\s*(potsdam|earl)|berlin\s*kino|vision3|eterna|ektar|\bportra\b|portra\s*\d{3}|ultramax|colorplus|superia|velvia|provia"
+                  r"|kodachrome|ektachrome|lomochrome|fuji\s*neopan|neopan|silvermax|shanghai\s*gp3|\bgp3\b|efke|\bpan\s*400\b")
+
+
+# The other speeds and spellings of each stock's own emulsion line (Tri-X 320, T-Max 400/3200, HP4/FP4).
+BW_OWN_VARIANTS = {
+    "tri_x_400": r"tri\s*-?\s*x\s*(pan\s*)?-?\s*(320|200|100)(?!\d)|320\s*t(x|pan|px)|trix320",
+    "tmax_100": r"\bt\s*-?\s*max\s*-?\s*(400|3200|p3200)(?!\d)|\btmx\s*-?\s*400|\btmy\b|\btmz\b|\bp3200",
+    "hp5_plus": r"\bhp\s*-?\s*[1-4](?!\d)|\bfp\s*-?\s*4|\bpan\s*f\b|delta\s*-?\s*(100|400|3200)|\bsfx\b|kentmere",
+}
+
+
+def _bw_exclude(own: str) -> "re.Pattern[str]":
+    others = "|".join(p for k, p in BW_FAMILIES.items() if k != own)
+    return re.compile("|".join((BW_DIGITAL, BW_TONING, BW_PROCESS, BW_OTHER_FILMS, others, BW_OWN_VARIANTS[own])), re.I | re.S)
+
+
+_BW_CAPS = {"landscape_fraction": 0.40, "vehicle": 40, "per_author": 15}
+FILMS.update({
+    "tri_x_400": {
+        "mono": True,
+        "claimed_film": "Kodak Tri-X 400 (400TX)",
+        "film_re": re.compile(r"tri\s*-?\s*x\s*-?\s*400(?!\d)|trix400(?!\d)|\btx\s*-?\s*400(?!\d)|(?<!\d)400\s*-?\s*tx\b", re.I),
+        "exclude_re": _bw_exclude("tri_x_400"),
+        "commons_queries": ['"Tri-X 400"', '"Kodak Tri-X"'],
+        "openverse_queries": ["tri-x 400", "trix 400", "kodak tri-x 400", "tri-x 400 film", "400tx", "tri-x street"],
+        "min_year": 2000,          # tooling choice: modern scans of the current emulsion, not 1950s-80s prints
+        "total": 300,              # about 150 per source (Commons/Openverse and Lomography)
+        "caps": dict(_BW_CAPS),
+    },
+    "tmax_100": {
+        "mono": True,
+        "claimed_film": "Kodak T-Max 100 (TMX)",
+        "film_re": re.compile(r"\bt\s*-?\s*max\s*-?\s*100(?!\d)|\btmx\s*-?\s*100(?!\d)|\btmax100(?!\d)", re.I),
+        "exclude_re": _bw_exclude("tmax_100"),
+        "commons_queries": ['"T-Max 100"', '"TMax 100"'],
+        "openverse_queries": ["t-max 100", "tmax 100", "kodak tmax 100", "kodak t-max 100", "tmx 100"],
+        "min_year": 2000,          # tooling choice (T-Max 100 dates from 1986, the 2000s scans are the modern look)
+        "total": 300,
+        "caps": dict(_BW_CAPS),
+    },
+    "hp5_plus": {
+        "mono": True,
+        "claimed_film": "Ilford HP5 Plus 400",
+        # "HP5 Plus 400 xp2" names two films (the text is also tested against xp2 in exclude_re).
+        "film_re": re.compile(r"(?s)\bhp\s*-?\s*5(?!\d)(?!.*\bxp\s*-?\s*2)", re.I),
+        "exclude_re": _bw_exclude("hp5_plus"),
+        "commons_queries": ['"HP5 Plus"', '"HP5+"', '"Ilford HP5"'],
+        "openverse_queries": ["hp5+", "hp5 plus", "ilford hp5 plus 400", "ilford hp5", "hp5 400"],
+        "min_year": 1990,          # HP5 Plus replaced HP5 in 1989-1990
+        "total": 300,
+        "caps": dict(_BW_CAPS),
+    },
+})
+
+# Pushed development (recorded and measured separately, not excluded) and strong colour filters
+# (recorded as a tag and left out of the main aggregate).
+PUSHED = re.compile(r"\bpush(ed|ing)?\b|@\s*(800|1000|1250|1600|2400|3200|6400|12800)\b|(?<!\w)\+[1-3](?![\d.])"
+                    r"|\bEI\s*-?\s*(800|1000|1250|1600|2400|3200|6400|12800)\b", re.I)
+_SPEED = re.compile(r"(?:\bEI|\biso|\basa|@)\s*-?\s*(\d{2,5})\b", re.I)
+FILTER_TAG = re.compile(r"\b(red|orange|deep\s*red)\s*(lens\s*)?filter\b|\bfilter\s*[:=]?\s*(red|orange)\b"
+                        r"|\bwratten\s*-?\s*(25|23a?|21|29)\b|\b[ro]-?(25a?|23a?|21)\b", re.I)
+
+
+def is_pushed(text: str, box_iso: int) -> bool:
+    """Pushed by name, or rated at 2x the box speed or more (T-Max 100 at EI 200 and up)."""
+    return bool(PUSHED.search(text)) or any(int(s) >= 2 * box_iso for s in _SPEED.findall(text))
+
+
 K64 = FILMS["kodachrome_64"]["film_re"]
 EDITED = re.compile(r"restor|retouch|colou?r[- ]correct|edited|enhanc|digitally (cleaned|repaired)", re.I)
 FADED = re.compile(r"\bfaded\b|colou?r shift", re.I)
@@ -518,6 +702,8 @@ def build_register(out_path: str, stock: str = "kodachrome_64") -> None:
         i["claim_text"] = film["film_re"].search(text).group(0)
         i["subjects"] = _subjects(text)
         i["flags"] = [f for f, pat in (("possibly_edited", EDITED), ("possibly_faded", FADED)) if pat.search(text)]
+        if film.get("mono"):
+            i.update(mono_tags({**i, "categories": i.get("categories")}, stock))
         i.pop("categories", None)
         items.append(i)
     with open(out_path, "w", encoding="utf-8") as f:
@@ -557,6 +743,71 @@ def aggregate(per_item: list[dict]) -> dict:
     return out
 
 
+# ---- Monochrome tone metrics (black-and-white stocks) ----
+
+# Residual chroma = 100 x the 95th percentile of OKLab chroma over all pixels. A neutral scan of a
+# black-and-white print or negative carries only paper-base, scanner and lamp cast (about 1-3 units);
+# sepia, selenium, cyanotype or a colour frame that slipped in sits well above. 4 keeps the cast and
+# drops the toned frames (mono_self_test ramps: warm cast 1.0, cool 0.7, light sepia 4.4, sepia 8.5).
+MONO_RESIDUAL_MAX = 4.0
+MONO_BAND_EDGES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)   # five equal OKLab L bands
+MONO_GRADIENT_EDGE = 512                            # long edge (px) for the gradient measures; never upscaled
+MONO_KEYS = ("black_p1", "black_p5", "hi_p95", "hi_p99", "top_decile_sep", "mid_slope_25_75",
+             "local_gradient", "shadow_gradient_energy", "residual_chroma")
+
+
+def _resize_long(rgb: np.ndarray, long_edge: int) -> np.ndarray:
+    h, w = rgb.shape[:2]
+    if max(h, w) <= long_edge:
+        return rgb
+    from PIL import Image
+
+    s = long_edge / max(h, w)
+    return np.asarray(Image.fromarray(rgb).resize((max(1, round(w * s)), max(1, round(h * s))), Image.BOX))
+
+
+def _sobel_mag(L2: np.ndarray) -> np.ndarray:
+    """Sobel gradient magnitude of a 2-D plane, normalised to L change per pixel (a unit ramp gives 1)."""
+    p = np.pad(L2, 1, mode="edge")
+    gx = (p[:-2, 2:] + 2 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[1:-1, :-2] + p[2:, :-2])
+    gy = (p[2:, :-2] + 2 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[:-2, 1:-1] + p[:-2, 2:])
+    return np.hypot(gx, gy) / 8.0
+
+
+def measure_mono(rgb: np.ndarray) -> dict:
+    """Tone metrics of an sRGB 8-bit image (H x W x 3), on OKLab L (0 black .. 1 white)."""
+    rgb = np.ascontiguousarray(rgb[..., :3])
+    lab = srgb_to_oklab(rgb)
+    L, C = lab[:, 0], np.hypot(lab[:, 1], lab[:, 2])
+    small = _resize_long(rgb, MONO_GRADIENT_EDGE)
+    Ls = srgb_to_oklab(small)[:, 0].reshape(small.shape[:2])
+    grad = _sobel_mag(Ls)
+    dark = Ls <= np.percentile(Ls, 25)
+    p25, p75 = _pct(L, 25), _pct(L, 75)
+    return {
+        "black_p1": _pct(L, 1), "black_p5": _pct(L, 5),
+        "hi_p95": _pct(L, 95), "hi_p99": _pct(L, 99),
+        "top_decile_sep": _pct(L, 99) - _pct(L, 90),            # spread of the top decile: highlight separation
+        "mid_slope_25_75": (p75 - p25) / 0.5,                   # L per unit of rank between percentiles 25 and 75
+        "local_gradient": float(grad.mean()),                   # mean Sobel step (L per pixel) at 512 px
+        "band_occupancy": [float(x) for x in np.histogram(np.clip(L, 0.0, 1.0), bins=MONO_BAND_EDGES)[0] / L.size],
+        "shadow_gradient_energy": float(grad[dark].mean()),      # the same, within the darkest quartile
+        "residual_chroma": 100.0 * _pct(C, 95),
+    }
+
+
+def is_mono(m: dict) -> bool:
+    return m["residual_chroma"] <= MONO_RESIDUAL_MAX
+
+
+def aggregate_mono(records: list[dict]) -> dict:
+    """Median and inter-quartile spread of every mono metric over records {metrics, pushed, filter_tag}."""
+    ms = [r["metrics"] for r in records]
+    out = {k: _summary([m[k] for m in ms]) for k in MONO_KEYS}
+    out["band_occupancy"] = [_summary([m["band_occupancy"][i] for m in ms]) for i in range(len(MONO_BAND_EDGES) - 1)]
+    return out
+
+
 def select(items: list[dict], film: dict | None = None) -> list[dict]:
     """A subject-balanced sample. Flagged (edited/faded) items, items without a rendition and items
     dated before the film existed are left out; portraits, flora, sky and landscape come first.
@@ -593,7 +844,67 @@ def select(items: list[dict], film: dict | None = None) -> list[dict]:
     return chosen
 
 
+BOX_ISO = {"tri_x_400": 400, "tmax_100": 100, "hp5_plus": 400}
+DEFAULT_MONO_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "film-look-development")
+
+
+def mono_tags(item: dict, stock: str) -> dict:
+    """pushed / filter_tag of a register item, from its recorded value or else its free text."""
+    text = _text(item)
+    return {"pushed": item["pushed"] if "pushed" in item else is_pushed(text, BOX_ISO[stock]),
+            "filter_tag": item["filter_tag"] if "filter_tag" in item else bool(FILTER_TAG.search(text))}
+
+
+def run_corpus_mono(register_path: str, work: str, out_path: str, stock: str) -> None:
+    """Monochrome corpus run: per-image tone metrics, the main aggregate (box-speed, no strong filter,
+    neutral), a separate pushed aggregate, and the counts of what was left out and why."""
+    from PIL import Image
+
+    reg = json.load(open(register_path, encoding="utf-8"))
+    os.makedirs(os.path.join(work, "crops"), exist_ok=True)
+    recs, kept, failed = [], 0, 0
+    for item in select(reg["items"], FILMS[stock]):
+        try:
+            img = Image.open(io.BytesIO(_fetch(item["rendition_url"]))).convert("RGB")
+        except Exception as exc:  # noqa: BLE001 - one bad file does not stop the corpus
+            print("skip", item["title"], exc)
+            failed += 1
+            continue
+        m = measure_mono(np.asarray(img))
+        recs.append({"title": item["title"], "source": item.get("source", "commons"), "subjects": item["subjects"],
+                     "metrics": m, "mono": is_mono(m), **mono_tags(item, stock)})
+        if kept < 12 and recs[-1]["mono"]:
+            img.thumbnail((256, 256))
+            img.save(os.path.join(work, "crops", f"ref_{kept:02d}.jpg"), quality=85)
+            kept += 1
+        time.sleep(0.4 if re.search(r"staticflickr\.com|cdn\.assets\.lomography\.com", item["rendition_url"] or "") else 1.5)
+    neutral = [r_ for r_ in recs if r_["mono"]]
+    main = [r_ for r_ in neutral if not r_["pushed"] and not r_["filter_tag"]]
+    pushed = [r_ for r_ in neutral if r_["pushed"] and not r_["filter_tag"]]
+    sources = sorted({r_["source"] for r_ in main})
+    out = {
+        "register": os.path.basename(register_path), "stock": stock, "mono": True,
+        "residual_chroma_max": MONO_RESIDUAL_MAX, "band_edges": list(MONO_BAND_EDGES),
+        "measured": len(recs), "failed": failed,
+        "dropped_not_mono": len(recs) - len(neutral),
+        "filter_tagged": sum(1 for r_ in neutral if r_["filter_tag"]),
+        "counts": {"main": len(main), "pushed": len(pushed)},
+        "aggregate": aggregate_mono(main),
+        "aggregate_pushed": aggregate_mono(pushed) if len(pushed) >= 3 else None,
+        "by_source": {s: aggregate_mono([r_ for r_ in main if r_["source"] == s])
+                      for s in sources if sum(1 for r_ in main if r_["source"] == s) >= 5},
+        "items": [{"title": r_["title"], "source": r_["source"], "subjects": r_["subjects"], "pushed": r_["pushed"],
+                   "filter_tag": r_["filter_tag"], "mono": r_["mono"], **r_["metrics"]} for r_ in recs],
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+    print(f"measured {len(recs)} items ({len(main)} main, {len(pushed)} pushed, {out['filter_tagged']} filter-tagged, "
+          f"{out['dropped_not_mono']} not monochrome), failed: {failed} -> {out_path}")
+
+
 def run_corpus(register_path: str, work: str, out_path: str, stock: str = "kodachrome_64") -> None:
+    if FILMS[stock].get("mono"):
+        return run_corpus_mono(register_path, work, out_path, stock)
     from PIL import Image
 
     reg = json.load(open(register_path, encoding="utf-8"))
@@ -658,6 +969,15 @@ if __name__ == "__main__":
         run_corpus(sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[3])
     elif len(sys.argv) >= 5 and sys.argv[1] == "corpus":
         run_corpus(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif len(sys.argv) >= 7 and sys.argv[1] == "measure" and "--mono" in sys.argv and sys.argv[2] == "--stock":
+        # measure --stock STOCK --mono REGISTER.json WORK_DIR [OUT.json]
+        args = [a for a in sys.argv[3:] if a != "--mono"]
+        stock = args[0]
+        default_out = os.path.normpath(os.path.join(DEFAULT_MONO_OUT, f"{stock}-reference-metrics.json"))
+        run_corpus_mono(args[1], args[2], args[3] if len(args) > 3 else default_out, stock)
+    elif len(sys.argv) >= 4 and sys.argv[1] == "measure" and sys.argv[2] == "--mono":
+        from PIL import Image   # measure --mono IMAGE ...: tone metrics of local renders
+        print(json.dumps({p: measure_mono(np.asarray(Image.open(p).convert("RGB"))) for p in sys.argv[3:]}, indent=1))
     elif len(sys.argv) >= 3 and sys.argv[1] == "measure":
         measure_files(sys.argv[2:])
     else:
