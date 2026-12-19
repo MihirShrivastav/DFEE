@@ -41,9 +41,12 @@ color_response:
   - 0.0
   blue_cast_suppression: 0.0
   green_magenta_stabilization: 0.0
-  pan_weight_r: 0.3
-  pan_weight_g: 0.54
-  pan_weight_b: 0.16
+  # Derived: grey weights from Kodak F-4016 p. 8 spectral sensitivity (upper curve, D 0.3
+  # above D-min) x Mallett-Yuksel 2019 sRGB reflectances x D65, normalised to sum 1
+  # (tools/bw_grey_weights.py; docs/film-look-development/tmax-100-bw-negative-data.md).
+  pan_weight_r: 0.1749
+  pan_weight_g: 0.3885
+  pan_weight_b: 0.4366
 hue_saturation_response:
   saturation_boost: 1.0
   red_orange_midtone_compression: 1.0
@@ -115,3 +118,42 @@ characteristic_curve:
   d_min: 0.012
   d_max: 0.990
   channel_gamma_mult: [1.0, 1.0, 1.0]
+# Black-and-white negative stage (filmic_v5). For this stock the density curve below replaces
+# characteristic_curve and the generic negative curve; those stay for older pipelines.
+# Source: Kodak F-4016 (revised 6-18), KODAK PROFESSIONAL T-MAX 100 Film,
+# https://imaging.kodakalaris.com/sites/default/files/files/products/f4016_tmax_100.pdf
+# Read from the PDF's vector paths by tools/bw_datasheet_data.py; trust per number in
+# docs/film-look-development/tmax-100-bw-negative-data.md. No accuracy claim.
+bw_negative_density:
+  # Manufacturer axis: absolute log10 lux-seconds, the overlap of the four traced curves. It
+  # ends at +0.30 because the 12-min curve leaves the figure at D 3.0; the 6-10 min curves
+  # continue to about +0.65 on the sheet but are held flat above +0.30 here.
+  log_h: [-3.10, -3.00, -2.90, -2.80, -2.70, -2.60, -2.50, -2.40, -2.30, -2.20, -2.10, -2.00, -1.90, -1.80, -1.70, -1.60, -1.50, -1.40, -1.30, -1.20, -1.10, -1.00, -0.90, -0.80, -0.70, -0.60, -0.50, -0.40, -0.30, -0.20, -0.10, 0.00, 0.10, 0.20, 0.30]
+  # Manufacturer: p. 8 characteristic curves (daylight), T-MAX Developer, small tank (legend text).
+  development_minutes: [6.00, 7.00, 10.00, 12.00]
+  # Manufacturer curves (traced): diffuse visual density incl. base + fog, one row per time.
+  density: [0.243, 0.246, 0.249, 0.252, 0.257, 0.266, 0.279, 0.299, 0.327, 0.360, 0.392, 0.425, 0.467, 0.519, 0.575, 0.629, 0.681, 0.731, 0.780, 0.829, 0.881, 0.936, 0.990, 1.043, 1.098, 1.154, 1.212, 1.274, 1.339, 1.406, 1.475, 1.544, 1.615, 1.688, 1.762, 0.243, 0.246, 0.249, 0.252, 0.257, 0.266, 0.279, 0.299, 0.327, 0.363, 0.407, 0.457, 0.513, 0.573, 0.633, 0.692, 0.750, 0.807, 0.863, 0.918, 0.974, 1.031, 1.088, 1.147, 1.209, 1.274, 1.344, 1.417, 1.492, 1.568, 1.647, 1.726, 1.807, 1.889, 1.973, 0.298, 0.302, 0.308, 0.316, 0.329, 0.345, 0.364, 0.385, 0.410, 0.446, 0.495, 0.558, 0.629, 0.703, 0.779, 0.855, 0.930, 1.004, 1.075, 1.144, 1.212, 1.280, 1.350, 1.423, 1.499, 1.579, 1.667, 1.762, 1.863, 1.968, 2.079, 2.194, 2.311, 2.427, 2.542, 0.298, 0.302, 0.306, 0.312, 0.320, 0.334, 0.354, 0.384, 0.424, 0.477, 0.540, 0.615, 0.696, 0.782, 0.871, 0.961, 1.049, 1.134, 1.215, 1.292, 1.367, 1.441, 1.516, 1.593, 1.674, 1.760, 1.855, 1.958, 2.071, 2.193, 2.324, 2.461, 2.601, 2.742, 2.879]
+  # Traced lower bound: lowest traced density of the 7-min curve (log H -3.10), the plotted
+  # time nearest the 7.5-min normal; the 6- and 7-min rows share it, the 10- and 12-min rows
+  # sit at 0.298. The figure starts at -3.10, so the true base + fog may be a little lower.
+  base_fog: 0.243
+  # Manufacturer: p. 3 small-tank table, T-MAX Developer (1:4) at 68 F: 7 1/2 min. Not a
+  # plotted time; the engine blends the 7- and 10-min rows.
+  normal_minutes: 7.5
+  # Stops -2..+2 (minutes):
+  #   -2 = 3.90, -1 = 5.44: derived. Target CI = traced CI at 7.5 min x 1.80 / (1.80 + 0.30 n)
+  #        (average scene 2.20 log less 0.40 flare; a pull of n stops lengthens the range at
+  #        fixed paper exposure range), read off the T-MAX line of the p. 9 small-tank
+  #        Contrast Index Curves extended below its lowest printed time (7.70 min). Kodak warns
+  #        tank times under 5 min may give poor uniformity (-2 is under 5 min).
+  #    0 = 7.5: manufacturer (normal).
+  #   +1 = 7.5: manufacturer, p. 5 small-tank push table, EI 200, T-MAX at 68 F (7 1/2 min,
+  #        the same as normal; p. 1 lists EI 200 as "Normal Processing"). Push +1 therefore
+  #        develops as normal.
+  #   +2 = 12.25: manufacturer, p. 5 small-tank push table, EI 400, T-MAX at 68 F
+  #        (12 1/4 min), 0.25 min past the 12-min curve; the engine extrapolates (capped).
+  push_minutes: [3.90, 5.44, 7.50, 7.50, 12.25]
+  # Manufacturer: box speed.
+  speed_iso: 100
+  reference_developer: "KODAK PROFESSIONAL T-MAX Developer (1:4), small tank, 20 C, agitation at 30 s"
+  grey_weights_source: "Kodak F-4016 p. 8 Spectral Sensitivity Curves, via tools/bw_grey_weights.py"

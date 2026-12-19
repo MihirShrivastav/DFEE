@@ -52,12 +52,12 @@ Overlays:
 | `log_h` | −3.10 … +0.30, step 0.1 | manufacturer axis | The overlap of the four traced curves (limited by the 12-minute curve at D 3.0). |
 | `development_minutes` | 6, 7, 10, 12 | manufacturer | Read from the legend text. |
 | `density` rows | see block | manufacturer | Traced paths, diffuse visual, base + fog included. |
-| `base_fog` | 0.243 | manufacturer | Lowest traced density of the 7-minute row, the published time nearest the 7.5-minute normal. The 6- and 7-minute rows share it, and the 10- and 12-minute rows reach 0.298. |
+| `base_fog` | 0.243 | traced lower bound | Lowest traced density of the 7-minute row, the published time nearest the 7.5-minute normal. The 6- and 7-minute rows share it, and the 10- and 12-minute rows reach 0.298. The figure starts at log H −3.10 and the 7-minute curve still rises slightly there (0.246 at −3.00), so the true base + fog may be a little lower. |
 | `normal_minutes` | 7.5 | manufacturer | Page 3 small-tank table, T-MAX (1:4) at 68 °F: 7 1/2 min. It is not one of the plotted times, so the engine interpolates between 7 and 10 min. |
 | `push_minutes` 0 | 7.5 | manufacturer | As normal. |
-| `push_minutes` +1 (EI 200) | 7.5 | manufacturer | Page 5 small-tank push table, T-MAX at 68 °F: 7 1/2 min, the same as normal. |
-| `push_minutes` +2 (EI 400) | 12.25 | manufacturer | Page 5, T-MAX at 68 °F: 12 1/4 min, 0.25 min beyond the longest plotted curve (12 min). |
-| `push_minutes` −1, −2 | null | not printed | Task 7 derives pull times from the contrast-index chart (page 9). |
+| `push_minutes` +1 (EI 200) | 7.5 | manufacturer | Page 5 small-tank push table, T-MAX at 68 °F: 7 1/2 min, the same as normal; page 1 lists EI 200 as "Normal Processing". Kept as printed (see Push table). |
+| `push_minutes` +2 (EI 400) | 12.25 | manufacturer | Page 5, T-MAX at 68 °F: 12 1/4 min, 0.25 min beyond the longest plotted curve (12 min); the engine extrapolates, capped. |
+| `push_minutes` −1, −2 | 5.44, 3.90 | derived | Not printed. From the page 9 contrast-index chart (see Push table). |
 | `speed_iso` | 100 | manufacturer | Box speed. |
 | `spectral` | upper curve (0.3 above D-min), 400–695 nm | manufacturer curve | Labelled on the figure, consistent with the sensitivity definition. |
 
@@ -79,6 +79,67 @@ because the engine anchors mid-grey on `speed_iso`.
 The gap between the two spectral curves runs from 0.900 (455 nm) to 1.222 (620 nm) over
 400–620 nm, so the choice of curve tilts the shape by up to about 0.3 log units. The lower curve is
 kept as a comment in the output below.
+
+## Push table
+
+The profile's `push_minutes` (stops −2..+2) are `[3.90, 5.44, 7.50, 7.50, 12.25]`.
+
+| Stop | Minutes | Kind | Source |
+| --- | --- | --- | --- |
+| −2 | 3.90 | derived | Contrast-index chart, T-MAX line, extended below its printed range (method below) |
+| −1 | 5.44 | derived | As −2 |
+| 0 | 7.50 | manufacturer | p. 3 small-tank table, T-MAX (1:4) at 68 °F: 7 1/2 min |
+| +1 (EI 200) | 7.50 | manufacturer | p. 5 small-tank push table, T-MAX at 68 °F: 7 1/2 min; p. 1 calls EI 200 "Normal Processing" |
+| +2 (EI 400) | 12.25 | manufacturer | p. 5 small-tank push table, T-MAX at 68 °F: 12 1/4 min |
+
+EI 800 (+3) is outside the control's −2..+2 range (T-MAX developer: 75 °F only, 11 3/4 min),
+so it is not used.
+
+**Push +1 develops exactly as normal.** That is Kodak's printed table, and it is kept as data.
+The +1 sweep step therefore renders like 0 for T-Max 100, as it does for Tri-X.
+
+**Push +2 lies just past the data.** 12.25 min is 0.25 min beyond the 12-minute curve. The
+engine extends the family by its 10-to-12-minute contrast trend (window gradient 0.708 → 0.799,
+about 0.046 per minute), giving a ratio of about 1.01 to the 12-minute row, well inside its
+[0.75, 1.25] cap.
+
+**The log H grid ends at +0.30.** The 12-minute curve leaves the top of the figure (D 3.0) at
+about +0.39, so the shared grid ends at +0.30. The 6-, 7- and 10-minute curves continue on the
+sheet to about +0.65, but in the block all four rows are held flat above +0.30. With grey at
+log H −1.10 (0.8/S + 1.0 at ISO 100), the table covers about 4.6 stops above grey, against 6.6
+for Tri-X. Scene values beyond that print at the row's end density.
+
+**Pull times (derived).** Kodak prints no pull times. They are read off the **Contrast Index
+Curves** figure (p. 9, top left: small tank, 68 °F, diffuse visual), whose T-MAX line is traced
+from the PDF's vector path. Legend samples were matched to curves by dash pattern and stroke
+width: D-76 (1:1) and T-MAX are both solid lines, at widths 1.08 and 0.72. The script is a
+scratch driver over `tools/bw_datasheet_data.py`'s helpers, as for Tri-X. Axis ticks: 4 min at
+x 77.44 and 16 min at x 235.49; CI 0.3 at y 273.72 and 0.8 at y 119.99.
+
+- **Traced T-MAX line.** It runs from (7.70 min, CI 0.560) to (14.50 min, 0.820) and curves
+  slightly upward.
+  - The least-squares straight line over the traced points is CI = 0.2611 + 0.0379 t. Its
+    largest residual is 0.010.
+  - It reads CI 0.545 at the 7.5-minute normal (just below the printed start) and 0.725 at
+    12.25 min.
+  - F-4016 prints no aim CI. All lines on the figure start at CI 0.56; the T-MAX line starts
+    at 7.70 min, slightly later than the 7.5-minute table time. Recorded, not reconciled.
+- **Target CI for a pull of n stops:** CI_n = CI_7.5 × 1.80 / (1.80 + 0.30 n), the same rule as
+  the Tri-X note (average scene 2.20 log less 0.40 flare; a pull of n stops fits a range
+  0.30 n longer onto the same paper). Trust: derived, a sensitometric rule of thumb, not a
+  Kodak pull table. Sources as in the Tri-X note.
+- **Results.** Pull −1: target CI 0.467, giving **5.44 min**. Pull −2: target CI 0.409, giving
+  **3.90 min**. Both lie below the line's lowest printed time (7.70 min), so the line is
+  extended. 3.90 min is under the 5-minute time that Kodak warns may give poor uniformity.
+- **What the engine does with them.** Both times are below the first plotted curve (6 min). The
+  engine extrapolates by the 6-to-7-minute window-gradient trend (0.514 → 0.592, 0.078 per
+  minute), which is about twice as steep as the chart's line (0.038 per minute).
+  - At 5.44 min this gives a CI of about 0.47, a ratio of about 0.91 to the 6-minute row.
+  - At 3.90 min the trend gives about 0.35, a ratio of 0.68. That is below the engine's 0.75
+    cap, so −2 is clamped at 0.75 × the 6-minute row (about 0.39).
+  - Against normal (about 0.61 at 7.5 min), the engine's pulls are therefore flatter than the
+    chart targets: about 0.77 and 0.63 of normal, against 0.86 and 0.75. Recorded; the cap and
+    the traced curves are not changed.
 
 ## Grey weights
 

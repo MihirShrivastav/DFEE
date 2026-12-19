@@ -1,0 +1,327 @@
+{
+ "stock": "tmax_100",
+ "runs": [
+  {
+   "stock": "tmax_100",
+   "sources": {
+    "commons": [
+     "\"T-Max 100\"",
+     "\"TMax 100\""
+    ],
+    "openverse": [
+     "t-max 100",
+     "tmax 100",
+     "kodak tmax 100",
+     "kodak t-max 100",
+     "tmx 100"
+    ]
+   },
+   "built": "2026-12-20",
+   "count": 13,
+   "queries_skipped_at_time_budget": [],
+   "elapsed_s": 263.3,
+   "dropped": {
+    "excluded": 62,
+    "duplicate": 0
+   },
+   "by_source": {
+    "commons": 13,
+    "openverse": 0
+   }
+  },
+  {
+   "stock": "tmax_100",
+   "sources": {
+    "commons": [
+     "incategory:\"Photographs_taken_on_Kodak_T-MAX_100_films\"",
+     "\"TMX 100\"",
+     "\"T-Max100\""
+    ],
+    "openverse": []
+   },
+   "built": "2026-12-20",
+   "count": 11,
+   "queries_skipped_at_time_budget": [],
+   "elapsed_s": 12.2,
+   "dropped": {
+    "excluded": 24,
+    "duplicate": 0
+   },
+   "by_source": {
+    "commons": 11,
+    "openverse": 0
+   }
+  }
+ ],
+ "notes": "Run 2 queried Commons only: Openverse anon_search 10/day was exhausted (429, Retry-After about 23 h); Lomography answered Cloudflare 403.",
+ "built": "2026-12-20",
+ "count": 13,
+ "by_source": {
+  "commons": 13,
+  "openverse": 0
+ },
+ "items": [
+  {
+   "source": "commons",
+   "title": "File:A Statue in the fountain in the Butterfly Park, Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:A_Statue_in_the_fountain_in_the_Butterfly_Park,_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/A_Statue_in_the_fountain_in_the_Butterfly_Park%2C_Kankaria.tif/lossy-page1-960px-A_Statue_in_the_fountain_in_the_Butterfly_Park%2C_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "A Statue in the fountain in the Butterfly Park, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:A fish at the Aquarium, Kankaria Lake.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:A_fish_at_the_Aquarium,_Kankaria_Lake.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/A_fish_at_the_Aquarium%2C_Kankaria_Lake.tif/lossy-page1-960px-A_fish_at_the_Aquarium%2C_Kankaria_Lake.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "A fish at the Aquarium, Kankaria Lake",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "landscape",
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Bats in the Butterfly Park Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bats_in_the_Butterfly_Park_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Bats_in_the_Butterfly_Park_Kankaria.tif/lossy-page1-960px-Bats_in_the_Butterfly_Park_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Bats in the Butterfly Park Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Butterfly Park at Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Butterfly_Park_at_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Butterfly_Park_at_Kankaria.tif/lossy-page1-960px-Butterfly_Park_at_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Butterfl Park at Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Spotted Deer.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Spotted_Deer.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Spotted_Deer.tif/lossy-page1-960px-Spotted_Deer.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Spotted Deer in Kamla Nehru Zoological Park, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:A large nosed fish in the aquarium, Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:A_large_nosed_fish_in_the_aquarium,_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/A_large_nosed_fish_in_the_aquarium%2C_Kankaria.tif/lossy-page1-960px-A_large_nosed_fish_in_the_aquarium%2C_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "A large nosed fish in the aquarium, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:A long nosed fish in the aquarium, Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:A_long_nosed_fish_in_the_aquarium,_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/A_long_nosed_fish_in_the_aquarium%2C_Kankaria.tif/lossy-page1-960px-A_long_nosed_fish_in_the_aquarium%2C_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "A long nosed fish in the aquarium, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Aquarium at Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Aquarium_at_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Aquarium_at_Kankaria.tif/lossy-page1-960px-Aquarium_at_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Aquarium at Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Tiger in Kamla Nehru Zoo, Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Tiger_in_Kamla_Nehru_Zoo,_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Tiger_in_Kamla_Nehru_Zoo%2C_Kankaria.tif/lossy-page1-960px-Tiger_in_Kamla_Nehru_Zoo%2C_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Tiger in Kamla Nehru Zoo, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "flora"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Tmax100 Grain.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Tmax100_Grain.png",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Tmax100_Grain.png/960px-Tmax100_Grain.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Wiley.andrew.r",
+   "date": "2025-10-13",
+   "year": 2025,
+   "description": "Kodak T-MAX 100 35mm negative scanned with Nikon Coolscan V ED to show grain. To expose the film, the lens was covered with a white piece of paper, the focus set to infinity, and the exposure set to auto. This resulted in a unform medium de",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "Tmax100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Tmax100 GrainNoProfile.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Tmax100_GrainNoProfile.png",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Tmax100_GrainNoProfile.png/960px-Tmax100_GrainNoProfile.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Wiley.andrew.r",
+   "date": "2025-10-13",
+   "year": 2025,
+   "description": "Kodak T-MAX 100 35mm negative scanned with Nikon Coolscan V ED to show grain. To expose the film, the lens was covered with a white piece of paper, the focus set to infinity, and the exposure set to auto. This resulted in a unform medium de",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "Tmax100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:Turtle in Aquarium, Kankaria.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Turtle_in_Aquarium,_Kankaria.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Turtle_in_Aquarium%2C_Kankaria.tif/lossy-page1-960px-Turtle_in_Aquarium%2C_Kankaria.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-11-09",
+   "year": 2018,
+   "description": "Turtle in Aquarium, Kankaria",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  },
+  {
+   "source": "commons",
+   "title": "File:White Tiger at Kankaria Lake.tif",
+   "source_url": "https://commons.wikimedia.org/wiki/File:White_Tiger_at_Kankaria_Lake.tif",
+   "rendition_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/White_Tiger_at_Kankaria_Lake.tif/lossy-page1-960px-White_Tiger_at_Kankaria_Lake.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC0",
+   "author": "Veera.sj",
+   "date": "2018-08-29",
+   "year": 2018,
+   "description": "White Tiger at Kankaria Lake",
+   "tags": [],
+   "flickr_id": null,
+   "claimed_film": "Kodak T-Max 100 (TMX)",
+   "claim_text": "T-MAX 100",
+   "subjects": [
+    "landscape"
+   ],
+   "flags": [],
+   "pushed": false,
+   "filter_tag": false
+  }
+ ]
+}

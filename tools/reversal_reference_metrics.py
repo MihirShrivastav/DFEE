@@ -310,12 +310,73 @@ def mono_self_test() -> None:
     assert _past_deadline() and openverse_items("tri-x 400") == []
     _DEADLINE = None
     assert not _past_deadline()
+    _budget_self_test()
     for t in ("red filter", "orange filter", "Wratten 25", "R25", "deep red filter", "filter: orange", "Wratten 21"):
         assert FILTER_TAG.search(t), t
     for t in ("yellow filter", "HP5+", "ND filter", "Tri-X 400 at red rock"):
         assert not FILTER_TAG.search(t), t
     agg = aggregate_mono([{"metrics": measure_mono(ramp_s), "pushed": False, "filter_tag": False}] * 3)
     assert agg["black_p1"]["median"] == agg["black_p1"]["q25"] and len(agg["band_occupancy"]) == 5, agg
+
+
+def _budget_self_test() -> None:
+    """Commons keeps what it listed when a request fails (e.g. a 429/503 past the deadline), and
+    build_register clears the run deadline afterwards, also when the run raises. No network."""
+    import tempfile
+    import types
+    import urllib.error
+
+    g = globals()
+    saved = {k: g[k] for k in ("_api", "time", "commons_items", "openverse_items")}
+    saved_film = FILMS.get("_selftest")
+    calls = {"n": 0}
+
+    def fake_api(params: dict) -> dict:
+        calls["n"] += 1
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": f"File:T{k}.jpg"} for k in range(50)]}}
+        if calls["n"] == 2:   # first info batch answers, the second gets a 429
+            return {"query": {"pages": {str(k): {"title": f"File:T{k}.jpg", "imageinfo": [
+                {"mime": "image/jpeg", "thumburl": "u", "descriptionurl": "d", "extmetadata": {}}]} for k in range(40)}}}
+        raise urllib.error.HTTPError("u", 429, "Too Many Requests", None, None)
+
+    try:
+        g["time"] = types.SimpleNamespace(sleep=lambda s: None, monotonic=saved["time"].monotonic,
+                                          strftime=saved["time"].strftime)
+        g["_api"] = fake_api
+        got = commons_items("tri-x 400")
+        assert len(got) == 40 and calls["n"] == 3, (len(got), calls)
+        g["_api"] = lambda params: (_ for _ in ()).throw(urllib.error.HTTPError("u", 503, "busy", None, None))
+        assert commons_items("tri-x 400") == []
+        FILMS["_selftest"] = {**FILMS["tri_x_400"], "commons_queries": ["q"], "openverse_queries": ["q"]}
+        g["commons_items"] = lambda q: []
+        g["openverse_items"] = lambda q: []
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "register.json")
+            build_register(out, "_selftest")
+            assert os.path.exists(out) and _DEADLINE is None
+            g["openverse_items"] = lambda q: (_ for _ in ()).throw(RuntimeError("boom"))
+            try:
+                build_register(out, "_selftest")
+                raise AssertionError("build_register should re-raise")
+            except RuntimeError:
+                pass
+            assert _DEADLINE is None
+            bad = os.path.join(tmp, "bad.json")   # an item without its keys fails after the deadline is set
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump({"items": [{}]}, f)
+            try:
+                run_corpus_mono(bad, tmp, out, "tri_x_400")
+                raise AssertionError("run_corpus_mono should raise on a malformed register")
+            except KeyError:
+                pass
+            assert _DEADLINE is None
+    finally:
+        g.update(saved)
+        if saved_film is None:
+            FILMS.pop("_selftest", None)
+        else:
+            FILMS["_selftest"] = saved_film
 
 
 # ---- Register (Wikimedia Commons) ----
@@ -633,8 +694,12 @@ def commons_items(query: str) -> list[dict]:
     titles: list[str] = []
     offset = 0
     while offset is not None and len(titles) < 600 and not _past_deadline():
-        d = _api({"action": "query", "list": "search", "srsearch": query, "srnamespace": 6,
-                  "srlimit": 100, "sroffset": offset})
+        try:
+            d = _api({"action": "query", "list": "search", "srsearch": query, "srnamespace": 6,
+                      "srlimit": 100, "sroffset": offset})
+        except Exception as exc:  # noqa: BLE001 - e.g. a 429/503 past the deadline; keep what was listed
+            print("commons stopped:", query, exc)
+            break
         if "query" not in d:   # Commons may refuse deep offsets; keep what was listed
             print("search stopped:", d.get("error", {}).get("code", d))
             break
@@ -645,8 +710,15 @@ def commons_items(query: str) -> list[dict]:
     for i in range(0, len(titles), 40):
         if _past_deadline():
             break
-        d = _api({"action": "query", "titles": "|".join(titles[i:i + 40]), "prop": "imageinfo|categories",
-                  "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 800, "cllimit": "max"})
+        try:
+            d = _api({"action": "query", "titles": "|".join(titles[i:i + 40]), "prop": "imageinfo|categories",
+                      "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 800, "cllimit": "max"})
+        except Exception as exc:  # noqa: BLE001 - e.g. a 429/503 past the deadline; keep the items so far
+            print("commons stopped:", query, "info batch", i // 40, exc)
+            break
+        if "query" not in d:
+            print("info stopped:", d.get("error", {}).get("code", d))
+            break
         for page in d["query"]["pages"].values():
             info = (page.get("imageinfo") or [{}])[0]
             if info.get("mime") not in ("image/jpeg", "image/png", "image/tiff"):
@@ -713,6 +785,15 @@ def openverse_items(query: str) -> list[dict]:
 
 
 def build_register(out_path: str, stock: str = "kodachrome_64") -> None:
+    """Build and write the register; the run's deadline is cleared afterwards, even on error."""
+    global _DEADLINE
+    try:
+        _build_register(out_path, stock)
+    finally:
+        _DEADLINE = None
+
+
+def _build_register(out_path: str, stock: str) -> None:
     film = FILMS[stock]
     global _DEADLINE
     found, start, skipped = [], time.monotonic(), []
@@ -894,7 +975,16 @@ def mono_tags(item: dict, stock: str) -> dict:
 
 def run_corpus_mono(register_path: str, work: str, out_path: str, stock: str) -> None:
     """Monochrome corpus run: per-image tone metrics, the main aggregate (box-speed, no strong filter,
-    neutral), a separate pushed aggregate, and the counts of what was left out and why."""
+    neutral), a separate pushed aggregate, and the counts of what was left out and why. The run's
+    deadline is cleared afterwards, even on error."""
+    global _DEADLINE
+    try:
+        _run_corpus_mono(register_path, work, out_path, stock)
+    finally:
+        _DEADLINE = None
+
+
+def _run_corpus_mono(register_path: str, work: str, out_path: str, stock: str) -> None:
     from PIL import Image
 
     reg = json.load(open(register_path, encoding="utf-8"))
