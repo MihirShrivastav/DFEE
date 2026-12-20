@@ -1,0 +1,1903 @@
+{
+ "register": "hp5_plus-lomography-register.json",
+ "stock": "hp5_plus",
+ "mono": true,
+ "residual_chroma_max": 4.0,
+ "band_edges": [
+  0.0,
+  0.2,
+  0.4,
+  0.6,
+  0.8,
+  1.0
+ ],
+ "measured": 64,
+ "failed": 6,
+ "stopped_at_time_budget": true,
+ "elapsed_s": 670.4,
+ "dropped_not_mono": 1,
+ "filter_tagged": 0,
+ "counts": {
+  "main": 59,
+  "pushed": 4
+ },
+ "aggregate": {
+  "black_p1": {
+   "median": 0.13440923051771406,
+   "q25": 0.08467250941472017,
+   "q75": 0.17304230759282466,
+   "n": 59
+  },
+  "black_p5": {
+   "median": 0.1776377719172259,
+   "q25": 0.14478795444392764,
+   "q75": 0.21739234936024698,
+   "n": 59
+  },
+  "hi_p95": {
+   "median": 0.9340252383495988,
+   "q25": 0.8619183209619699,
+   "q75": 0.9746400579123553,
+   "n": 59
+  },
+  "hi_p99": {
+   "median": 0.9659674404485055,
+   "q25": 0.9325097316673425,
+   "q75": 0.9940481562027597,
+   "n": 59
+  },
+  "top_decile_sep": {
+   "median": 0.051199250934726104,
+   "q25": 0.023945614557251693,
+   "q75": 0.12793343809938545,
+   "n": 59
+  },
+  "mid_slope_25_75": {
+   "median": 0.742169490637002,
+   "q25": 0.5522692197236956,
+   "q75": 0.9550102424981982,
+   "n": 59
+  },
+  "local_gradient": {
+   "median": 0.02781029874110794,
+   "q25": 0.019435004180969,
+   "q75": 0.04190296207035017,
+   "n": 59
+  },
+  "shadow_gradient_energy": {
+   "median": 0.026175668551556997,
+   "q25": 0.014289706799499624,
+   "q75": 0.04655230518917647,
+   "n": 59
+  },
+  "residual_chroma": {
+   "median": 3.582595169938085e-06,
+   "q25": 3.373925191442898e-06,
+   "q75": 3.7273995535313417e-06,
+   "n": 59
+  },
+  "band_occupancy": [
+   {
+    "median": 0.0692399834779017,
+    "q25": 0.03475681341719078,
+    "q75": 0.18195368278313334,
+    "n": 59
+   },
+   {
+    "median": 0.1996949685534591,
+    "q25": 0.12137221169671521,
+    "q75": 0.3092581918430526,
+    "n": 59
+   },
+   {
+    "median": 0.1720332507228418,
+    "q25": 0.12269540840849115,
+    "q75": 0.2778953539974506,
+    "n": 59
+   },
+   {
+    "median": 0.18640592407175635,
+    "q25": 0.1262843880745647,
+    "q75": 0.25407658949062456,
+    "n": 59
+   },
+   {
+    "median": 0.20308731155778895,
+    "q25": 0.098835327680067,
+    "q75": 0.37225437577447335,
+    "n": 59
+   }
+  ]
+ },
+ "aggregate_pushed": {
+  "black_p1": {
+   "median": 0.0,
+   "q25": 0.0,
+   "q75": 0.04440944297930648,
+   "n": 4
+  },
+  "black_p5": {
+   "median": 0.11439978363962895,
+   "q25": 0.09681166153398507,
+   "q75": 0.14712135322152703,
+   "n": 4
+  },
+  "hi_p95": {
+   "median": 0.9294700501493804,
+   "q25": 0.9004580555645532,
+   "q75": 0.9528198063923508,
+   "n": 4
+  },
+  "hi_p99": {
+   "median": 0.9566198337115268,
+   "q25": 0.9393093185967837,
+   "q75": 0.9768693709423462,
+   "n": 4
+  },
+  "top_decile_sep": {
+   "median": 0.05602040636450434,
+   "q25": 0.03181213062643898,
+   "q75": 0.08292968121332153,
+   "n": 4
+  },
+  "mid_slope_25_75": {
+   "median": 0.9624651074635238,
+   "q25": 0.7796830317545015,
+   "q75": 1.180321651059396,
+   "n": 4
+  },
+  "local_gradient": {
+   "median": 0.025136132855793206,
+   "q25": 0.02404795676272852,
+   "q75": 0.02977465035418945,
+   "n": 4
+  },
+  "shadow_gradient_energy": {
+   "median": 0.034681927563081465,
+   "q25": 0.030266226533737978,
+   "q75": 0.03878113595000502,
+   "n": 4
+  },
+  "residual_chroma": {
+   "median": 3.464506265996146e-06,
+   "q25": 3.3563669683415527e-06,
+   "q75": 3.5515401385292485e-06,
+   "n": 4
+  },
+  "band_occupancy": [
+   {
+    "median": 0.13798229166666665,
+    "q25": 0.10382161458333333,
+    "q75": 0.152028125,
+    "n": 4
+   },
+   {
+    "median": 0.19585321180555554,
+    "q25": 0.17769622395833334,
+    "q75": 0.22264375,
+    "n": 4
+   },
+   {
+    "median": 0.14922534722222222,
+    "q25": 0.11427317708333334,
+    "q75": 0.19934401041666666,
+    "n": 4
+   },
+   {
+    "median": 0.16210746527777778,
+    "q25": 0.14569401041666666,
+    "q75": 0.20704505208333335,
+    "n": 4
+   },
+   {
+    "median": 0.3542473958333333,
+    "q25": 0.23975442708333336,
+    "q75": 0.4371153211805555,
+    "n": 4
+   }
+  ]
+ },
+ "by_source": {
+  "lomography": {
+   "black_p1": {
+    "median": 0.13440923051771406,
+    "q25": 0.08467250941472017,
+    "q75": 0.17304230759282466,
+    "n": 59
+   },
+   "black_p5": {
+    "median": 0.1776377719172259,
+    "q25": 0.14478795444392764,
+    "q75": 0.21739234936024698,
+    "n": 59
+   },
+   "hi_p95": {
+    "median": 0.9340252383495988,
+    "q25": 0.8619183209619699,
+    "q75": 0.9746400579123553,
+    "n": 59
+   },
+   "hi_p99": {
+    "median": 0.9659674404485055,
+    "q25": 0.9325097316673425,
+    "q75": 0.9940481562027597,
+    "n": 59
+   },
+   "top_decile_sep": {
+    "median": 0.051199250934726104,
+    "q25": 0.023945614557251693,
+    "q75": 0.12793343809938545,
+    "n": 59
+   },
+   "mid_slope_25_75": {
+    "median": 0.742169490637002,
+    "q25": 0.5522692197236956,
+    "q75": 0.9550102424981982,
+    "n": 59
+   },
+   "local_gradient": {
+    "median": 0.02781029874110794,
+    "q25": 0.019435004180969,
+    "q75": 0.04190296207035017,
+    "n": 59
+   },
+   "shadow_gradient_energy": {
+    "median": 0.026175668551556997,
+    "q25": 0.014289706799499624,
+    "q75": 0.04655230518917647,
+    "n": 59
+   },
+   "residual_chroma": {
+    "median": 3.582595169938085e-06,
+    "q25": 3.373925191442898e-06,
+    "q75": 3.7273995535313417e-06,
+    "n": 59
+   },
+   "band_occupancy": [
+    {
+     "median": 0.0692399834779017,
+     "q25": 0.03475681341719078,
+     "q75": 0.18195368278313334,
+     "n": 59
+    },
+    {
+     "median": 0.1996949685534591,
+     "q25": 0.12137221169671521,
+     "q75": 0.3092581918430526,
+     "n": 59
+    },
+    {
+     "median": 0.1720332507228418,
+     "q25": 0.12269540840849115,
+     "q75": 0.2778953539974506,
+     "n": 59
+    },
+    {
+     "median": 0.18640592407175635,
+     "q25": 0.1262843880745647,
+     "q75": 0.25407658949062456,
+     "n": 59
+    },
+    {
+     "median": 0.20308731155778895,
+     "q25": 0.098835327680067,
+     "q75": 0.37225437577447335,
+     "n": 59
+    }
+   ]
+  }
+ },
+ "items": [
+  {
+   "title": "Photo by rene96s",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1477806530069658,
+   "black_p5": 0.2029292766529824,
+   "hi_p95": 0.9539505718013187,
+   "hi_p99": 0.9869077251611319,
+   "top_decile_sep": 0.08388634693460661,
+   "mid_slope_25_75": 0.5642389554538911,
+   "local_gradient": 0.02046625283819558,
+   "band_occupancy": [
+    0.04736545682102628,
+    0.30132457238214433,
+    0.3755120984564038,
+    0.12421151439299125,
+    0.1515863579474343
+   ],
+   "shadow_gradient_energy": 0.017574177248828343,
+   "residual_chroma": 0.4607421521747715
+  },
+  {
+   "title": "Photo by rene96s",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.17303940675909016,
+   "black_p5": 0.20456110537901492,
+   "hi_p95": 0.9569583198954956,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.0372627673869641,
+   "mid_slope_25_75": 0.5503801185192865,
+   "local_gradient": 0.02233923342792855,
+   "band_occupancy": [
+    0.04345713691219309,
+    0.10908759883478984,
+    0.2507469829379942,
+    0.36366104868913857,
+    0.2330472326258843
+   ],
+   "shadow_gradient_energy": 0.027247984656751,
+   "residual_chroma": 1.1472531673340693
+  },
+  {
+   "title": "Photo by esse-est-percipi",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.13440923051771406,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.801516734710158,
+   "hi_p99": 0.857605165328036,
+   "top_decile_sep": 0.0813311390620518,
+   "mid_slope_25_75": 0.7778010587821748,
+   "local_gradient": 0.01629093824443989,
+   "band_occupancy": [
+    0.052311805555555556,
+    0.25180625,
+    0.2061673611111111,
+    0.43560902777777777,
+    0.05410555555555555
+   ],
+   "shadow_gradient_energy": 0.019881496127787786,
+   "residual_chroma": 2.9875731258978852e-06
+  },
+  {
+   "title": "Photo by stanistan_officiel",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.20019308709601014,
+   "black_p5": 0.22644986327406913,
+   "hi_p95": 0.9158314606550066,
+   "hi_p99": 0.9551400440214246,
+   "top_decile_sep": 0.14420863890095315,
+   "mid_slope_25_75": 0.45867625970020653,
+   "local_gradient": 0.04315929812318312,
+   "band_occupancy": [
+    0.008270833333333333,
+    0.5832791666666667,
+    0.22576875,
+    0.07893333333333333,
+    0.10374791666666666
+   ],
+   "shadow_gradient_energy": 0.013924607720306875,
+   "residual_chroma": 3.4136697976520486e-06
+  },
+  {
+   "title": "Photo by rodionovdigitalmag",
+   "source": "lomography",
+   "subjects": [
+    "portrait",
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.149577115554618,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.8390137846326146,
+   "hi_p99": 0.9430889012181793,
+   "top_decile_sep": 0.19546080183619352,
+   "mid_slope_25_75": 0.627150930713443,
+   "local_gradient": 0.026353393082235884,
+   "band_occupancy": [
+    0.12303391959798995,
+    0.22859505862646567,
+    0.4211400753768844,
+    0.15304020100502513,
+    0.07419074539363484
+   ],
+   "shadow_gradient_energy": 0.015490427161339452,
+   "residual_chroma": 3.127339623700019e-06
+  },
+  {
+   "title": "Photo by xvii",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.18220370164685454,
+   "black_p5": 0.2090360851544455,
+   "hi_p95": 0.702510745354253,
+   "hi_p99": 0.8296794708935323,
+   "top_decile_sep": 0.15984228722067817,
+   "mid_slope_25_75": 0.5845129691561486,
+   "local_gradient": 0.011068866522563128,
+   "band_occupancy": [
+    0.029814814814814815,
+    0.330070847362514,
+    0.3691645622895623,
+    0.2576017115600449,
+    0.013348063973063973
+   ],
+   "shadow_gradient_energy": 0.006661922305503771,
+   "residual_chroma": 2.6185382480391315e-06
+  },
+  {
+   "title": "Photo by sabrinacaramanico",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.023897389997885488,
+   "mid_slope_25_75": 1.7767392884056403,
+   "local_gradient": 0.012923915907200621,
+   "band_occupancy": [
+    0.43132716049382713,
+    0.05551975308641975,
+    0.04226296296296296,
+    0.11525308641975308,
+    0.35563703703703703
+   ],
+   "shadow_gradient_energy": 0.001942006203031497,
+   "residual_chroma": 3.6718749168608705e-06
+  },
+  {
+   "title": "Photo by phakawat",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.13440923051771406,
+   "hi_p95": 0.9910688966343142,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.005960759819150452,
+   "mid_slope_25_75": 0.9873444446663814,
+   "local_gradient": 0.03306845459806957,
+   "band_occupancy": [
+    0.11824948240165631,
+    0.1835745341614907,
+    0.14596583850931677,
+    0.2639389233954451,
+    0.2882712215320911
+   ],
+   "shadow_gradient_energy": 0.030984991370426065,
+   "residual_chroma": 3.694109774960094e-06
+  },
+  {
+   "title": "Photo by phakawat",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.17304230759282466,
+   "hi_p95": 0.9791293496198366,
+   "hi_p99": 0.9851036453012394,
+   "top_decile_sep": 0.011957718617090163,
+   "mid_slope_25_75": 0.8726639839916386,
+   "local_gradient": 0.049959637696412484,
+   "band_occupancy": [
+    0.06358178053830228,
+    0.11535817805383022,
+    0.15783954451345755,
+    0.22708902691511387,
+    0.4361314699792961
+   ],
+   "shadow_gradient_energy": 0.0789893969673405,
+   "residual_chroma": 3.649606321937808e-06
+  },
+  {
+   "title": "\u201cPortrait of a dinosaur\u201d by amomene",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.8545136499470242,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.16321021711676476,
+   "mid_slope_25_75": 0.8479252437713083,
+   "local_gradient": 0.07997365134596478,
+   "band_occupancy": [
+    0.17884672148429265,
+    0.23072317098882564,
+    0.24909129243095088,
+    0.2525216107948556,
+    0.08881720430107527
+   ],
+   "shadow_gradient_energy": 0.041232385092915505,
+   "residual_chroma": 3.1851138248455e-06
+  },
+  {
+   "title": "Photo by _wool_x",
+   "source": "lomography",
+   "subjects": [
+    "portrait"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16375794590570905,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.8514193358544341,
+   "hi_p99": 0.9611513603711991,
+   "top_decile_sep": 0.18804701488789877,
+   "mid_slope_25_75": 0.6500088112273271,
+   "local_gradient": 0.019962635116018417,
+   "band_occupancy": [
+    0.05150645304850912,
+    0.31719181130396085,
+    0.30835892300845574,
+    0.24178237650200268,
+    0.08116043613707165
+   ],
+   "shadow_gradient_energy": 0.014937911125804986,
+   "residual_chroma": 3.173580071913363e-06
+  },
+  {
+   "title": "Photo by psok",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.3051912764097841,
+   "black_p5": 0.317136007769626,
+   "hi_p95": 0.3941782908041852,
+   "hi_p99": 0.9641534938583236,
+   "top_decile_sep": 0.6195696755894475,
+   "mid_slope_25_75": 0.015706244944797332,
+   "local_gradient": 0.009985798146286848,
+   "band_occupancy": [
+    5.862646566164154e-05,
+    0.9515211474036851,
+    0.018283082077051926,
+    0.012200586264656617,
+    0.017936557788944724
+   ],
+   "shadow_gradient_energy": 0.004382180884671841,
+   "residual_chroma": 1.4692599932384037e-06
+  },
+  {
+   "title": "Photo by psok",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1776377719172259,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.22689564799024586,
+   "mid_slope_25_75": 0.5488744878829558,
+   "local_gradient": 0.021988200614577416,
+   "band_occupancy": [
+    0.05212102177554439,
+    0.4941760887772194,
+    0.2688871440536013,
+    0.0908930067001675,
+    0.09392273869346733
+   ],
+   "shadow_gradient_energy": 0.006333363968329059,
+   "residual_chroma": 3.4814852844883272e-06
+  },
+  {
+   "title": "Photo by ovmayorov",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.9309991350432057,
+   "hi_p99": 0.9731459266841492,
+   "top_decile_sep": 0.07865551778017921,
+   "mid_slope_25_75": 0.594616243378572,
+   "local_gradient": 0.04064662601751722,
+   "band_occupancy": [
+    0.08365347222222222,
+    0.08252430555555555,
+    0.14841180555555555,
+    0.31263958333333336,
+    0.37277083333333333
+   ],
+   "shadow_gradient_energy": 0.0730792543335849,
+   "residual_chroma": 3.470205791531141e-06
+  },
+  {
+   "title": "Photo by klubttu",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.8637798602852782,
+   "hi_p99": 0.876096321059849,
+   "top_decile_sep": 0.02158267111282486,
+   "mid_slope_25_75": 1.1098941559467708,
+   "local_gradient": 0.0367486110897746,
+   "band_occupancy": [
+    0.2997278056951424,
+    0.239410594639866,
+    0.12947340871021776,
+    0.1512175460636516,
+    0.18017064489112228
+   ],
+   "shadow_gradient_energy": 0.020898521245419015,
+   "residual_chroma": 3.2196526787418576e-06
+  },
+  {
+   "title": "Photo by klubttu",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.17304230759282466,
+   "black_p5": 0.2090360851544455,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.02387925847061312,
+   "mid_slope_25_75": 0.8545366582544776,
+   "local_gradient": 0.029783731137560065,
+   "band_occupancy": [
+    0.03898031825795645,
+    0.14403371021775543,
+    0.1294357202680067,
+    0.1678894472361809,
+    0.5196608040201005
+   ],
+   "shadow_gradient_energy": 0.04873544002111721,
+   "residual_chroma": 3.6718749168608705e-06
+  },
+  {
+   "title": "Photo by ghostflowerfresno",
+   "source": "lomography",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.2477587084976901,
+   "black_p5": 0.2561533069350686,
+   "hi_p95": 0.9521308389754415,
+   "hi_p99": 0.9641534938583236,
+   "top_decile_sep": 0.021064592640144264,
+   "mid_slope_25_75": 1.2717189679079963,
+   "local_gradient": 0.02029063531901663,
+   "band_occupancy": [
+    0.002146147403685092,
+    0.45910594639866,
+    0.08116834170854272,
+    0.044366624790619764,
+    0.4132129396984925
+   ],
+   "shadow_gradient_energy": 0.009112316622316291,
+   "residual_chroma": 3.5489720866873507e-06
+  },
+  {
+   "title": "Photo by ghostflowerfresno",
+   "source": "lomography",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.19573495947946423,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.014896348172306784,
+   "mid_slope_25_75": 1.3398874357835107,
+   "local_gradient": 0.04434232148971092,
+   "band_occupancy": [
+    0.050415619765494135,
+    0.2935374790619765,
+    0.08973304020100502,
+    0.094928810720268,
+    0.47138505025125627
+   ],
+   "shadow_gradient_energy": 0.03978232728681338,
+   "residual_chroma": 3.6718749168608705e-06
+  },
+  {
+   "title": "\u201cGarden Center\u201d by fartstorm",
+   "source": "lomography",
+   "subjects": [
+    "flora"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15433999280125654,
+   "black_p5": 0.16375794590570905,
+   "hi_p95": 0.8075941489712765,
+   "hi_p99": 0.9659674404485055,
+   "top_decile_sep": 0.2506964913112202,
+   "mid_slope_25_75": 0.5252010892956289,
+   "local_gradient": 0.020139614333874026,
+   "band_occupancy": [
+    0.3009573748308525,
+    0.4043234100135318,
+    0.15162494361750112,
+    0.08949481281010374,
+    0.05359945872801083
+   ],
+   "shadow_gradient_energy": 0.005203274124887012,
+   "residual_chroma": 0.73431204849118
+  },
+  {
+   "title": "\u201cdevonport\u201d by adam_g2000",
+   "source": "lomography",
+   "subjects": [
+    "landscape",
+    "sky"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9581468807735076,
+   "hi_p99": 0.9821176331531958,
+   "top_decile_sep": 0.04809239480359695,
+   "mid_slope_25_75": 1.241337738055747,
+   "local_gradient": 0.02432241736750891,
+   "band_occupancy": [
+    0.18914246632996634,
+    0.1922327441077441,
+    0.0927851430976431,
+    0.17769675925925926,
+    0.3481428872053872
+   ],
+   "shadow_gradient_energy": 0.022386521380289744,
+   "residual_chroma": 3.5713962722430263e-06
+  },
+  {
+   "title": "Photo by fofijackie",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.8975468647207331,
+   "hi_p99": 0.9370488926020886,
+   "top_decile_sep": 0.11673006422176879,
+   "mid_slope_25_75": 0.8745570459035665,
+   "local_gradient": 0.050872334954140626,
+   "band_occupancy": [
+    0.37696662303664924,
+    0.2565946771378709,
+    0.139298647469459,
+    0.11511998254799302,
+    0.11202006980802792
+   ],
+   "shadow_gradient_energy": 0.037564956169036524,
+   "residual_chroma": 3.3455157977121417e-06
+  },
+  {
+   "title": "Photo by fofijackie",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.0,
+   "mid_slope_25_75": 0.4167209481452099,
+   "local_gradient": 0.03369445385284507,
+   "band_occupancy": [
+    0.08512753999135322,
+    0.05589926502377864,
+    0.17351815823605707,
+    0.5117942066580199,
+    0.17366083009079117
+   ],
+   "shadow_gradient_energy": 0.05075052774718742,
+   "residual_chroma": 0.35384975707883876
+  },
+  {
+   "title": "Photo by katiechrome",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1776377719172259,
+   "black_p5": 0.27684820087726786,
+   "hi_p95": 0.7857637531721932,
+   "hi_p99": 0.8452222502970194,
+   "top_decile_sep": 0.09759415091503354,
+   "mid_slope_25_75": 0.35290191037718155,
+   "local_gradient": 0.026301767822038927,
+   "band_occupancy": [
+    0.015273241206030151,
+    0.12208647403685093,
+    0.37887667504187605,
+    0.44581972361809047,
+    0.03794388609715243
+   ],
+   "shadow_gradient_energy": 0.04671199281258574,
+   "residual_chroma": 2.9288554767336384e-06
+  },
+  {
+   "title": "Photo by t_e_r_r_y_d_e_a_n",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15906639817048582,
+   "black_p5": 0.17658560026298514,
+   "hi_p95": 0.7667088354686252,
+   "hi_p99": 0.8570643589276284,
+   "top_decile_sep": 0.15089739811577807,
+   "mid_slope_25_75": 0.7547404028138273,
+   "local_gradient": 0.050407240832618216,
+   "band_occupancy": [
+    0.20744339622641508,
+    0.2644475890985325,
+    0.2869035639412998,
+    0.2094119496855346,
+    0.03179350104821803
+   ],
+   "shadow_gradient_energy": 0.02096030709189281,
+   "residual_chroma": 1.3226000414015384
+  },
+  {
+   "title": "Photo by t_e_r_r_y_d_e_a_n",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1515720286805552,
+   "black_p5": 0.17394063135467538,
+   "hi_p95": 0.8723857064831134,
+   "hi_p99": 0.8852561246269606,
+   "top_decile_sep": 0.022695208177362924,
+   "mid_slope_25_75": 1.2897053871779751,
+   "local_gradient": 0.013603158963070875,
+   "band_occupancy": [
+    0.2773014861995754,
+    0.09940233545647559,
+    0.018114649681528663,
+    0.18984394904458599,
+    0.4153375796178344
+   ],
+   "shadow_gradient_energy": 0.007739382576235477,
+   "residual_chroma": 1.0311812015221034
+  },
+  {
+   "title": "Photo by t_e_r_r_y_d_e_a_n",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16817140135862488,
+   "black_p5": 0.17710911702537674,
+   "hi_p95": 0.9005512706611312,
+   "hi_p99": 0.9157817626983702,
+   "top_decile_sep": 0.024887395557226744,
+   "mid_slope_25_75": 1.1985293986260759,
+   "local_gradient": 0.01687324407202005,
+   "band_occupancy": [
+    0.18506064408197406,
+    0.1494102885821832,
+    0.07205980761187787,
+    0.1645190296946884,
+    0.42895023002927646
+   ],
+   "shadow_gradient_energy": 0.014654805878692372,
+   "residual_chroma": 1.23361501407158
+  },
+  {
+   "title": "Photo by t_e_r_r_y_d_e_a_n",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.17658560026298514,
+   "black_p5": 0.18115117534059486,
+   "hi_p95": 0.8631427448067114,
+   "hi_p99": 0.8852561246269606,
+   "top_decile_sep": 0.040875088143471405,
+   "mid_slope_25_75": 0.38010533523275103,
+   "local_gradient": 0.014843278555485366,
+   "band_occupancy": [
+    0.10708803847762442,
+    0.07025198661647845,
+    0.06550083647009619,
+    0.5055395232120452,
+    0.25161961522375575
+   ],
+   "shadow_gradient_energy": 0.020600563175865075,
+   "residual_chroma": 1.0917008535589352
+  },
+  {
+   "title": "\u201cInizia un'altro giro!\u201d by sirio174",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.22644986327406913,
+   "hi_p95": 0.9851036453012394,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.014918806582923105,
+   "mid_slope_25_75": 0.8717429855006935,
+   "local_gradient": 0.039595239956784385,
+   "band_occupancy": [
+    0.03760066417600664,
+    0.12065794935657949,
+    0.14855853051058532,
+    0.19770444167704443,
+    0.4954784142797841
+   ],
+   "shadow_gradient_energy": 0.0651240735185223,
+   "residual_chroma": 3.6718749168608705e-06
+  },
+  {
+   "title": "\u201cUn passaggio veloce\u201d by sirio174",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.876096321059849,
+   "hi_p99": 0.9551400440214246,
+   "top_decile_sep": 0.12857783984973492,
+   "mid_slope_25_75": 0.6683991171260151,
+   "local_gradient": 0.07416720579745603,
+   "band_occupancy": [
+    0.06157181571815718,
+    0.19619628339140535,
+    0.2896912504839334,
+    0.31661149825783974,
+    0.13592915214866436
+   ],
+   "shadow_gradient_energy": 0.07815093340930393,
+   "residual_chroma": 3.265561051681385e-06
+  },
+  {
+   "title": "\u201cnorth head studies\u201d by adam_g2000",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.09692582747976125,
+   "black_p5": 0.13979123303437566,
+   "hi_p95": 0.9671532921842124,
+   "hi_p99": 0.9940481562027597,
+   "top_decile_sep": 0.04492890180360487,
+   "mid_slope_25_75": 1.1565284250631978,
+   "local_gradient": 0.05930590459811476,
+   "band_occupancy": [
+    0.11271968736797634,
+    0.2325929446556823,
+    0.12460076045627376,
+    0.12074038867765104,
+    0.40934621884241656
+   ],
+   "shadow_gradient_energy": 0.04919124348807195,
+   "residual_chroma": 3.6049667673203797e-06
+  },
+  {
+   "title": "\u201cnorth head studies\u201d by adam_g2000",
+   "source": "lomography",
+   "subjects": [
+    "landscape"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.12855780415488874,
+   "hi_p95": 0.6200603211728248,
+   "hi_p99": 0.766755207130457,
+   "top_decile_sep": 0.200918880023785,
+   "mid_slope_25_75": 0.5670576085526233,
+   "local_gradient": 0.010651570796750645,
+   "band_occupancy": [
+    0.2750094696969697,
+    0.3197632575757576,
+    0.3424652777777778,
+    0.05397727272727273,
+    0.008784722222222222
+   ],
+   "shadow_gradient_energy": 0.005201499149483775,
+   "residual_chroma": 2.3112125792039753e-06
+  },
+  {
+   "title": "Photo by farukh",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": false,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9533329471063478,
+   "top_decile_sep": 0.03104946148966825,
+   "mid_slope_25_75": 1.653130579904582,
+   "local_gradient": 0.018928417094583146,
+   "band_occupancy": [
+    0.48234087102177553,
+    0.02397613065326633,
+    0.03319932998324958,
+    0.06642378559463986,
+    0.39405988274706866
+   ],
+   "shadow_gradient_energy": 0.013759559290032117,
+   "residual_chroma": 5.037820474124323
+  },
+  {
+   "title": "Photo by farukh",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.0,
+   "hi_p95": 0.9127904082618296,
+   "hi_p99": 0.9279705707325966,
+   "top_decile_sep": 0.030423706011863505,
+   "mid_slope_25_75": 1.3922280235586426,
+   "local_gradient": 0.017304671797633762,
+   "band_occupancy": [
+    0.311587962962963,
+    0.0952574074074074,
+    0.09563518518518518,
+    0.17454074074074075,
+    0.3229787037037037
+   ],
+   "shadow_gradient_energy": 0.009020138232804087,
+   "residual_chroma": 3.4023345851736536e-06
+  },
+  {
+   "title": "Photo by seayou",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1776377719172259,
+   "black_p5": 0.2221287419254177,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9430889012181793,
+   "top_decile_sep": 0.03943691124486759,
+   "mid_slope_25_75": 0.7944743400445797,
+   "local_gradient": 0.025385824659701225,
+   "band_occupancy": [
+    0.021489583333333333,
+    0.1816032986111111,
+    0.18000173611111112,
+    0.15619097222222222,
+    0.4607144097222222
+   ],
+   "shadow_gradient_energy": 0.03574617521467108,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "\u201cKajama laid up for winter\u201d by chris815",
+   "source": "lomography",
+   "subjects": [
+    "city",
+    "vehicle"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.08467250941472017,
+   "hi_p95": 0.8822383183514343,
+   "hi_p99": 0.9097468208582129,
+   "top_decile_sep": 0.0459669605729347,
+   "mid_slope_25_75": 1.1867501818936341,
+   "local_gradient": 0.0332760567152576,
+   "band_occupancy": [
+    0.427713567839196,
+    0.16054124790619764,
+    0.08726654103852596,
+    0.14428287269681742,
+    0.18019577051926297
+   ],
+   "shadow_gradient_energy": 0.012200018027940279,
+   "residual_chroma": 3.2884547348082476e-06
+  },
+  {
+   "title": "Photo by mysterious_monolith",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.9910688966343142,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.008937788771153143,
+   "mid_slope_25_75": 1.3299189795901802,
+   "local_gradient": 0.04294112743765412,
+   "band_occupancy": [
+    0.14469895833333332,
+    0.210103125,
+    0.10174583333333333,
+    0.114203125,
+    0.4292489583333333
+   ],
+   "shadow_gradient_energy": 0.04788601815600684,
+   "residual_chroma": 3.694109774960094e-06
+  },
+  {
+   "title": "Photo by alexivakhov",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.18220370164685454,
+   "black_p5": 0.2603248117190737,
+   "hi_p95": 0.9249395333601158,
+   "hi_p99": 0.9551400440214246,
+   "top_decile_sep": 0.05453932334848777,
+   "mid_slope_25_75": 0.4912546178060444,
+   "local_gradient": 0.03613674941087528,
+   "band_occupancy": [
+    0.015348618090452262,
+    0.13472780569514237,
+    0.1794294388609715,
+    0.4674068257956449,
+    0.20308731155778895
+   ],
+   "shadow_gradient_energy": 0.04939681736836628,
+   "residual_chroma": 3.4476192144305844e-06
+  },
+  {
+   "title": "Photo by shoao",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12855780415488874,
+   "black_p5": 0.1684161239007182,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9671532921842124,
+   "top_decile_sep": 0.06960642746347934,
+   "mid_slope_25_75": 0.7236745444554484,
+   "local_gradient": 0.05087486346680849,
+   "band_occupancy": [
+    0.0793645309882747,
+    0.14599141541038527,
+    0.26176298157453937,
+    0.28632328308207705,
+    0.22655778894472361
+   ],
+   "shadow_gradient_energy": 0.056139324861300646,
+   "residual_chroma": 3.4814852844883272e-06
+  },
+  {
+   "title": "Photo by shoao",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.14478795444392764,
+   "hi_p95": 0.9188699906537311,
+   "hi_p99": 0.9611513603711991,
+   "top_decile_sep": 0.07278171616837892,
+   "mid_slope_25_75": 0.7950477213048376,
+   "local_gradient": 0.03729179443784946,
+   "band_occupancy": [
+    0.10096000837520938,
+    0.13653371021775546,
+    0.21013819095477387,
+    0.27726968174204353,
+    0.27509840871021773
+   ],
+   "shadow_gradient_energy": 0.044979600096559436,
+   "residual_chroma": 3.4249956056066593e-06
+  },
+  {
+   "title": "Photo by shoao",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12211889032023014,
+   "black_p5": 0.149577115554618,
+   "hi_p95": 0.9491192543991548,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.127289036349036,
+   "mid_slope_25_75": 0.9762455927931928,
+   "local_gradient": 0.038683409273158546,
+   "band_occupancy": [
+    0.23392273869346733,
+    0.27410804020100504,
+    0.1495780988274707,
+    0.19692211055276382,
+    0.14546901172529314
+   ],
+   "shadow_gradient_energy": 0.019656244719819686,
+   "residual_chroma": 3.5377466964167563e-06
+  },
+  {
+   "title": "Photo by cootieshots",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12806252716882452,
+   "black_p5": 0.3116188352519835,
+   "hi_p95": 0.9633364432749063,
+   "hi_p99": 0.9783151149974283,
+   "top_decile_sep": 0.0239938391166179,
+   "mid_slope_25_75": 0.3996993656536816,
+   "local_gradient": 0.023182545481599835,
+   "band_occupancy": [
+    0.024389233954451344,
+    0.04850621118012422,
+    0.0777080745341615,
+    0.18430331262939958,
+    0.6650931677018633
+   ],
+   "shadow_gradient_energy": 0.052178842515669156,
+   "residual_chroma": 0.7261597412272445
+  },
+  {
+   "title": "Photo by enric7557",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.2644796708999469,
+   "hi_p95": 0.9821176331531958,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.03284670128933376,
+   "mid_slope_25_75": 0.7957025930998546,
+   "local_gradient": 0.037277950415975696,
+   "band_occupancy": [
+    0.025567420435510888,
+    0.12492671691792295,
+    0.21914363484087102,
+    0.25290515075376885,
+    0.37745707705192627
+   ],
+   "shadow_gradient_energy": 0.036351759182003146,
+   "residual_chroma": 3.6607448573758285e-06
+  },
+  {
+   "title": "\u201cVEMA (Post Rock)\u201d by radulfr",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.15433999280125654,
+   "black_p5": 0.16375794590570905,
+   "hi_p95": 0.702510745354253,
+   "hi_p99": 0.9521308389754415,
+   "top_decile_sep": 0.33207051780261665,
+   "mid_slope_25_75": 0.5054862923317625,
+   "local_gradient": 0.03223795724266376,
+   "band_occupancy": [
+    0.36515284757118927,
+    0.34034443048576213,
+    0.18279522613065327,
+    0.08525858458961474,
+    0.02644891122278057
+   ],
+   "shadow_gradient_energy": 0.009660230566459422,
+   "residual_chroma": 2.6185382480391315e-06
+  },
+  {
+   "title": "Photo by czesc_karola",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.14478795444392764,
+   "black_p5": 0.1684161239007182,
+   "hi_p95": 0.9880873963836092,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.02088640085992044,
+   "mid_slope_25_75": 0.7149522186592013,
+   "local_gradient": 0.02631412094316516,
+   "band_occupancy": [
+    0.16019027777777778,
+    0.1114798611111111,
+    0.34542569444444443,
+    0.18853958333333334,
+    0.19436458333333334
+   ],
+   "shadow_gradient_energy": 0.030397506472807506,
+   "residual_chroma": 3.6829965413508743e-06
+  },
+  {
+   "title": "Photo by junicolor",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.9791293496198366,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.11478686680332806,
+   "mid_slope_25_75": 0.5541583209281047,
+   "local_gradient": 0.0619265761998202,
+   "band_occupancy": [
+    0.05938746438746439,
+    0.22246947496947497,
+    0.3774470899470899,
+    0.21123422873422873,
+    0.12946174196174196
+   ],
+   "shadow_gradient_energy": 0.06985851468672356,
+   "residual_chroma": 3.649606321937808e-06
+  },
+  {
+   "title": "Photo by pitchertaker",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.17304230759282466,
+   "black_p5": 0.22644986327406913,
+   "hi_p95": 0.9611513603711991,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.024007945319400426,
+   "mid_slope_25_75": 1.2373369930096612,
+   "local_gradient": 0.02132918409472084,
+   "band_occupancy": [
+    0.020113727858293077,
+    0.4419454508856683,
+    0.12079005636070854,
+    0.015949074074074074,
+    0.40120169082125606
+   ],
+   "shadow_gradient_energy": 0.018249034362685677,
+   "residual_chroma": 3.582595169938085e-06
+  },
+  {
+   "title": "Photo by pitchertaker",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.10668067695902776,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.9701507662048742,
+   "hi_p99": 0.9910688966343142,
+   "top_decile_sep": 0.035928852612889584,
+   "mid_slope_25_75": 1.0322645389099623,
+   "local_gradient": 0.06541871610680892,
+   "band_occupancy": [
+    0.0692399834779017,
+    0.20198368442792233,
+    0.1720332507228418,
+    0.18500516315572077,
+    0.37173791821561336
+   ],
+   "shadow_gradient_energy": 0.06595729057330679,
+   "residual_chroma": 3.616139549178357e-06
+  },
+  {
+   "title": "Photo by melkitoldi",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.04185311270003855,
+   "mid_slope_25_75": 0.7877908951747028,
+   "local_gradient": 0.05119381329318904,
+   "band_occupancy": [
+    0.29183612183612184,
+    0.3207936507936508,
+    0.15435328185328184,
+    0.07709352209352209,
+    0.1559234234234234
+   ],
+   "shadow_gradient_energy": 0.030611273041442,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Photo by quirinus",
+   "source": "lomography",
+   "subjects": [
+    "city"
+   ],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.15906639817048582,
+   "hi_p95": 0.9611513603711991,
+   "hi_p99": 0.9821176331531958,
+   "top_decile_sep": 0.03299837875404099,
+   "mid_slope_25_75": 0.8617178353456385,
+   "local_gradient": 0.050910830108663145,
+   "band_occupancy": [
+    0.07763819095477387,
+    0.12759422110552765,
+    0.11834170854271357,
+    0.185017797319933,
+    0.49140808207705194
+   ],
+   "shadow_gradient_energy": 0.07687681439514991,
+   "residual_chroma": 3.582595169938085e-06
+  },
+  {
+   "title": "Photo by waon_card",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.18592764831181888,
+   "black_p5": 0.21699819767816558,
+   "hi_p95": 0.9452847716957591,
+   "hi_p99": 0.9964713443303543,
+   "top_decile_sep": 0.08755221294187177,
+   "mid_slope_25_75": 0.8872419188905722,
+   "local_gradient": 0.02781029874110794,
+   "band_occupancy": [
+    0.0240625,
+    0.35863194444444446,
+    0.219575,
+    0.18812152777777777,
+    0.2096090277777778
+   ],
+   "shadow_gradient_energy": 0.009447358370341106,
+   "residual_chroma": 0.8542782493737424
+  },
+  {
+   "title": "Photo by pixleepics",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.12211889032023014,
+   "hi_p95": 0.9400701096450297,
+   "hi_p99": 0.9701507662048742,
+   "top_decile_sep": 0.07260390148414109,
+   "mid_slope_25_75": 1.1304558748824678,
+   "local_gradient": 0.021532503895258532,
+   "band_occupancy": [
+    0.174015625,
+    0.260265625,
+    0.11844895833333334,
+    0.16802395833333333,
+    0.27924583333333336
+   ],
+   "shadow_gradient_energy": 0.020211866400476355,
+   "residual_chroma": 3.5040169263856334e-06
+  },
+  {
+   "title": "Photo by pixleepics",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": true,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.06720461525885703,
+   "hi_p95": 0.8452222502970194,
+   "hi_p99": 0.9279705707325966,
+   "top_decile_sep": 0.11390702040086287,
+   "mid_slope_25_75": 0.7353091068842667,
+   "local_gradient": 0.024886441051885182,
+   "band_occupancy": [
+    0.131265625,
+    0.165975,
+    0.2573708333333333,
+    0.32410833333333333,
+    0.12128020833333333
+   ],
+   "shadow_gradient_energy": 0.03361767991149185,
+   "residual_chroma": 3.150481056546233e-06
+  },
+  {
+   "title": "Photo by julls93",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.08467250941472017,
+   "black_p5": 0.10668067695902776,
+   "hi_p95": 0.6599577812747869,
+   "hi_p99": 0.9127904082618296,
+   "top_decile_sep": 0.42729317267241185,
+   "mid_slope_25_75": 0.09259446716097611,
+   "local_gradient": 0.01885991840695518,
+   "band_occupancy": [
+    0.7857305795314427,
+    0.09001952322235923,
+    0.05108302507192766,
+    0.05113748458692972,
+    0.022029387587340733
+   ],
+   "shadow_gradient_energy": 0.005833890891597954,
+   "residual_chroma": 2.4599263484024285e-06
+  },
+  {
+   "title": "Photo by smelko",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.16375794590570905,
+   "black_p5": 0.2090360851544455,
+   "hi_p95": 0.8606938971172283,
+   "hi_p99": 0.906700685712002,
+   "top_decile_sep": 0.07702121481846969,
+   "mid_slope_25_75": 0.6670852749444101,
+   "local_gradient": 0.018371546410112637,
+   "band_occupancy": [
+    0.03406918238993711,
+    0.19467505241090147,
+    0.12620020964360587,
+    0.46128616352201257,
+    0.18376939203354298
+   ],
+   "shadow_gradient_energy": 0.026175668551556997,
+   "residual_chroma": 3.2081500675439314e-06
+  },
+  {
+   "title": "Photo by smelko",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.1912512983834251,
+   "black_p5": 0.2477587084976901,
+   "hi_p95": 0.9581468807735076,
+   "hi_p99": 0.9761387842948419,
+   "top_decile_sep": 0.051199250934726104,
+   "mid_slope_25_75": 0.7362957093792577,
+   "local_gradient": 0.011160958968008413,
+   "band_occupancy": [
+    0.014560796645702307,
+    0.1996949685534591,
+    0.3917201257861635,
+    0.1469056603773585,
+    0.24711844863731655
+   ],
+   "shadow_gradient_energy": 0.017056568960514582,
+   "residual_chroma": 3.5713962722430263e-06
+  },
+  {
+   "title": "\u201cI'm just not sure HP5 is my favourite film\u201d by stucrossland",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.14871621188546952,
+   "black_p5": 0.21778650104232838,
+   "hi_p95": 0.8109314051204715,
+   "hi_p99": 0.9011936640501685,
+   "top_decile_sep": 0.17019574992701825,
+   "mid_slope_25_75": 0.4758764442456215,
+   "local_gradient": 0.05645060696963194,
+   "band_occupancy": [
+    0.035444444444444445,
+    0.32392138364779877,
+    0.41054088050314463,
+    0.1740922431865828,
+    0.05600104821802935
+   ],
+   "shadow_gradient_energy": 0.046392617565767194,
+   "residual_chroma": 0.3777278398838068
+  },
+  {
+   "title": "Photo by fergdlaw",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.149577115554618,
+   "black_p5": 0.1776377719172259,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.002974808318783828,
+   "mid_slope_25_75": 0.6991555105646815,
+   "local_gradient": 0.01890737324591958,
+   "band_occupancy": [
+    0.10227215980024969,
+    0.18986371202663338,
+    0.3656960049937578,
+    0.12835726175613815,
+    0.21381086142322098
+   ],
+   "shadow_gradient_energy": 0.016907002455519734,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "Photo by mpscheerer",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.18674120037930622,
+   "black_p5": 0.23503112361565937,
+   "hi_p95": 0.9461052789580362,
+   "hi_p99": 0.9551400440214246,
+   "top_decile_sep": 0.027169473288828017,
+   "mid_slope_25_75": 1.07348694916947,
+   "local_gradient": 0.02892524637710468,
+   "band_occupancy": [
+    0.018215277777777778,
+    0.2801666666666667,
+    0.20470833333333333,
+    0.14074027777777778,
+    0.3561694444444444
+   ],
+   "shadow_gradient_energy": 0.028282765307324213,
+   "residual_chroma": 3.526512419276869e-06
+  },
+  {
+   "title": "\u201cIndustrie\u201d by phaseachilles",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.12855780415488874,
+   "black_p5": 0.23075046682656053,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9461052789580362,
+   "top_decile_sep": 0.01813470822543961,
+   "mid_slope_25_75": 0.742169490637002,
+   "local_gradient": 0.026797132337672946,
+   "band_occupancy": [
+    0.0356654151022111,
+    0.09376720901126408,
+    0.21970483938256152,
+    0.18640592407175635,
+    0.46445661243220693
+   ],
+   "shadow_gradient_energy": 0.05558347342917272,
+   "residual_chroma": 3.4814852844883272e-06
+  },
+  {
+   "title": "\u201cGrazing bison\u201d by cerb",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.21778650104232838,
+   "black_p5": 0.4349468478127358,
+   "hi_p95": 0.9340252383495988,
+   "hi_p99": 0.9430889012181793,
+   "top_decile_sep": 0.012089766174973593,
+   "mid_slope_25_75": 0.32547657341945846,
+   "local_gradient": 0.016398506860746342,
+   "band_occupancy": [
+    0.007945140470766894,
+    0.03412870159453303,
+    0.05589123006833713,
+    0.41729024297646167,
+    0.4847446848899013
+   ],
+   "shadow_gradient_energy": 0.03619357064089721,
+   "residual_chroma": 3.4814852844883272e-06
+  },
+  {
+   "title": "\u201cAshura in Bahrain 2024\u201d by alshaikh_bh",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.06720461525885703,
+   "black_p5": 0.15906639817048582,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.1300564535655605,
+   "mid_slope_25_75": 0.9149064484035178,
+   "local_gradient": 0.04502255276909178,
+   "band_occupancy": [
+    0.0996374591503268,
+    0.3732404003267974,
+    0.1517126225490196,
+    0.2160375816993464,
+    0.1593719362745098
+   ],
+   "shadow_gradient_energy": 0.029721588957161618,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "\u201cAshura in Bahrain 2024\u201d by alshaikh_bh",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.0,
+   "black_p5": 0.11491827559830724,
+   "hi_p95": 0.9999999934735462,
+   "hi_p99": 0.9999999934735462,
+   "top_decile_sep": 0.11163034927072601,
+   "mid_slope_25_75": 0.7241423799878869,
+   "local_gradient": 0.03894611158091907,
+   "band_occupancy": [
+    0.12573541411668707,
+    0.24523663810689514,
+    0.30514279885760914,
+    0.19240616075071398,
+    0.13147898816809467
+   ],
+   "shadow_gradient_energy": 0.031597491904719326,
+   "residual_chroma": 3.7273995535313417e-06
+  },
+  {
+   "title": "\u201cNikon F roughs it through a Scottish blizzard\u201d by jerichophotography",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.4129805090492911,
+   "black_p5": 0.43410052800979276,
+   "hi_p95": 0.6700679367256096,
+   "hi_p99": 0.705984229400133,
+   "top_decile_sep": 0.055710142681449026,
+   "mid_slope_25_75": 0.23803223369282467,
+   "local_gradient": 0.011519697476821121,
+   "band_occupancy": [
+    8.302200083022e-06,
+    0.0026110419261104194,
+    0.741799501867995,
+    0.2552480282274803,
+    0.00033312577833125777
+   ],
+   "shadow_gradient_energy": 0.01037044005169494,
+   "residual_chroma": 0.8195015411843137
+  },
+  {
+   "title": "Photo by austin_k",
+   "source": "lomography",
+   "subjects": [],
+   "pushed": false,
+   "filter_tag": false,
+   "mono": true,
+   "black_p1": 0.17762381976455976,
+   "black_p5": 0.19568431025144187,
+   "hi_p95": 0.9940481562027597,
+   "hi_p99": 0.9970251851547624,
+   "top_decile_sep": 0.0029770289520026916,
+   "mid_slope_25_75": 0.9337748922032036,
+   "local_gradient": 0.02685732087234267,
+   "band_occupancy": [
+    0.05395088368269626,
+    0.40052712700369913,
+    0.14259761611179614,
+    0.1875287710645294,
+    0.21539560213727907
+   ],
+   "shadow_gradient_energy": 0.020499787413012827,
+   "residual_chroma": 1.0481782966904543
+  }
+ ],
+ "measured_in_runs": 2
+}

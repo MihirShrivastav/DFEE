@@ -185,3 +185,34 @@ Paired per-frame result (T-Max minus Tri-X; frames where T-Max is higher):
 - **Register 2 (Commons category): 15 s**, 11 items, all already in run 1.
 - **Corpus measurement:** 47 s, 13 items, 0 failed.
 - **Renders:** r0 57 s; r1 60 s; sweep 67 s for 20 renders.
+
+
+## Addendum: Lomography corpus (2026-12-20)
+
+Measured here, after the review above. Lomography's film pages were read in a visible browser
+session at the user's request (the site's Cloudflare check cleared on its own; nothing was
+solved or worked around), sampled across the whole "Recent" listing as
+`tools/lomography_reference_register.py` does, and parsed by that tool unchanged. Only links,
+metadata and metrics are kept: `tmax_100-lomography-register.json`, `tmax_100-lomography-metrics.json`.
+
+- Film page: `https://www.lomography.com/films/871912688-kodak-t-max-100/photos` (Film field "Kodak T-Max 100").
+- Register: 122 photos from 57 photographers after the usual exclusions.
+- Measured: 90 (83 main, 3 pushed, 4 filter-tagged,
+  0 not monochrome); 9 downloads failed. Lomography's image server was
+  intermittently returning 522 errors, so measurement stopped at the per-run time limit across
+  3 runs rather than covering the whole register.
+
+| Metric | Lomography median | Openverse/Commons median |
+|---|---|---|
+| black_p1 | 0.145 | 0.168 |
+| black_p5 | 0.205 | 0.252 |
+| hi_p95 | 0.946 | 0.937 |
+| hi_p99 | 0.979 | 0.982 |
+| mid_slope_25_75 | 0.642 | 0.564 |
+| local_gradient | 0.026 | 0.026 |
+| shadow_gradient_energy | 0.028 | 0.027 |
+
+The r1 render median mid slope for this stock is 0.708 (from the review above, made
+before the pull-extrapolation fix; normal development is unchanged by that fix). The two
+corpora are different populations (scanners, labs, uploaders); neither is a target, and no
+profile value was changed from them.

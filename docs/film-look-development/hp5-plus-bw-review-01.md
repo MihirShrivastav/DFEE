@@ -215,3 +215,34 @@ Paired per-frame result (HP5 minus Tri-X; frames where HP5 is higher):
   - r0 47 s and r1 51 s (19 each);
   - sweep 45 s (20 renders) with the first, five-row build, then 55 s for the sweep and the
     pull-as-used renders with the kept build.
+
+
+## Addendum: Lomography corpus (2026-12-20)
+
+Measured here, after the review above. Lomography's film pages were read in a visible browser
+session at the user's request (the site's Cloudflare check cleared on its own; nothing was
+solved or worked around), sampled across the whole "Recent" listing as
+`tools/lomography_reference_register.py` does, and parsed by that tool unchanged. Only links,
+metadata and metrics are kept: `hp5_plus-lomography-register.json`, `hp5_plus-lomography-metrics.json`.
+
+- Film page: `https://www.lomography.com/films/871911956-ilford-hp5-plus-400/photos` (Film field "Ilford HP5 Plus 400").
+- Register: 131 photos from 74 photographers after the usual exclusions.
+- Measured: 64 (59 main, 4 pushed, 0 filter-tagged,
+  1 not monochrome); 6 downloads failed. Lomography's image server was
+  intermittently returning 522 errors, so measurement stopped at the per-run time limit across
+  2 runs rather than covering the whole register.
+
+| Metric | Lomography median | Openverse/Commons median |
+|---|---|---|
+| black_p1 | 0.134 | 0.143 |
+| black_p5 | 0.178 | 0.209 |
+| hi_p95 | 0.934 | 0.907 |
+| hi_p99 | 0.966 | 0.964 |
+| mid_slope_25_75 | 0.742 | 0.597 |
+| local_gradient | 0.028 | 0.027 |
+| shadow_gradient_energy | 0.026 | 0.027 |
+
+The r1 render median mid slope for this stock is 0.791 (from the review above, made
+before the pull-extrapolation fix; normal development is unchanged by that fix). The two
+corpora are different populations (scanners, labs, uploaders); neither is a target, and no
+profile value was changed from them.

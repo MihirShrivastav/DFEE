@@ -156,3 +156,34 @@ Contact sheets (r0 left, r1 right) are in [`bw-review/`](bw-review/):
   - r0: 54 s;
   - r1: about 55 s;
   - sweep: 52 s for 20 renders.
+
+
+## Addendum: Lomography corpus (2026-12-20)
+
+Measured here, after the review above. Lomography's film pages were read in a visible browser
+session at the user's request (the site's Cloudflare check cleared on its own; nothing was
+solved or worked around), sampled across the whole "Recent" listing as
+`tools/lomography_reference_register.py` does, and parsed by that tool unchanged. Only links,
+metadata and metrics are kept: `tri_x_400-lomography-register.json`, `tri_x_400-lomography-metrics.json`.
+
+- Film page: `https://www.lomography.com/films/871959685-kodak-tri-x-400-35-mm/photos` (Film field "Kodak Tri X 400 (35 mm)").
+- Register: 69 photos from 34 photographers after the usual exclusions.
+- Measured: 66 (66 main, 0 pushed, 0 filter-tagged,
+  0 not monochrome); 4 downloads failed. Lomography's image server was
+  intermittently returning 522 errors, so measurement stopped at the per-run time limit across
+  2 runs rather than covering the whole register.
+
+| Metric | Lomography median | Openverse/Commons median |
+|---|---|---|
+| black_p1 | 0.137 | 0.085 |
+| black_p5 | 0.187 | 0.150 |
+| hi_p95 | 0.893 | 0.949 |
+| hi_p99 | 0.964 | 0.991 |
+| mid_slope_25_75 | 0.751 | 0.795 |
+| local_gradient | 0.031 | 0.043 |
+| shadow_gradient_energy | 0.025 | 0.039 |
+
+The r1 render median mid slope for this stock is 0.733 (from the review above, made
+before the pull-extrapolation fix; normal development is unchanged by that fix). The two
+corpora are different populations (scanners, labs, uploaders); neither is a target, and no
+profile value was changed from them.
