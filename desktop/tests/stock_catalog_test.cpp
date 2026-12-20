@@ -41,7 +41,10 @@ private slots:
         QVERIFY(catalog.value("ultramax_400").upgraded);
         QVERIFY(catalog.value("vision3_250d").upgraded);
         QVERIFY(catalog.value("portra_400").upgraded);
-        QVERIFY(!catalog.value("tri_x_400").upgraded);
+        QVERIFY(catalog.value("tri_x_400").upgraded);
+        QVERIFY(catalog.value("tmax_100").upgraded);
+        QVERIFY(catalog.value("hp5_plus").upgraded);
+        QVERIFY(!catalog.value("delta_100").upgraded);
         QVERIFY(catalog.value("colorplus_200").upgraded);
         QVERIFY(catalog.value("ektar_100").upgraded);
         QVERIFY(catalog.value("pro_400h").upgraded);
