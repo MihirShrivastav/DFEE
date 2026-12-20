@@ -67,7 +67,7 @@ Overlays:
 | `density` | three rows | row 1 manufacturer; rows 2–3 **inferred** | Row 1: traced path, base + fog included. Ilford does not name the densitometry. The monotone clamp changed it by at most 0.0006. Rows 2–3: `infer-push` (Push table, inferred). |
 | `base_fog` | 0.167 | manufacturer | The flat start of the curve. |
 | `normal_minutes` | 6.5 | manufacturer | The caption, and the page 4 table (2018): ILFOTEC HC 1+31 at EI 400, 6 1/2 min. |
-| `push_minutes` | 2.93, 4.69, 6.50, 9.50, 14.00 | −2/−1 derived; 0/+1/+2 manufacturer | Pull times derived (Ilford prints none); see Push table. |
+| `push_minutes` | 2.93, 4.69, 6.50, 9.50, 14.00 | −2/−1 inferred (derived time); 0/+1/+2 manufacturer | Pull times inferred (derived time; Ilford prints none); see Push table. |
 | `speed_iso` | 400 | manufacturer | Box speed (ISO 400/27°). |
 | `spectral` | wedge outline, 355–655 nm | manufacturer curve; units assumed | See below. |
 
@@ -93,8 +93,8 @@ are `[6.50, 9.50, 14.00]` min.
 
 | Stop | EI | Minutes (ILFOTEC HC 1+31) | Row | Kind |
 | --- | --- | --- | --- | --- |
-| −2 | 100 | 2.93 | none: engine extrapolation | time derived (range rule; chart extended) |
-| −1 | 200 | 4.69 | none: engine extrapolation | time derived (range rule) |
+| −2 | 100 | 2.93 | none: engine extrapolation | inferred (derived time: range rule; chart extended) |
+| −1 | 200 | 4.69 | none: engine extrapolation | inferred (derived time: range rule) |
 | 0 | 400 | 6.50 | traced curve | manufacturer |
 | +1 | 800 | 9.50 | **inferred**, CI 0.786 | time manufacturer (2018 p. 3); row inferred |
 | +2 | 1600 | 14.00 | **inferred**, CI 0.982 | time manufacturer (2018 p. 3); row inferred |
@@ -154,17 +154,20 @@ control's −2..+2 range.
    - **Times.** The target CI ratio is 1.80 / (1.80 + 0.30 n), the range rule used for Tri-X
      and T-Max 100: 0.857 and 0.750. The HC-110 (B) time that gives it is 3.66 min for −1, and
      2.29 min for −2, which extends the curve below its 3.25-min start. Ilford's mean ILFOTEC
-     HC / HC-110 time ratio (1.280) converts these to 4.69 and 2.93 min. Both are derived.
+     HC / HC-110 time ratio (1.280) converts these to 4.69 and 2.93 min. Both are inferred (derived time).
    - **Why no rows.** A first build also inferred pull rows, with negative `a` (−0.394 and
      −0.981). The Tri-X family holds only longer development. Run backwards, its shape strips
      HP5's toe: the −2 row's speed point moved 0.77 log H, about 2.5 stops, and its gradient
      from 4 to 2 stops under grey fell to 0.01. In the sweep, Push −2 at exposure 0 then
      raised mid separation (its shadows went to black), so "pull flattens" failed. That row
      is outside what the data support and was dropped.
-   - **What the engine does instead.** It extrapolates below 6.5 min by its contrast-index
-     trend (rows 6.5 and 9.5 min, about 0.058 per minute), capped, as for Tri-X and T-Max 100.
-     That gives a CI ratio of about 0.83 at 4.69 min (chart target 0.857) and the 0.75 cap at
-     2.93 min (target 0.750).
+   - **What the engine does instead.** It extrapolates below 6.5 min by a least-squares
+     contrast-index trend over all three rows (about 0.049 per minute), anchored at the
+     6.5-minute row and held at or above 0.75 × the normal CI, as for Tri-X and T-Max 100.
+     Realised (engine output, derived): **0.855 of normal at 4.69 min** (chart target 0.857)
+     and **0.750 at 2.93 min** (the cap; target 0.750). (Before the final-review fix the trend
+     used only the 6.5- and 9.5-minute rows and realised 0.840 and 0.767.) Push +1 and +2 sit
+     on their inferred rows: 1.286 and 1.607 of normal.
 
 **HP5's normal curve against Tri-X's (data, not inferred).** At normal development, the
 published HP5 curve is not softer than Tri-X's:
@@ -205,9 +208,11 @@ No accuracy claim.
 
 ## Traced output
 
-Tool output, verbatim (Task 8 pastes the block and Task 2 reads the `spectral:` list). This
-is the Task 1 trace. Its `push_minutes` line predates the push table; the profile's rows and
-times are in "Push table (inferred)" above.
+The `#` comment lines are tool output from the Task 1 trace, verbatim (Task 2 reads the
+`spectral:` list). The `bw_negative_density` block is the shipped block, copied from
+`profiles/stocks/hp5_plus.yaml` with its labels (rows 2-3 inferred; see "Push table
+(inferred)" above); it replaces the tool's emitted single-row block, whose `base_fog` label and
+empty `push_minutes` predated the push table.
 
 ```yaml
 # Ilford HP5 Plus fact sheet, July 2004 edition (vector)
@@ -217,15 +222,35 @@ times are in "Push table (inferred)" above.
 # p. 5, Characteristic Curves, HP5 Plus 35 mm, ILFOTEC HC (1+31) 6 1/2 min: 1 row(s) [6.5] min, log H -3.70..0.30 (overlap of all curves), overlay hp5_plus_ilfotec_hc.png
 #   6.5 min: D-min 0.167, D at end 2.129, speed point log H -2.697 (0.8/H = 399), window gradient 0.611, monotone fix 0.0006
 bw_negative_density:
-  # log_h: absolute log10 lux-seconds (derived: relative axis anchored by speed).
+  # Derived axis: Ilford prints a relative log exposure axis; it is anchored so the speed point
+  # (base + fog + 0.10) sits at log10(0.8 / 400), the ISO 6 speed relation (shift -3.776).
   log_h: [-3.70, -3.60, -3.50, -3.40, -3.30, -3.20, -3.10, -3.00, -2.90, -2.80, -2.70, -2.60, -2.50, -2.40, -2.30, -2.20, -2.10, -2.00, -1.90, -1.80, -1.70, -1.60, -1.50, -1.40, -1.30, -1.20, -1.10, -1.00, -0.90, -0.80, -0.70, -0.60, -0.50, -0.40, -0.30, -0.20, -0.10, 0.00, 0.10, 0.20, 0.30]
-  development_minutes: [6.50]  # manufacturer (legend / caption)
-  # density: diffuse density incl. base + fog, row-major (one row per development time); manufacturer curves.
-  density: [0.167, 0.167, 0.167, 0.167, 0.168, 0.173, 0.182, 0.196, 0.214, 0.238, 0.266, 0.301, 0.342, 0.388, 0.441, 0.500, 0.564, 0.632, 0.703, 0.772, 0.838, 0.904, 0.969, 1.035, 1.100, 1.165, 1.230, 1.295, 1.360, 1.424, 1.489, 1.553, 1.617, 1.682, 1.746, 1.810, 1.874, 1.938, 2.002, 2.065, 2.129]
-  base_fog: 0.167  # manufacturer: lowest traced density of the curve nearest the normal time
-  normal_minutes: 6.5  # manufacturer (processing table / caption)
-  push_minutes: [null, null, null, null, null]  # TODO Task 8: inferred from Ilford's per-EI times
-  speed_iso: 400  # manufacturer (box speed)
+  # Rows (minutes, ILFOTEC HC 1+31): only 6.50 is a published curve (manufacturer, traced).
+  # 9.50 (EI 800) and 14.00 (EI 1600) are Ilford's printed times (2018 p. 3), but their rows are
+  # INFERRED by `tools/bw_datasheet_data.py infer-push hp5_plus`: HP5's normal curve with its
+  # above-fog density reshaped by the Tri-X T-MAX-developer family's 6 -> 11 min change, scaled
+  # to a contrast index from Kodak's Tri-X HC-110 (B) curve (F-4017 p. 9) at Ilford's HC-110 (B)
+  # time for the same EI. Not HP5 data; see the data note.
+  development_minutes: [6.50, 9.50, 14.00]
+  # Diffuse density incl. base + fog, row-major, one row per time (row 1 traced, rows 2-3 inferred).
+  density: [0.167, 0.167, 0.167, 0.167, 0.168, 0.173, 0.182, 0.196, 0.214, 0.238, 0.266, 0.301, 0.342, 0.388, 0.441, 0.500, 0.564, 0.632, 0.703, 0.772, 0.838, 0.904, 0.969, 1.035, 1.100, 1.165, 1.230, 1.295, 1.360, 1.424, 1.489, 1.553, 1.617, 1.682, 1.746, 1.810, 1.874, 1.938, 2.002, 2.065, 2.129, 0.167, 0.167, 0.167, 0.167, 0.173, 0.184, 0.199, 0.222, 0.251, 0.291, 0.338, 0.394, 0.460, 0.532, 0.613, 0.699, 0.789, 0.881, 0.975, 1.067, 1.155, 1.242, 1.327, 1.410, 1.493, 1.575, 1.656, 1.734, 1.810, 1.883, 1.955, 2.024, 2.092, 2.162, 2.231, 2.301, 2.372, 2.444, 2.515, 2.585, 2.658, 0.167, 0.167, 0.167, 0.167, 0.177, 0.195, 0.217, 0.248, 0.290, 0.345, 0.413, 0.492, 0.582, 0.682, 0.791, 0.906, 1.023, 1.140, 1.258, 1.374, 1.485, 1.593, 1.698, 1.800, 1.901, 2.001, 2.098, 2.191, 2.278, 2.359, 2.439, 2.513, 2.586, 2.660, 2.735, 2.811, 2.890, 2.969, 3.048, 3.126, 3.208]
+  # Manufacturer: flat start of the traced 6 1/2-min curve.
+  base_fog: 0.167
+  # Manufacturer: p. 5 caption (2004) and p. 3 table (2018), ILFOTEC HC 1+31 at EI 400.
+  normal_minutes: 6.5
+  # Stops -2..+2 (minutes, ILFOTEC HC 1+31):
+  #   -2 = 2.93, -1 = 4.69: inferred (derived time). Ilford prints no pull time; target CI ratio
+  #        1.80 / (1.80 + 0.30 n) as for Tri-X, timed on the HC-110 (B) curve (extended below its
+  #        3.25-min start for -2) and converted by Ilford's mean HC / HC-110 time ratio 1.28.
+  #        No row: the engine extrapolates below 6.5 min by its all-row contrast-index trend,
+  #        capped at 0.75x the normal CI. Realised (fixed-window CI / CI at 6.5 min):
+  #        -1 = 0.855x (target 0.857x), -2 = 0.750x (the cap; target 0.75x). [derived, engine output]
+  #    0 = 6.5: manufacturer (EI 400).
+  #   +1 = 9.5, +2 = 14: manufacturer times (2018 p. 3, EI 800 / 1600); their rows are inferred.
+  #        Realised at the rows themselves: +1 = 1.286x, +2 = 1.607x normal.
+  push_minutes: [2.93, 4.69, 6.50, 9.50, 14.00]
+  # Manufacturer: box speed.
+  speed_iso: 400
   reference_developer: "ILFORD ILFOTEC HC (1+31), 20 C, intermittent agitation"
   grey_weights_source: "Ilford HP5 Plus wedge spectrogram to tungsten light (2850 K), via tools/bw_grey_weights.py --tungsten-2850"
 # p. 1, Spectral sensitivity, wedge spectrogram to tungsten light (2850 K): wedge outline; overlay hp5_plus_spectral.png

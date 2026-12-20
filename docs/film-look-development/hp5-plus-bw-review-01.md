@@ -131,6 +131,9 @@ Contact sheets (r0 left, r1 right) are in [`bw-review/`](bw-review/):
    - A first build with inferred pull rows failed this check: Push −2 raised mid_sep to 0.543
      and 0.519, because the backward-run Tri-X shape stripped HP5's toe. Those rows were
      dropped (data note, Push table, step 6).
+   - The pull contrast was corrected after these renders (final-review fix: all-row CI trend,
+     cap against normal); realised CI against normal went 0.840 → 0.855 at −1 and
+     0.767 → 0.750 at −2. The sheets and this table were not re-rendered.
 
 ## Separation from Tri-X (r1 against Tri-X r1, same 19 RAWs)
 
@@ -194,7 +197,8 @@ Paired per-frame result (HP5 minus Tri-X; frames where HP5 is higher):
 - **The spec's "most in the upper straight line"** does not match the Tri-X data. Their slope
   change is largest 0.5–1.5 log H above the speed point, around grey. The inference follows
   the data.
-- **Pulls use engine extrapolation,** with derived times and the −2 at the 0.75 cap. Ilford
+- **Pulls use engine extrapolation,** with inferred (derived) times and the −2 at the 0.75 ×
+  normal cap. Ilford
   prints no pull time for ILFOTEC HC.
 - **Pushed corpus shortfall:** 3 scans (aim 10 or more). Openverse answered HTTP 429 after its
   first query, and Lomography (`871911956-ilford-hp5-plus-400`) a Cloudflare 403 to a single

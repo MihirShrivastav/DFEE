@@ -117,5 +117,6 @@ A T-Max render fails if any of these holds:
 - `profiles/stocks/tmax_100.yaml` carries the `bw_negative_density` block and the derived grey
   weights. `characteristic_curve` and `tone_response` stay for older pipelines.
 - Review record: `docs/film-look-development/tmax-100-bw-review-01.md`.
-- Push +1 develops as normal, by Kodak's printed table. Pull times are derived, and the
-  engine renders them flatter than the chart targets (data note, Push table).
+- Push +1 develops as normal, by Kodak's printed table. Pull times are derived. The
+  engine renders −1 flatter than the chart target (0.795 against 0.857 of normal) and holds −2
+  at its 0.75 × normal cap (data note, Push table).

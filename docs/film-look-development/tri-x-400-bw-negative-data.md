@@ -137,11 +137,15 @@ CI 0.0 at y 258.48 and 1.0 at y 104.73.
 - **Results.** Pull −1: target CI 0.475, giving **4.74 min**. Pull −2: target CI 0.416, giving
   **3.79 min**. Both lie below the line's lowest printed time (5.42 min), so the line is
   extended. Kodak also warns that tank times under 5 minutes may give poor uniformity.
-- **What the engine does with them.** The engine extrapolates the curve family below 6 min by
-  its own CI trend (rows 6 and 7 min, 0.054 per minute). At 4.74 and 3.79 min this gives CIs of
-  about 0.49 and 0.44. These sit slightly above the chart targets, because the chart's line
-  is steeper than the family's 6–7-minute step. The ratios to normal (0.88, 0.79) lie inside
-  the engine's [0.75, 1.25] cap.
+- **What the engine does with them.** Below 6 min the engine follows a least-squares CI trend
+  over all four rows (about 0.058 per minute), anchored at the 6-minute row, and caps the
+  target at [0.75, 1.25] × the normal CI. Realised (fixed-window CI of the developed curve,
+  engine output, derived): 0.485 at 4.74 min and 0.430 at 3.79 min, **0.869 and 0.771 of
+  normal** (CI 0.558 at 6 min), against chart targets 0.857 and 0.750. Both lie inside the cap.
+  (Before the final-review fix the engine used only the 6–7-minute step, 0.054 per minute, and
+  realised 0.886 and 0.799.)
+- **Push +2** (8.75 min) lies between the 7- and 9-minute rows, so it is a blend, not an
+  extrapolation: realised 1.276 × normal.
 
 ## Grey weights
 
@@ -181,7 +185,10 @@ upsampling method, not a measured response to any scene.
 
 ## Traced output
 
-Tool output, verbatim (Task 6 pastes the block and Task 2 reads the `spectral:` list):
+The `#` comment lines are tool output, verbatim (Task 2 reads the `spectral:` list). The
+`bw_negative_density` block is the shipped block, copied from `profiles/stocks/tri_x_400.yaml`
+with its labels; it replaces the tool's emitted block, whose `base_fog` label and
+`push_minutes` (nulls for the pulls) predated the push table.
 
 ```yaml
 # Kodak F-4017 (2016), KODAK PROFESSIONAL TRI-X 320 and 400 Films
@@ -204,15 +211,34 @@ Tool output, verbatim (Task 6 pastes the block and Task 2 reads the `spectral:` 
 #   10 min: [0.307, 0.313, 0.320, 0.330, 0.344, 0.363, 0.392, 0.430, 0.479, 0.535, 0.599, 0.666, 0.735, 0.803, 0.874, 0.946, 1.018, 1.089, 1.160, 1.231, 1.304, 1.377, 1.451, 1.525, 1.598, 1.670, 1.742, 1.815, 1.886, 1.956, 2.022, 2.084, 2.141, 2.195, 2.249, 2.302, 2.352, 2.399]
 #   12 min: [0.327, 0.336, 0.346, 0.359, 0.378, 0.406, 0.446, 0.499, 0.564, 0.639, 0.720, 0.805, 0.892, 0.980, 1.067, 1.153, 1.237, 1.319, 1.401, 1.483, 1.565, 1.648, 1.730, 1.811, 1.890, 1.968, 2.044, 2.120, 2.197, 2.273, 2.343, 2.406, 2.466, 2.522, 2.577, 2.629, 2.678, 2.725]
 bw_negative_density:
-  # log_h: absolute log10 lux-seconds (manufacturer axis).
+  # Manufacturer axis: absolute log10 lux-seconds, the overlap of the four traced curves.
   log_h: [-3.40, -3.30, -3.20, -3.10, -3.00, -2.90, -2.80, -2.70, -2.60, -2.50, -2.40, -2.30, -2.20, -2.10, -2.00, -1.90, -1.80, -1.70, -1.60, -1.50, -1.40, -1.30, -1.20, -1.10, -1.00, -0.90, -0.80, -0.70, -0.60, -0.50, -0.40, -0.30, -0.20, -0.10, 0.00, 0.10, 0.20, 0.30]
-  development_minutes: [6.00, 7.00, 9.00, 11.00]  # manufacturer (legend / caption)
-  # density: diffuse density incl. base + fog, row-major (one row per development time); manufacturer curves.
+  # Manufacturer: p. 8 characteristic curves, 35 mm, T-MAX Developer (legend text).
+  development_minutes: [6.00, 7.00, 9.00, 11.00]
+  # Manufacturer curves (traced): diffuse visual density incl. base + fog, one row per time.
   density: [0.316, 0.322, 0.328, 0.337, 0.349, 0.366, 0.389, 0.418, 0.455, 0.498, 0.546, 0.598, 0.650, 0.703, 0.758, 0.812, 0.868, 0.924, 0.982, 1.041, 1.103, 1.165, 1.227, 1.289, 1.351, 1.413, 1.475, 1.535, 1.595, 1.654, 1.712, 1.769, 1.825, 1.879, 1.931, 1.982, 2.031, 2.078, 0.333, 0.340, 0.348, 0.359, 0.373, 0.393, 0.421, 0.458, 0.503, 0.554, 0.610, 0.669, 0.729, 0.790, 0.852, 0.914, 0.976, 1.038, 1.102, 1.166, 1.234, 1.303, 1.371, 1.438, 1.504, 1.570, 1.634, 1.698, 1.761, 1.822, 1.882, 1.939, 1.995, 2.051, 2.106, 2.158, 2.208, 2.257, 0.360, 0.370, 0.382, 0.396, 0.416, 0.444, 0.482, 0.531, 0.589, 0.655, 0.728, 0.804, 0.881, 0.958, 1.035, 1.111, 1.188, 1.265, 1.341, 1.418, 1.497, 1.577, 1.656, 1.732, 1.807, 1.880, 1.951, 2.019, 2.085, 2.149, 2.212, 2.274, 2.337, 2.397, 2.455, 2.511, 2.566, 2.620, 0.386, 0.400, 0.416, 0.435, 0.461, 0.497, 0.545, 0.606, 0.677, 0.759, 0.850, 0.945, 1.041, 1.135, 1.228, 1.319, 1.411, 1.502, 1.593, 1.683, 1.773, 1.863, 1.952, 2.039, 2.122, 2.201, 2.276, 2.347, 2.415, 2.481, 2.546, 2.612, 2.677, 2.743, 2.807, 2.869, 2.930, 2.991]
-  base_fog: 0.316  # manufacturer: lowest traced density of the curve nearest the normal time
-  normal_minutes: 6  # manufacturer (processing table / caption)
-  push_minutes: [null, null, 6, 6, 8.75]  # stops -2..+2; manufacturer where set, null = not printed (pull: see data note)
-  speed_iso: 400  # manufacturer (box speed)
+  # Traced lower bound: lowest traced density of the 6-min curve (log H -3.40); the curve
+  # still rises there, so the true base + fog may be a little lower.
+  base_fog: 0.316
+  # Manufacturer: p. 3 small-tank table, T-MAX Developer at 68 F (aim CI 0.56).
+  normal_minutes: 6
+  # Stops -2..+2 (minutes):
+  #   -2 = 3.79, -1 = 4.74: derived. Target CI = traced 6-min CI x 1.80 / (1.80 + 0.30 n)
+  #        (average scene 2.20 log less 0.40 flare; a pull of n stops lengthens the range at
+  #        fixed paper exposure range), read off the T-MAX line of the p. 9 Contrast Index
+  #        Curves extended below its lowest printed time (5.42 min). Kodak warns tank times
+  #        under 5 min may give poor uniformity.
+  #        Realised in the engine (fixed-window CI / CI at 6 min; below the 6-min row it follows
+  #        the all-row CI trend): -1 = 0.869x (target 0.857x), -2 = 0.771x (target 0.75x).
+  #        [derived, engine output]
+  #    0 = 6: manufacturer (normal).
+  #   +1 = 6: manufacturer guidance (text): p. 5, "underexpose by one stop and use normal
+  #        processing times" (EI 800). Push +1 therefore develops as normal.
+  #   +2 = 8.75: manufacturer, p. 6 small-tank EI 1600 table, T-MAX at 68 F (8 3/4 min).
+  #        Inside the published rows (a 7/9-min blend): realised 1.276x normal.
+  push_minutes: [3.79, 4.74, 6.00, 6.00, 8.75]
+  # Manufacturer: box speed.
+  speed_iso: 400
   reference_developer: "KODAK PROFESSIONAL T-MAX Developer, small tank, 20 C, agitation at 30 s"
   grey_weights_source: "Kodak F-4017 p. 8 Spectral Sensitivity Curves, via tools/bw_grey_weights.py"
 # p. 8, Spectral Sensitivity Curves (effective exposure 0.5 s, diffuse visual): legend labels the upper curve D=1; this CONTRADICTS the sensitivity definition (lower criterion needs less exposure); overlay tri_x_400_spectral.png

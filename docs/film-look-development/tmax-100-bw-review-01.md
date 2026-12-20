@@ -97,6 +97,8 @@ Contact sheets (r0 left, r1 right) are in [`bw-review/`](bw-review/):
      0.119, a change of −20% and −23% (`tri-x-400-bw-review-01.md`).
    - skyline_a's top_decile_sep rises at +2 (0.172 → 0.197), where Tri-X's falls (0.172 →
      0.168).
+   - skyline_a's sh_sep drops at +2 (0.196 at +1 → 0.124; 0.173 at exposure 0), while
+     portrait_window's keeps rising (0.191).
 3. **Push raises mid/upper contrast more than shadows: holds, and more visibly than Tri-X.**
    - From Push 0 to +2: mid_sep +0.028 / +0.032, hi_sep +0.027 / +0.018, sh_sep −0.028 /
      −0.028. That is about a 6–8% rise in mid separation (Tri-X: 3%), because T-Max's +2 time
@@ -105,8 +107,12 @@ Contact sheets (r0 left, r1 right) are in [`bw-review/`](bw-review/):
    - Push +1 develops exactly as normal by Kodak's printed table (EI 200 at 7 1/2 min), so it
      renders identically to 0. Not "fixed".
 4. **Pull flattens: holds.** mid_sep goes 0.457 → 0.437 → 0.392 and 0.423 → 0.400 → 0.365;
-   hi_sep falls too. Pull −2 is larger than Tri-X's because the engine clamps it at its 0.75
+   hi_sep falls too. Pull −2 is larger than Tri-X's because the engine clamped it at its 0.75
    contrast floor (data note, Push table).
+   - The pull contrast was corrected after these renders (final-review fix: all-row CI trend,
+     cap against the normal CI instead of the 6-min row); realised CI against normal went
+     0.773 → 0.795 at −1, 0.650 → 0.750 at −2, and 1.320 → 1.304 at +2. The sheets and this
+     table were not re-rendered, so the −2 row above is flatter than the current engine.
 
 ## Separation from Tri-X (r1 against Tri-X r1, same 19 RAWs)
 
@@ -168,7 +174,8 @@ Paired per-frame result (T-Max minus Tri-X; frames where T-Max is higher):
   the user. Attenuation, curves and the shared grade are unchanged.
 - **Shadow separation runs against the curves** relative to Tri-X. Open point.
 - **Pull times are derived and extended** below Kodak's printed contrast-index range, and the
-  engine renders them flatter than the chart targets; −2 is clamped (data note, Push table).
+  engine renders −1 flatter than the chart target (0.795 against 0.857 of normal, because the
+  traced 6-min curve is already 0.837); −2 sits at the 0.75 × normal cap (data note, Push table).
 - **The table ends 4.6 stops above grey** (data note). Above that, density is held flat.
 
 ## Run record

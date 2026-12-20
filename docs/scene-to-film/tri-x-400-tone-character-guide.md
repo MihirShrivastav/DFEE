@@ -68,9 +68,10 @@ Corpus figures are OKLab L, median with the inter-quartile range (IQR) in bracke
   | Sky blue (110, 160, 220) | +1.41 EV | +0.90 EV |
   | Foliage (70, 110, 50) | −1.13 EV | −0.50 EV |
 
-  So skies print about half a stop lighter than luminance, and skin, reds and foliage a
-  quarter to half a stop darker. This is the unfiltered orthochromatic lean of a blue-heavy
-  panchromatic film. A yellow or red filter is the photographer's correction, and it is not
+  So skies print about half a stop lighter than luminance (+0.51 EV), skin and reds a fifth
+  to a third of a stop darker (−0.17 to −0.28 EV; light skin −0.21 EV), and foliage about
+  two-thirds of a stop darker (−0.63 EV). This is what an unfiltered panchromatic film weighted
+  toward blue does. A yellow or red filter is the photographer's correction, and it is not
   modelled.
 
 ## Failure Criteria

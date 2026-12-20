@@ -146,12 +146,17 @@ bw_negative_density:
   #        fixed paper exposure range), read off the T-MAX line of the p. 9 small-tank
   #        Contrast Index Curves extended below its lowest printed time (7.70 min). Kodak warns
   #        tank times under 5 min may give poor uniformity (-2 is under 5 min).
+  #        Realised in the engine (fixed-window CI of the developed curve / CI at 7.5 min): the
+  #        6-min row is already 0.837x normal, so below it the engine follows the all-row CI trend
+  #        from that row: -1 = 0.795x (target 0.857x), -2 = 0.750x (the 0.75x-normal cap; target
+  #        0.75x). [derived, engine output]
   #    0 = 7.5: manufacturer (normal).
   #   +1 = 7.5: manufacturer, p. 5 small-tank push table, EI 200, T-MAX at 68 F (7 1/2 min,
   #        the same as normal; p. 1 lists EI 200 as "Normal Processing"). Push +1 therefore
   #        develops as normal.
   #   +2 = 12.25: manufacturer, p. 5 small-tank push table, EI 400, T-MAX at 68 F
-  #        (12 1/4 min), 0.25 min past the 12-min curve; the engine extrapolates (capped).
+  #        (12 1/4 min), 0.25 min past the 12-min curve. The 12-min row is already 1.304x the
+  #        normal CI, past the 1.25x-normal cap, so the engine holds that row: realised 1.304x.
   push_minutes: [3.90, 5.44, 7.50, 7.50, 12.25]
   # Manufacturer: box speed.
   speed_iso: 100

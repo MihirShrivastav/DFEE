@@ -137,12 +137,15 @@ bw_negative_density:
   # Manufacturer: p. 5 caption (2004) and p. 3 table (2018), ILFOTEC HC 1+31 at EI 400.
   normal_minutes: 6.5
   # Stops -2..+2 (minutes, ILFOTEC HC 1+31):
-  #   -2 = 2.93, -1 = 4.69: derived. Ilford prints no pull time; target CI ratio
+  #   -2 = 2.93, -1 = 4.69: inferred (derived time). Ilford prints no pull time; target CI ratio
   #        1.80 / (1.80 + 0.30 n) as for Tri-X, timed on the HC-110 (B) curve (extended below its
   #        3.25-min start for -2) and converted by Ilford's mean HC / HC-110 time ratio 1.28.
-  #        No row: the engine extrapolates below 6.5 min by its contrast-index trend, capped.
+  #        No row: the engine extrapolates below 6.5 min by its all-row contrast-index trend,
+  #        capped at 0.75x the normal CI. Realised (fixed-window CI / CI at 6.5 min):
+  #        -1 = 0.855x (target 0.857x), -2 = 0.750x (the cap; target 0.75x). [derived, engine output]
   #    0 = 6.5: manufacturer (EI 400).
   #   +1 = 9.5, +2 = 14: manufacturer times (2018 p. 3, EI 800 / 1600); their rows are inferred.
+  #        Realised at the rows themselves: +1 = 1.286x, +2 = 1.607x normal.
   push_minutes: [2.93, 4.69, 6.50, 9.50, 14.00]
   # Manufacturer: box speed.
   speed_iso: 400

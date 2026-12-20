@@ -95,15 +95,19 @@ Contact sheets (r0 left, r1 right) are in [`bw-review/`](bw-review/):
    - From Push 0 to +2:
      - mid_sep +0.016 / +0.014;
      - hi_sep +0.021 / +0.019;
-     - sh_sep −0.014 / −0.014 (the shadows thin out and print darker).
+     - sh_sep −0.012 / −0.014 (the shadows thin out and print darker).
    - Auto scan keeps it, so the pushed frame stays contrastier.
-   - The change is a 3–7% rise in separation, which is hard to see side by side at preview
-     size.
+   - The change is a 3% rise in mid separation and a 7–12% rise in highlight separation
+     (hi_sep 0.288 → 0.309 portrait, 0.154 → 0.173 skyline_a). The mid change is hard to see
+     side by side at preview size.
    - Push +1 develops exactly as normal by Kodak's data (EI 800 at normal time). That step
      is therefore identical to 0 on portrait_window; skyline_a differs by grain noise only.
      This was not "fixed".
 4. **Pull flattens: holds.** mid_sep goes 0.472 → 0.451 → 0.428 and 0.435 → 0.412 → 0.394;
    hi_sep falls too. Pulled shadows separate more, as a softer negative should.
+   - The pull contrast was corrected after these renders (final-review fix: all-row CI trend,
+     cap against normal); realised CI against normal went 0.886 → 0.869 at −1 and
+     0.799 → 0.771 at −2. The sheets and this table were not re-rendered.
 
 ## Grade sanity check (shared scan grade 1.60)
 
