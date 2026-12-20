@@ -41,9 +41,13 @@ color_response:
   - 0.0
   blue_cast_suppression: 0.0
   green_magenta_stabilization: 0.0
-  pan_weight_r: 0.28
-  pan_weight_g: 0.54
-  pan_weight_b: 0.18
+  # Derived: grey weights from the Ilford HP5 Plus wedge spectrogram to 2850 K tungsten (2004
+  # fact sheet p. 1; one axis unit taken as one log10 unit, which Ilford does not state), divided
+  # by the 2850 K Planck spectrum, x Mallett-Yuksel 2019 sRGB reflectances x D65, normalised to
+  # sum 1 (tools/bw_grey_weights.py --tungsten-2850; docs/film-look-development/hp5-plus-bw-negative-data.md).
+  pan_weight_r: 0.1344
+  pan_weight_g: 0.3332
+  pan_weight_b: 0.5324
 hue_saturation_response:
   saturation_boost: 1.0
   red_orange_midtone_compression: 1.0
@@ -109,3 +113,38 @@ characteristic_curve:
   d_min: 0.018
   d_max: 0.983
   channel_gamma_mult: [1.0, 1.0, 1.0]
+# Black-and-white negative stage (filmic_v5). For this stock the density curve below replaces
+# characteristic_curve and the generic negative curve; those stay for older pipelines.
+# Source: Ilford HP5 Plus fact sheet, July 2004 edition (vector),
+# https://125px.com/docs/film/ilford/HP5+-200407.pdf (curve), and the November 2018 technical
+# information (development-time table, p. 3). Read by tools/bw_datasheet_data.py; trust per
+# number in docs/film-look-development/hp5-plus-bw-negative-data.md. No accuracy claim.
+bw_negative_density:
+  # Derived axis: Ilford prints a relative log exposure axis; it is anchored so the speed point
+  # (base + fog + 0.10) sits at log10(0.8 / 400), the ISO 6 speed relation (shift -3.776).
+  log_h: [-3.70, -3.60, -3.50, -3.40, -3.30, -3.20, -3.10, -3.00, -2.90, -2.80, -2.70, -2.60, -2.50, -2.40, -2.30, -2.20, -2.10, -2.00, -1.90, -1.80, -1.70, -1.60, -1.50, -1.40, -1.30, -1.20, -1.10, -1.00, -0.90, -0.80, -0.70, -0.60, -0.50, -0.40, -0.30, -0.20, -0.10, 0.00, 0.10, 0.20, 0.30]
+  # Rows (minutes, ILFOTEC HC 1+31): only 6.50 is a published curve (manufacturer, traced).
+  # 9.50 (EI 800) and 14.00 (EI 1600) are Ilford's printed times (2018 p. 3), but their rows are
+  # INFERRED by `tools/bw_datasheet_data.py infer-push hp5_plus`: HP5's normal curve with its
+  # above-fog density reshaped by the Tri-X T-MAX-developer family's 6 -> 11 min change, scaled
+  # to a contrast index from Kodak's Tri-X HC-110 (B) curve (F-4017 p. 9) at Ilford's HC-110 (B)
+  # time for the same EI. Not HP5 data; see the data note.
+  development_minutes: [6.50, 9.50, 14.00]
+  # Diffuse density incl. base + fog, row-major, one row per time (row 1 traced, rows 2-3 inferred).
+  density: [0.167, 0.167, 0.167, 0.167, 0.168, 0.173, 0.182, 0.196, 0.214, 0.238, 0.266, 0.301, 0.342, 0.388, 0.441, 0.500, 0.564, 0.632, 0.703, 0.772, 0.838, 0.904, 0.969, 1.035, 1.100, 1.165, 1.230, 1.295, 1.360, 1.424, 1.489, 1.553, 1.617, 1.682, 1.746, 1.810, 1.874, 1.938, 2.002, 2.065, 2.129, 0.167, 0.167, 0.167, 0.167, 0.173, 0.184, 0.199, 0.222, 0.251, 0.291, 0.338, 0.394, 0.460, 0.532, 0.613, 0.699, 0.789, 0.881, 0.975, 1.067, 1.155, 1.242, 1.327, 1.410, 1.493, 1.575, 1.656, 1.734, 1.810, 1.883, 1.955, 2.024, 2.092, 2.162, 2.231, 2.301, 2.372, 2.444, 2.515, 2.585, 2.658, 0.167, 0.167, 0.167, 0.167, 0.177, 0.195, 0.217, 0.248, 0.290, 0.345, 0.413, 0.492, 0.582, 0.682, 0.791, 0.906, 1.023, 1.140, 1.258, 1.374, 1.485, 1.593, 1.698, 1.800, 1.901, 2.001, 2.098, 2.191, 2.278, 2.359, 2.439, 2.513, 2.586, 2.660, 2.735, 2.811, 2.890, 2.969, 3.048, 3.126, 3.208]
+  # Manufacturer: flat start of the traced 6 1/2-min curve.
+  base_fog: 0.167
+  # Manufacturer: p. 5 caption (2004) and p. 3 table (2018), ILFOTEC HC 1+31 at EI 400.
+  normal_minutes: 6.5
+  # Stops -2..+2 (minutes, ILFOTEC HC 1+31):
+  #   -2 = 2.93, -1 = 4.69: derived. Ilford prints no pull time; target CI ratio
+  #        1.80 / (1.80 + 0.30 n) as for Tri-X, timed on the HC-110 (B) curve (extended below its
+  #        3.25-min start for -2) and converted by Ilford's mean HC / HC-110 time ratio 1.28.
+  #        No row: the engine extrapolates below 6.5 min by its contrast-index trend, capped.
+  #    0 = 6.5: manufacturer (EI 400).
+  #   +1 = 9.5, +2 = 14: manufacturer times (2018 p. 3, EI 800 / 1600); their rows are inferred.
+  push_minutes: [2.93, 4.69, 6.50, 9.50, 14.00]
+  # Manufacturer: box speed.
+  speed_iso: 400
+  reference_developer: "ILFORD ILFOTEC HC (1+31), 20 C, intermittent agitation"
+  grey_weights_source: "Ilford HP5 Plus wedge spectrogram to tungsten light (2850 K), via tools/bw_grey_weights.py --tungsten-2850"

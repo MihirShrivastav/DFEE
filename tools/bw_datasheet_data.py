@@ -21,7 +21,10 @@ written to OUTDIR so every trace can be checked by eye.
 
 Usage (research venv python, run with -I):
     python tools/bw_datasheet_data.py STOCK PDF OUTDIR [--raster-check PDF]
+    python tools/bw_datasheet_data.py infer-push hp5_plus
     python tools/bw_datasheet_data.py --self-test
+infer-push prints HP5 Plus push rows INFERRED from its normal curve and Kodak's Tri-X data
+(see PUSH_INFERENCE); it reads profiles/stocks/{hp5_plus,tri_x_400}.yaml.
 STOCK is a key of SHEETS. --raster-check (hp5_plus only) traces the 2018 edition's raster
 wedge spectrogram and compares it with the 2004 edition's vector one.
 """
@@ -487,6 +490,188 @@ def run(stock: str, pdf: str, outdir: str, raster_pdf: str | None) -> None:
               f"overlay {name} (blue 2018 raster, red 2004 vector)")
 
 
+# ----------------------------------------------------------------------------- inferred push
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# HP5 Plus push/pull rows are INFERRED, not data (spec: "HP5's push is inferred, and labelled so").
+# Only one HP5 curve is published (ILFOTEC HC 1+31, 6 1/2 min). Per stop:
+#   1. Ilford's time for that EI. Ilford HP5 Plus technical information, Nov 2018, p. 3 table,
+#      35 mm and roll film, 20 C: ILFOTEC HC 1+31 EI 400/800/1600 = 6 1/2 / 9 1/2 / 14 min
+#      (EI 3200 and pulls not printed); Kodak HC-110 Dilution B in the same table: 5 / 7 1/2 / 11.
+#   2. A contrast-index ratio to normal from Kodak's Tri-X HC-110 (B) contrast-index curve
+#      (F-4017 p. 9), read at Ilford's own HC-110 (B) time for the same EI. HC-110 is the Kodak
+#      developer on that chart closest to ILFOTEC HC: both are liquid concentrates used here at
+#      1+31, and Ilford lists HP5 in both at a near-constant time ratio (1.27-1.30). Reading the
+#      ILFOTEC HC times straight off the HC-110 curve gives nearly the same +1 ratio but puts
+#      +2 (14 min) past the printed curve (11.92 min), so Ilford's HC-110 equivalents are used.
+#   3. Pulls (not printed): a push_minutes time only, no row. Target ratio 1.80 / (1.80 + 0.30 n),
+#      the range rule used for Tri-X and T-Max 100; the HC-110 (B) time giving it, converted to
+#      ILFOTEC HC minutes by Ilford's mean HC/HC-110 time ratio. The engine extrapolates there.
+#   4. Push rows: HP5's normal curve with its above-fog density reshaped by the Tri-X family's
+#      change between its normal (6 min) and most pushed (11 min) T-MAX developer rows (placed by
+#      the normal speed point, so it carries the family's speed gain), scaled until the row's
+#      window contrast index equals HP5's normal CI x the ratio.
+# HC-110 (B) points: F-4017 p. 9 "Contrast Index Curves" (small tank, 20 C, diffuse visual),
+# traced from the vector path (legend sample matched by dash pattern and stroke width 0.72;
+# axis ticks 0 min at x 365.92, 25 min at x 519.58, CI 0.0 at y 258.48, 1.0 at y 104.73).
+HC110_B_CI = ((3.25, 0.530), (3.668, 0.551), (4.022, 0.571), (4.328, 0.590), (4.594, 0.609),
+              (4.831, 0.628), (5.052, 0.647), (5.269, 0.665), (5.492, 0.683), (5.729, 0.701),
+              (5.983, 0.719), (6.251, 0.738), (6.531, 0.757), (6.821, 0.777), (7.12, 0.798),
+              (7.425, 0.820), (7.735, 0.843), (8.051, 0.868), (8.388, 0.894), (8.766, 0.921),
+              (9.204, 0.949), (9.719, 0.977), (10.33, 1.005), (11.058, 1.033), (11.92, 1.060))
+PUSH_INFERENCE = {
+    "hp5_plus": {
+        "profile": "profiles/stocks/hp5_plus.yaml",
+        "family_profile": "profiles/stocks/tri_x_400.yaml",
+        "family_rows": (6.0, 11.0),
+        "ei": (100, 200, 400, 800, 1600),               # stops -2..+2
+        "reference_minutes": (None, None, 6.5, 9.5, 14.0),
+        "kodak_equivalent_minutes": (None, None, 5.0, 7.5, 11.0),
+        "ci_curve": HC110_B_CI,
+        "scene_range": 1.80,                            # average scene 2.20 log less 0.40 flare
+    },
+}
+
+
+def read_bw_block(path: str):
+    """(log_h, minutes, rows, block) from a stock profile's bw_negative_density block."""
+    import yaml
+    with open(path, encoding="utf-8") as fh:
+        blk = yaml.safe_load(fh)["bw_negative_density"]
+    lh = np.asarray(blk["log_h"], dtype=float)
+    minutes = [float(m) for m in blk["development_minutes"]]
+    rows = np.asarray(blk["density"], dtype=float).reshape(len(minutes), len(lh))
+    return lh, minutes, list(rows), blk
+
+
+def push_shape(log_h: np.ndarray, normal: np.ndarray, pushed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The family's change in above-fog density, against log H relative to the normal speed point."""
+    u = log_h - speed_point(log_h, normal, float(normal.min()))
+    return u, (pushed - pushed.min()) - (normal - normal.min())
+
+
+def infer_row(log_h: np.ndarray, normal: np.ndarray, shape, target_ci: float):
+    """normal + a * shape (above fog, placed by the normal speed point), a solved for target_ci.
+
+    Returns (row, a, monotone fix). The shape is held flat beyond its own range.
+    """
+    fog = float(normal.min())
+    u = log_h - speed_point(log_h, normal, fog)
+    p = np.interp(u, shape[0], shape[1])
+    base = normal - fog
+
+    def build(a):
+        r = base + a * p
+        mono = np.maximum.accumulate(np.maximum(r, 0.0))
+        return fog + mono, float((mono - r).max())
+
+    def ci(a):
+        # A row too flat to rise 0.1 above fog, or (a < 0) whose window leaves the table, counts
+        # as flatter than any target; a steep row whose window leaves the table, as steeper.
+        try:
+            g = window_gradient(log_h, build(a)[0], fog)
+        except RuntimeError:
+            return 0.0
+        if g is None:
+            return 0.0 if a < 0 else math.inf
+        return g
+
+    lo, hi = -1.0, 3.0
+    if not ci(lo) < target_ci < ci(hi):
+        raise RuntimeError(f"target CI {target_ci:.3f} outside the reachable range")
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if ci(mid) < target_ci else (lo, mid)
+    a = 0.5 * (lo + hi)
+    row, fix = build(a)
+    return row, a, fix
+
+
+def _curve_at(curve: np.ndarray, t: float) -> float:
+    """Piecewise-linear value, extended linearly from the end segments."""
+    x, y = curve[:, 0], curve[:, 1]
+    if t < x[0]:
+        return float(y[0] + (t - x[0]) * (y[1] - y[0]) / (x[1] - x[0]))
+    if t > x[-1]:
+        return float(y[-1] + (t - x[-1]) * (y[-1] - y[-2]) / (x[-1] - x[-2]))
+    return float(np.interp(t, x, y))
+
+
+def _time_for(curve: np.ndarray, ci: float) -> float:
+    """Inverse of _curve_at for an increasing curve."""
+    return _curve_at(curve[:, ::-1], ci)
+
+
+def infer_push_rows(stock: str) -> dict:
+    cfg = PUSH_INFERENCE[stock]
+    lh, minutes, rows, blk = read_bw_block(os.path.join(REPO, cfg["profile"]))
+    normal_min = float(blk["normal_minutes"])
+    normal = rows[minutes.index(normal_min)]
+    ci_normal = window_gradient(lh, normal, float(normal.min()))
+    flh, fmin, frows, _ = read_bw_block(os.path.join(REPO, cfg["family_profile"]))
+    n0, n1 = cfg["family_rows"]
+    shape = push_shape(flh, frows[fmin.index(n0)], frows[fmin.index(n1)])
+    curve = np.asarray(cfg["ci_curve"], dtype=float)
+    ref, kod = cfg["reference_minutes"], cfg["kodak_equivalent_minutes"]
+    known = [(r, k) for r, k in zip(ref, kod) if r is not None]
+    time_ratio = float(np.mean([r / k for r, k in known]))
+    k_normal = kod[ref.index(normal_min)]
+    ci_k_normal = _curve_at(curve, k_normal)
+    out = []
+    for stop, ei, r_min, k_min in zip(range(-2, 3), cfg["ei"], ref, kod):
+        if r_min is not None:
+            ratio = _curve_at(curve, k_min) / ci_k_normal
+            kind = "inferred (Ilford time; Tri-X HC-110 (B) contrast ratio)"
+            if k_min > curve[-1, 0] or k_min < curve[0, 0]:
+                kind += "; chart extended"
+        else:
+            ratio = cfg["scene_range"] / (cfg["scene_range"] - 0.30 * stop)
+            k_min = _time_for(curve, ratio * ci_k_normal)
+            r_min = k_min * time_ratio
+            kind = "inferred (time derived: range rule, HC-110 (B) chart"
+            kind += " extended below its printed range)" if k_min < curve[0, 0] else ")"
+        target = ci_normal * ratio
+        rec = {"stop": stop, "ei": ei, "minutes": round(float(r_min), 2), "kodak_minutes": float(k_min),
+               "ratio": ratio, "target_ci": target, "kind": kind}
+        if stop == 0:
+            rec.update(row=normal.copy(), a=0.0, fix=0.0, kind="manufacturer (traced curve)")
+        elif stop > 0:
+            rec["row"], rec["a"], rec["fix"] = infer_row(lh, normal, shape, target)
+        else:
+            # No row: the Tri-X family holds only longer development (shape scale 0..1), and a
+            # negative scale strips HP5's toe (about 2.5 stops of speed at -2). The engine
+            # extrapolates below the first row by its contrast-index trend, capped, as it does
+            # for Tri-X and T-Max 100 pulls.
+            rec["row"] = None
+        if rec["row"] is not None:
+            rec["ci"] = window_gradient(lh, rec["row"], float(rec["row"].min()))
+        out.append(rec)
+    rows_out = [r for r in out if r["row"] is not None]
+    return {"log_h": lh, "push_minutes": [r["minutes"] for r in out], "minutes": [r["minutes"] for r in rows_out],
+            "rows": rows_out, "all": out, "ci_normal": ci_normal, "time_ratio": time_ratio, "family": (n0, n1)}
+
+
+def infer_push(stock: str) -> None:
+    res = infer_push_rows(stock)
+    cfg = PUSH_INFERENCE[stock]
+    print(f"# INFERRED push/pull rows for {stock} by tools/bw_datasheet_data.py infer-push (not data).")
+    print(f"# Normal curve window CI {res['ci_normal']:.3f}; shape = {cfg['family_profile']} rows "
+          f"{res['family'][0]:g} -> {res['family'][1]:g} min (above-fog change, by speed point);")
+    print(f"# ratio = Tri-X HC-110 (B) CI at Ilford's HC-110 (B) time / at its normal time (F-4017 p. 9); "
+          f"pull minutes = HC-110 (B) time x {res['time_ratio']:.3f} (Ilford's mean HC/HC-110 ratio).")
+    for r in res["all"]:
+        head = (f"#   stop {r['stop']:+d} (EI {r['ei']}): {r['minutes']:.2f} min (HC-110 B {r['kodak_minutes']:.2f}), "
+                f"ratio {r['ratio']:.3f}, target CI {r['target_ci']:.3f}")
+        if r["row"] is None:
+            print(head + f": no row, engine extrapolation (capped); {r['kind']}")
+        else:
+            print(head + f", row CI {r['ci']:.3f}, shape scale {r['a']:+.3f}, monotone fix {r['fix']:.4f}: {r['kind']}")
+    print(f"  development_minutes: {fmt(res['minutes'], 2)}")
+    print(f"  density: {fmt(np.concatenate([r['row'] for r in res['rows']]))}")
+    print(f"  push_minutes: {fmt(res['push_minutes'], 2)}")
+
+
 def _self_test() -> None:
     import fitz  # PyMuPDF
 
@@ -536,7 +721,34 @@ def _self_test() -> None:
     for row, k in zip(rows, legend):
         err = np.abs(row - density(k, grid)).max()
         assert err < 0.005, f"curve {k} resampled density off by {err:.4f}"
+    _infer_self_test()
     print("self-test passed")
+
+
+def _infer_self_test() -> None:
+    """infer-push checks on the repo's Tri-X data and the HP5 rows it infers."""
+    lh, minutes, rows, _ = read_bw_block(os.path.join(REPO, "profiles/stocks/tri_x_400.yaml"))
+    normal = rows[minutes.index(6.0)]
+    shape = push_shape(lh, normal, rows[minutes.index(11.0)])
+    # Kodak's +1 for Tri-X (EI 800) is the normal time, so its row is the normal row.
+    same, a, _ = infer_row(lh, normal, shape, window_gradient(lh, normal, float(normal.min())))
+    assert abs(a) < 1e-3 and np.abs(same - normal).max() < 1e-3, f"identity: a {a:.4f}"
+    # Held out: the published 7- and 9-min rows, inferred from the 6-min row with the 6 -> 11 shape.
+    for m in (7.0, 9.0):
+        pub = rows[minutes.index(m)]
+        got, _, _ = infer_row(lh, normal, shape, window_gradient(lh, pub, float(pub.min())))
+        err = np.abs((got - got.min()) - (pub - pub.min())).max()
+        assert err < 0.03, f"Tri-X {m:g} min inferred above-fog density off by {err:.4f}"
+    # HP5 rows: monotone in log H, ordered by push, contrast index rising with push.
+    res = infer_push_rows("hp5_plus")
+    out = np.array([r["row"] for r in res["rows"]])
+    assert len(out) == 3 and np.all(np.diff(out, axis=1) >= 0.0), "inferred rows must not fall with exposure"
+    assert np.all(np.diff(out, axis=0) >= -1e-9), "inferred rows must be ordered by push"
+    cis = [r["ci"] for r in res["rows"]]
+    assert all(b > a for a, b in zip(cis, cis[1:])), f"contrast index must rise with push: {cis}"
+    assert all(b > a for a, b in zip(res["minutes"], res["minutes"][1:])), "minutes must increase"
+    pm = res["push_minutes"]
+    assert len(pm) == 5 and all(b > a for a, b in zip(pm, pm[1:])), f"push minutes must rise: {pm}"
 
 
 def main() -> None:
@@ -544,6 +756,9 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["--self-test"]:
         _self_test()
+        return
+    if len(args) == 2 and args[0] == "infer-push" and args[1] in PUSH_INFERENCE:
+        infer_push(args[1])
         return
     raster_pdf = None
     if "--raster-check" in args:
