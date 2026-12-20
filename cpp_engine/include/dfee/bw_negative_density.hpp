@@ -11,14 +11,18 @@
 //     ends, as print_density_at.
 //   - Between published times: linear in minutes at constant log H.
 //   - Beyond the published range: the nearest row, contrast-scaled. The target contrast index
-//     is extrapolated linearly in minutes from the two nearest rows; the ratio target / CI of
-//     the nearest row is capped to [0.75, 1.25] (a single-row family has no time trend and
-//     extrapolates with ratio 1). The ratio k scales the row's density above base + fog,
-//     D = base_fog + k * (row(log H + shift) - base_fog), with the log-H shift chosen so the
-//     density at the grey exposure (bw_grey_log_h) is unchanged: contrast pivots about grey,
-//     unexposed film keeps its base + fog (no fog lift on a pull), and density is clamped at or
-//     above base_fog. Every gradient is scaled by exactly k, so for a toe-then-straight curve
-//     the realised CI lies within k times the nearest row's.
+//     follows a least-squares line of CI against minutes fitted over every published row, with
+//     that slope anchored at the nearest row (so the curve is continuous at the published end).
+//     The target is capped against the normal development's CI, CI(normal_minutes) with
+//     normal_minutes held inside the published range: a pull is held at or above
+//     0.75 x CI(normal), a push at or below 1.25 x CI(normal); a pull never steepens past the
+//     nearest row and a push never flattens below it (a row already past the cap is held as
+//     published). A single-row family has no time trend and extrapolates unscaled. The row's
+//     density above base + fog is scaled by k, D = base_fog + k * (row(log H + shift) - base_fog),
+//     with the log-H shift chosen so the density at the grey exposure (bw_grey_log_h) is
+//     unchanged: contrast pivots about grey, unexposed film keeps its base + fog (no fog lift on
+//     a pull), and density is clamped at or above base_fog. k is refined (a few fixed-point
+//     steps) until the scaled curve's own CI meets the target to 0.01 %.
 //
 // Contrast index: bw_contrast_index is the mean gradient over a fixed 2.0 log-H window
 // starting where the curve is 0.1 above its own base + fog (its density at the lowest log H).

@@ -1548,7 +1548,9 @@ Image apply_bw_negative_stage(const Image& rgb_linear, const FilmResponsePlan& r
     Image out(rgb_linear.width, rgb_linear.height, 3);
     parallel_for_index(static_cast<std::ptrdiff_t>(rgb_linear.pixel_count()), [&](std::ptrdiff_t pidx) {
         const std::size_t b = static_cast<std::size_t>(pidx) * 3U;
-        const float grey = std::max(rgb_linear.pixels[b], 0.0F);
+        // A non-finite or negative grey prints as black: NaN would otherwise reach the table index.
+        float grey = rgb_linear.pixels[b];
+        if (!(grey >= 0.0F) || !std::isfinite(grey)) grey = 0.0F;
         const float k = headroom > 0.0F ? tone_k + (1.0F - tone_k) * headroom * smoothstep01(0.5F, 1.0F, grey) : tone_k;
         const float in_tone = std::pow(grey, 1.0F / 2.2F);
         const float print_tone = std::pow(print_at(grey), 1.0F / 2.2F);

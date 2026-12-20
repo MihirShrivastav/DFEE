@@ -16,8 +16,12 @@ namespace {
 constexpr float kGreyAboveSpeedPoint = 1.0F;
 constexpr float kSpeedPointRise = 0.10F;     // contrast-index window starts 0.1 above base + fog
 constexpr float kContrastWindow = 2.0F;      // ... and spans 2.0 log H
-constexpr float kMaxContrastRatio = 1.25F;   // extrapolation cap beyond the last published time
-constexpr float kMinContrastRatio = 0.75F;   // ... and below the first
+// Extrapolation caps, as a ratio of the normal development's CI: above the last published time
+// and below the first.
+constexpr float kMaxContrastRatio = 1.25F;
+constexpr float kMinContrastRatio = 0.75F;
+constexpr int kMaxScaleIterations = 12;      // refinement of k toward the target CI
+constexpr float kScaleTolerance = 1e-4F;     // ... relative
 constexpr float kSearchMargin = 5.0F;        // log H searched beyond the table for the CI window
 // Scan (see the header): Film contrast and Highlight rolloff ranges as ReversalSettings.
 constexpr float kScanContrastRange = 0.15F;
@@ -123,21 +127,53 @@ Developed develop(const BwNegativeTables& t, float minutes) {
     const std::size_t nearest = below ? 0U : n - 1U;
     d.a = make_row(t, nearest);
     if (n == 1) return d;   // no time trend to extrapolate from: the one published curve
-    const std::size_t other = below ? 1U : n - 2U;
-    const Row r_other = make_row(t, other);
     const float ci_near = window_gradient(d.a, t);
-    const float ci_other = window_gradient(r_other, t);
     if (!(ci_near > 0.0F)) return d;
-    const float per_minute = (ci_near - ci_other) / (t.minutes[nearest] - t.minutes[other]);
-    const float ci_target = ci_near + per_minute * (minutes - t.minutes[nearest]);
-    d.k = std::clamp(ci_target / ci_near, kMinContrastRatio, kMaxContrastRatio);
+    // Least-squares CI-vs-time slope over every published row.
+    std::vector<float> ci(n);
+    float m_mean = 0.0F;
+    float c_mean = 0.0F;
+    for (std::size_t r = 0; r < n; ++r) {
+        ci[r] = r == nearest ? ci_near : window_gradient(make_row(t, r), t);
+        m_mean += t.minutes[r] / static_cast<float>(n);
+        c_mean += ci[r] / static_cast<float>(n);
+    }
+    float sxy = 0.0F;
+    float sxx = 0.0F;
+    for (std::size_t r = 0; r < n; ++r) {
+        sxy += (t.minutes[r] - m_mean) * (ci[r] - c_mean);
+        sxx += (t.minutes[r] - m_mean) * (t.minutes[r] - m_mean);
+    }
+    const float per_minute = sxy / sxx;
+    // The trend is anchored at the nearest row, so the curve is continuous at the published end.
+    const float trend = ci_near + per_minute * (minutes - t.minutes[nearest]);
+    // Cap against the normal development's CI (normal_minutes held inside the published range).
+    const float ci_normal =
+        window_gradient(develop(t, std::clamp(t.normal_minutes, t.minutes.front(), t.minutes.back())), t);
+    // A pull never steepens past the nearest row, a push never flattens below it.
+    const float ci_target = below ? std::min(ci_near, std::max(trend, kMinContrastRatio * ci_normal))
+                                  : std::max(ci_near, std::min(trend, kMaxContrastRatio * ci_normal));
+    if (!(ci_target != ci_near)) return d;
     d.scaled = true;
     // Pivot about grey: find where the row's density above base_fog is e(grey) / k.
     const float grey = bw_grey_log_h(t);
     const float above_fog = d.a(grey) - t.base_fog;
-    if (above_fog > 0.0F && d.k != 1.0F) {
-        const float x = detail::bisect_increasing(d.a, t.base_fog + above_fog / d.k, t.log_h.front(), t.log_h.back());
-        d.shift = x - grey;
+    const auto set_k = [&](float k) {
+        d.k = k;
+        d.shift = 0.0F;
+        if (above_fog > 0.0F && k != 1.0F) {
+            const float x = detail::bisect_increasing(d.a, t.base_fog + above_fog / k, t.log_h.front(), t.log_h.back());
+            d.shift = x - grey;
+        }
+    };
+    // k scales every gradient, but the CI window also moves with k: refine k until the scaled
+    // curve's own CI meets the target.
+    float k = ci_target / ci_near;
+    for (int iter = 0; iter < kMaxScaleIterations; ++iter) {
+        set_k(k);
+        const float realised = window_gradient(d, t);
+        if (!(realised > 0.0F) || std::abs(realised - ci_target) <= kScaleTolerance * ci_target) break;
+        k *= ci_target / realised;
     }
     return d;
 }

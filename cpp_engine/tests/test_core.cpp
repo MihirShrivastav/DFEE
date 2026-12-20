@@ -6932,7 +6932,10 @@ void test_bw_extrapolation_capped_monotone() {
             previous = d;
         }
         const float ci = dfee::bw_contrast_index(t, minutes);
-        check(ci > ci_last && ci <= 1.25F * ci_last, "bw push contrast rises, capped at 1.25x the last row");
+        // The cap is 1.25x the normal (6-min, first-row) CI; this family's last row is already past
+        // it, so a push holds the last row's contrast and never falls below it.
+        check(ci >= 0.999F * ci_last && ci <= 1.001F * std::max(ci_last, 1.25F * ci_first),
+              "bw push contrast does not fall below the last row, capped at 1.25x normal");
     }
     for (const float minutes : {dfee::bw_development_minutes(t, -2.0F), 1.0F}) {
         check(minutes < t.minutes.front(), "-2 lies below the first row");
@@ -6951,6 +6954,64 @@ void test_bw_extrapolation_capped_monotone() {
     const float g = dfee::bw_grey_log_h(t);
     check(std::abs(dfee::bw_density_at(t, 14.0F, g) - dfee::bw_density_at(t, 10.0F, g)) < 1e-3F,
           "bw extrapolation pivots about the grey exposure");
+}
+
+// Beyond the published range the target contrast index follows a least-squares CI-vs-time trend
+// over every row, anchored at the nearest row, and is capped against the NORMAL development's
+// CI: [0.75, 1.25] x CI(normal_minutes), never past the nearest row in the wrong direction.
+void test_bw_extrapolation_trend_and_normal_cap() {
+    const auto log_h = bw_test::synthetic_log_h();
+    const std::vector<float> minutes = {6.0F, 9.0F, 12.0F};
+    std::vector<std::vector<float>> density(3);
+    const float slopes[3] = {0.50F, 0.66F, 0.68F};
+    for (std::size_t r = 0; r < 3; ++r)
+        for (const float e : log_h) density[r].push_back(bw_test::synthetic_row(slopes[r], e));
+    // Normal at 7 min (a blend of the 6- and 9-min rows): the first row is flatter than normal.
+    const auto t = dfee::build_bw_negative_tables(log_h, minutes, density, bw_test::kBaseFog, 7.0F,
+                                                  {4.0F, 5.0F, 7.0F, 9.0F, 14.0F}, 400.0F);
+    const float ci_normal = dfee::bw_contrast_index(t, 7.0F);
+    std::vector<float> ci(3);
+    for (std::size_t r = 0; r < 3; ++r) ci[r] = dfee::bw_contrast_index(t, minutes[r]);
+    check(ci[0] < ci_normal && ci[0] > 0.75F * ci_normal, "the fixture's first row is flatter than normal, inside the cap");
+    float m_mean = 0.0F;
+    float c_mean = 0.0F;
+    for (std::size_t r = 0; r < 3; ++r) {
+        m_mean += minutes[r] / 3.0F;
+        c_mean += ci[r] / 3.0F;
+    }
+    float sxy = 0.0F;
+    float sxx = 0.0F;
+    for (std::size_t r = 0; r < 3; ++r) {
+        sxy += (minutes[r] - m_mean) * (ci[r] - c_mean);
+        sxx += (minutes[r] - m_mean) * (minutes[r] - m_mean);
+    }
+    const float per_minute = sxy / sxx;
+    const auto expected = [&](float m) {
+        if (m < minutes.front()) {
+            const float trend = ci[0] + per_minute * (m - minutes.front());
+            return std::min(ci[0], std::max(trend, 0.75F * ci_normal));
+        }
+        const float trend = ci[2] + per_minute * (m - minutes.back());
+        return std::max(ci[2], std::min(trend, 1.25F * ci_normal));
+    };
+    for (const float m : {4.0F, 5.0F, 1.0F, 14.0F, 30.0F}) {
+        const float realised = dfee::bw_contrast_index(t, m);
+        const float target = expected(m);
+        check(std::abs(realised - target) <= 0.02F * target,
+              "bw extrapolated contrast hits the all-row trend target (" + std::to_string(m) + " min: " +
+                  std::to_string(realised) + " vs " + std::to_string(target) + ")");
+        check(realised >= 0.75F * ci_normal * 0.98F && realised <= 1.25F * ci_normal * 1.02F,
+              "bw extrapolated contrast stays within [0.75, 1.25] x CI(normal)");
+        float previous = -1.0F;
+        for (int i = 0; i <= 400; ++i) {
+            const float d = dfee::bw_density_at(t, m, -3.5F + 0.01F * static_cast<float>(i));
+            check(std::isfinite(d) && d >= previous && d >= t.base_fog, "bw extrapolation stays monotone and above base + fog");
+            previous = d;
+        }
+    }
+    check(std::abs(dfee::bw_contrast_index(t, 5.999F) - ci[0]) < 0.005F * ci[0] &&
+              std::abs(dfee::bw_contrast_index(t, 12.001F) - ci[2]) < 0.005F * ci[2],
+          "bw extrapolation is continuous at the published ends");
 }
 
 void test_bw_tables_reject_malformed() {
@@ -7528,6 +7589,45 @@ void test_bw_stage_film_exposure_once() {
     const auto plain = reversal_test::solve(dfee::load_film_stock_profile(stocks / "delta_400.yaml"), 0.0F);
     check(!plain.film_response.use_bw_negative_stage && plain.film_response.use_negative_stage,
           "a monochrome stock without the block keeps today's path");
+    // Film exposure -2 and +2: the stage sees the pre-film gain once, with Auto scan off and on.
+    const float grey0 = reversal_test::tone_out(plan0, 0.18F);
+    for (const float ev : {-2.0F, 2.0F}) {
+        const float gain = std::exp2(ev);
+        const auto off = solve(ev, false);
+        const auto& fo = off.film_response;
+        check(fo.use_bw_negative_stage && fo.bw_curve != nullptr, "Film exposure +-2 keeps the black-and-white stage");
+        const float place = std::exp2(fo.scene_exposure_shift);
+        const float expected = dfee::bw_scan_pixel(*fo.bw_curve, gain * place);
+        const float doubled = dfee::bw_scan_pixel(*fo.bw_curve, gain * gain * place);
+        const float got = reversal_test::tone_out(off, 0.18F * gain);
+        check(std::abs(got - expected) < 2e-3F * std::max(expected, 0.18F),
+              "Film exposure " + std::to_string(ev) + " moves mid-grey by exactly two stops of the developed curve");
+        check(std::abs(got - doubled) > 0.01F, "Film exposure +-2 is not applied twice");
+        check(std::abs(got - grey0) > 0.02F && (ev > 0.0F) == (got > grey0), "Film exposure +-2 without Auto scan moves the print");
+        check(std::abs(reversal_test::tone_out(off, 0.18F) - grey0) < 1e-6F, "Film exposure +-2 does not move the stage placement");
+        const auto on = solve(ev, true);
+        const auto& fa = on.film_response;
+        check(fa.use_bw_negative_stage && !fa.use_negative_stage, "Auto scan at +-2 recentres inside the black-and-white curve");
+        const float r = dfee::scan_recentre_ev(fa);
+        check(r * ev > 0.0F && std::abs(r) <= std::abs(ev) + 1e-4F, "Auto scan at +-2 recentres toward the exposure, within its latitude");
+        check(std::abs(fa.bw_curve->pin_density - dfee::bw_curve_density(*fa.bw_curve, fa.bw_curve->grey_log_h + std::log10(2.0F) * r)) < 1e-5F,
+              "the pin sits on the developed curve at the recentre exposure");
+        const float back = reversal_test::tone_out(on, 0.18F * gain);        check(std::abs(back - grey0) <= std::abs(got - grey0) + 1e-4F, "Auto scan at +-2 prints the negative back toward normal");
+        // Within 2 %: the solved placement shift moves the pixel slightly off the pin, where the
+        // two-stop-under curve's toe slope differs from normal's (about 1 % at -2 on this family).
+        if (std::abs(std::abs(r) - std::abs(ev)) < 1e-4F)
+            check(std::abs(back - grey0) < 0.02F * grey0, "a full print-back at " + std::to_string(ev) + " restores mid-grey (" +
+                                                              std::to_string(back) + " vs " + std::to_string(grey0) + ")");
+    }
+}
+
+// A non-finite or negative grey enters the black-and-white stage's table as black, not NaN.
+void test_bw_stage_non_finite_input() {
+    const auto plan = bw_test::stage_plan(bw_test::develop(0.0F));
+    for (const float v : {std::numeric_limits<float>::quiet_NaN(), -1.0F, std::numeric_limits<float>::infinity()}) {
+        const float out = bw_test::stage_out(plan, v);
+        check(std::isfinite(out) && out >= 0.0F && out <= 1.0F, "bw stage output is finite in [0,1] for a non-finite input");
+    }
 }
 
 void test_print_density_dispatch() {
@@ -8577,6 +8677,7 @@ int main() {
         test_bw_tables_round_trip();
         test_bw_interpolation_between_times();
         test_bw_extrapolation_capped_monotone();
+        test_bw_extrapolation_trend_and_normal_cap();
         test_bw_tables_reject_malformed();
         test_bw_weights_sum_to_one();
         test_bw_untouched_stocks_have_no_block();
@@ -8599,6 +8700,7 @@ int main() {
         test_bw_no_floor_and_shadow_lift();
         test_bw_stage_extremes_finite();
         test_bw_stage_film_exposure_once();
+        test_bw_stage_non_finite_input();
         test_geometry_map_matches_apply_geometry();
         test_spot_mode_names();
         test_repair_recovers_texture_under_dust();
